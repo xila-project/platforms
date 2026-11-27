@@ -37,9 +37,9 @@ use alloc::{boxed::Box, format};
 use core::{fmt::Write, panic::PanicInfo};
 
 use drivers_espressif::peripherals::pwm::{self, EspPwm};
-use drivers_espressif::{random::RandomDevice, sd_card::SdCard};
 #[cfg(feature = "speaker")]
 use drivers_espressif::speaker;
+use drivers_espressif::{random::RandomDevice, sd_card::SdCard};
 use drivers_shared::devices::SectorBlockDevice;
 #[cfg(feature = "speaker")]
 use esp_hal::i2s::master::I2s;

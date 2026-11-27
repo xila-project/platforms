@@ -117,6 +117,7 @@ lcd-i8080 = ["dep:drivers_shared", "drivers_shared/display-mipidsi"]
 speaker = [
   "esp32s3",
   "dep:audio",
+  "dep:device",
   "dep:embassy-time",
   "dep:file_system",
   "dep:log",
