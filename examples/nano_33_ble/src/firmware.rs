@@ -194,7 +194,7 @@ async fn run(task_manager: &'static task::Manager) {
         .mount_file_system(memory_file_system::FileSystem::new(), Path::DEVICES, task)
         .await
         .expect("Failed to mount the in-memory device file system");
-    virtual_file_system::create_default_hierarchy(virtual_file_system, task)
+    virtual_file_system::hierarchy::create_default_hierarchy(virtual_file_system, task)
         .await
         .expect("Failed to create the default hierarchy");
     virtual_file_system
@@ -205,7 +205,7 @@ async fn run(task_manager: &'static task::Manager) {
         )
         .await
         .expect("Failed to mount the in-memory executable file system");
-    virtual_file_system::clear_temporary(virtual_file_system, task)
+    virtual_file_system::hierarchy::clear_temporary(virtual_file_system, task)
         .await
         .expect("Failed to clear temporary storage");
 

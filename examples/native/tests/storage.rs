@@ -7,8 +7,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 use xila::file_system::{
-    DirectBaseOperations, FileSystemOperations, XILA_DISK_SIGNATURE,
-    mbr::{Mbr, PartitionKind},
+    DirectBaseOperations, FileSystemOperations,
+    mbr::{Mbr, PartitionKind, XILA_DISK_SIGNATURE},
 };
 drivers_std::instantiate_global_allocator!();
 static NEXT: AtomicU64 = AtomicU64::new(0);

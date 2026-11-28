@@ -394,8 +394,7 @@ async fn cancelled_save_waiters_do_not_allow_an_old_snapshot_to_overwrite_new_da
 async fn littlefs_file_and_mbr_survive_reopening_the_opfs_disk() {
     use file_system::{
         AccessFlags, Attributes, BaseOperations, Context, FileSystemOperations, Flags,
-        XILA_DISK_SIGNATURE,
-        mbr::{Mbr, PartitionKind},
+        mbr::{Mbr, PartitionKind, XILA_DISK_SIGNATURE},
     };
     let name = name();
     // Match the example's static devices. Unmount releases the disk-sized

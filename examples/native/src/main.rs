@@ -197,16 +197,16 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .expect("Failed to mount the in-memory device file system");
 
     // - - Create the default system hierarchy
-    virtual_file_system::create_default_hierarchy(virtual_file_system, task)
+    virtual_file_system::hierarchy::create_default_hierarchy(virtual_file_system, task)
         .await
         .expect("Failed to create the default filesystem hierarchy");
-    virtual_file_system::clear_temporary(virtual_file_system, task)
+    virtual_file_system::hierarchy::clear_temporary(virtual_file_system, task)
         .await
         .expect("Failed to clear temporary storage at boot");
 
     #[cfg(feature = "neural-network")]
     {
-        virtual_file_system::ignore_already_exists_error(
+        virtual_file_system::hierarchy::ignore_already_exists_error(
             virtual_file_system
                 .create_directory(task, &"/devices/nn")
                 .await,
@@ -232,7 +232,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
 
     #[cfg(unix)]
     if graphics_manager.is_some() {
-        virtual_file_system::ignore_already_exists_error(
+        virtual_file_system::hierarchy::ignore_already_exists_error(
             virtual_file_system
                 .create_directory(task, &"/devices/graphics/debug")
                 .await,
