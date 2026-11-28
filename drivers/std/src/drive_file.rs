@@ -19,7 +19,8 @@ mod tests {
             .set_len(16 * 1024 * 1024)
             .unwrap();
         let device = FileDrive::open(&path).unwrap();
-        std::fs::remove_file(path).unwrap();
+        // Windows refuses to remove an open file.
+        let _ = std::fs::remove_file(path);
         device
     }
 
