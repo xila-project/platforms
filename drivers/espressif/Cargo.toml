@@ -9,7 +9,9 @@ rust-version.workspace = true
 [target.'cfg(any(target_arch = "xtensa", target_arch = "riscv32"))'.dependencies]
 io_error.workspace = true
 aligned = { version = "0.4", optional = true }
+bluetooth = { package = "xila-bluetooth", git = "https://github.com/xila-project/core", branch = "main", optional = true }
 block-device-driver = { version = "0.2", optional = true }
+bt-hci = { version = "0.10.1", default-features = false, optional = true }
 critical-section = { workspace = true }
 drivers_peripherals = { workspace = true, optional = true }
 drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false, optional = true }
@@ -172,6 +174,14 @@ wifi = [
   "dep:task",
   "dep:time",
   "dep:virtual_file_system",
+]
+
+bluetooth = [
+  "wifi",
+  "dep:bluetooth",
+  "dep:bt-hci",
+  "esp-radio/ble",
+  "esp-radio/coex",
 ]
 
 # Supported Espressif chips (esp-hal 1.2.2). Enable exactly one; without one

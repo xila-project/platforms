@@ -6582,6 +6582,7 @@ version = "0.1.0"
 dependencies = [
  "aligned",
  "block-device-driver",
+ "bt-hci 0.10.1",
  "critical-section",
  "embassy-executor",
  "embassy-futures",
