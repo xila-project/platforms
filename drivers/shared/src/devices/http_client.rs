@@ -1,6 +1,7 @@
 use super::{
-    http_common::{create_tcp_connection, send_request, split_host_port},
+    http_common::{create_tcp_connection, request_destination, send_request},
     http_exchange::{ClientContext, Exchange, IO_TIMEOUT_SECONDS, read_response},
+    http_request::complete_request,
 };
 use alloc::{boxed::Box, vec::Vec};
 use core::time::Duration;
@@ -8,7 +9,6 @@ use embassy_futures::select::{Either, select};
 use file_system::{BaseOperations, CharacterDevice, Context, MountOperations, Size};
 use io_error::{Kind, Result};
 use synchronization::Arc;
-use xila_http::HttpRequestParser;
 
 async fn run_request(
     manager: &'static network::Manager,
@@ -24,18 +24,11 @@ async fn run_request(
         }
     };
     let operation = async {
-        let parser = HttpRequestParser::from_buffer(&request);
-        let (method, _) = parser.get_request().ok_or(Kind::InvalidArgument)?;
-        let head_request = method == "HEAD";
-        let host = parser
-            .get_headers()
-            .find(|(n, _)| n.eq_ignore_ascii_case("Host"))
-            .map(|(_, v)| v)
-            .ok_or(Kind::InvalidArgument)?;
-        let (host, port) = split_host_port(host, 80);
+        let complete = complete_request(&request);
+        let (host, port, head_request, payload) = request_destination(&complete, 80)?;
         let mut socket = create_tcp_connection(manager, host, port).await?;
         match select(
-            send_request(&mut socket, &request),
+            send_request(&mut socket, payload),
             task::sleep(Duration::from_secs(IO_TIMEOUT_SECONDS)),
         )
         .await
@@ -43,6 +36,7 @@ async fn run_request(
             Either::First(result) => result?,
             Either::Second(_) => return Err(Kind::TimedOut),
         }
+        drop(complete);
         drop(request);
         let result = read_response(
             &mut socket,

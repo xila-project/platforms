@@ -1,6 +1,7 @@
+use super::http_request::parse_device_request;
 use io_error::{ResolveError, Result};
 use network::TcpSocket;
-use xila_http::HttpRequestParser;
+use xila_http::{EMPTY_HEADER, MAX_HEADERS};
 
 /// Keep the failure kind of a DNS lookup. An unreachable network or host is a transport failure,
 /// never a missing file: `ResolveError` carries its own typed `Kind`.
@@ -47,40 +48,19 @@ pub fn split_host_port(host_value: &str, default_port: u16) -> (&str, u16) {
     (host_value, default_port)
 }
 
-pub fn compute_request_length(buffer: &[u8], parser: HttpRequestParser<'_>) -> Result<usize> {
-    let trimmed_tail = match buffer.iter().rposition(|byte| *byte != 0) {
-        Some(position) => position + 1,
-        None => return Err(io_error::Kind::InvalidArgument),
-    };
-
-    let headers_end = buffer
-        .windows(4)
-        .position(|window| window == b"\r\n\r\n")
-        .map(|position| position + 4);
-
-    let Some(headers_end) = headers_end else {
-        return Ok(trimmed_tail);
-    };
-
-    let content_length = parser
-        .get_headers()
-        .find(|(name, _)| name.eq_ignore_ascii_case(HttpRequestParser::CONTENT_LENGTH_HEADER))
-        .and_then(|(_, value)| value.parse::<usize>().ok());
-
-    let body_length = match content_length {
-        Some(length) => length,
-        None => trimmed_tail.saturating_sub(headers_end),
-    };
-
-    let total_length = headers_end
-        .checked_add(body_length)
+pub(super) fn request_destination(
+    buffer: &[u8],
+    default_port: u16,
+) -> Result<(&str, u16, bool, &[u8])> {
+    let mut headers = [EMPTY_HEADER; MAX_HEADERS];
+    let request = parse_device_request(buffer, &mut headers)?;
+    let host = request
+        .header_text()
+        .find(|(name, _)| name.eq_ignore_ascii_case("Host"))
+        .map(|(_, value)| value)
         .ok_or(io_error::Kind::InvalidArgument)?;
-
-    if total_length == 0 || total_length > buffer.len() {
-        return Err(io_error::Kind::InvalidArgument);
-    }
-
-    Ok(total_length)
+    let (host, port) = split_host_port(host, default_port);
+    Ok((host, port, request.head.method == "HEAD", request.payload))
 }
 
 pub(super) struct TcpSocketAdapter {
@@ -154,22 +134,9 @@ pub(super) async fn send_request<W: embedded_io_async::Write>(
     request: &[u8],
 ) -> Result<()> {
     use embedded_io_async::Write;
-    let parser = HttpRequestParser::from_buffer(request);
-    let length = compute_request_length(request, parser)?;
-    let payload = &request[..length];
-    Write::write_all(io, payload)
+    Write::write_all(io, request)
         .await
         .map_err(map_http_io_error)?;
-    if !payload.windows(4).any(|w| w == b"\r\n\r\n") {
-        let suffix = if payload.ends_with(b"\r\n") {
-            b"\r\n".as_slice()
-        } else {
-            b"\r\n\r\n".as_slice()
-        };
-        Write::write_all(io, suffix)
-            .await
-            .map_err(map_http_io_error)?;
-    }
     io.flush().await.map_err(map_http_io_error)
 }
 
@@ -226,15 +193,6 @@ mod tests {
         assert_eq!(
             map_http_io_error(embedded_tls::TlsError::IoError),
             io_error::Kind::InputOutput
-        );
-    }
-
-    #[test]
-    fn lowercase_length_preserves_binary_zero_tail() {
-        let request = b"POST / HTTP/1.1\r\nhost: localhost\r\ncontent-length: 3\r\n\r\na\0\0";
-        assert_eq!(
-            compute_request_length(request, HttpRequestParser::from_buffer(request)),
-            Ok(request.len())
         );
     }
 }

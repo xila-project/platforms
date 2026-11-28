@@ -23,6 +23,7 @@ mod response;
 use ::alloc::boxed::Box;
 use alloc::{rc::Rc, vec::Vec};
 use core::cell::RefCell;
+use drivers_shared::devices::http_request::complete_request;
 use file_system::{
     BaseOperations, CharacterDevice, Context, MountOperations, Size, WaitQueue, Waiter,
 };
@@ -345,7 +346,8 @@ impl BaseOperations for HttpClientDevice {
             let client = context
                 .get_private_data_of_type::<HttpClientContext>()
                 .ok_or(Kind::InvalidState)?;
-            let prepared = request::prepare(self.scheme, buffer)?;
+            let complete = complete_request(buffer);
+            let prepared = request::prepare(self.scheme, &complete)?;
             Url::new(&prepared.url).map_err(|_| Kind::InvalidArgument)?;
             let head_request = prepared.method.eq_ignore_ascii_case("HEAD");
             let controller = AbortController::new().map_err(|_| Kind::InputOutput)?;

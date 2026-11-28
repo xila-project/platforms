@@ -5,8 +5,9 @@
 //! optional body. Browsers own the connection, so only what `fetch` can express
 //! survives the translation.
 use alloc::{format, string::String, vec::Vec};
+use drivers_shared::devices::http_request::parse_device_request;
 use io_error::{Kind, Result};
-use xila_http::HttpRequestParser;
+use xila_http::{EMPTY_HEADER, MAX_HEADERS};
 
 pub(super) struct PreparedRequest<'a> {
     pub method: &'a str,
@@ -61,13 +62,6 @@ pub(super) fn is_forwardable(name: &str) -> bool {
         && !DROPPED_PREFIXES.iter().any(|prefix| starts_with(prefix))
 }
 
-fn is_token(value: &str) -> bool {
-    !value.is_empty()
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte))
-}
-
 fn is_host(value: &str) -> bool {
     if value.is_empty() || value.len() > 255 {
         return false;
@@ -111,45 +105,14 @@ fn is_host(value: &str) -> bool {
     })
 }
 
-/// Length of the request inside the buffer the guest wrote.
-///
-/// Mirrors the native devices: an explicit `Content-Length` wins, otherwise
-/// trailing zero padding (shell commands write a fixed 4 KiB buffer) is ignored.
-pub(super) fn request_length(buffer: &[u8]) -> Result<usize> {
-    let trimmed_tail = buffer
-        .iter()
-        .rposition(|byte| *byte != 0)
-        .map(|position| position + 1)
-        .ok_or(Kind::InvalidArgument)?;
-    let Some(headers_end) = buffer
-        .windows(4)
-        .position(|window| window == b"\r\n\r\n")
-        .map(|position| position + 4)
-    else {
-        return Ok(trimmed_tail);
-    };
-    let content_length = HttpRequestParser::from_buffer(buffer)
-        .get_headers()
-        .find(|(name, _)| name.eq_ignore_ascii_case(HttpRequestParser::CONTENT_LENGTH_HEADER))
-        .and_then(|(_, value)| value.parse::<usize>().ok());
-    let body_length = content_length.unwrap_or_else(|| trimmed_tail.saturating_sub(headers_end));
-    let total = headers_end
-        .checked_add(body_length)
-        .ok_or(Kind::InvalidArgument)?;
-    if total == 0 || total > buffer.len() {
-        return Err(Kind::InvalidArgument);
-    }
-    Ok(total)
-}
-
 pub(super) fn prepare<'a>(scheme: &str, buffer: &'a [u8]) -> Result<PreparedRequest<'a>> {
-    let buffer = &buffer[..request_length(buffer)?];
-    let parser = HttpRequestParser::from_buffer(buffer);
-    let (method, path) = parser.get_request().ok_or(Kind::InvalidArgument)?;
-    if !is_token(method)
-        || ["CONNECT", "TRACE", "TRACK"]
-            .iter()
-            .any(|forbidden| method.eq_ignore_ascii_case(forbidden))
+    let mut headers = [EMPTY_HEADER; MAX_HEADERS];
+    let request = parse_device_request(buffer, &mut headers)?;
+    let method = request.head.method;
+    let path = request.head.path;
+    if ["CONNECT", "TRACE", "TRACK"]
+        .iter()
+        .any(|forbidden| method.eq_ignore_ascii_case(forbidden))
     {
         return Err(Kind::InvalidArgument);
     }
@@ -162,17 +125,18 @@ pub(super) fn prepare<'a>(scheme: &str, buffer: &'a [u8]) -> Result<PreparedRequ
     {
         return Err(Kind::InvalidArgument);
     }
-    let host = parser
-        .get_headers()
-        .find(|(name, _)| name.eq_ignore_ascii_case(HttpRequestParser::HOST_HEADER))
+    let host = request
+        .header_text()
+        .find(|(name, _)| name.eq_ignore_ascii_case("Host"))
         .map(|(_, value)| value)
         .filter(|host| is_host(host))
         .ok_or(Kind::InvalidArgument)?;
-    let headers = parser
-        .get_headers()
+    let headers = request
+        .header_text()
         .filter(|(name, _)| is_forwardable(name))
         .collect();
-    let body = parser.get_body().filter(|body| !body.is_empty());
+    let body = request.body();
+    let body = (!body.is_empty()).then_some(body);
     if body.is_some() && (method.eq_ignore_ascii_case("GET") || method.eq_ignore_ascii_case("HEAD"))
     {
         return Err(Kind::InvalidArgument);

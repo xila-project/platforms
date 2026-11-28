@@ -165,6 +165,21 @@ async fn weather_style_get_streams_head_then_body_and_ends_with_zero() {
 }
 
 #[wasm_bindgen_test]
+fn request_without_final_blank_line_reaches_fetch() {
+    let mock = mock();
+    handler(&mock, "() => mock.stream(['ok'], 200, {})");
+    let device = HttpClientDevice::HTTPS;
+    let mut context = open(&device);
+    let request = b"GET /items HTTP/1.1\r\nHost: api.example.com\r\nAccept: application/json";
+    let mut buffer = [0; 128];
+    buffer[..request.len()].copy_from_slice(request);
+    assert_eq!(write(&device, &mut context, &buffer), Ok(buffer.len()));
+    assert_eq!(call(&mock, 0, "url"), "https://api.example.com/items");
+    assert_eq!(call(&mock, 0, "headers"), "accept: application/json");
+    device.close(&mut context).unwrap();
+}
+
+#[wasm_bindgen_test]
 async fn the_head_can_be_read_in_pieces() {
     let mock = mock();
     handler(&mock, "() => mock.stream(['ok'], 200, { 'x-a': '1' })");

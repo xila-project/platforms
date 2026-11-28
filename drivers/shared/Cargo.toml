@@ -49,7 +49,7 @@ getrandom = { version = "0.4.2", features = ["wasm_js"] }
 default = ["network"]
 network = [
   "dep:network",
-  "dep:xila_http",
+  "http-request",
   "dep:embedded-tls",
   "dep:embedded-io",
   "dep:embedded-io-async",
@@ -59,6 +59,7 @@ network = [
   "dep:task",
   "dep:log",
 ]
+http-request = ["dep:xila_http"]
 input-queue = ["dep:log"]
 neural-network-core = [
   "dep:neural_network",

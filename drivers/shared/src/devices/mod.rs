@@ -5,6 +5,8 @@ mod hash;
 mod http_client;
 #[cfg(feature = "network")]
 mod http_common;
+#[cfg(feature = "http-request")]
+pub mod http_request;
 #[cfg(feature = "network")]
 mod https_client;
 #[cfg(feature = "input-queue")]

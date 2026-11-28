@@ -1,10 +1,10 @@
-#[cfg(test)]
-use super::http_common::compute_request_length;
 use super::{
     http_common::{
-        TcpSocketAdapter, create_tcp_connection, map_http_io_error, send_request, split_host_port,
+        TcpSocketAdapter, create_tcp_connection, map_http_io_error, request_destination,
+        send_request,
     },
     http_exchange::{ClientContext, Exchange, IO_TIMEOUT_SECONDS, read_response},
+    http_request::complete_request,
 };
 use alloc::{boxed::Box, vec, vec::Vec};
 use core::time::Duration;
@@ -16,7 +16,6 @@ use file_system::{
 use io_error::{Kind, Result};
 use rand_core::{TryCryptoRng, TryRng};
 use synchronization::Arc;
-use xila_http::HttpRequestParser;
 const DEFAULT_HTTPS_PORT: u16 = 443;
 const TLS_RECORD_BUFFER_SIZE: usize = 16384;
 // TLS 1.3 ciphertext can exceed the plaintext record limit by 256 bytes
@@ -131,15 +130,9 @@ async fn run_request<T: DirectCharacterDevice + 'static>(
         }
     };
     let operation = async {
-        let parser = HttpRequestParser::from_buffer(&request);
-        let (method, _) = parser.get_request().ok_or(Kind::InvalidArgument)?;
-        let head_request = method == "HEAD";
-        let host = parser
-            .get_headers()
-            .find(|(n, _)| n.eq_ignore_ascii_case("Host"))
-            .map(|(_, v)| v)
-            .ok_or(Kind::InvalidArgument)?;
-        let (host, port) = split_host_port(host, DEFAULT_HTTPS_PORT);
+        let complete = complete_request(&request);
+        let (host, port, head_request, payload) =
+            request_destination(&complete, DEFAULT_HTTPS_PORT)?;
         let socket = create_tcp_connection(manager, host, port).await?;
         // Allocate directly on the heap; no 16 KiB arrays in the worker future.
         let mut read_record = vec![0; TLS_READ_RECORD_BUFFER_SIZE].into_boxed_slice();
@@ -159,7 +152,7 @@ async fn run_request<T: DirectCharacterDevice + 'static>(
             Either::Second(_) => return Err(Kind::TimedOut),
         }
         match select(
-            send_request(&mut tls, &request),
+            send_request(&mut tls, payload),
             task::sleep(Duration::from_secs(IO_TIMEOUT_SECONDS)),
         )
         .await
@@ -168,6 +161,7 @@ async fn run_request<T: DirectCharacterDevice + 'static>(
             Either::Second(_) => return Err(Kind::TimedOut),
         }
         drop(configuration);
+        drop(complete);
         drop(request);
         read_response(
             &mut ResponseTls(&mut tls),
@@ -281,6 +275,7 @@ impl<T: DirectCharacterDevice + 'static> MountOperations for HttpsClientDevice<T
 impl<T: DirectCharacterDevice + 'static> CharacterDevice for HttpsClientDevice<T> {}
 #[cfg(test)]
 mod tests {
+    use super::super::http_common::split_host_port;
     use super::*;
     use file_system::DirectBaseOperations;
 
@@ -408,27 +403,5 @@ mod tests {
         let (host, port) = split_host_port("example.com:8443", DEFAULT_HTTPS_PORT);
         assert_eq!(host, "example.com");
         assert_eq!(port, 8443);
-    }
-
-    #[test]
-    fn compute_request_length_ignores_trailing_zeroes() {
-        let request = b"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n";
-        let mut request_buffer = [0u8; 256];
-        request_buffer[..request.len()].copy_from_slice(request);
-        let parser = HttpRequestParser::from_buffer(&request_buffer);
-
-        let length = compute_request_length(&request_buffer, parser).unwrap();
-        assert_eq!(length, request.len());
-    }
-
-    #[test]
-    fn compute_request_length_accepts_no_header_terminator() {
-        let request = b"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n";
-        let mut request_buffer = [0u8; 256];
-        request_buffer[..request.len()].copy_from_slice(request);
-        let parser = HttpRequestParser::from_buffer(&request_buffer);
-
-        let length = compute_request_length(&request_buffer, parser).unwrap();
-        assert_eq!(length, request.len());
     }
 }

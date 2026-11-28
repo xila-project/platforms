@@ -1,5 +1,5 @@
 use super::{
-    request::{is_forwardable, prepare, request_length},
+    request::{is_forwardable, prepare},
     response::{MAX_HEAD_SIZE, build_head},
 };
 use alloc::{string::String, vec, vec::Vec};
@@ -97,7 +97,6 @@ fn zero_padding_written_by_the_shell_is_not_a_body() {
     let mut buffer = vec![0; 4096];
     let request = b"GET /get HTTP/1.1\r\nHost: httpbin.org\r\nConnection: close\r\n\r\n";
     buffer[..request.len()].copy_from_slice(request);
-    assert_eq!(request_length(&buffer), Ok(request.len()));
     let prepared = prepare("https", &buffer).unwrap();
     assert_eq!(prepared.url, "https://httpbin.org/get");
     assert!(prepared.body.is_none());
