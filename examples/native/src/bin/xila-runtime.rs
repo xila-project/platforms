@@ -454,7 +454,7 @@ async fn run_runtime(
             (
                 &"/devices/compute/hasher",
                 CharacterDevice,
-                drivers_shared::devices::HashDevice
+                drivers_core::HashDevice
             ),
             (
                 &"/devices/standard_io/null",

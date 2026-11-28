@@ -395,7 +395,7 @@ async fn start(task_manager: &'static task::Manager) {
             (
                 &"/devices/compute/hasher",
                 CharacterDevice,
-                drivers_shared::devices::HashDevice
+                drivers_core::HashDevice
             ),
         ]
     )

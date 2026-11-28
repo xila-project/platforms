@@ -18,7 +18,7 @@ command_line_shell = { package = "xila-command-line-shell", git = "https://githu
   "time-commands",
 ] }
 critical-section = { workspace = true }
-drivers_core = { workspace = true }
+drivers_core = { workspace = true, features = ["hash"] }
 drivers_espressif = { package = "xila-drivers-espressif", path = "../../drivers/espressif", default-features = false, features = [
   "console",
   "executor",
