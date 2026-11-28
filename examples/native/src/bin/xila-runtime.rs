@@ -368,7 +368,7 @@ async fn run_runtime(
     storage::prepare_disk(&config.disk, &config.seed, size)
         .map_err(|error| format!("disk initialization failed: {error}"))?;
     let drive = Box::leak(Box::new(
-        drivers_std::drive_file::FileDriveDevice::open_existing(&config.disk)
+        drivers_std::drive_file::FileDrive::open(&config.disk)
             .map_err(|error| format!("cannot open disk: {error}"))?,
     ));
     let root = little_fs::mount_disk(drive, little_fs::Options::new(256))

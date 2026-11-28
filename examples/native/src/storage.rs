@@ -1,5 +1,5 @@
 //! Exclusive first-use reference-disk import. Never format an existing disk.
-use drivers_std::drive_file::FileDriveDevice;
+use drivers_std::drive_file::FileDrive;
 use std::{
     fs, io,
     path::Path,
@@ -71,16 +71,16 @@ pub fn prepare_disk(disk: &Path, seed: &Path, size: u64) -> io::Result<bool> {
             ));
         }
         output.sync_all()?;
-        let drive = Box::leak(Box::new(FileDriveDevice::open_existing(&temporary)?));
-        let fs = xila::little_fs::mount_disk(drive, xila::little_fs::Options::new(256)).map_err(
-            |e| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("invalid seed filesystem: {e:?}"),
-                )
-            },
-        )?;
-        drop(fs);
+        let drive = Box::leak(Box::new(FileDrive::open(&temporary)?));
+        let validation =
+            xila::little_fs::mount_disk(drive, xila::little_fs::Options::new(256)).map(drop);
+        drive.close();
+        validation.map_err(|error| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("invalid seed filesystem: {error:?}"),
+            )
+        })?;
         // A hard link publishes complete bytes atomically and refuses replacement,
         // including if another process created the destination during validation.
         fs::hard_link(&temporary, disk)?;

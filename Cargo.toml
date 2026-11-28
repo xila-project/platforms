@@ -57,6 +57,7 @@ local_time = { package = "xila-local-time", git = "https://github.com/xila-proje
 xila_http = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
 verification = { package = "xila-package-verification", git = "https://github.com/xila-project/package_manager", branch = "main", default-features = false }
 # Image engine of the `xila` developer tools (`xila image build`).
+host_block_device = { package = "xila-tools-host-block-device", git = "https://github.com/xila-project/tools", branch = "main" }
 tools_image = { package = "xila-tools-image", git = "https://github.com/xila-project/tools", branch = "main" }
 audio = { package = "xila-audio", git = "https://github.com/xila-project/core", branch = "main" }
 nanoaudio = { git = "https://github.com/AlixANNERAUD/nanoaudio.git", rev = "596076c64827fd8bf9e8319addc2f215e0cde8be", default-features = false }
