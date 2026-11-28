@@ -6,7 +6,7 @@ use file_system::{
     MountOperations, Size,
 };
 use graphics::{Area, GET_RESOLUTION, Point, RenderingColor, SET_DRAWING_AREA, WAS_RESIZED};
-use shared::{AnyByLayout, align_slice_to};
+use shared::{AnyByLayout, slice::align_slice_to};
 use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
 use task::block_on;
 use wasm_bindgen::{Clamped, JsCast, JsValue, prelude::Closure};

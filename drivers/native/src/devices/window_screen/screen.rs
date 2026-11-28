@@ -5,7 +5,7 @@ use file_system::{
 use graphics::{
     Area, GET_RESOLUTION, RenderingColor, SET_DRAWING_AREA, WAS_RESIZED, WRITE_SCREENSHOT_TO_PATH,
 };
-use shared::{AnyByLayout, align_slice_to};
+use shared::{AnyByLayout, slice::align_slice_to};
 
 use crate::window_screen::inner_window::InnerWindow;
 
