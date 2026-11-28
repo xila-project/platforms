@@ -6,6 +6,18 @@ Keep device interfaces and portable runtime contracts in Core; implement platfor
 
 - When inspecting or improving the native graphical UI, use the Debug agent instead of relying on source inspection alone. Start `native_example` with `--display-driver headless` to work without X11 or Wayland (`--display-driver native` selects the windowed driver and remains the default). Headless mode starts the Debug transport in the background; then, as the same OS user, prefix these commands with `cargo run -p xila-drivers-native --bin xila-debug --`: `diagnostics`, `resolution`, `screenshot /tmp/xila-ui.png`, `ui-tree`, and `wait-for --text TEXT --timeout-ms 3000`. `wait-for` observes text in a bounded snapshot and reports timeout or truncation; it does not prove that the UI is idle. Use `pointer move X Y` followed by `pointer button press|release`, or `key NAME press|release` and `text TEXT`, to interact. The Debug application gets screen capture, UI state, and injected input through Xila graphics APIs; diagnostics use Xila task and memory APIs. Drivers supply output and physical inputs but are not queried or controlled by the Debug application. The client writes screenshot PNGs to the requested host path. JSON headers are capped at 64 KiB, screenshot payloads at 8 MiB, requests at 16 KiB, and printable ASCII text at 4096 bytes. The native control transport is available on Unix hosts only. See `examples/native/README.md` for the complete headless workflow.
 
+# Design priorities
+
+Treat Xila as an optimization problem. The goal is to give the most features. Every change must respect these constraints, in this order of importance:
+
+1. RAM. Xila runs on devices with 256 KB of RAM or less.
+2. Flash memory, a little less important than RAM.
+3. CPU time, a little less important than flash memory.
+4. Security and stability, a little less important than CPU time.
+5. Maintainability: a small code base, a consistent style and a clear structure.
+
+When two constraints conflict, the higher one wins. A refactor that removes code but adds RAM or flash memory needs a measured reason before merge. Do not remove a security or stability check to save lines. Measure RAM and flash memory on a 32-bit target when a change adds shared, generic or async code.
+
 # Optimization and Profiling
 
 - For optimization requests, define the workload first and record a native baseline before editing hot paths. Use the same inputs, locale, disk state, resolution, network mode, duration and machine for the comparison. Build outside the measured interval and run `mise run image:native` (or set `XILA_BUNDLES_DIR` to locally bundled guests) to build the LittleFS seed image first.
