@@ -5,6 +5,7 @@ edition = "2024"
 rust-version.workspace = true
 
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+embassy-sync = { workspace = true }
 file_system = { workspace = true }
 host_block_device = { workspace = true }
 io_error = { workspace = true, features = ["std"] }
@@ -14,7 +15,6 @@ time = { workspace = true }
 network = { workspace = true }
 task = { workspace = true }
 users = { workspace = true }
-synchronization = { workspace = true }
 virtual_file_system = { workspace = true }
 shared = { workspace = true }
 drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false }

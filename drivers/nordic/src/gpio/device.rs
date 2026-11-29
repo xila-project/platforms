@@ -5,13 +5,13 @@
 use core::task::Poll;
 
 use embassy_nrf::gpio::{AnyPin, Flex, OutputDrive, Pull as NrfPull};
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectCharacterDevice,
     MountOperations, Size, mount::MutexMountWrapper,
 };
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
-use synchronization::blocking_mutex::raw::CriticalSectionRawMutex;
 
 use super::logic::{
     Direction, DriveMode, Level, Pull, decode_write_buffer, encode_read_level, get_capabilities,

@@ -1,7 +1,7 @@
 use core::{fmt::Write, net::Ipv4Addr};
 
 use io_error::{Kind, Result};
-use network::{WifiAuthentication, WifiClientConfiguration, WifiSsid};
+use network::wifi::{WifiAuthentication, WifiClientConfiguration, WifiSsid};
 
 pub(super) const MAXIMUM_SIZE: usize = 160;
 

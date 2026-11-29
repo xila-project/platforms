@@ -1,7 +1,7 @@
 #![cfg(all(feature = "neural-network-cmsis-nn", target_os = "linux"))]
 //! Exercise the VFS API with owned heap models and dynamic runtime loaders.
 extern crate critical_section;
-testing::instantiate_global_allocator!();
+testing_support::instantiate_global_allocator!();
 use device::neural_network::{COMPUTE, GET_INPUT_INFO, GET_OUTPUT_INFO, LOAD, LoadRequest};
 use file_system::{AccessFlags, Flags, MemoryDevice, Position};
 use virtual_file_system::File;
@@ -16,7 +16,9 @@ static MODEL: &AlignedModel<{ include_bytes!("fixtures/classifier.tflite").len()
 async fn owned_model_runs_through_mounted_vfs_device() {
     let tasks = Box::leak(Box::new(task::Manager::new()));
     let users = Box::leak(Box::new(users::Manager::new()));
-    let time = Box::leak(Box::new(time::Manager::new(&testing::TimeDevice).unwrap()));
+    let time = Box::leak(Box::new(
+        time::Manager::new(&testing_support::TimeDevice).unwrap(),
+    ));
     let task = tasks.get_current_task_identifier().await;
     let disk = MemoryDevice::<512>::new_static(512 * 1024);
     little_fs::FileSystem::format(disk, little_fs::Options::new(256)).unwrap();
@@ -59,7 +61,9 @@ async fn owned_model_runs_through_mounted_vfs_device() {
 async fn loader_device_loads_model_in_chunks_and_runs_inference() {
     let tasks = Box::leak(Box::new(task::Manager::new()));
     let users = Box::leak(Box::new(users::Manager::new()));
-    let time = Box::leak(Box::new(time::Manager::new(&testing::TimeDevice).unwrap()));
+    let time = Box::leak(Box::new(
+        time::Manager::new(&testing_support::TimeDevice).unwrap(),
+    ));
     let task = tasks.get_current_task_identifier().await;
     let disk = MemoryDevice::<512>::new_static(512 * 1024);
     little_fs::FileSystem::format(disk, little_fs::Options::new(256)).unwrap();
@@ -200,7 +204,9 @@ async fn loader_device_loads_model_in_chunks_and_runs_inference() {
 async fn backend_information_node_lists_backends_and_is_read_only() {
     let tasks = Box::leak(Box::new(task::Manager::new()));
     let users = Box::leak(Box::new(users::Manager::new()));
-    let time = Box::leak(Box::new(time::Manager::new(&testing::TimeDevice).unwrap()));
+    let time = Box::leak(Box::new(
+        time::Manager::new(&testing_support::TimeDevice).unwrap(),
+    ));
     let task = tasks.get_current_task_identifier().await;
     let disk = MemoryDevice::<512>::new_static(512 * 1024);
     little_fs::FileSystem::format(disk, little_fs::Options::new(256)).unwrap();

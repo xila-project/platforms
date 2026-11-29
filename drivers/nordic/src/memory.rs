@@ -1,7 +1,7 @@
 use core::{cell::RefCell, mem::MaybeUninit, ptr::NonNull};
+use embassy_sync::blocking_mutex::CriticalSectionMutex;
 use linked_list_allocator::Heap;
 use memory::{CapabilityFlags, Layout, ManagerTrait};
-use synchronization::blocking_mutex::CriticalSectionMutex;
 
 /// Fixed-region memory manager for Cortex-M bare-metal using `linked_list_allocator`.
 ///

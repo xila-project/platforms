@@ -3,7 +3,7 @@ use device::screen::Point;
 use drivers_shared::devices::SharedPointerQueue;
 use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
 use graphics::input::{InputData, State};
-use synchronization::Arc;
+use portable_atomic_util::Arc;
 use wasm_bindgen::{JsCast, prelude::Closure};
 use web_sys::{HtmlCanvasElement, MouseEvent, TouchEvent};
 

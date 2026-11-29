@@ -478,7 +478,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         users_manager,
         task,
     };
-    authentication::initialize_seeded(&authentication_context)
+    authentication::seed::initialize_seeded(&authentication_context)
         .await
         .expect("Failed to initialize saved accounts");
 

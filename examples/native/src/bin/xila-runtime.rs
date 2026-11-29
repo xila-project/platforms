@@ -452,7 +452,7 @@ async fn run_runtime(
             users_manager,
             task,
         };
-        xila::authentication::initialize_seeded(&authentication_context)
+        xila::authentication::seed::initialize_seeded(&authentication_context)
             .await
             .map_err(|error| format!("cannot initialize shell accounts: {error:?}"))?;
     }

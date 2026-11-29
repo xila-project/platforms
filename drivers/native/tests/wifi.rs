@@ -2,7 +2,15 @@ use core::time::Duration;
 use drivers_native::wifi::*;
 use file_system::{ControlCommand, DirectBaseOperations};
 use io_error::Kind;
-use network::*;
+use network::wifi::{
+    CONNECT_WIFI_CLIENT, DISCONNECT_WIFI_CLIENT, GET_WIFI_CONNECTION_INFO,
+    GET_WIFI_CONNECTION_STATE, GET_WIFI_LAST_CONNECTION_ERROR, GET_WIFI_SCAN_RESULT,
+    GET_WIFI_SCAN_RESULT_COUNT, GET_WIFI_SCAN_STATE, SET_WIFI_RADIO_STATE, START_WIFI_SCAN,
+    WifiAccessPoint, WifiAuthentication, WifiClientConfiguration, WifiConnectionErrorKind,
+    WifiConnectionState, WifiPassword, WifiRadioState, WifiScanConfiguration, WifiScanPhase,
+    WifiScanResultRequest, WifiSsid,
+};
+use network::{GET_KIND, IS_LINK_UP, InterfaceKind};
 use shared::AnyByLayout;
 
 fn control<C: ControlCommand>(

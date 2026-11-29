@@ -10,6 +10,9 @@ rust-version.workspace = true
 # targets this crate is empty.
 [target.'cfg(all(target_os = "none", any(target_arch = "xtensa", target_arch = "riscv32")))'.dependencies]
 device = { workspace = true }
+embassy-sync = { workspace = true }
+stackful = { workspace = true, optional = true }
+native_loader = { workspace = true, optional = true }
 # Use the minimal shell (plus the time commands, which operate the real-time
 # clock this firmware mounts); the board Wi-Fi feature adds the network ones.
 command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main", default-features = false, features = [
@@ -98,9 +101,19 @@ wifi = [
 # Developer-only handler that runs raw ELF files from the file system as native
 # executables, with their images in `.dram2_uninit` (ESP32-C5, C6, C61, H2, P4,
 # S2 and S3). It does not sandbox them.
-native-dev = ["xila/native-dev", "drivers_espressif/executable-memory"]
+native-dev = [
+  "dep:native_loader",
+  "dep:stackful",
+  "xila/native-dev",
+  "drivers_espressif/executable-memory",
+]
 # Statically linked C programs mounted under `/applications/executables`.
-native-linked = ["dep:c_demo", "dep:hexdump", "xila/native-linked"]
+native-linked = [
+  "dep:stackful",
+  "dep:c_demo",
+  "dep:hexdump",
+  "xila/native-linked",
+]
 # Enables debug-level logging on the serial console, including periodic display
 # flush, frame-rate and invalidation summaries.
 debug-log = ["drivers_espressif/debug-log"]

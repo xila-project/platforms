@@ -5,7 +5,7 @@
 //! password into the log. Only the number of dropped events is reported here.
 
 use core::sync::atomic::{AtomicU32, Ordering};
-use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Sender};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Sender};
 
 static DROPPED_INPUT_EVENTS: AtomicU32 = AtomicU32::new(0);
 

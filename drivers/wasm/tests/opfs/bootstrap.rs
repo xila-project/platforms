@@ -62,8 +62,8 @@ async fn existing_unmountable_filesystem_is_not_reformatted() {
     remove(&name).await;
 }
 
-type Completion = synchronization::signal::Signal<
-    synchronization::blocking_mutex::raw::CriticalSectionRawMutex,
+type Completion = embassy_sync::signal::Signal<
+    embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
     Result<(), String>,
 >;
 

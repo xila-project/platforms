@@ -4,11 +4,11 @@ use embassy_nrf::Peri;
 use embassy_nrf::mode::Blocking;
 use embassy_nrf::peripherals::RNG;
 use embassy_nrf::rng::Rng;
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use file_system::{
     DirectBaseOperations, DirectCharacterDevice, MountOperations, Size, mount::MutexMountWrapper,
 };
 use io_error::{Kind, Result};
-use synchronization::blocking_mutex::raw::CriticalSectionRawMutex;
 
 struct RandomInner {
     rng: Rng<'static, Blocking>,
