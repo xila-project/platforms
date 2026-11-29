@@ -170,6 +170,8 @@ def main():
     arguments = parser.parse_args()
     validate_static_address(arguments.static_address, parser)
 
+    if arguments.first_login and arguments.already_root:
+        parser.error("--first-login logs in, so it cannot be used with --already-root")
     password = ""
     if not arguments.already_root:
         if arguments.password_file is None:

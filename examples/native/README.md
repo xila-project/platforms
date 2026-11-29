@@ -28,8 +28,9 @@ A mount error requires inspecting or restoring that disk; to start another
 installation, choose a different disk path. Do not delete a disk that contains
 data you want to keep.
 
-A new installation creates **administrator** with an empty password. Existing
-accounts and passwords load on subsequent starts. Explicit pending installation
+A new installation creates **administrator** without a password. Its first
+login asks for a new password and its confirmation before the session starts.
+Existing accounts and passwords load on subsequent starts. Explicit pending installation
 state permits completion after interruption without resetting saved credentials.
 Applications and shortcuts are already in the image; startup performs no guest
 compilation or bundled application installation. The native bundle includes
@@ -328,8 +329,8 @@ Local patches rewrite Cargo.lock; do not commit those source substitutions.
 ## Built-in native C sample
 
 The host runtime links `xila-c-demo` from Applications and mounts
-`/applications/executables/c_demo`. Log in to the terminal (a fresh image uses
-`administrator` with an empty password), then run:
+`/applications/executables/c_demo`. Log in to the terminal (on a fresh image,
+log in as `administrator` and set its first password), then run:
 
 ```text
 /applications/executables/c_demo hello world

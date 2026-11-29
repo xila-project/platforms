@@ -10,7 +10,9 @@ mise run flash:nano-33-ble
 
 builds the firmware and writes it through the Arduino bootloader, which stays
 in place. Then open the serial port the board presents (any speed), for example
-`picocom /dev/ttyACM0`, and log in as `administrator` with an empty password.
+`picocom /dev/ttyACM0`, and log in as `administrator`. The account has no
+password yet: press Enter at the password prompt, then type a new password and
+its confirmation. The session starts after the password is set.
 
 On first start, the firmware formats the LittleFS partition and creates the
 default account. Flashing again with the same layout keeps the file system.
