@@ -22,9 +22,11 @@ impl Fixture {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&path).unwrap();
-        let name = path.join("seed.img");
-        let name = name.to_str().unwrap();
-        let drive = drivers_std::drive_file::FileDriveDevice::new_static(&name, SIZE);
+        let seed = path.join("seed.img");
+        fs::File::create_new(&seed).unwrap().set_len(SIZE).unwrap();
+        let drive = Box::leak(Box::new(
+            drivers_std::drive_file::FileDrive::open(&seed).unwrap(),
+        ));
         let partition = Mbr::format_disk_with_signature_and_partition(
             drive,
             XILA_DISK_SIGNATURE,
@@ -38,6 +40,7 @@ impl Fixture {
         .unwrap();
         drop(fs);
         drive.flush_sync().unwrap();
+        drive.close();
         Self(path)
     }
 }
@@ -148,7 +151,7 @@ fn imports_once_and_preserves_existing_disk_without_seed() {
     assert!(storage::prepare_disk(&disk, &seed, SIZE).unwrap());
     assert_eq!(fs::read(&disk).unwrap(), fs::read(&seed).unwrap());
     let drive = Box::leak(Box::new(
-        drivers_std::drive_file::FileDriveDevice::open_existing(&disk).unwrap(),
+        drivers_std::drive_file::FileDrive::open(&disk).unwrap(),
     ));
     let filesystem =
         xila::little_fs::mount_disk(drive, xila::little_fs::Options::new(256)).unwrap();
@@ -221,7 +224,7 @@ fn matching_size_corrupt_disk_is_preserved_on_mount_failure() {
     fs::write(&disk, &bytes).unwrap();
     assert!(!storage::prepare_disk(&disk, &f.0.join("missing.img"), SIZE).unwrap());
     let drive = Box::leak(Box::new(
-        drivers_std::drive_file::FileDriveDevice::open_existing(&disk).unwrap(),
+        drivers_std::drive_file::FileDrive::open(&disk).unwrap(),
     ));
     assert!(xila::little_fs::mount_disk(drive, xila::little_fs::Options::new(256)).is_err());
     assert_eq!(fs::read(&disk).unwrap(), bytes);

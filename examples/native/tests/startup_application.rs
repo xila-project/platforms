@@ -41,8 +41,10 @@ impl Drop for Runtime {
 /// A seed disk holding only `/configuration/system/startup.json`, as root's,
 /// mode 0644, as the image builder writes it.
 fn seed(path: &Path, configuration: &str) {
-    let name = path.to_str().unwrap();
-    let drive = drivers_std::drive_file::FileDriveDevice::new_static(&name, SIZE);
+    fs::File::create_new(path).unwrap().set_len(SIZE).unwrap();
+    let drive = Box::leak(Box::new(
+        drivers_std::drive_file::FileDrive::open(path).unwrap(),
+    ));
     let partition = Mbr::format_disk_with_signature_and_partition(
         drive,
         XILA_DISK_SIGNATURE,

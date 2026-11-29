@@ -172,10 +172,8 @@ async fn main(task_manager: &'static xila::task::Manager) {
     )
     .expect("Failed to import reference disk; existing disks are never replaced");
     let drive = Box::leak(Box::new(
-        drivers_std::drive_file::FileDriveDevice::open_existing(std::path::Path::new(
-            &config.disk_path,
-        ))
-        .expect("Failed to open disk"),
+        drivers_std::drive_file::FileDrive::open(std::path::Path::new(&config.disk_path))
+            .expect("Failed to open disk"),
     ));
     let file_system = little_fs::mount_disk(drive, little_fs::Options::new(256))
         .expect("Failed to mount existing disk; it was not reformatted");

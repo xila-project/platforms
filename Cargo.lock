@@ -6780,6 +6780,7 @@ dependencies = [
  "xila-task",
  "xila-testing-support",
  "xila-time",
+ "xila-tools-host-block-device",
  "xila-users",
  "xila-virtual-file-system",
 ]
@@ -7440,19 +7441,28 @@ version = "0.1.0"
 source = "git+https://github.com/xila-project/core?branch=main#9192cac410ba01b8bcf9ca5d71ddf2c5a7cd6be1"
 
 [[package]]
+name = "xila-tools-host-block-device"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/tools?branch=main#b0c914681065dce20efc34154799a6e387747bff"
+dependencies = [
+ "xila-file-system",
+ "xila-io-error",
+ "xila-shared",
+]
+
+[[package]]
 name = "xila-tools-image"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/tools?branch=main#5db598f5337ebe700c298ae93f686352b855ab17"
+source = "git+https://github.com/xila-project/tools?branch=main#b0c914681065dce20efc34154799a6e387747bff"
 dependencies = [
  "critical-section",
  "embassy-executor",
  "libc",
  "xila-authentication",
  "xila-file-system",
- "xila-io-error",
  "xila-little-fs",
  "xila-memory",
- "xila-shared",
+ "xila-tools-host-block-device",
  "xila-users",
 ]
 
