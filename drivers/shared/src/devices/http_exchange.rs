@@ -3,6 +3,8 @@
 use super::http_common::map_http_io_error;
 use alloc::{boxed::Box, vec};
 use core::{
+    future::Future,
+    pin::pin,
     task::{Context, Poll},
     time::Duration,
 };
@@ -85,53 +87,40 @@ impl ClientContext {
         if buffer.is_empty() {
             return Poll::Ready(Ok(0));
         }
-        let result = self.read_buffer(buffer);
-        if result.is_ready() {
-            self.cancel_read();
-            return result;
-        }
-        self.exchange
-            .waiters
-            .register(&mut self.waiter, cx.waker())?;
-        // Recheck after registration: publication may have raced the first read.
-        let result = self.read_buffer(buffer);
-        if result.is_ready() {
-            self.cancel_read();
-        }
-        result
-    }
-    fn read_buffer(&self, buffer: &mut [u8]) -> Poll<Result<usize>> {
-        {
-            let mut inner = self
-                .exchange
-                .inner
-                .try_lock()
-                .map_err(|_| Kind::WouldBlock)?;
-            match inner.state {
-                State::Idle => Poll::Ready(Ok(0)),
-                State::Pending => Poll::Pending,
-                State::Failed(error) => {
-                    inner.state = State::Idle;
-                    Poll::Ready(Err(error))
-                }
-                State::Complete => {
-                    inner.state = State::Idle;
-                    Poll::Ready(Ok(0))
-                }
-                State::Ready => {
-                    let n = buffer.len().min(inner.end - inner.cursor);
-                    buffer[..n].copy_from_slice(
-                        &inner.buffer.as_ref().unwrap()[inner.cursor..inner.cursor + n],
-                    );
-                    inner.cursor += n;
-                    if inner.cursor == inner.end {
-                        inner.state = State::Pending;
-                        self.exchange.consumed.signal(());
-                    }
-                    Poll::Ready(Ok(n))
-                }
+        let mut inner = core::task::ready!(pin!(self.exchange.inner.lock()).poll(cx));
+        let result = match inner.state {
+            State::Idle => Ok(0),
+            State::Pending => {
+                // Register before releasing the lock so publication cannot race this read.
+                self.exchange
+                    .waiters
+                    .register(&mut self.waiter, cx.waker())?;
+                return Poll::Pending;
             }
-        }
+            State::Failed(error) => {
+                inner.state = State::Idle;
+                Err(error)
+            }
+            State::Complete => {
+                inner.state = State::Idle;
+                Ok(0)
+            }
+            State::Ready => {
+                let n = buffer.len().min(inner.end - inner.cursor);
+                buffer[..n].copy_from_slice(
+                    &inner.buffer.as_ref().unwrap()[inner.cursor..inner.cursor + n],
+                );
+                inner.cursor += n;
+                if inner.cursor == inner.end {
+                    inner.state = State::Pending;
+                    self.exchange.consumed.signal(());
+                }
+                Ok(n)
+            }
+        };
+        drop(inner);
+        self.cancel_read();
+        Poll::Ready(result)
     }
 }
 impl Exchange {
