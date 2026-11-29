@@ -246,9 +246,7 @@ async fn start(task_manager: &'static task::Manager) {
         // SAFETY: called once at start-up before any stackful coroutine is active;
         // `Cpu::current()` returns 0 (`ProCpu`) or 1 (`AppCpu`), both `< MAX_CORES`.
         unsafe {
-            xila::executable::stackful::set_core_id_provider(|| {
-                esp_hal::system::Cpu::current() as usize
-            });
+            stackful::set_core_id_provider(|| esp_hal::system::Cpu::current() as usize);
         }
         // SAFETY: called once at start-up before any stackful coroutine is active;
         // `heap()` is initialized before `run()`, `allocate_stack` allocates
@@ -256,9 +254,10 @@ async fn start(task_manager: &'static task::Manager) {
         // safe across flash operations and interrupts), and `deallocate_stack`
         // releases blocks back to `heap()` with the exact matching layout.
         unsafe {
-            xila::executable::stackful::set_stack_allocator(
-                xila::executable::stackful::StackAllocator::new(allocate_stack, deallocate_stack),
-            );
+            stackful::set_stack_allocator(stackful::StackAllocator::new(
+                allocate_stack,
+                deallocate_stack,
+            ));
         }
     }
     #[cfg(feature = "native-dev")]
@@ -511,13 +510,13 @@ async fn start(task_manager: &'static task::Manager) {
         let mut marker = File::open(
             virtual_file_system,
             task,
-            authentication::SEED_PENDING_PATH,
+            authentication::seed::SEED_PENDING_PATH,
             Flags::new(AccessFlags::Write, Some(CreateFlags::CREATE_TRUNCATE), None),
         )
         .await
         .expect("Failed to mark the first installation");
         marker
-            .write(authentication::SEED_PENDING_CONTENT)
+            .write(authentication::seed::SEED_PENDING_CONTENT)
             .await
             .expect("Failed to mark the first installation");
         marker
@@ -532,7 +531,7 @@ async fn start(task_manager: &'static task::Manager) {
         task,
     };
     if has_entropy_source {
-        authentication::initialize_seeded(&authentication_context).await
+        authentication::seed::initialize_seeded(&authentication_context).await
     } else {
         log::warning!(
             "Default account creation is disabled because no entropy source is available"

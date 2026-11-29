@@ -4,7 +4,7 @@ use network::{
     ADD_DNS_SERVER, ADD_IP_ADDRESS, ADD_ROUTE, GET_DHCP_STATE, GET_DNS_SERVER,
     GET_DNS_SERVER_COUNT, GET_IP_ADDRESS, GET_IP_ADDRESS_COUNT, GET_ROUTE, GET_ROUTE_COUNT,
     IpAddress, IpAddressAbi, IpCidr, IpCidrAbi, REMOVE_DNS_SERVER, REMOVE_IP_ADDRESS, REMOVE_ROUTE,
-    Route, RouteAbi, SET_DHCP_STATE, WifiClientConfiguration,
+    Route, RouteAbi, SET_DHCP_STATE, wifi::WifiClientConfiguration,
 };
 use task::TaskIdentifier;
 use virtual_file_system::{File, VirtualFileSystem};

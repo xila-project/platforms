@@ -10,7 +10,7 @@ mod window;
 use device::screen::Point;
 use drivers_shared::devices::SharedPointerQueue;
 use graphics::input::{Key, State};
-use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
 
 use inner_window::*;
 use keyboard::*;

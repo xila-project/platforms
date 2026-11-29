@@ -15,7 +15,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::*;
 use xila::io_error::{Kind, Result};
-use xila_http::{BodyDecoder, BodyKind, parse_response_head};
+use xila_http::framing::{BodyDecoder, BodyKind, parse_response_head};
 
 drivers_wasm::memory::instantiate_global_allocator!();
 

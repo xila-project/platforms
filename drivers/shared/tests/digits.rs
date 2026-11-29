@@ -1,7 +1,7 @@
 #![cfg(any(feature = "neural-network", feature = "neural-network-classifier"))]
 //! The model Digits ships, loaded at runtime through the platform loader node.
 extern crate critical_section;
-testing::instantiate_global_allocator!();
+testing_support::instantiate_global_allocator!();
 
 use device::neural_network::{COMPUTE, GET_INPUT_INFO, GET_OUTPUT_INFO, LOAD, LoadRequest};
 use file_system::{AccessFlags, Flags, MemoryDevice, Position};
@@ -17,7 +17,9 @@ async fn mnist_digits_run_through_the_portable_vfs_backend() {
 
     let tasks = Box::leak(Box::new(task::Manager::new()));
     let users = Box::leak(Box::new(users::Manager::new()));
-    let time = Box::leak(Box::new(time::Manager::new(&testing::TimeDevice).unwrap()));
+    let time = Box::leak(Box::new(
+        time::Manager::new(&testing_support::TimeDevice).unwrap(),
+    ));
     let task = tasks.get_current_task_identifier().await;
     let disk = MemoryDevice::<512>::new_static(512 * 1024);
     little_fs::FileSystem::format(disk, little_fs::Options::new(256)).unwrap();

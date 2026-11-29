@@ -1,10 +1,10 @@
 use embassy_executor::{Spawner, raw};
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::signal::Signal;
 use std::boxed::Box;
 use std::marker::PhantomData;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Condvar, Mutex};
-use synchronization::blocking_mutex::raw::CriticalSectionRawMutex;
-use synchronization::signal::Signal;
 use task::SpawnerIdentifier;
 
 /// Single-threaded std-based executor.

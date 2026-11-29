@@ -2,8 +2,8 @@ use alloc::{sync::Arc, vec::Vec};
 
 use device::screen::{Area, Point};
 use graphics::color::{ColorRGBA8888, RenderingColor};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
 use pixels::Pixels;
-use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
 use winit::window;
 
 struct Inner {

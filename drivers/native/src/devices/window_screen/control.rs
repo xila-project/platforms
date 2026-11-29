@@ -1,7 +1,7 @@
 use ::device::screen::Point;
 use drivers_shared::devices::SharedPointerQueue;
 use graphics::input::{Key, State};
-use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Sender};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Sender};
 use task::block_on;
 
 use super::inner_window::InnerWindow;
@@ -117,7 +117,7 @@ pub fn parse_key(value: &str) -> Result<Key, ControlError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use synchronization::channel::Channel;
+    use embassy_sync::channel::Channel;
 
     static KEYBOARD: Channel<CriticalSectionRawMutex, (Key, State), 512> = Channel::new();
     static KEYBOARD_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

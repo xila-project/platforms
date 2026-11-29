@@ -13,6 +13,7 @@ miniserde = { version = "0.1", default-features = false }
 xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
 
 [dev-dependencies]
+testing_support = { workspace = true }
 critical-section = { workspace = true, features = ["std"] }
 drivers_std = { workspace = true }
 little_fs = { workspace = true }

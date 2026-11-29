@@ -3,6 +3,7 @@ use core::{
     task::{Context, Poll},
 };
 
+use embassy_sync::blocking_mutex::{Mutex, raw::CriticalSectionRawMutex};
 use embedded_storage::nor_flash::{NorFlash, ReadNorFlash};
 use esp_storage::FlashStorage;
 use xila::io_error::{Kind, Result};
@@ -13,7 +14,6 @@ use xila::{
         block_device::{ERASE, GET_BLOCK_COUNT, GET_BLOCK_SIZE},
     },
     shared::AnyByLayout,
-    synchronization::blocking_mutex::{Mutex, raw::CriticalSectionRawMutex},
 };
 
 use crate::StoragePartition;

@@ -65,7 +65,7 @@ pub fn log_self_test(_: &crate::MemoryReport) {
 /// from the arena. Returns the execution address of the code.
 pub fn self_test() -> Result<usize, &'static str> {
     use core::alloc::Layout;
-    use xila::executable::native_loader::{ExecutableMemory as _, Region};
+    use native_loader::{ExecutableMemory as _, Region};
 
     #[cfg(target_arch = "riscv32")]
     // addi a0, zero, 42; jalr zero, 0(ra)

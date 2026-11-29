@@ -1,9 +1,9 @@
-use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
-use graphics::input::{InputData, Key, State};
-use synchronization::{
+use embassy_sync::{
     blocking_mutex::raw::{CriticalSectionRawMutex, RawMutex},
     channel::{Receiver, Sender},
 };
+use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
+use graphics::input::{InputData, Key, State};
 
 pub struct KeyboardDevice<M, const N: usize>
 where

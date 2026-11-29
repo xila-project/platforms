@@ -4,7 +4,7 @@
 extern crate alloc;
 extern crate critical_section;
 
-testing::instantiate_global_allocator!();
+testing_support::instantiate_global_allocator!();
 
 use startup_application::{Application, CONFIGURATION_PATH, ConfigurationError, Error, load};
 use xila::{
@@ -29,7 +29,9 @@ struct System {
 async fn system() -> System {
     let tasks = Box::leak(Box::new(task::Manager::new()));
     let users = Box::leak(Box::new(users::Manager::new()));
-    let time = Box::leak(Box::new(time::Manager::new(&testing::TimeDevice).unwrap()));
+    let time = Box::leak(Box::new(
+        time::Manager::new(&testing_support::TimeDevice).unwrap(),
+    ));
     let task = tasks.get_current_task_identifier().await;
     let disk = MemoryDevice::<512>::new_static(512 * 1024);
     little_fs::FileSystem::format(disk, little_fs::Options::new(256)).unwrap();

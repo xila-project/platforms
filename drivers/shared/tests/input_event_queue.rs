@@ -6,9 +6,9 @@ extern crate alloc;
 
 use alloc::{fmt, string::String, vec::Vec};
 use drivers_shared::devices::{dropped_input_events, send_input_event};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
 use log::{Level, LoggerTrait};
 use std::sync::Mutex;
-use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
 
 static MESSAGES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
