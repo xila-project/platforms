@@ -25,16 +25,22 @@ without a request. The user writes `erase` into
 `/configuration/system/format_sd_card` and reboots.
 
 ## Impact on the design priorities
-Flash memory: the support adds about 60 KiB (platforms#218). RAM: one sector
-buffer; no transfer allocates memory. Stability: a second caller gets
-`ResourceBusy`. A card without LittleFS stays unmounted and unchanged. CPU
-time: single-sector transfers with the processor waiting; 250 KiB/s write and
-677 KiB/s read measured with 4096-byte blocks (platforms#218).
+Flash memory: the support adds about 60 KiB; measured on the WT32-SC01 Plus
+(`release-embedded`): the application grows to 3,498,944 bytes, 83.42% of the
+4 MiB factory partition (platforms#218). RAM: one sector buffer; no transfer
+allocates memory. Stability: a second caller gets `ResourceBusy`. A card
+without LittleFS stays unmounted and unchanged. CPU time: single-sector
+transfers with the processor waiting. Measured on a 59.47 GiB SDXC card in
+native 1-bit mode at 20 MHz (platforms#218): 250 KiB/s write (256 KiB in 1,022
+ms) and 677 KiB/s read (256 KiB in 378 ms) with 4096-byte blocks; 227 KiB/s
+write (256 KiB in 1,129 ms) and 176 KiB/s read (256 KiB in 1,458 ms) with
+512-byte blocks.
 
 ## Alternatives that were rejected
 SPI mode. Rejected: native SD mode works with `esp_hal::sdmmc`, so SPI is not
 built. 512-byte LittleFS blocks. Rejected: the lookahead bitmap fills after
-each 2 MiB of new data. A format shell command. Rejected: it needs a format
+each 2 MiB of new data, and the measured transfer rates above drop by about a
+third (platforms#218). A format shell command. Rejected: it needs a format
 operation in Core; tracked in issue #219.
 
 ## Consequences

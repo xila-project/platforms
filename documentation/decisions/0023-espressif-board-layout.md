@@ -34,10 +34,18 @@ builds stay out of the required gate (platforms#171, platforms#175).
 
 ## Impact on the design priorities
 Maintainability: no chip or board branches in the shared crate; a new board adds
-one small folder. Flash memory: the tables now match the real flash sizes.
-Measured headroom after platforms#171: 89% on the S3, 114% on the C6 and 425% on
-the P4. RAM, CPU time: none. Stability: the firmware and the table cannot
-disagree on the storage offset.
+one small folder. Flash memory: the tables now match the real flash sizes. The
+16 MiB WT32-SC01 Plus has a 4 MiB factory partition at `0x10000` and a storage
+partition of 12,517,376 bytes (0xBF0000) at `0x410000` (platforms#187). The 4 MiB
+WT32-SC01 has a factory partition of 2,359,296 bytes (0x240000) at `0x10000` and
+a storage partition of 1,769,472 bytes (0x1B0000) at `0x250000` (platforms#194).
+Measured firmware sizes (`release-embedded`): ESP32-S3 833,856 bytes (53.0% of
+its 1,572,864-byte partition, 89% headroom), ESP32-C6 736,560 bytes (46.8%,
+114%), ESP32-P4 599,216 bytes (19.1% of 3,145,728 bytes, 425%) (platforms#171);
+WT32-SC01 1,553,360 bytes (65.84% of its factory partition) (platforms#194);
+WT32-SC01 Plus 2,418,128 bytes (57.65% of its 4 MiB partition) (platforms#187).
+RAM, CPU time: none. Stability: the firmware and the table cannot disagree on
+the storage offset.
 
 ## Alternatives that were rejected
 One crate with per-chip features. Rejected in issue #173: mutually exclusive
@@ -51,5 +59,7 @@ Plus are advisory build jobs. No generic "chip only" hardware build remains.
 ## References
 - https://github.com/xila-project/platforms/pull/171.
 - https://github.com/xila-project/platforms/pull/175.
+- https://github.com/xila-project/platforms/pull/187.
+- https://github.com/xila-project/platforms/pull/194.
 - https://github.com/xila-project/platforms/issues/173.
 - `examples/boards/README.md`, `firmware/espressif/`.
