@@ -236,7 +236,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot 0.12.5",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -1734,7 +1734,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3917,7 +3917,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4505,7 +4505,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5021,7 +5021,7 @@ dependencies = [
  "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.5",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5944,7 +5944,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6626,6 +6626,7 @@ dependencies = [
  "smoltcp",
  "static_cell",
  "xila-crash",
+ "xila-device",
  "xila-drivers-peripherals",
  "xila-drivers-shared",
  "xila-file-system",
@@ -7237,7 +7238,7 @@ dependencies = [
 [[package]]
 name = "xila-package-bundle"
 version = "0.4.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#ff71bff64e3b7589a0c7d54e2284dc08043f74ab"
+source = "git+https://github.com/xila-project/package_manager?branch=main#4528e95898f9ff0b44a783e88e9502e5be93f781"
 dependencies = [
  "xila-package-manifest",
  "xila-package-verification",
@@ -7246,7 +7247,7 @@ dependencies = [
 [[package]]
 name = "xila-package-manager"
 version = "0.4.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#ff71bff64e3b7589a0c7d54e2284dc08043f74ab"
+source = "git+https://github.com/xila-project/package_manager?branch=main#4528e95898f9ff0b44a783e88e9502e5be93f781"
 dependencies = [
  "xila-package-manifest",
  "xila-package-verification",
@@ -7255,7 +7256,7 @@ dependencies = [
 [[package]]
 name = "xila-package-manifest"
 version = "0.4.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#ff71bff64e3b7589a0c7d54e2284dc08043f74ab"
+source = "git+https://github.com/xila-project/package_manager?branch=main#4528e95898f9ff0b44a783e88e9502e5be93f781"
 dependencies = [
  "miniserde",
 ]
@@ -7263,7 +7264,7 @@ dependencies = [
 [[package]]
 name = "xila-package-reader"
 version = "0.4.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#ff71bff64e3b7589a0c7d54e2284dc08043f74ab"
+source = "git+https://github.com/xila-project/package_manager?branch=main#4528e95898f9ff0b44a783e88e9502e5be93f781"
 dependencies = [
  "tar-no-std",
  "xila-package-bundle",
@@ -7274,7 +7275,7 @@ dependencies = [
 [[package]]
 name = "xila-package-verification"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#ff71bff64e3b7589a0c7d54e2284dc08043f74ab"
+source = "git+https://github.com/xila-project/package_manager?branch=main#4528e95898f9ff0b44a783e88e9502e5be93f781"
 dependencies = [
  "ed25519-dalek",
  "sha2 0.11.1",
@@ -7284,7 +7285,7 @@ dependencies = [
 [[package]]
 name = "xila-package-writer"
 version = "0.4.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#c77f37b6ddbf6d240b6f319604b0b3f1a433204b"
+source = "git+https://github.com/xila-project/package_manager?branch=main#4528e95898f9ff0b44a783e88e9502e5be93f781"
 dependencies = [
  "tar",
  "xila-package-bundle",
@@ -7480,7 +7481,7 @@ source = "git+https://github.com/xila-project/core?branch=main#01da972b292e5b7c5
 [[package]]
 name = "xila-tools-host-block-device"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/tools?branch=main#030a20edb98d7205efbadcbaf1166f89afb75a4a"
+source = "git+https://github.com/xila-project/tools?branch=main#fb7c68bf8b1117e7e54926e65670a96f3a944524"
 dependencies = [
  "xila-file-system",
  "xila-io-error",
@@ -7490,7 +7491,7 @@ dependencies = [
 [[package]]
 name = "xila-tools-image"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/tools?branch=main#030a20edb98d7205efbadcbaf1166f89afb75a4a"
+source = "git+https://github.com/xila-project/tools?branch=main#fb7c68bf8b1117e7e54926e65670a96f3a944524"
 dependencies = [
  "critical-section",
  "embassy-executor",
