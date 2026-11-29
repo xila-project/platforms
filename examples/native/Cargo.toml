@@ -14,7 +14,7 @@ xila = { workspace = true, features = [
 ] }
 c_demo = { workspace = true }
 file_manager = { workspace = true }
-command_line_shell = { workspace = true, features = ["crash-command"] }
+command_line_shell = { workspace = true }
 graphical_shell = { workspace = true }
 wasm = { workspace = true, features = ["host", "graphics"] }
 terminal = { workspace = true }
@@ -25,7 +25,7 @@ activity = { workspace = true }
 package = { workspace = true }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_peripherals = { workspace = true }
-drivers_std = { workspace = true, features = ["crash"] }
+drivers_std = { workspace = true }
 drivers_shared = { workspace = true }
 drivers_native = { workspace = true }
 drivers_headless = { workspace = true }
@@ -35,6 +35,10 @@ getargs = { version = "0.5" }
 getargs-derive = { workspace = true }
 
 [features]
+# Retain crash reports on the host: panic hook, pending host file and import
+# into LittleFS at the next start, plus the shell crash command (needs
+# xila-project/applications#228).
+crash = ["drivers_std/crash", "command_line_shell/crash-command"]
 neural-network = ["drivers_shared/neural-network"]
 # Host audio and the portable NN demo are available in the default runtime.
 default = ["audio", "neural-network", "human-interface"]
