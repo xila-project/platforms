@@ -427,3 +427,18 @@ and an output keeps its level, until an application sends `RELEASE` or
 [core#384](https://github.com/xila-project/core/issues/384).
 
 Hardware validation is open: see the status in platforms#221.
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0005.  Board portfolio: a small, deeply qualified reference set](../../../documentation/decisions/0005-board-portfolio.md)
+- [0006.  Repository layout: one driver crate per backend family](../../../documentation/decisions/0006-repository-layout.md)
+- [0010.  CI installs native packages through mise; host tests use nextest](../../../documentation/decisions/0010-ci-packages-and-nextest.md)
+- [0013.  CI and releases run only locked or tagged revisions](../../../documentation/decisions/0013-locked-revisions-in-ci.md)
+- [0023.  One shared Espressif firmware crate and one crate per board](../../../documentation/decisions/0023-espressif-board-layout.md)
+- [0027.  The WT32-SC01 Plus mounts the WebAssembly runner](../../../documentation/decisions/0027-wasm-runner-espressif-boards.md)
+- [0028.  WT32-SC01 Plus clocks: 240 MHz CPU and 80 MHz memories](../../../documentation/decisions/0028-wt32-sc01-plus-clocks.md)
+- [0031.  microSD card support on the WT32-SC01 Plus](../../../documentation/decisions/0031-microsd-wt32-sc01-plus.md)
+- [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
+- [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
