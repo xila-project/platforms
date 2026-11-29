@@ -1,4 +1,4 @@
-# 0001. Repository layout: one driver crate per backend family
+# 0006. Repository layout: one driver crate per backend family
 
 - Status: Accepted
 - Date: 2026-10-27
@@ -29,7 +29,7 @@ a new board or backend never changes the code of the others. Not measured.
 
 ## Alternatives that were rejected
 One crate with Cargo features per backend. Features exclude each other and hide
-the real dependency graph. The Espressif restructure (0017) confirmed the cost.
+the real dependency graph. The Espressif restructure (0023) confirmed the cost.
 
 ## Consequences
 Adding a board means adding a folder under `examples/boards/` with a `build:`

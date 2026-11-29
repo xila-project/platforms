@@ -111,15 +111,15 @@ reports that the action is unsupported.
 - The USB identifiers are the test pair of pid.codes (`1209:0001`).
 - Input goes through a line discipline (echo, backspace, line buffering).
 
-
 ## Design decisions
 
 Design decisions that concern this crate:
 
-- [0001. Repository layout: one driver crate per backend family](../../documentation/decisions/0001-repository-layout.md)
-- [0005. CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0005-ci-packages-and-nextest.md)
-- [0008. CI and releases run only locked or tagged revisions](../../documentation/decisions/0008-locked-revisions-in-ci.md)
-- [0010. Nano 33 BLE flash and RAM layout behind the Arduino bootloader](../../documentation/decisions/0010-nano-33-ble-memory-layout.md)
-- [0011. Device nodes and boot executables in memory, not in flash](../../documentation/decisions/0011-devices-in-memory.md)
-- [0023. Time sources per platform: build date, time zone, SNTP, RTC](../../documentation/decisions/0023-time-sources.md)
-- [0025. mold linker for host Linux builds](../../documentation/decisions/0025-mold-linker.md)
+- [0005.  Board portfolio: a small, deeply qualified reference set](../../documentation/decisions/0005-board-portfolio.md)
+- [0006.  Repository layout: one driver crate per backend family](../../documentation/decisions/0006-repository-layout.md)
+- [0010.  CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0010-ci-packages-and-nextest.md)
+- [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
+- [0015.  Nano 33 BLE flash and RAM layout behind the Arduino bootloader](../../documentation/decisions/0015-nano-33-ble-memory-layout.md)
+- [0016.  Device nodes and boot executables in memory, not in flash](../../documentation/decisions/0016-devices-in-memory.md)
+- [0029.  Time sources per platform: build date, time zone, SNTP, RTC](../../documentation/decisions/0029-time-sources.md)
+- [0031.  mold linker for host Linux builds](../../documentation/decisions/0031-mold-linker.md)

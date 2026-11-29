@@ -1,4 +1,4 @@
-# 0014. Espressif QEMU fork as the CI emulator
+# 0020. Espressif QEMU fork as the CI emulator
 
 - Status: Accepted
 - Date: 2026-11-19

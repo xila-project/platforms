@@ -1,4 +1,4 @@
-# 0006. Native UI work goes through the headless Debug transport
+# 0011. Native UI work goes through the headless Debug transport
 
 - Status: Accepted
 - Date: 2026-10-28

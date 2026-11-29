@@ -1,4 +1,4 @@
-# 0023. Time sources per platform: build date, time zone, SNTP, RTC
+# 0029. Time sources per platform: build date, time zone, SNTP, RTC
 
 - Status: Accepted
 - Date: 2026-11-26

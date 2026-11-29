@@ -1,4 +1,4 @@
-# 0024. Wasm memory growth allowance is set per board
+# 0030. Wasm memory growth allowance is set per board
 
 - Status: Accepted
 - Date: 2026-11-28

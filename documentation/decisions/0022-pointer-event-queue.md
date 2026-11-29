@@ -1,4 +1,4 @@
-# 0016. Pointer drivers queue events so short taps are not lost
+# 0022. Pointer drivers queue events so short taps are not lost
 
 - Status: Accepted
 - Date: 2026-11-20

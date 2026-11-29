@@ -1,4 +1,4 @@
-# 0011. Device nodes and boot executables in memory, not in flash
+# 0016. Device nodes and boot executables in memory, not in flash
 
 - Status: Accepted
 - Date: 2026-11-17

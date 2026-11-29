@@ -1,4 +1,4 @@
-# 0003. Browser demonstration published from Platforms Pages
+# 0008. Browser demonstration published from Platforms Pages
 
 - Status: Accepted
 - Date: 2026-10-27

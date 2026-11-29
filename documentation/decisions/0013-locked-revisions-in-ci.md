@@ -1,4 +1,4 @@
-# 0008. CI and releases run only locked or tagged revisions
+# 0013. CI and releases run only locked or tagged revisions
 
 - Status: Accepted
 - Date: 2026-11-09

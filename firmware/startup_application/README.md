@@ -91,8 +91,9 @@ display, Core's on-screen keyboard opens when one of its text fields is tapped.
 
 Design decisions that concern this crate:
 
-- [0001. Repository layout: one driver crate per backend family](../../documentation/decisions/0001-repository-layout.md)
-- [0005. CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0005-ci-packages-and-nextest.md)
-- [0008. CI and releases run only locked or tagged revisions](../../documentation/decisions/0008-locked-revisions-in-ci.md)
-- [0022. Boot directly into one startup application](../../documentation/decisions/0022-startup-application.md)
-- [0025. mold linker for host Linux builds](../../documentation/decisions/0025-mold-linker.md)
+- [0005.  Board portfolio: a small, deeply qualified reference set](../../documentation/decisions/0005-board-portfolio.md)
+- [0006.  Repository layout: one driver crate per backend family](../../documentation/decisions/0006-repository-layout.md)
+- [0010.  CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0010-ci-packages-and-nextest.md)
+- [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
+- [0028.  Boot directly into one startup application](../../documentation/decisions/0028-startup-application.md)
+- [0031.  mold linker for host Linux builds](../../documentation/decisions/0031-mold-linker.md)

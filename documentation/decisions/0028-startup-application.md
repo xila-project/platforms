@@ -1,4 +1,4 @@
-# 0022. Boot directly into one startup application
+# 0028. Boot directly into one startup application
 
 - Status: Accepted
 - Date: 2026-11-24

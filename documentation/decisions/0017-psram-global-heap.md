@@ -1,4 +1,4 @@
-# 0012. PSRAM joins the global heap on Espressif boards
+# 0017. PSRAM joins the global heap on Espressif boards
 
 - Status: Accepted
 - Date: 2026-11-18
@@ -23,7 +23,7 @@ to 4288 KiB (platforms#203).
 ## Impact on the design priorities
 RAM: +4 MiB on the classic board (measured: heap 4,390,912 bytes on the board).
 Flash memory, CPU time: none. Stability: PSRAM in the heap requires the atomics
-and cache workarounds of 0021, otherwise a race there would be silent.
+and cache workarounds of 0027, otherwise a race there would be silent.
 Maintainability: one allocation policy in the memory manager instead of
 per-driver heaps. Not measured beyond the board report.
 

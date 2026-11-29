@@ -1,6 +1,6 @@
-# 0013. Browser example boots from memory disks by default
+# 0018. Browser example boots from memory disks by default
 
-- Status: Accepted
+- Status: Accepted (supersedes 0003)
 - Date: 2026-11-18
 - Source: Recorded (https://github.com/xila-project/platforms/pull/95)
 - Crates: `xila-wasm-example`

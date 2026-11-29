@@ -1,4 +1,4 @@
-# 0020. Host file system entry operations act on pinned directory handles
+# 0026. Host file system entry operations act on pinned directory handles
 
 - Status: Accepted
 - Date: 2026-11-22

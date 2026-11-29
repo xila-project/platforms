@@ -1,4 +1,4 @@
-# 0010. Nano 33 BLE flash and RAM layout behind the Arduino bootloader
+# 0015. Nano 33 BLE flash and RAM layout behind the Arduino bootloader
 
 - Status: Accepted
 - Date: 2026-11-11

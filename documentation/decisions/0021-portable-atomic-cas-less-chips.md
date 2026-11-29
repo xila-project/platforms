@@ -1,4 +1,4 @@
-# 0015. portable-atomic on chips without compare-and-swap
+# 0021. portable-atomic on chips without compare-and-swap
 
 - Status: Accepted
 - Date: 2026-11-19

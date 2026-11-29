@@ -1,4 +1,4 @@
-# 0018. Browser draw buffer: one bounded row tile
+# 0024. Browser draw buffer: one bounded row tile
 
 - Status: Accepted
 - Date: 2026-11-22

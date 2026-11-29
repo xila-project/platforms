@@ -1,4 +1,4 @@
-# 0025. mold linker for host Linux builds
+# 0031. mold linker for host Linux builds
 
 - Status: Accepted
 - Date: 2026-11-28

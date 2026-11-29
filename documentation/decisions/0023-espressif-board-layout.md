@@ -1,4 +1,4 @@
-# 0017. One shared Espressif firmware crate and one crate per board
+# 0023. One shared Espressif firmware crate and one crate per board
 
 - Status: Accepted
 - Date: 2026-11-22

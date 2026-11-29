@@ -1,4 +1,4 @@
-# 0021. No compare-and-set on PSRAM on Xtensa; cache erratum flags on ESP32
+# 0027. No compare-and-set on PSRAM on Xtensa; cache erratum flags on ESP32
 
 - Status: Accepted
 - Date: 2026-11-24

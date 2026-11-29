@@ -1,4 +1,4 @@
-# 0019. Executable memory for native executables per target
+# 0025. Executable memory for native executables per target
 
 - Status: Accepted
 - Date: 2026-11-22

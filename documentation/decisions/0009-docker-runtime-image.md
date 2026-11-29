@@ -1,4 +1,4 @@
-# 0004. Docker runtime image: separate builder, non-root user
+# 0009. Docker runtime image: separate builder, non-root user
 
 - Status: Accepted
 - Date: 2026-10-27

@@ -1,4 +1,4 @@
-# 0007. Official seed images contain released, signed application bundles
+# 0012. Official seed images contain released, signed application bundles
 
 - Status: Accepted
 - Date: 2026-11-02

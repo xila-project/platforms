@@ -1,4 +1,4 @@
-# 0009. Nanoglia backend with a runtime model loader
+# 0014. Nanoglia backend with a runtime model loader
 
 - Status: Accepted
 - Date: 2026-11-09

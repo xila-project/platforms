@@ -1,4 +1,4 @@
-# 0002. Seed images: raw MBR disk with one LittleFS partition
+# 0007. Seed images: raw MBR disk with one LittleFS partition
 
 - Status: Accepted
 - Date: 2026-10-27
@@ -37,7 +37,7 @@ less reproducible, and skips the build-time verification of the seeded bundles.
 Every runtime that needs a disk gets it from `fs_image` (`mise run
 image:native`, `image:browser`, `image:wt32-sc01-plus`). The Espressif boards do
 not use a seeded image: their firmware formats its own flash partition at first
-boot (0017).
+boot (0023).
 
 ## References
 - https://github.com/xila-project/platforms/pull/1.

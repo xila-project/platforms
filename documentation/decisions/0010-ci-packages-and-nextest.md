@@ -1,4 +1,4 @@
-# 0005. CI installs native packages through mise; host tests use nextest
+# 0010. CI installs native packages through mise; host tests use nextest
 
 - Status: Accepted
 - Date: 2026-10-28
