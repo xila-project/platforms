@@ -33,6 +33,9 @@ LVGL_MARKER = "Xila: LVGL frame flushed"
 STACK_MARKER = "Xila: main stack high-water"
 LOGIN_MARKER = "User name:"
 SHELL_PROMPT = re.compile(r"administrator@xila:[^\r\n]*\$ ")
+# Password that the first login gives to the seeded administrator account of
+# the emulator flash image, which is discarded after the run.
+FIRST_PASSWORD = b"smoke-password"
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # Each marker must appear in this order: the smoke check fails on the first one
 # that is missing, so the failing boot stage is named.
@@ -192,7 +195,13 @@ def check_hexdump(emulator, uart, deadline, position):
 
     send(b"administrator")
     _, position = wait_for_uart(emulator, uart, re.compile("Password:"), deadline, position)
+    # The seeded account has no password: the first login sets one before
+    # the session starts.
     send(b"")
+    _, position = wait_for_uart(emulator, uart, re.compile("New password:"), deadline, position)
+    send(FIRST_PASSWORD)
+    _, position = wait_for_uart(emulator, uart, re.compile("Confirm the new password:"), deadline, position)
+    send(FIRST_PASSWORD)
     _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
     send(b"echo Xila > /users/administrator/hexdump.txt")
     _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)

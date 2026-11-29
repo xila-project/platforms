@@ -8,9 +8,13 @@ is written to standard output with ANSI escape sequences stripped.
 
     python3 tools/dev/serial_shell.py /dev/ttyUSB0 <<'COMMANDS'
     administrator
-
+    <account password>
     whoami
     COMMANDS
+
+The first login of a seeded image asks for a new password: the seeded
+`administrator` account has none. Send `<empty>` for the password prompt,
+then the new password twice.
 
 Standard library only, Python 3. The serial device has no default: pass the
 board's console port explicitly.

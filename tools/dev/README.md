@@ -30,10 +30,14 @@ sequences stripped.
 ```sh
 python3 tools/dev/serial_shell.py /dev/ttyUSB0 <<'COMMANDS'
 administrator
-
+<account password>
 whoami
 COMMANDS
 ```
+
+The seeded `administrator` account has no password. Its first login asks for
+a new password and its confirmation before the session starts: send
+`<empty>` for the password prompt, then the new password twice.
 
 ### `esp32_reset_capture.py` — reset an ESP32 and capture its boot log
 
@@ -66,9 +70,14 @@ arguments, never from the command line, and are never printed — everything
 the tool outputs has them replaced by `***`.
 
 ```sh
-python3 tools/dev/provision_wifi.py /dev/ttyUSB0 network-name.txt passphrase.txt
-python3 tools/dev/provision_wifi.py /dev/ttyUSB0 network-name.txt passphrase.txt 192.0.2.2/24 192.0.2.1 192.0.2.1
+python3 tools/dev/provision_wifi.py --password-file account-password.txt /dev/ttyUSB0 network-name.txt passphrase.txt
+python3 tools/dev/provision_wifi.py --password-file account-password.txt /dev/ttyUSB0 network-name.txt passphrase.txt 192.0.2.2/24 192.0.2.1 192.0.2.1
 ```
+
+The account password is read from `--password-file`, a file whose single
+line is the password; the tool also gives it to `sudo` and never prints it.
+On the first login of a seeded image, add `--first-login`: the tool then sets
+the password from that file as the new password of the account.
 
 Useful options: `--user NAME` picks another login account (default
 `administrator`) and `--already-root` skips the login when the shell on the
