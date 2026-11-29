@@ -50,7 +50,7 @@ pw-cli create-node adapter '{ factory.name=support.null-audio-sink node.name=xil
 pw-record --target xila-test -P '{ stream.capture.sink=true }' capture.wav &
 PIPEWIRE_NODE=xila-test cargo run -p xila-native-example --bin native_example -- --display-driver headless
 ```
-See [Synth](../../executables/synth/README.md) for controls, silent mode and checks.
+See [Synth](https://github.com/xila-project/applications/blob/main/executables/synth/README.md) for controls, silent mode and checks.
 
 ## Inspecting the graphical UI
 
@@ -282,7 +282,7 @@ headless through the Debug transport.
 
 The native System activity app reports uptime, registered tasks and allocator
 usage with asynchronous refresh, explicit unavailable metrics, and a bounded
-start/stop demo workload. See [its metric sources and smoke test](../../executables/activity/README.md).
+start/stop demo workload. See [its metric sources and smoke test](https://github.com/xila-project/applications/blob/main/executables/activity/README.md).
 It is compiled into the native runtime; it has no guest Wasm binary.
 
 ## Digits demo
