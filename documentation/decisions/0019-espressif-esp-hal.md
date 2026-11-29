@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-18
-- Source: Recorded (https://github.com/xila-project/platforms/pull/53, https://github.com/xila-project/platforms/pull/54; maintainer decision of 2026-11-22)
+- Source: Recorded (https://github.com/xila-project/platforms/pull/53, https://github.com/xila-project/platforms/pull/54)
 - Crates: `xila-drivers-espressif`
 - Review trigger: the legacy xtensa-espidf sections in .cargo/config.toml are removed, or a chip needs ESP-IDF
 
@@ -10,8 +10,7 @@
 The earlier monorepository drove the ESP32 through ESP-IDF (esp-idf-sys and the
 xtensa-esp32-espidf targets, with the ESP-IDF C toolchain on the build host;
 core commit 6c4d64abb5). The maintainer decided to build the new Espressif
-drivers on esp-hal instead, and confirmed that decision on 2026-11-22: the
-firmware is bare-metal Rust on esp-hal, and no ESP-IDF code is compiled into it.
+drivers on esp-hal instead (platforms#53, platforms#54).
 
 ## Decision
 The Espressif driver builds on esp-hal 1.2.2 and esp-storage, not on ESP-IDF.

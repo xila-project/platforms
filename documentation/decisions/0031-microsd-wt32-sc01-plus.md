@@ -39,8 +39,8 @@ write (256 KiB in 1,129 ms) and 176 KiB/s read (256 KiB in 1,458 ms) with
 ## Alternatives that were rejected
 SPI mode. Rejected: native SD mode works with `esp_hal::sdmmc`, so SPI is not
 built. 512-byte LittleFS blocks. Rejected: the lookahead bitmap fills after
-each 2 MiB of new data, and the measured transfer rates above drop by about a
-third (platforms#218). A format shell command. Rejected: it needs a format
+each 2 MiB of new data, and the measured read rate drops from 677 to 176 KiB/s
+and the write rate from 250 to 227 KiB/s (platforms#218). A format shell command. Rejected: it needs a format
 operation in Core; tracked in issue #219.
 
 ## Consequences
