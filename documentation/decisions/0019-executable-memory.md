@@ -12,18 +12,19 @@ each target needs its own placement and cache synchronization (issue #115).
 
 ## Decision
 Each driver implements Core's `ExecutableMemory` contract. On Unix hosts
-(`drivers/std`) one anonymous mapping per image is set page by page to read and
-execute, read and write, read only, or no access; a page that would need write
-and execute fails finalization (W^X), and the check runs before any permission
-change; AArch64 cleans the data cache and invalidates the instruction cache. On
-the nRF52840 (`drivers/nordic`) images come from the SRAM heap and finalization
-issues DSB and ISB. On the RISC-V Espressif chips (C5, C6, C61, H2, P4) a
-dedicated arena outside the PMP-locked ranges (for example `.dram2_uninit`)
-backs the images, and finalization runs `fence` and `fence.i`. On the
-ESP32-S2 and ESP32-S3 (Xtensa, split instruction and data buses) allocations
-round up to 4-byte alignment and size, the region is mirrored from the data bus
-to the instruction RAM alias on `finish_writes`, and instruction fetch is
-synchronized with `memw` and `isync` (platforms#158, platforms#242).
+(`drivers/std`) one anonymous mapping serves each image. The mapping is set page
+by page. The permissions are read and execute, read and write, read only, or no
+access. A page that would need write and execute fails finalization (W^X). The
+check runs before any permission change. AArch64 cleans the data cache and
+invalidates the instruction cache. On the nRF52840 (`drivers/nordic`) images
+come from the SRAM heap and finalization issues DSB and ISB. On the RISC-V
+Espressif chips (C5, C6, C61, H2, P4) a dedicated arena backs the images. The
+arena lies outside the PMP-locked ranges, for example in `.dram2_uninit`.
+Finalization runs `fence` and `fence.i`. On the ESP32-S2 and ESP32-S3 (Xtensa,
+split buses) allocations round up to 4-byte alignment and size. The region is
+mirrored from the data bus to the instruction RAM alias on `finish_writes`.
+Instruction fetch is synchronized with `memw` and `isync` (platforms#158,
+platforms#242).
 
 ## Impact on the design priorities
 Security: W^X on hosts; on the microcontrollers the placement keeps executable
@@ -42,7 +43,7 @@ example firmwares; the QEMU smoke test runs a self-test stub through the arena
 (platforms#242).
 
 ## References
-- https://github.com/xila-project/platforms/pull/158
-- https://github.com/xila-project/platforms/pull/242
-- https://github.com/xila-project/platforms/issues/115
-- `drivers/espressif/src/executable_memory.rs`
+- https://github.com/xila-project/platforms/pull/158.
+- https://github.com/xila-project/platforms/pull/242.
+- https://github.com/xila-project/platforms/issues/115.
+- `drivers/espressif/src/executable_memory.rs`.

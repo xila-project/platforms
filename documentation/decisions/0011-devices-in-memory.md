@@ -8,18 +8,18 @@
 
 ## Context
 Measured on the Arduino Nano 33 BLE, a normal boot wrote its internal flash 184
-times (about 15 KB) and erased 5 pages, mostly because device nodes were stored
-on the root file system and recreated at every boot.
+times. That is about 15 KB, and it erased 5 pages. Most of the writes recreated
+device nodes on the root file system at every boot.
 
 ## Decision
-Every runtime (native, the native runtime binary, browser, Nano 33 BLE) mounts
-a memory file system on `/devices` before the default hierarchy is created, so
-device nodes never reach the root file system; the boot-time cleanup of stale
-device nodes is gone (platforms#88). The Nano additionally registers its
-built-in boot executables in a memory file system at `/system/executables`
-(platforms#90). On the Nano, LittleFS runs with `block_cycles` 500 so it
-wear-levels its metadata blocks, and access times are never written on the
-flash root.
+Every runtime mounts a memory file system on `/devices`. The runtimes are
+native, the native runtime binary, browser and Nano 33 BLE. The mount happens
+before the default hierarchy is created. Device nodes never reach the root file
+system. The boot-time cleanup of stale device nodes is gone (platforms#88). The
+Nano additionally registers its built-in boot executables in a memory file
+system at `/system/executables` (platforms#90). On the Nano, LittleFS runs with
+`block_cycles` 500 so it wear-levels its metadata blocks, and access times are
+never written on the flash root.
 
 ## Impact on the design priorities
 Flash memory: a normal boot dropped from 184 writes and 5 erases to 18 writes
@@ -35,5 +35,5 @@ Drivers mount their nodes at startup and never rewrite flash for them; the
 remaining boot writes are the ones Core controls.
 
 ## References
-- https://github.com/xila-project/platforms/pull/88
-- https://github.com/xila-project/platforms/pull/90
+- https://github.com/xila-project/platforms/pull/88.
+- https://github.com/xila-project/platforms/pull/90.

@@ -15,11 +15,12 @@ authenticate a publisher.
 Official images (`mise run image:native`, `image:browser`) seed each application
 as a self-contained bundle at `/applications/bundles/<package-id>/`, exactly as
 an installed package. `tools/prepare_seed.py` downloads the released archives
-pinned in `tools/fs_image/profiles/bundles.lock.json` (URL, version, SHA-256)
-and verifies their identity, Xila version compatibility against the running
-Core, file hashes and the publisher signature against the lockfile's
-`publisher_key` (platforms#43, platforms#154). Locale-specific images (Pages
-demos, Docker, development) instead bundle locally built guests with
+pinned in `tools/fs_image/profiles/bundles.lock.json`. Each entry holds a URL, a
+version and a SHA-256. The tool verifies the identity, the Xila version
+compatibility against the running Core, the file hashes and the publisher
+signature. The signature check uses the lockfile's `publisher_key`
+(platforms#43, platforms#154). Locale-specific images (Pages demos, Docker,
+development) instead bundle locally built guests with
 `tools/bundle_applications.sh` and pass them through `XILA_BUNDLES_DIR`, because
 translations are compiled into each guest. `tools/ci/package_seed_check.py`
 checks that images built from released bundles and from local bundles are
@@ -45,7 +46,7 @@ Applications are never assumed to be workspace members; the seed consumes
 released artifacts or an explicit `XILA_BUNDLES_DIR`.
 
 ## References
-- https://github.com/xila-project/platforms/pull/43
-- https://github.com/xila-project/platforms/pull/50
-- https://github.com/xila-project/platforms/pull/154
-- `tools/fs_image/README.md` and `tools/fs_image/profiles/bundles.lock.json`
+- https://github.com/xila-project/platforms/pull/43.
+- https://github.com/xila-project/platforms/pull/50.
+- https://github.com/xila-project/platforms/pull/154.
+- `tools/fs_image/README.md` and `tools/fs_image/profiles/bundles.lock.json`.

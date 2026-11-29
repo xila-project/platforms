@@ -35,6 +35,6 @@ A successful main-branch CI run triggers the Pages deployment. The site is the
 public "Try Xila" entry point of the project.
 
 ## References
-- https://github.com/xila-project/platforms/pull/3
-- https://github.com/xila-project/platforms/pull/96
-- `.github/workflows/demo.yml` and `README.md` in this repository
+- https://github.com/xila-project/platforms/pull/3.
+- https://github.com/xila-project/platforms/pull/96.
+- `.github/workflows/demo.yml` and `README.md` in this repository.

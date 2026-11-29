@@ -34,5 +34,5 @@ The check matrix (`tools/dev/check_espressif.sh`) covers all 11 chips with
 `gpio` enabled.
 
 ## References
-- https://github.com/xila-project/platforms/pull/110
-- `drivers/espressif/src/lib.rs`, `tools/dev/check_espressif.sh`
+- https://github.com/xila-project/platforms/pull/110.
+- `drivers/espressif/src/lib.rs`, `tools/dev/check_espressif.sh`.

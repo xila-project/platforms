@@ -7,9 +7,9 @@
 - Review trigger: host link time regresses with mold or another host needs a linker pin
 
 ## Context
-Host x86_64 Linux builds link large binaries (the native runtime with the linked
-applications), and the default GNU linker is the slow step of an incremental
-build.
+Host x86_64 Linux builds link large binaries. An example is the native runtime
+with the linked applications. The default GNU linker is the slow step of an
+incremental build.
 
 ## Decision
 `[target.x86_64-unknown-linux-gnu]` in `.cargo/config.toml` sets
@@ -32,5 +32,5 @@ Local builds and CI both link with mold on x86_64 Linux; other hosts keep their
 default linker.
 
 ## References
-- https://github.com/xila-project/platforms/pull/261
-- `.cargo/config.toml`
+- https://github.com/xila-project/platforms/pull/261.
+- `.cargo/config.toml`.

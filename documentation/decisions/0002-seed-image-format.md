@@ -12,14 +12,14 @@ hold the default Xila hierarchy, the seeded applications and the system
 configuration, and it must match the Core revision that mounts it.
 
 ## Decision
-`tools/fs_image` writes a raw disk: a master boot record (MBR) with the Xila
-signature, one Xila partition, and LittleFS (the flash file system) inside that
-partition. The tool creates its output exclusively, remounts the image, and
-verifies the imported contents and metadata. It never replaces an existing
-output file. Sizes are multiples of 512 bytes with a minimum of 1049600 bytes.
-Host-side population runs on Linux or macOS and opens source entries relative to
-directory descriptors; it rejects symbolic links and FIFOs. Zero timestamps and
-root ownership keep repeated builds byte-identical.
+`tools/fs_image` writes a raw disk. The disk holds a master boot record (MBR)
+with the Xila signature and one Xila partition. LittleFS (the flash file system)
+lives inside that partition. The tool creates its output exclusively, remounts
+the image, and verifies the imported contents and metadata. It never replaces an
+existing output file. Sizes are multiples of 512 bytes with a minimum of
+1049600 bytes. Host-side population runs on Linux or macOS and opens source
+entries relative to directory descriptors; it rejects symbolic links and FIFOs.
+Zero timestamps and root ownership keep repeated builds byte-identical.
 
 ## Impact on the design priorities
 RAM, flash memory, CPU time: none on the device; the image is a build artifact.
@@ -40,5 +40,5 @@ not use a seeded image: their firmware formats its own flash partition at first
 boot (0017).
 
 ## References
-- https://github.com/xila-project/platforms/pull/1
-- `tools/fs_image/README.md` in this repository
+- https://github.com/xila-project/platforms/pull/1.
+- `tools/fs_image/README.md` in this repository.

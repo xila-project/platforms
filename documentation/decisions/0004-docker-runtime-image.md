@@ -11,14 +11,15 @@ Xila applications must also run in a container, for example on a Linux server.
 The image must not carry the build toolchain, and it must not run as root.
 
 ## Decision
-`Dockerfile.runtime` builds in two stages: a builder stage with Rust, Cargo and
-the native build tools, and a runtime stage that contains only the
+`Dockerfile.runtime` builds in two stages. The builder stage has Rust, Cargo and
+the native build tools. The runtime stage contains only the
 `/usr/bin/xila-runtime` executable. The image runs as user `10001:10001` with
 entrypoint `["/usr/bin/xila-runtime"]`. Application bundles arrive as a named
 BuildKit context (`--build-context applications=/path/to/bundles`), never baked
 into the repository or the image build context. The runtime workflow checks the
-user and the entrypoint on every pull request and runs a smoke test that covers
-the read-only root, host mounts, state persistence and exit statuses.
+user and the entrypoint on every pull request. It also runs a smoke test. The
+test covers the read-only root, host mounts, state persistence and exit
+statuses.
 
 ## Impact on the design priorities
 Security: no compiler, no sources, and no root in the distributed image.
@@ -36,5 +37,5 @@ runtime image smoke test (`tests/container/runtime_smoke.rs`) is part of the
 runtime workflow.
 
 ## References
-- https://github.com/xila-project/platforms/pull/1
-- `Dockerfile.runtime` and `.github/workflows/runtime.yml` in this repository
+- https://github.com/xila-project/platforms/pull/1.
+- `Dockerfile.runtime` and `.github/workflows/runtime.yml` in this repository.

@@ -13,11 +13,12 @@ value from persistence.
 ## Decision
 Each visit boots a fresh disk from the current seed image. Changes are
 discarded on reload; memory mode opens no storage file and takes no Web Lock.
-A switch in the Help panel, off by default, enables saved files on OPFS (the
-browser's origin-private file system) with its memory cache and one-second
-autosave. Each saved disk records the seed fingerprint it was created from; a
-disk from an older or unknown seed is marked, and a disk that fails to mount can
-be rebuilt from the current version after a confirmation (platforms#95).
+A switch in the Help panel enables saved files on OPFS. The switch is off by
+default. OPFS is the browser's origin-private file system. Saved files use its
+memory cache and one-second autosave. Each saved disk records the seed
+fingerprint it was created from. A disk from an older or unknown seed is marked.
+A disk that fails to mount can be rebuilt from the current version. The rebuild
+needs a confirmation (platforms#95).
 
 ## Impact on the design priorities
 Stability: a broken saved disk no longer blocks the demonstration; the recovery
@@ -34,5 +35,5 @@ The browser demo is stateless for new visitors; users who opt in keep their
 files between visits.
 
 ## References
-- https://github.com/xila-project/platforms/pull/95
-- `examples/wasm/disk_manager.mjs`, `examples/wasm/disk_preferences.mjs`
+- https://github.com/xila-project/platforms/pull/95.
+- `examples/wasm/disk_manager.mjs`, `examples/wasm/disk_preferences.mjs`.

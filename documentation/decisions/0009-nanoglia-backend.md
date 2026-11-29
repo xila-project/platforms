@@ -11,13 +11,13 @@ The neural-network device needs a software backend that runs on the supported
 chips, and the model must not be part of the firmware image.
 
 ## Decision
-Platforms provides the Nanoglia backend and owns the model at runtime: a loader
-node at `/devices/nn/cpu` accepts chunked model writes and a `LOAD` command, and
-the available backends are reported through a read-only node (platforms#58,
+Platforms provides the Nanoglia backend. It owns the model at runtime. A loader
+node at `/devices/nn/cpu` accepts chunked model writes and a `LOAD` command. The
+available backends are reported through a read-only node (platforms#58,
 platforms#62, platforms#75, platforms#163). No model is compiled into the
-firmware or mounted at boot; the boot-time Digits model was dropped
-(platforms#76), and the seeded Digits application ships its model as a file that
-the loader reads.
+firmware or mounted at boot. The boot-time Digits model was dropped
+(platforms#76). The seeded Digits application ships its model as a file. The
+loader reads that file.
 
 ## Impact on the design priorities
 Flash memory: no model bytes in the firmware; the Nano 33 BLE class devices keep
@@ -37,7 +37,7 @@ Adding a backend means implementing the contract and registering it; the seeded
 images do not change.
 
 ## References
-- https://github.com/xila-project/platforms/pull/58
-- https://github.com/xila-project/platforms/pull/75
-- https://github.com/xila-project/platforms/pull/76
-- `drivers/shared/NEURAL_NETWORK.md`
+- https://github.com/xila-project/platforms/pull/58.
+- https://github.com/xila-project/platforms/pull/75.
+- https://github.com/xila-project/platforms/pull/76.
+- `drivers/shared/NEURAL_NETWORK.md`.

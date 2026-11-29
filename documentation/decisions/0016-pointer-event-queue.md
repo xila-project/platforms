@@ -7,9 +7,9 @@
 - Review trigger: taps are lost again in a browser test or the queue shows up in memory measurements
 
 ## Context
-The pointer drivers kept only the latest pointer state. When a press and its
-release both arrived between two LVGL reads (about 33 ms apart), LVGL only ever
-saw `Released`, so the click was lost (issue #142).
+The pointer drivers kept only the latest pointer state. A press and its release
+both arrived between two LVGL reads. The reads were about 33 ms apart. LVGL only
+ever saw `Released`. The click was therefore lost (issue #142).
 
 ## Decision
 The pointer drivers keep a queue of pointer events
@@ -30,6 +30,6 @@ All pointer backends (touch controllers, mouse, injected Debug input) go
 through the queue.
 
 ## References
-- https://github.com/xila-project/platforms/pull/143
-- https://github.com/xila-project/platforms/issues/142
-- `drivers/shared/src/devices/pointer_queue.rs`
+- https://github.com/xila-project/platforms/pull/143.
+- https://github.com/xila-project/platforms/issues/142.
+- `drivers/shared/src/devices/pointer_queue.rs`.

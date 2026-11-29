@@ -8,8 +8,8 @@
 
 ## Context
 The cross-repository integration workflow used to accept caller-chosen Core and
-Applications refs on manual runs, and the runtime workflow pinned a Core commit
-by hand next to `Cargo.lock`.
+Applications refs on manual runs. The runtime workflow pinned a Core commit by
+hand next to `Cargo.lock`.
 
 ## Decision
 The integration workflow no longer accepts `core_ref` or `applications_ref`
@@ -17,8 +17,8 @@ inputs. Manual runs always use the commits that `Cargo.lock` pins, resolved by
 `mise run ci:locked-revisions` and checked out with `persist-credentials:
 false`. A policy test in `tools/ci/test_workflows.py` fails when the Core pin in
 `runtime.yml` differs from `Cargo.lock` (platforms#64, issue #123). Release
-downloads (Linux, browser, native seed and firmware inputs) are built from the
-exact Platforms commit of the workspace release tag, and the release workflow
+downloads are built from the exact Platforms commit of the workspace release tag.
+They cover Linux, browser, native seed and firmware inputs. The release workflow
 collects those existing CI builds (platforms#152).
 
 ## Impact on the design priorities
@@ -37,7 +37,7 @@ Every Xila git dependency tracks `branch = "main"` in the manifests, and
 repository (platforms#64).
 
 ## References
-- https://github.com/xila-project/platforms/pull/64
-- https://github.com/xila-project/platforms/issues/123
-- https://github.com/xila-project/platforms/pull/152
-- `tools/ci/locked_revision.py` and `tools/ci/test_workflows.py`
+- https://github.com/xila-project/platforms/pull/64.
+- https://github.com/xila-project/platforms/issues/123.
+- https://github.com/xila-project/platforms/pull/152.
+- `tools/ci/locked_revision.py` and `tools/ci/test_workflows.py`.

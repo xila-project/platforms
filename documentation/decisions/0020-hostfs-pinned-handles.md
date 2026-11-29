@@ -7,20 +7,22 @@
 - Review trigger: a confined lookup escapes the host mount on Linux or another host needs pinned handles
 
 ## Context
-The native runtime mounts host directories into the Xila namespace, and confined
-lookups (the ones behind a resolved root) must not escape the host mount through
-a swapped parent directory or a symbolic link.
+The native runtime mounts host directories into the Xila namespace. Confined
+lookups must not escape the host mount. A confined lookup is the one behind a
+resolved root. The escape would use a swapped parent directory or a symbolic
+link.
 
 ## Decision
-On Linux, `HostFileSystem` pins each opened directory (a `cap_std` `Dir`) and
-performs every entry operation (lookup, create, remove, rename, link, symbolic
-link, attributes) on one validated entry name inside that handle, with
-`openat`, `unlinkat`, `renameat` and `linkat`. No parent path is resolved again.
-Directories open with `O_DIRECTORY | O_NOFOLLOW`; files are pinned with
-`openat2(O_PATH | O_NOFOLLOW)` and reopened through procfs, so device nodes are
-never opened. Metadata uses `AT_SYMLINK_NOFOLLOW`, and link targets are returned
-as stored so the virtual file system checks them. macOS and Windows keep the
-path-based operations and report no confined namespace (platforms#159).
+On Linux, `HostFileSystem` pins each opened directory. The pin is a `cap_std`
+`Dir`. Every entry operation acts on one validated entry name inside that
+handle. The operations are lookup, create, remove, rename, link, symbolic link
+and attributes. They use `openat`, `unlinkat`, `renameat` and `linkat`. No
+parent path is resolved again. Directories open with `O_DIRECTORY |
+O_NOFOLLOW`; files are pinned with `openat2(O_PATH | O_NOFOLLOW)` and reopened
+through procfs, so device nodes are never opened. Metadata uses
+`AT_SYMLINK_NOFOLLOW`, and link targets are returned as stored so the virtual
+file system checks them. macOS and Windows keep the path-based operations and
+report no confined namespace (platforms#159).
 
 ## Impact on the design priorities
 Security: a confined lookup cannot escape the host mount; escapes fail with
@@ -37,5 +39,5 @@ Other hosts keep path-based operations, and confined lookups into a host mount
 fail there; this restriction is documented in the module.
 
 ## References
-- https://github.com/xila-project/platforms/pull/159
-- `drivers/native/src/devices/host_file_system.rs`
+- https://github.com/xila-project/platforms/pull/159.
+- `drivers/native/src/devices/host_file_system.rs`.

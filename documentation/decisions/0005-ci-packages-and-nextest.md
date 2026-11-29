@@ -35,7 +35,7 @@ CI jobs bootstrap their packages through mise tasks, and a package change is
 reviewed in this repository even when the workspace reuses the list.
 
 ## References
-- https://github.com/xila-project/platforms/pull/38
-- https://github.com/xila-project/platforms/pull/37
-- https://github.com/xila-project/platforms/pull/156
-- `mise.ci.toml` in this repository
+- https://github.com/xila-project/platforms/pull/38.
+- https://github.com/xila-project/platforms/pull/37.
+- https://github.com/xila-project/platforms/pull/156.
+- `mise.ci.toml` in this repository.

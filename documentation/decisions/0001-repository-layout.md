@@ -9,9 +9,10 @@
 ## Context
 Platforms assembles the Xila runtimes. It needs one place per hardware or host
 backend, and one place for the code that several backends share. The repository
-was created on 2026-10-27 by moving the backends, the runtime compositions, the
-seed-image tooling, the firmware simulator, the profiling tools, the Wokwi files,
-the Docker image and the browser demo out of Core (platforms#1).
+was created on 2026-10-27. The move brought the backends and the runtime
+compositions out of Core. It also brought the seed-image tooling, the firmware
+simulator, the profiling tools, the Wokwi files, the Docker image and the
+browser demo (platforms#1).
 
 ## Decision
 The repository keeps one driver crate per backend family under `drivers/`:
@@ -36,5 +37,5 @@ task and one CI entry. Driver code that two backends need moves to
 `drivers/shared` on purpose.
 
 ## References
-- https://github.com/xila-project/platforms/pull/1
-- `drivers/`, `examples/`, `firmware/`, `tools/` in this repository
+- https://github.com/xila-project/platforms/pull/1.
+- `drivers/`, `examples/`, `firmware/`, `tools/` in this repository.
