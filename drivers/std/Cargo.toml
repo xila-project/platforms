@@ -7,6 +7,9 @@ rust-version.workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
 embassy-sync = { workspace = true }
 file_system = { workspace = true }
+crash = { package = "xila-crash", git = "https://github.com/xila-project/core", branch = "main", features = [
+  "persistence",
+], optional = true }
 host_block_device = { workspace = true }
 io_error = { workspace = true, features = ["std"] }
 log = { workspace = true }
@@ -33,7 +36,14 @@ embassy-executor = { workspace = true, default-features = false, features = [
 smoltcp = { workspace = true, features = ["phy-tuntap_interface"] }
 miniserde = { workspace = true, optional = true }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+object = { version = "0.37", default-features = false, features = [
+  "read_core",
+  "elf",
+], optional = true }
+
 [features]
+crash = ["dep:crash", "dep:object", "task/crash"]
 default = []
 heaptrack = []
 profiling = ["task/profiling", "dep:miniserde"]

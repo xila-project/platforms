@@ -73,6 +73,30 @@ async fn main(task_manager: &'static xila::task::Manager) {
         std::process::exit(2);
     }
 
+    #[cfg(feature = "crash")]
+    let pending_crash = drivers_std::crash::pending_path(
+        std::path::Path::new(&config.disk_path),
+        config.crash_file.as_deref().map(std::path::Path::new),
+    );
+    #[cfg(feature = "crash")]
+    let paths_match = |path: &str| {
+        let path = std::path::Path::new(path);
+        match (pending_crash.canonicalize(), path.canonicalize()) {
+            (Ok(pending), Ok(path)) => pending == path,
+            _ => std::path::absolute(&pending_crash).ok() == std::path::absolute(path).ok(),
+        }
+    };
+    #[cfg(feature = "crash")]
+    if paths_match(&config.disk_path) || paths_match(&config.seed_image) {
+        eprintln!("The crash file must differ from the disk and seed image paths.");
+        std::process::exit(2);
+    }
+    #[cfg(feature = "crash")]
+    let _crash_registration = drivers_std::crash::install(&pending_crash).unwrap_or_else(|error| {
+        eprintln!("Failed to install crash reporting: {error}");
+        None
+    });
+
     // - Initialize the system
     log::initialize(&drivers_std::log::Logger).unwrap();
 
@@ -168,6 +192,21 @@ async fn main(task_manager: &'static xila::task::Manager) {
         startup::open_disk(std::path::Path::new(&config.disk_path)).expect("Failed to open disk");
     let file_system =
         startup::mount_disk(drive).expect("Failed to mount existing disk; it was not reformatted");
+    #[cfg(feature = "crash")]
+    let storage_capacity = {
+        use xila::file_system::mbr::{Mbr, PartitionKind};
+        Mbr::read_from_device(drive)
+            .ok()
+            .and_then(|table| {
+                table
+                    .partitions
+                    .into_iter()
+                    .find(|entry| entry.is_valid() && entry.kind == PartitionKind::Xila)
+            })
+            .map_or(config.disk_size, |entry| {
+                u64::from(entry.block_count) * Mbr::SIZE as u64
+            })
+    };
 
     let virtual_file_system =
         startup::initialize_file_system(task_manager, users_manager, time_manager, file_system)
@@ -481,6 +520,13 @@ async fn main(task_manager: &'static xila::task::Manager) {
     authentication::seed::initialize_seeded(&authentication_context)
         .await
         .expect("Failed to initialize saved accounts");
+    #[cfg(feature = "crash")]
+    if let Err(error) =
+        drivers_std::crash::import_pending(virtual_file_system, &pending_crash, storage_capacity)
+            .await
+    {
+        log::warning!("Failed to import the pending crash report: {error}");
+    }
 
     // Root and the provisioned administrator group may use the power device,
     // and therefore request a shutdown through the lifecycle subsystem.

@@ -1,6 +1,6 @@
 """Boot a merged ESP32 flash image in Espressif's QEMU and check the boot log.
 
-    espressif_smoke.py [--chip esp32s3|esp32c6] QEMU FLASH_IMAGE RUNS_DIRECTORY
+    espressif_smoke.py [--chip esp32s3|esp32c6] [--crash-elf ELF] QEMU FLASH_IMAGE RUNS_DIRECTORY
 
 Each run gets its own directory under RUNS_DIRECTORY holding a private copy of the
 image (the firmware formats its LittleFS partition), `uart.log` and `qemu.log`.
@@ -10,12 +10,14 @@ A second S3 run boots the image of the first run with worst-case hexdump
 inputs added, and fails when a logged linked stack high-water mark crosses
 the linked stack size of xila-hexdump. A third S3 run adds the Wi-Fi profile.
 The ESP32-C6 run stops at the login prompt. Without an entropy source, the
-firmware cannot create the default account.
+firmware cannot create the default account. The crash test checks and keeps
+the report imported after the software reset.
 """
 
 import argparse
 import asyncio
 from contextlib import suppress
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -369,7 +371,7 @@ def check_linked_stack(emulator, uart, deadline, position, stack_limit):
 
 
 def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, battery=False,
-        first_login=False):
+        first_login=False, crash_elf=None):
     # Espressif QEMU exposes the virtual RGB panel on the S3 machine.
     check_display = chip == "esp32s3"
     runs.mkdir(parents=True, exist_ok=True)
@@ -381,11 +383,13 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
     os.chdir(directory)
     command = [
         qemu, "-M", chip, "-display", "none", "-monitor", "none", "-nic", "none",
-        "-no-reboot", "-serial", "stdio",
+        "-serial", f"file:{uart}" if crash_elf is not None else "stdio",
         # The flash copy is thrown away after the run, so QEMU never has to flush
         # it: an exit then does not wait on the disk when the machine is busy.
         "-drive", f"file={flash},if=mtd,format=raw,cache=unsafe",
     ]
+    if crash_elf is None:
+        command += ["-no-reboot"]
     if check_display:
         command += ["-qmp", "unix:qmp.sock,server=on,wait=off"]
     deadline = time.monotonic() + BOOT_TIMEOUT
@@ -394,9 +398,29 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                                     stderr=diagnostics)
         failed = True
         try:
-            before_login, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline)
-            log = before_login + LOGIN_MARKER
-            check_markers(log, chip)
+            if crash_elf is not None:
+                # The firmware panics once on purpose, the software reset boots
+                # again and imports the retained report before the login prompt.
+                log = ""
+                while LOGIN_MARKER not in log:
+                    if emulator.poll() is not None:
+                        raise SmokeError(
+                            f"QEMU exited with {emulator.returncode} before the login prompt appeared"
+                        )
+                    if time.monotonic() > deadline:
+                        raise SmokeError(f"no {LOGIN_MARKER!r} prompt after {BOOT_TIMEOUT} s")
+                    time.sleep(0.2)
+                    log = ANSI_ESCAPE.sub("", uart.read_text(errors="replace"))
+                check_markers(log, chip)
+                panic_position = log.find("Xila panic: report captured")
+                import_position = log.find("Imported crash report 1-kernel.xcr: SoftwareReset")
+                login_position = log.find(LOGIN_MARKER)
+                if log.count("Xila panic:") != 1 or not 0 <= panic_position < import_position < login_position:
+                    raise SmokeError("the panic report was not imported after a software reset")
+            else:
+                before_login, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline)
+                log = before_login + LOGIN_MARKER
+                check_markers(log, chip)
             if expect_wifi_profile:
                 profile_position = log.find("Wi-Fi: station profile loaded")
                 failure_position = log.find("Wi-Fi: startup failed")
@@ -407,6 +431,7 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                     raise SmokeError("the Wi-Fi name appeared in the boot log")
             if check_display:
                 check_frame(screendump(directory, deadline))
+            if check_display and crash_elf is None:
                 # File writes and the battery can take longer than boot on a
                 # loaded host.
                 shell_deadline = time.monotonic() + SHELL_TIMEOUT
@@ -428,12 +453,50 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                 with suppress(BrokenPipeError):
                     emulator.stdin.close()
     sys.stdout.write(uart.read_text(errors="replace"))
+    if crash_elf is not None:
+        check_crash_report(flash, crash_elf)
     return flash
 
 
 WIFI_TEST_NAME = b"QEMU smoke fixture"
 ESP32_S3_STORAGE_OFFSET = 0x360000
 ESP32_S3_STORAGE_LENGTH = 0x0A0000
+
+
+def check_crash_report(flash, crash_elf):
+    from littlefs import LittleFS, UserContext
+
+    data = flash.read_bytes()[ESP32_S3_STORAGE_OFFSET:]
+    filesystem = LittleFS(
+        context=UserContext(buffer=bytearray(data)),
+        block_size=4096, block_count=ESP32_S3_STORAGE_LENGTH // 4096,
+        read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
+        mount=False,
+    )
+    filesystem.mount()
+    with filesystem.open("/system/crashes/1-kernel.xcr", "rb") as stream:
+        record = stream.read()
+    if len(record) < 256 or record[:4] != b"XCR1":
+        raise SmokeError("the imported crash header is missing")
+    checksum, version, header_size, size = struct.unpack_from("<IHHI", record, 4)
+    if version != 1 or header_size != 256 or size != len(record) or zlib.crc32(record[8:]) != checksum:
+        raise SmokeError("the imported crash record failed validation")
+    if record[16:19] != bytes([1, 2, 1]):
+        raise SmokeError("the report does not describe an ESP32-S3 panic and software reset")
+    with crash_elf.open("rb") as stream:
+        identifier = hashlib.file_digest(stream, "sha256").digest()
+    if record[19] != 1 or record[104:136] != identifier:
+        raise SmokeError("the imported crash report does not match the firmware ELF")
+    frames = record[219]
+    message_size, stack_size, log_size = struct.unpack_from("<HHH", record, 220)
+    if 256 + frames * 8 + message_size + stack_size + log_size != size:
+        raise SmokeError("the crash payload has an invalid size")
+    message = record[256 + frames * 8:256 + frames * 8 + message_size]
+    if b"Crash report smoke test" not in message:
+        raise SmokeError("the crash message was not retained")
+    if frames == 0 or stack_size == 0:
+        raise SmokeError("the crash did not capture a backtrace and stack window")
+    flash.with_name("1-kernel.xcr").write_bytes(record)
 
 
 def add_wifi_profile(image, destination):
@@ -463,6 +526,7 @@ def add_wifi_profile(image, destination):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--crash-elf", type=Path)
     parser.add_argument("--chip", choices=("esp32s3", "esp32c6"), default="esp32s3")
     parser.add_argument("qemu", type=Path)
     parser.add_argument("image", type=Path)
@@ -472,9 +536,12 @@ if __name__ == "__main__":
         qemu = str(args.qemu.resolve())
         runs = args.runs.resolve()
         stack_limit = linked_stack_limit() if args.chip == "esp32s3" else 0
+        crash_elf = args.crash_elf.resolve() if args.crash_elf is not None else None
+        if crash_elf is not None and args.chip != "esp32s3":
+            parser.error("--crash-elf requires the esp32s3 board")
         flash = run(args.chip, qemu, args.image.resolve(), runs,
-                    stack_limit=stack_limit, first_login=True)
-        if args.chip == "esp32s3":
+                    stack_limit=stack_limit, first_login=True, crash_elf=crash_elf)
+        if args.chip == "esp32s3" and crash_elf is None:
             # The next runs boot the image of the first run, so it already
             # holds the administrator home: add the battery input files there.
             inject_stack_battery(flash)
