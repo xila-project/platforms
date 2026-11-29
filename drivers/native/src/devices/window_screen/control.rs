@@ -1,7 +1,7 @@
 use ::device::screen::Point;
 use drivers_shared::devices::SharedPointerQueue;
-use graphics::input::{Key, State};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Sender};
+use graphics::input::{Key, State};
 use task::block_on;
 
 use super::inner_window::InnerWindow;

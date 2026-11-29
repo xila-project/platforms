@@ -3,8 +3,8 @@ use alloc::sync::Arc;
 use arboard::Clipboard;
 use device::screen::Point;
 use drivers_shared::devices::{SharedPointerQueue, send_input_event};
-use graphics::input::{Key, State};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Sender};
+use graphics::input::{Key, State};
 use pixels::{Pixels, SurfaceTexture};
 use winit::{
     application::ApplicationHandler,

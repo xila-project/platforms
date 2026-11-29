@@ -1,8 +1,8 @@
 use alloc::{sync::Arc, vec::Vec};
 
 use device::screen::{Area, Point};
-use graphics::color::{ColorRGBA8888, RenderingColor};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
+use graphics::color::{ColorRGBA8888, RenderingColor};
 use pixels::Pixels;
 use winit::window;
 

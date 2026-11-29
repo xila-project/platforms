@@ -101,9 +101,19 @@ wifi = [
 # Developer-only handler that runs raw ELF files from the file system as native
 # executables, with their images in `.dram2_uninit` (ESP32-C5, C6, C61, H2, P4,
 # S2 and S3). It does not sandbox them.
-native-dev = ["dep:native_loader", "dep:stackful", "xila/native-dev", "drivers_espressif/executable-memory"]
+native-dev = [
+  "dep:native_loader",
+  "dep:stackful",
+  "xila/native-dev",
+  "drivers_espressif/executable-memory",
+]
 # Statically linked C programs mounted under `/applications/executables`.
-native-linked = ["dep:stackful", "dep:c_demo", "dep:hexdump", "xila/native-linked"]
+native-linked = [
+  "dep:stackful",
+  "dep:c_demo",
+  "dep:hexdump",
+  "xila/native-linked",
+]
 # Enables debug-level logging on the serial console, including periodic display
 # flush, frame-rate and invalidation summaries.
 debug-log = ["drivers_espressif/debug-log"]
