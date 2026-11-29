@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-10-27
 - Source: Recorded (https://github.com/xila-project/platforms/pull/1)
+- Crates: `all`
+- Review trigger: a new backend does not fit a single driver crate
 
 ## Context
 Platforms assembles the Xila runtimes. It needs one place per hardware or host

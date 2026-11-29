@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-11
 - Source: Recorded (https://github.com/xila-project/platforms/pull/71)
+- Crates: `xila-nano-33-ble-example, xila-drivers-nordic`
+- Review trigger: the firmware grows past its flash region (issue #252) or the bootloader layout changes
 
 ## Context
 The Arduino Nano 33 BLE (nRF52840) has 1 MiB of flash and 256 KiB of RAM. The

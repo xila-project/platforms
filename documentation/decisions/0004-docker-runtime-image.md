@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-10-27
 - Source: Recorded (https://github.com/xila-project/platforms/pull/1)
+- Crates: `xila-native-example`
+- Review trigger: the image user, the entrypoint or the bundle build context changes
 
 ## Context
 Xila applications must also run in a container, for example on a Linux server.

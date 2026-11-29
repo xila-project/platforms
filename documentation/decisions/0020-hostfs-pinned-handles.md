@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-22
 - Source: Recorded (https://github.com/xila-project/platforms/pull/159)
+- Crates: `xila-drivers-native`
+- Review trigger: a confined lookup escapes the host mount on Linux or another host needs pinned handles
 
 ## Context
 The native runtime mounts host directories into the Xila namespace, and confined

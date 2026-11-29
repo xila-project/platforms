@@ -88,3 +88,15 @@ an application sends `RELEASE` or `CONFIGURE` again. Release on close is tracked
 in [core#384](https://github.com/xila-project/core/issues/384).
 
 Hardware validation is open: see the status in platforms#221.
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0001. Repository layout: one driver crate per backend family](../../../documentation/decisions/0001-repository-layout.md)
+- [0005. CI installs native packages through mise; host tests use nextest](../../../documentation/decisions/0005-ci-packages-and-nextest.md)
+- [0008. CI and releases run only locked or tagged revisions](../../../documentation/decisions/0008-locked-revisions-in-ci.md)
+- [0017. One shared Espressif firmware crate and one crate per board](../../../documentation/decisions/0017-espressif-board-layout.md)
+- [0021. No compare-and-set on PSRAM on Xtensa; cache erratum flags on ESP32](../../../documentation/decisions/0021-xtensa-psram-atomics.md)
+- [0024. Wasm memory growth allowance is set per board](../../../documentation/decisions/0024-wasm-memory-allowance.md)
+- [0025. mold linker for host Linux builds](../../../documentation/decisions/0025-mold-linker.md)

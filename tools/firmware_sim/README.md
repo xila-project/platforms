@@ -15,7 +15,7 @@ NOR geometry is intentionally small for exhaustive tests: 256-byte erase sectors
 
 Total flash backing: **8704 bytes**. Each 64-byte journal record has magic `FWJ1`, generation u64, confirmed/pending slot bytes, trial byte, software security floor u64, reserved zeros and SHA-256 over its first 32 bytes. `BEGIN` first commits a fresh generation, invalidating proofs retained across abort or backend reconstruction. Write the other record's sector while keeping the newest valid record untouched. Select the largest valid generation; ties/no valid record require recovery. The checksum detects torn/corrupt metadata; it does not authenticate metadata against a malicious host.
 
-The simulator-only manifest is 144 bytes: exact 16-byte domain `XILA-FW-SIM-v1\0\0`, target bytes 16–31, logical size LE u64 at 32, security version LE u64 at 40, SHA-256 at 48–79, strict ordinary Ed25519 signature over **exactly bytes 0–79** at 80–143. No public key comes from this manifest. This format is not accepted by ESP-IDF or MCUboot.
+The simulator-only manifest is 144 bytes: exact 16-byte domain `XILA-FW-SIM-v1\0\0`, target bytes 16-31, logical size LE u64 at 32, security version LE u64 at 40, SHA-256 at 48-79, strict ordinary Ed25519 signature over **exactly bytes 0-79** at 80-143. No public key comes from this manifest. This format is not accepted by ESP-IDF or MCUboot.
 
 `MemoryNor` borrows caller storage; `FileNor` streams raw file I/O with fixed scratch and holds an exclusive OS file lock. It writes/syncs an injected prefix before returning failure; no whole-image buffer, rename or host journal is used to stand in for NOR atomicity. Host `sync_data` is a persistence aid for process tests, not proof of physical flash/cache/brownout behavior. Repeated zero-progress I/O is not treated as success. Faults select zero-based erase/program operation and a byte prefix (0 = before; operation length or larger = after). The medium rejects further mutation after the cut; reconstruct it to model reboot.
 
@@ -45,3 +45,12 @@ The allocation regression instruments the Rust allocator with a positive control
 ```sh
 mise run firmware:test
 ```
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0001. Repository layout: one driver crate per backend family](../../documentation/decisions/0001-repository-layout.md)
+- [0005. CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0005-ci-packages-and-nextest.md)
+- [0008. CI and releases run only locked or tagged revisions](../../documentation/decisions/0008-locked-revisions-in-ci.md)
+- [0025. mold linker for host Linux builds](../../documentation/decisions/0025-mold-linker.md)

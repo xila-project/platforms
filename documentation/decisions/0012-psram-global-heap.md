@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-18
 - Source: Recorded (https://github.com/xila-project/platforms/pull/100)
+- Crates: `xila-drivers-espressif`
+- Review trigger: issue #210 measures the cost of PSRAM in the heap
 
 ## Context
 Espressif boards carry PSRAM (external RAM) in addition to the internal SRAM.

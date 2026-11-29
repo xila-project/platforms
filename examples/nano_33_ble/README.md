@@ -20,9 +20,9 @@ To start over, erase its first pages from the bootloader.
 
 | Region | Flash | Use |
 |---|---|---|
-| Bootloader | `0x00000`–`0x10000` (64 KiB) | Arduino's, never written |
-| Firmware | `0x10000`–`0x80000` (448 KiB) | Xila |
-| File system | `0x80000`–`0x100000` (512 KiB) | LittleFS, 4 KiB blocks |
+| Bootloader | `0x00000`-`0x10000` (64 KiB) | Arduino's, never written |
+| Firmware | `0x10000`-`0x80000` (448 KiB) | Xila |
+| File system | `0x80000`-`0x100000` (512 KiB) | LittleFS, 4 KiB blocks |
 
 `memory.x` holds these addresses. Builds with `native-linked` or `native-dev`
 use `memory-native.x` instead (see Linked C programs). The RAM is 256 KiB: static data, then the
@@ -111,3 +111,15 @@ reports that the action is unsupported.
 - The USB identifiers are the test pair of pid.codes (`1209:0001`).
 - Input goes through a line discipline (echo, backspace, line buffering).
 
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0001. Repository layout: one driver crate per backend family](../../documentation/decisions/0001-repository-layout.md)
+- [0005. CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0005-ci-packages-and-nextest.md)
+- [0008. CI and releases run only locked or tagged revisions](../../documentation/decisions/0008-locked-revisions-in-ci.md)
+- [0010. Nano 33 BLE flash and RAM layout behind the Arduino bootloader](../../documentation/decisions/0010-nano-33-ble-memory-layout.md)
+- [0011. Device nodes and boot executables in memory, not in flash](../../documentation/decisions/0011-devices-in-memory.md)
+- [0023. Time sources per platform: build date, time zone, SNTP, RTC](../../documentation/decisions/0023-time-sources.md)
+- [0025. mold linker for host Linux builds](../../documentation/decisions/0025-mold-linker.md)

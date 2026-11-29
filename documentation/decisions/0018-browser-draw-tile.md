@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-22
 - Source: Recorded (https://github.com/xila-project/platforms/pull/153)
+- Crates: `xila-drivers-wasm, xila-wasm-example`
+- Review trigger: a browser benchmark (issue #23) shows the tile is too small or too large
 
 ## Context
 The browser startup requested two full-resolution `XRGB8888` draw buffers, and

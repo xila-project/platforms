@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-10-27
 - Source: Recorded (https://github.com/xila-project/platforms/pull/3)
+- Crates: `xila-wasm-example`
+- Review trigger: a new locale is published or the demonstration moves to another repository
 
 ## Context
 The browser example needs a public home. During the repository split, the

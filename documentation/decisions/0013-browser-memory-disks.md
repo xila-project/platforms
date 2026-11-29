@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-18
 - Source: Recorded (https://github.com/xila-project/platforms/pull/95)
+- Crates: `xila-wasm-example`
+- Review trigger: saved disks survive updates without a rebuild (measure the OPFS failure rate after updates)
 
 ## Context
 Saved browser disks often break after an update, and a fresh visitor gets no

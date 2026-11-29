@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-24
 - Source: Recorded (https://github.com/xila-project/platforms/pull/203)
+- Crates: `xila-drivers-espressif, xila-board-wt32-sc01`
+- Review trigger: issues #208 and #209 settle whether S32C1I is safe on PSRAM or a new Xtensa chip appears
 
 ## Context
 The Xtensa `S32C1I` instruction is the only atomic read-modify-write of the

@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-09
 - Source: Recorded (https://github.com/xila-project/platforms/pull/64)
+- Crates: `all`
+- Review trigger: a workflow needs caller-chosen revisions again or the locked-revision policy test fails
 
 ## Context
 The cross-repository integration workflow used to accept caller-chosen Core and

@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-10-28
 - Source: Recorded (AGENTS.md and https://github.com/xila-project/platforms/pull/35)
+- Crates: `xila-drivers-native, xila-native-example`
+- Review trigger: the Debug transport is needed on a non-Unix host or its request bounds change
 
 ## Context
 The native graphical runtime must be inspectable on hosts without X11 or Wayland,

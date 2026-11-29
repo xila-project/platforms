@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-28
 - Source: Recorded (https://github.com/xila-project/platforms/issues/250)
+- Crates: `xila-board-wt32-sc01, xila-board-wt32-sc01-plus, xila-board-esp32-p4-function-ev-board, xila-board-esp32-s3-qemu`
+- Review trigger: issue #250 measures free contiguous memory at guest launch
 
 ## Context
 The Wasm runner reserves each guest's linear memory once. A guest that omits a

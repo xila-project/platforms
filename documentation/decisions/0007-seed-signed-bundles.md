@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-02
 - Source: Recorded (https://github.com/xila-project/platforms/pull/43)
+- Crates: `xila-fs-image, xila-prepare-applications`
+- Review trigger: the publisher key rotates or a seed fails the byte-identical check
 
 ## Context
 Seed images must contain applications exactly as the package installer stores

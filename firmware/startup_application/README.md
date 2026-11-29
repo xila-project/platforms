@@ -86,3 +86,13 @@ display, Core's on-screen keyboard opens when one of its text fields is tapped.
   in flash either way, and it must be there for the fallback.
 - The firmware still contains the graphical shell: removing it from a build
   would be a separate, compile-time option.
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0001. Repository layout: one driver crate per backend family](../../documentation/decisions/0001-repository-layout.md)
+- [0005. CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0005-ci-packages-and-nextest.md)
+- [0008. CI and releases run only locked or tagged revisions](../../documentation/decisions/0008-locked-revisions-in-ci.md)
+- [0022. Boot directly into one startup application](../../documentation/decisions/0022-startup-application.md)
+- [0025. mold linker for host Linux builds](../../documentation/decisions/0025-mold-linker.md)

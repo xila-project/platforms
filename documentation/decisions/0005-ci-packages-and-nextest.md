@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-10-28
 - Source: Recorded (https://github.com/xila-project/platforms/pull/38)
+- Crates: `all`
+- Review trigger: a CI job needs a package that mise bootstrap cannot provide
 
 ## Context
 The native Linux build needs system packages (clang, mold, libclang, the ALSA

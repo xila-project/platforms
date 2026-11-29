@@ -19,3 +19,13 @@ To prepare an entire seed profile, `tools/prepare_seed.py` reads a JSON lockfile
 ```
 
 Use `"archive": "<path relative to the lockfile>"` instead of `url` for a local archive; URLs must be HTTPS. Build `xila-prepare-applications`, then run `python3 tools/prepare_seed.py --profile native --output bundles --tool target/debug/xila-prepare-applications` and pass the directory to `xila-fs-image --bundle native --bundles-dir bundles`. Use `--profile browser` and `--bundle wasm` for the browser set. The signature proves which key signed a bundle; whether to trust that key is decided by the pinned `publisher_key` (see `xila-project/registry`).
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0001. Repository layout: one driver crate per backend family](../../documentation/decisions/0001-repository-layout.md)
+- [0005. CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0005-ci-packages-and-nextest.md)
+- [0007. Official seed images contain released, signed application bundles](../../documentation/decisions/0007-seed-signed-bundles.md)
+- [0008. CI and releases run only locked or tagged revisions](../../documentation/decisions/0008-locked-revisions-in-ci.md)
+- [0025. mold linker for host Linux builds](../../documentation/decisions/0025-mold-linker.md)

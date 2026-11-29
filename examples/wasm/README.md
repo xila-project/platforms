@@ -274,3 +274,18 @@ guest build, follow the commands in `../native/README.md` and create a seed with
 those bundles. Serve it as `seed.img` beside the matching browser runtime. Reload in Memory
 or create a saved disk to use the new seed while retaining older saved disks. The guest uses Xila's VFS NN API inside the browser host,
 without WebGPU or a separate JavaScript inference engine.
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0001. Repository layout: one driver crate per backend family](../../documentation/decisions/0001-repository-layout.md)
+- [0003. Browser demonstration published from Platforms Pages](../../documentation/decisions/0003-pages-demo.md)
+- [0005. CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0005-ci-packages-and-nextest.md)
+- [0008. CI and releases run only locked or tagged revisions](../../documentation/decisions/0008-locked-revisions-in-ci.md)
+- [0011. Device nodes and boot executables in memory, not in flash](../../documentation/decisions/0011-devices-in-memory.md)
+- [0013. Browser example boots from memory disks by default](../../documentation/decisions/0013-browser-memory-disks.md)
+- [0018. Browser draw buffer: one bounded row tile](../../documentation/decisions/0018-browser-draw-tile.md)
+- [0022. Boot directly into one startup application](../../documentation/decisions/0022-startup-application.md)
+- [0023. Time sources per platform: build date, time zone, SNTP, RTC](../../documentation/decisions/0023-time-sources.md)
+- [0025. mold linker for host Linux builds](../../documentation/decisions/0025-mold-linker.md)

@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-19
 - Source: Recorded (https://github.com/xila-project/platforms/pull/110)
+- Crates: `xila-drivers-espressif`
+- Review trigger: a multi-core chip without compare-and-set appears
 
 ## Context
 The ESP32-C2, ESP32-C3 and ESP32-S2 have no atomic compare-and-set instruction.

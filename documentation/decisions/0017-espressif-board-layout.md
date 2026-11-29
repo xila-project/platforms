@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-22
 - Source: Recorded (https://github.com/xila-project/platforms/pull/175)
+- Crates: `xila-firmware-espressif, xila-board-esp32-s3-qemu, xila-board-esp32-c6-qemu, xila-board-esp32-p4-function-ev-board, xila-board-wt32-sc01, xila-board-wt32-sc01-plus`
+- Review trigger: a board needs more than one chip feature or the firmware outgrows its factory partition
 
 ## Context
 `examples/esp32` used to build every chip and board from one crate, through

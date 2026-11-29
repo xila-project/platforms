@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-10-27
 - Source: Recorded (https://github.com/xila-project/platforms/pull/1)
+- Crates: `xila-fs-image`
+- Review trigger: Core changes the disk signature or the LittleFS image format
 
 ## Context
 The native and browser runtimes need a disk image at first boot. The image must

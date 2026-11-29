@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-20
 - Source: Recorded (https://github.com/xila-project/platforms/pull/143)
+- Crates: `xila-drivers-shared`
+- Review trigger: taps are lost again in a browser test or the queue shows up in memory measurements
 
 ## Context
 The pointer drivers kept only the latest pointer state. When a press and its

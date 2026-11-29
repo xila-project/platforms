@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-09
 - Source: Recorded (https://github.com/xila-project/platforms/pull/58)
+- Crates: `xila-drivers-shared`
+- Review trigger: a hardware accelerator backend lands (issues #25 to #31) or Core changes the model loader contract
 
 ## Context
 The neural-network device needs a software backend that runs on the supported

@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-28
 - Source: Recorded (https://github.com/xila-project/platforms/pull/261)
+- Crates: `all`
+- Review trigger: host link time regresses with mold or another host needs a linker pin
 
 ## Context
 Host x86_64 Linux builds link large binaries (the native runtime with the linked

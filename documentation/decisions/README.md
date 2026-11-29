@@ -1,10 +1,14 @@
 # Design decisions
 
-This folder holds one Architecture Decision Record (ADR) per design decision of
+This folder holds one decision record per design decision of
 this repository, as `NNNN-short-title.md`, numbered in date order. Each record
 has a status, a date, a source (Recorded with a link, or Inferred from the code
-and the history), and the sections Context, Decision, Impact on the design
-priorities, Alternatives that were rejected, Consequences, References. Write
+and the history), the crates the decision concerns (`Crates:`), the event or
+measurement that should make someone revisit it (`Review trigger:`), and the
+sections Context, Decision, Impact on the design
+priorities, Alternatives that were rejected, Consequences, References. The
+README of every listed crate that has one links back to its records in a
+Design decisions section. Write
 records in ASD-STE100 Simplified Technical English: one idea per sentence, short
 active sentences, present tense for facts, the same term for the same concept,
 no em or en dashes, no unexplained abbreviations. Never rewrite an accepted

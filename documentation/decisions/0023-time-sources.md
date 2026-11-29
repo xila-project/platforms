@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-26
 - Source: Recorded (https://github.com/xila-project/platforms/pull/238)
+- Crates: `xila-drivers-espressif, xila-firmware-espressif, xila-nano-33-ble-example, xila-native-example, xila-wasm-example`
+- Review trigger: a board gains a clock that survives power-off or the RTC ceiling rejects a valid time
 
 ## Context
 Boards differ in what keeps time: the Nano 33 BLE has no clock that survives a

@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-17
 - Source: Recorded (https://github.com/xila-project/platforms/pull/88)
+- Crates: `xila-native-example, xila-wasm-example, xila-firmware-espressif, xila-nano-33-ble-example`
+- Review trigger: a boot writes device nodes to flash again (measure writes and erases on the Nano 33 BLE)
 
 ## Context
 Measured on the Arduino Nano 33 BLE, a normal boot wrote its internal flash 184

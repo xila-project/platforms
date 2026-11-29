@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-24
 - Source: Recorded (https://github.com/xila-project/platforms/pull/193)
+- Crates: `xila-startup-application, xila-firmware-espressif, xila-native-example, xila-wasm-example`
+- Review trigger: the restart backoff or the root-only write rule changes (issue #202 follow-ups)
 
 ## Context
 Most Xila devices are one application (a clock, a thermostat, a dashboard). Such

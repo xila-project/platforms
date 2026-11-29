@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-22
 - Source: Recorded (https://github.com/xila-project/platforms/pull/158)
+- Crates: `xila-drivers-std, xila-drivers-nordic, xila-drivers-espressif`
+- Review trigger: a new target needs an ExecutableMemory implementation (issue #115) or W^X fails on a host
 
 ## Context
 Native executables load at runtime into memory that the processor can execute;

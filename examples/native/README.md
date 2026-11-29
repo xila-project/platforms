@@ -363,3 +363,17 @@ synced), the process stays alive with every resource retained and reports the
 error; another SIGINT/SIGTERM then forces the exit, losing only data LittleFS
 had not committed. Runtime services (graphics, network, Debug) are not joined
 and end with the process.
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0001. Repository layout: one driver crate per backend family](../../documentation/decisions/0001-repository-layout.md)
+- [0004. Docker runtime image: separate builder, non-root user](../../documentation/decisions/0004-docker-runtime-image.md)
+- [0005. CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0005-ci-packages-and-nextest.md)
+- [0006. Native UI work goes through the headless Debug transport](../../documentation/decisions/0006-headless-debug-workflow.md)
+- [0008. CI and releases run only locked or tagged revisions](../../documentation/decisions/0008-locked-revisions-in-ci.md)
+- [0011. Device nodes and boot executables in memory, not in flash](../../documentation/decisions/0011-devices-in-memory.md)
+- [0022. Boot directly into one startup application](../../documentation/decisions/0022-startup-application.md)
+- [0023. Time sources per platform: build date, time zone, SNTP, RTC](../../documentation/decisions/0023-time-sources.md)
+- [0025. mold linker for host Linux builds](../../documentation/decisions/0025-mold-linker.md)

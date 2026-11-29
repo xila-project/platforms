@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-19
 - Source: Recorded (https://github.com/xila-project/platforms/pull/129)
+- Crates: `xila-board-esp32-s3-qemu, xila-board-esp32-c6-qemu, xila-firmware-espressif`
+- Review trigger: Espressif QEMU fixes the C6 DIO flash reads (issue #130) or a new chip needs a machine
 
 ## Context
 Platforms needed an open-source emulator that boots ESP32 firmware in CI, with a
