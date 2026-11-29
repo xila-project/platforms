@@ -91,6 +91,7 @@ Hardware validation is open: see the status in platforms#221.
 
 ## Design decisions
 
+- [0036.  Board crates declare the exposed and withheld GPIO pins](../../../documentation/decisions/0036-board-gpio-exposed-and-withheld-pins.md)
 Design decisions that concern this crate:
 
 - [0005.  Board portfolio: a small, deeply qualified reference set](../../../documentation/decisions/0005-board-portfolio.md)

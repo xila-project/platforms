@@ -366,6 +366,7 @@ and end with the process.
 
 ## Design decisions
 
+- [0037.  Share the startup steps of the two native binaries](../../documentation/decisions/0037-shared-native-startup-steps.md)
 Design decisions that concern this crate:
 
 - [0002.  Native networking: smoltcp over a TUN/TAP interface, opt-in](../../documentation/decisions/0002-native-tuntap-networking.md)
