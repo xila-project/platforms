@@ -5,7 +5,7 @@ mod mouse;
 
 use alloc::string::String;
 pub use canvas_screen::*;
-use graphics::Point;
+use device::screen::Point;
 pub use keyboard::*;
 pub use mouse::*;
 use wasm_bindgen::JsValue;

@@ -1,6 +1,6 @@
 #![cfg(feature = "neural-network-cmsis-nn")]
 //! Count all Rust heap allocations in the VFS driver path after open.
-use drivers_neural_network::{COMPUTE, GET_INPUT_INFO};
+use device::neural_network::{COMPUTE, GET_INPUT_INFO};
 use file_system::{BaseOperations, Context, ControlCommand};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -48,7 +48,7 @@ fn exercise<B: neural_network::Backend>(device: &drivers_neural_network::NeuralN
         open_allocations, 3,
         "arena, completion counters and VFS context; no backend wrapper allocation"
     );
-    let mut info = neural_network::TensorInfo::default();
+    let mut info = device::neural_network::TensorInfo::default();
     device
         .control_sync(
             &mut context,

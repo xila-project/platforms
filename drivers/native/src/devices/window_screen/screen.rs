@@ -1,10 +1,11 @@
+use device::screen::{
+    Area, GET_RESOLUTION, SET_DRAWING_AREA, WAS_RESIZED, WRITE_SCREENSHOT_TO_PATH,
+};
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectCharacterDevice,
     MountOperations, Size,
 };
-use graphics::{
-    Area, GET_RESOLUTION, RenderingColor, SET_DRAWING_AREA, WAS_RESIZED, WRITE_SCREENSHOT_TO_PATH,
-};
+use graphics::color::RenderingColor;
 use shared::{AnyByLayout, slice::align_slice_to};
 
 use crate::window_screen::inner_window::InnerWindow;
@@ -62,7 +63,8 @@ impl<'a> DirectBaseOperations for ScreenDevice<'a> {
                     task::block_on(self.0.set_drawing_area(*area)).unwrap();
                 }
                 GET_RESOLUTION::IDENTIFIER => {
-                    let resolution: &mut graphics::Point = GET_RESOLUTION::cast_output(output)?;
+                    let resolution: &mut device::screen::Point =
+                        GET_RESOLUTION::cast_output(output)?;
 
                     *resolution = task::block_on(self.0.get_resolution()).unwrap();
                 }

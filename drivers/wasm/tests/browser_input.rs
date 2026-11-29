@@ -1,9 +1,13 @@
 #![cfg(target_arch = "wasm32")]
 
 use core::task::{Context, Poll, Waker};
+use device::screen::{Area, Point, SET_DRAWING_AREA, WAS_RESIZED};
 use drivers_wasm::devices::graphics::{CanvasScreenDevice, KeyboardDevice, MouseDevice};
 use file_system::{ControlCommand, DirectBaseOperations};
-use graphics::{Area, ColorARGB8888, InputData, Key, Point, SET_DRAWING_AREA, State, WAS_RESIZED};
+use graphics::{
+    color::ColorARGB8888,
+    input::{InputData, Key, State},
+};
 use shared::AnyByLayout;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_test::*;

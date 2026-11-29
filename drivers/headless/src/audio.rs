@@ -1,5 +1,6 @@
-use ::audio::{AudioSystem, Configuration, OutputHandle};
+use ::audio::{AudioSystem, OutputHandle};
 use core::pin::Pin;
+use device::audio::Configuration;
 use io_error::{Kind, Result};
 
 /// A bounded output sink for the real audio mixer, without a physical device.

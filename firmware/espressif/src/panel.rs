@@ -3,6 +3,7 @@
 use crate::{AsynchronousFlush, Display, graphics::TouchInputDevice};
 use alloc::{boxed::Box, format, string::String};
 use core::fmt::Debug;
+use device::screen::{Area, Point};
 use drivers_shared::devices::{
     display::{
         AsynchronousDisplayBus, AsynchronousScreenDevice, MipidsiScreenDevice, SerialInterface,
@@ -26,7 +27,6 @@ use mipidsi::{
     models::ST7796,
     options::{ColorInversion, ColorOrder, Orientation, Rotation},
 };
-use xila::graphics::{Area, Point};
 
 pub const WIDTH: u16 = 480;
 pub const HEIGHT: u16 = 320;
