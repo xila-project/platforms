@@ -51,9 +51,9 @@ jobs:
   deep:
     name: Deep validation for release tag
     if: startsWith(github.ref, 'refs/tags/v')
-    uses: xila-project/core/.github/workflows/extended.yml@98a8165024f8dc97a47942cb004303397ef2b552
+    uses: xila-project/core/.github/workflows/extended.yml@106a7d402463ad9c436b076220f118af799ffda6
     with:
-      core_ref: 98a8165024f8dc97a47942cb004303397ef2b552
+      core_ref: 106a7d402463ad9c436b076220f118af799ffda6
     secrets: inherit
 
   runtime-pr:
@@ -142,9 +142,11 @@ jobs:
           set -eu
           mkdir -p "$PWD/runtime-shell-state"
           chmod 0777 "$PWD/runtime-shell-state"
+          # The seeded account has no password: the first login sets one
+          # (the two smoke-password lines) before the session starts.
           # `$HOME` is literal here: the Xila shell expands it, not bash.
           # shellcheck disable=SC2016
-          shell_output="$(printf 'administrator\n\necho shell-smoke-ok\necho home=$HOME\ncd $HOME\npwd\nexit\n' | \
+          shell_output="$(printf 'administrator\n\nsmoke-password\nsmoke-password\necho shell-smoke-ok\necho home=$HOME\ncd $HOME\npwd\nexit\n' | \
             docker run --rm -i --network none --read-only \
               --tmpfs /tmp:rw,noexec,nosuid,size=16m \
               --mount "type=bind,src=$PWD/runtime-shell-state,dst=/var/lib/xila" \
@@ -178,7 +180,7 @@ jobs:
         (startsWith(github.ref, 'refs/tags/v') &&
          needs.primary.result == 'success' &&
          needs.deep.result == 'success' &&
-         needs.deep.outputs.validated-sha == '98a8165024f8dc97a47942cb004303397ef2b552')
+         needs.deep.outputs.validated-sha == '106a7d402463ad9c436b076220f118af799ffda6')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -298,9 +300,11 @@ jobs:
           set -eu
           mkdir -p "$PWD/runtime-shell-state"
           chmod 0777 "$PWD/runtime-shell-state"
+          # The seeded account has no password: the first login sets one
+          # (the two smoke-password lines) before the session starts.
           # `$HOME` is literal here: the Xila shell expands it, not bash.
           # shellcheck disable=SC2016
-          shell_output="$(printf 'administrator\n\necho shell-smoke-ok\necho home=$HOME\ncd $HOME\npwd\nexit\n' | \
+          shell_output="$(printf 'administrator\n\nsmoke-password\nsmoke-password\necho shell-smoke-ok\necho home=$HOME\ncd $HOME\npwd\nexit\n' | \
             docker run --rm -i --network none --read-only \
               --tmpfs /tmp:rw,noexec,nosuid,size=16m \
               --mount "type=bind,src=$PWD/runtime-shell-state,dst=/var/lib/xila" \

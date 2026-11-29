@@ -16,8 +16,14 @@ arguments, never from the command line, and are never printed: everything
 this tool outputs has them replaced by ***. The static address lines are
 plain network settings and are shown as sent.
 
-    python3 tools/dev/provision_wifi.py /dev/ttyUSB0 network-name.txt passphrase.txt
-    python3 tools/dev/provision_wifi.py /dev/ttyUSB0 network-name.txt passphrase.txt 192.0.2.2/24 192.0.2.1 192.0.2.1
+    python3 tools/dev/provision_wifi.py --password-file account-password.txt /dev/ttyUSB0 network-name.txt passphrase.txt
+    python3 tools/dev/provision_wifi.py --password-file account-password.txt /dev/ttyUSB0 network-name.txt passphrase.txt 192.0.2.2/24 192.0.2.1 192.0.2.1
+
+The account password is read from the file given to --password-file and is
+never printed either; the tool gives it to the login and to sudo. The seeded
+administrator account has no password: on the first login of a seeded image,
+add --first-login, and the tool sets the password from that file as the new
+password of the account before the session starts.
 
 Standard library only, Python 3. The serial device has no default: pass the
 board's console port explicitly.
@@ -86,13 +92,19 @@ def validate_static_address(lines, parser):
         parser.error(f"invalid static IPv4 settings: {error}")
 
 
-def build_commands(user, already_root, network_name, passphrase, static_address_lines):
+def build_commands(user, password, first_login, already_root, network_name, passphrase, static_address_lines):
     """Build the shell command lines that log in and write the Wi-Fi file."""
-    commands = [
-        user,
-        "",  # password prompt of the seeded account
+    if first_login:
+        # The account has no password: any line answers the password prompt,
+        # then the login asks for the new password and its confirmation.
+        login = [user, "", password, password]
+    else:
+        login = [user, password]
+    login += [
         f"sudo {ROOT_SHELL}",
-        "",  # password prompt of sudo
+        password,  # password prompt of sudo
+    ]
+    commands = [
         "whoami",
         f"touch {WIFI_TEMPORARY_PATH}",
         f"chmod 600 {WIFI_TEMPORARY_PATH}",  # restricted before the first secret is written
@@ -107,8 +119,8 @@ def build_commands(user, already_root, network_name, passphrase, static_address_
         "exit",
     ]
     if already_root:
-        commands = commands[4:]  # the port already runs a root shell
-    return commands
+        return commands  # the port already runs a root shell
+    return login + commands
 
 
 def main():
@@ -141,6 +153,16 @@ def main():
         help="board account used to log in (default: %(default)s)",
     )
     parser.add_argument(
+        "--password-file",
+        type=Path,
+        help="file whose single line is the password of the login account (required unless --already-root)",
+    )
+    parser.add_argument(
+        "--first-login",
+        action="store_true",
+        help="the account has no password yet (first login of a seeded image): set the password from --password-file",
+    )
+    parser.add_argument(
         "--already-root",
         action="store_true",
         help="the shell on the port is already a root shell; skip the login and sudo",
@@ -148,6 +170,15 @@ def main():
     arguments = parser.parse_args()
     validate_static_address(arguments.static_address, parser)
 
+    if arguments.first_login and arguments.already_root:
+        parser.error("--first-login logs in, so it cannot be used with --already-root")
+    password = ""
+    if not arguments.already_root:
+        if arguments.password_file is None:
+            parser.error("--password-file is required unless --already-root is given")
+        password = read_single_line(arguments.password_file, "account password")
+        if not password:
+            parser.error("the account password must not be empty")
     network_name = read_single_line(arguments.network_name_file, "network name")
     passphrase = read_single_line(arguments.passphrase_file, "passphrase")
     if not network_name:
@@ -173,12 +204,18 @@ def main():
             parser.error(f"the {description} contains a single quote; it cannot be written with echo")
 
     commands = build_commands(
-        arguments.user, arguments.already_root, network_name, passphrase, arguments.static_address
+        arguments.user,
+        password,
+        arguments.first_login,
+        arguments.already_root,
+        network_name,
+        passphrase,
+        arguments.static_address,
     )
     transcript = run_commands(arguments.port, commands)
     text = strip_ansi_sequences(transcript)
     # Longest first, so a value that contains another one is masked whole.
-    for value in sorted((passphrase, network_name), key=len, reverse=True):
+    for value in sorted((passphrase, network_name, password), key=len, reverse=True):
         if value:
             text = text.replace(value, MASK)
     print(text[-1500:])
