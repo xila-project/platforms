@@ -256,7 +256,9 @@ run = "python3 tools/dev/build_native_sdk.py '{{ vars.rust_version }}'"
 description = "Build the ESP32-S3 QEMU board (examples/boards/esp32-s3-qemu) and merge it into a 4 MiB flash image"
 depends = ["setup:espressif-emulator"]
 tools.node = "{{ vars.node_version }}"
-run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-s3-qemu"
+# The smoke test reads the linked stack high-water mark from the debug log, so
+# this emulator build measures it and enables debug-level logging.
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-s3-qemu --features firmware/debug-log,xila/linked-stack-high-water-mark"
 
 [tasks."build:esp32-c6-qemu"]
 description = "Build the ESP32-C6 QEMU board (examples/boards/esp32-c6-qemu) and merge it into a 4 MiB flash image"
@@ -295,8 +297,9 @@ tools.node = "{{ vars.node_version }}"
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features usb-human-interface"
 
 [tasks."test:esp32-s3-qemu"]
-description = "Check ESP32-S3 QEMU boot, serial login, hexdump output and the Wi-Fi profile"
+description = "Check ESP32-S3 QEMU boot, serial login, hexdump output, its stack use and the Wi-Fi profile"
 depends = ["build:esp32-s3-qemu"]
+tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 tools.uv = "{{ vars.uv_version }}"
 run = "uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs"
 

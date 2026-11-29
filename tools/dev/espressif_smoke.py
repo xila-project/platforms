@@ -6,6 +6,9 @@ Each run gets its own directory under RUNS_DIRECTORY holding a private copy of t
 image (the firmware formats its LittleFS partition), `uart.log` and `qemu.log`.
 The ESP32-S3 (Xtensa) run also logs in, checks hexdump output for a file in
 the user's home, and keeps the LVGL frame in `screen.ppm` and `screen.png`.
+A second S3 run boots the image of the first run with worst-case hexdump
+inputs added, and fails when a logged linked stack high-water mark crosses
+the linked stack size of xila-hexdump. A third S3 run adds the Wi-Fi profile.
 The ESP32-C6 run stops at the login prompt. Without an entropy source, the
 firmware cannot create the default account.
 """
@@ -26,7 +29,8 @@ import time
 import zlib
 
 BOOT_TIMEOUT = 60
-SHELL_TIMEOUT = 120
+SHELL_TIMEOUT = 240
+COMMAND_TIMEOUT = 60
 RNG_MARKER = "Random generator works"
 NATIVE_MARKER = "Xila: native executable memory self-test passed"
 LVGL_MARKER = "Xila: LVGL frame flushed"
@@ -37,6 +41,8 @@ SHELL_PROMPT = re.compile(r"administrator@xila:[^\r\n]*\$ ")
 # the emulator flash image, which is discarded after the run.
 FIRST_PASSWORD = b"smoke-password"
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+LINKED_STACK_MARK = re.compile(r"Linked program stack high-water mark: (\d+) / (\d+) bytes")
+REPOSITORY = Path(__file__).resolve().parents[2]
 # Each marker must appear in this order: the smoke check fails on the first one
 # that is missing, so the failing boot stage is named.
 MARKERS = [
@@ -185,27 +191,141 @@ def wait_for_uart(emulator, uart, marker, deadline, start=0):
     raise SmokeError(f"timed out waiting for {marker.pattern!r} on UART")
 
 
-def check_hexdump(emulator, uart, deadline, position):
-    def send(line):
+# Every option shape and the error paths of the linked hexdump.
+STACK_BATTERY_COMMANDS = [
+    "hexdump -c 64 /big.bin",
+    "hexdump -c 1 /big.bin",
+    "hexdump -s 100 -n 500 /big.bin",
+    "hexdump -s 999999 /hexdump.txt /big.bin",
+    "hexdump /hexdump.txt /big.bin /hexdump.txt",
+    "hexdump -r /hexlong.txt",
+    "hexdump -r /hexmulti.txt",
+    "hexdump -r -s 10 -n 100 /hexmulti.txt",
+    "hexdump /nonexistent",
+    "hexdump -c 65 /big.bin",
+    "hexdump -n abc",
+    "hexdump -z",
+    "hexdump -h",
+    "hexdump -n 0 /big.bin",
+    "hexdump -c 64 -s 100 /big.bin",
+]
+
+
+def stack_battery_files():
+    """The worst-case hexdump inputs, as (file name, bytes) in the user's home."""
+    big = bytes((index * 7 + 13) % 256 for index in range(2048))
+    long_line = (
+        "00000000  " + " ".join(f"{value % 256:02x}" for value in range(6000)) + "\n"
+    )
+    multi = "".join(
+        f"{row * 16:08x}  "
+        + " ".join(f"{(row * 16 + column) % 256:02x}" for column in range(16))
+        + "\n"
+        for row in range(2048)
+    )
+    return {
+        "big.bin": big,
+        "hexlong.txt": long_line.encode(),
+        "hexmulti.txt": multi.encode(),
+    }
+
+
+def inject_stack_battery(flash):
+    """Write the battery input files into the administrator home of the image."""
+    from littlefs import LittleFS, UserContext
+
+    data = bytearray(flash.read_bytes())
+    offset = ESP32_S3_STORAGE_OFFSET
+    if len(data) != offset + ESP32_S3_STORAGE_LENGTH:
+        raise SmokeError("ESP32-S3 emulator flash does not match the test partition layout")
+    storage = UserContext(buffer=data[offset:])
+    filesystem = LittleFS(
+        context=storage, block_size=4096, block_count=ESP32_S3_STORAGE_LENGTH // 4096,
+        read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
+    )
+    # Core's LittleFS attribute 1: inode, four timestamps, owner, group, mode,
+    # kind and a reserved byte. The home directory carries the owner and group.
+    uid, gid = struct.unpack("<5Q3H2B", filesystem.getattr("/users/administrator", 1))[5:7]
+    for name, content in stack_battery_files().items():
+        path = f"/users/administrator/{name}"
+        with filesystem.open(path, "wb") as file:
+            file.write(content)
+        filesystem.setattr(path, 1, struct.pack("<5Q3H2B", 0, 0, 0, 0, 0, uid, gid, 0o600, 1, 0))
+    filesystem.unmount()
+    data[offset:] = storage.buffer
+    flash.write_bytes(data)
+    print("Injected the hexdump stack battery files into the image", flush=True)
+
+
+def linked_stack_limit():
+    """The embedded STACK_SIZE of the locked xila-hexdump crate, in bytes."""
+    result = subprocess.run(
+        ["cargo", "metadata", "--locked", "--format-version", "1"],
+        cwd=REPOSITORY, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise SmokeError(f"cargo metadata failed: {result.stderr.strip()}")
+    metadata = json.loads(result.stdout)
+    manifests = [package["manifest_path"] for package in metadata["packages"]
+                 if package["name"] == "xila-hexdump"]
+    if len(manifests) != 1:
+        raise SmokeError(
+            f"expected one xila-hexdump package in the lockfile, found {len(manifests)}"
+        )
+    source = Path(manifests[0]).parent / "src" / "lib.rs"
+    match = re.search(
+        r'#\[cfg\(target_os = "none"\)\]\s*const STACK_SIZE: usize = (\d+) \* 1024;',
+        source.read_text(),
+    )
+    if match is None:
+        raise SmokeError(f"no embedded STACK_SIZE constant in {source}")
+    return int(match.group(1)) * 1024
+
+
+def send_line(emulator, line):
+    try:
+        emulator.stdin.write(line + b"\r")
+        emulator.stdin.flush()
+    except BrokenPipeError as error:
+        raise SmokeError("QEMU closed the UART input during the hexdump check") from error
+
+
+def send_paced(emulator, line):
+    # The console input ring holds 256 bytes and the UART moves 64-byte
+    # chunks: feed longer lines in small pieces so no byte is dropped.
+    data = line + b"\r"
+    for offset in range(0, len(data), 12):
         try:
-            emulator.stdin.write(line + b"\r")
+            emulator.stdin.write(data[offset:offset + 12])
             emulator.stdin.flush()
         except BrokenPipeError as error:
             raise SmokeError("QEMU closed the UART input during the hexdump check") from error
+        time.sleep(0.04)
 
-    send(b"administrator")
+
+def login(emulator, uart, deadline, position, first_login):
+    send_line(emulator, b"administrator")
     _, position = wait_for_uart(emulator, uart, re.compile("Password:"), deadline, position)
-    # The seeded account has no password: the first login sets one before
-    # the session starts.
-    send(b"")
-    _, position = wait_for_uart(emulator, uart, re.compile("New password:"), deadline, position)
-    send(FIRST_PASSWORD)
-    _, position = wait_for_uart(emulator, uart, re.compile("Confirm the new password:"), deadline, position)
-    send(FIRST_PASSWORD)
+    if first_login:
+        # The seeded account has no password: the first login sets one before
+        # the session starts.
+        send_line(emulator, b"")
+        _, position = wait_for_uart(emulator, uart, re.compile("New password:"), deadline, position)
+        send_line(emulator, FIRST_PASSWORD)
+        _, position = wait_for_uart(
+            emulator, uart, re.compile("Confirm the new password:"), deadline, position
+        )
+        send_line(emulator, FIRST_PASSWORD)
+    else:
+        send_line(emulator, FIRST_PASSWORD)
     _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
-    send(b"echo Xila > /users/administrator/hexdump.txt")
+    return position
+
+
+def check_hexdump(emulator, uart, deadline, position):
+    send_line(emulator, b"echo Xila > /users/administrator/hexdump.txt")
     _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
-    send(b"hexdump -c 5 /hexdump.txt")
+    send_line(emulator, b"hexdump -c 5 /hexdump.txt")
     output, _ = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
     rows = [line for line in output[position:].splitlines() if line.startswith("000000")]
     expected = ["00000000  58 69 6c 61 0a  |Xila.|"]
@@ -214,7 +334,42 @@ def check_hexdump(emulator, uart, deadline, position):
     print("Verified hexdump output for the file in the user's home", flush=True)
 
 
-def run(chip, qemu, image, runs, expect_wifi_profile=False):
+def check_linked_stack(emulator, uart, deadline, position, stack_limit):
+    """Run the worst-case hexdump battery and check the logged stack peaks.
+
+    Each command gets its own deadline: the battery as a whole can take
+    longer than one shell timeout. The input files come from the image.
+    """
+    mark_start = position
+    for command in STACK_BATTERY_COMMANDS:
+        send_paced(emulator, command.encode())
+        _, position = wait_for_uart(
+            emulator, uart, SHELL_PROMPT, time.monotonic() + COMMAND_TIMEOUT, position
+        )
+        # The console log gate admits one debug message per second during an
+        # interactive session: space the runs so each high-water mark passes.
+        time.sleep(1.1)
+    log = ANSI_ESCAPE.sub("", uart.read_text(errors="replace"))
+    marks = [(int(match.group(1)), int(match.group(2)))
+             for match in LINKED_STACK_MARK.finditer(log, mark_start)]
+    if not marks:
+        raise SmokeError("no linked stack high-water mark in the UART log")
+    for used, size in marks:
+        if used > stack_limit:
+            raise SmokeError(
+                f"a linked hexdump run used {used} bytes of stack, over the {stack_limit}-byte "
+                f"STACK_SIZE of xila-hexdump (reserved {size} bytes in this build)"
+            )
+    worst = max(used for used, _ in marks)
+    print(
+        f"Verified linked hexdump stack use: {len(marks)} runs, "
+        f"worst {worst} of {stack_limit} bytes",
+        flush=True,
+    )
+
+
+def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, battery=False,
+        first_login=False):
     # Espressif QEMU exposes the virtual RGB panel on the S3 machine.
     check_display = chip == "esp32s3"
     runs.mkdir(parents=True, exist_ok=True)
@@ -252,9 +407,13 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False):
                     raise SmokeError("the Wi-Fi name appeared in the boot log")
             if check_display:
                 check_frame(screendump(directory, deadline))
-                if not expect_wifi_profile:
-                    # File writes can take longer than boot on a loaded host.
-                    shell_deadline = time.monotonic() + SHELL_TIMEOUT
+                # File writes and the battery can take longer than boot on a
+                # loaded host.
+                shell_deadline = time.monotonic() + SHELL_TIMEOUT
+                position = login(emulator, uart, shell_deadline, position, first_login)
+                if battery:
+                    check_linked_stack(emulator, uart, shell_deadline, position, stack_limit)
+                elif not expect_wifi_profile:
                     check_hexdump(emulator, uart, shell_deadline, position)
             failed = False
         except BaseException:
@@ -312,8 +471,14 @@ if __name__ == "__main__":
     try:
         qemu = str(args.qemu.resolve())
         runs = args.runs.resolve()
-        flash = run(args.chip, qemu, args.image.resolve(), runs)
+        stack_limit = linked_stack_limit() if args.chip == "esp32s3" else 0
+        flash = run(args.chip, qemu, args.image.resolve(), runs,
+                    stack_limit=stack_limit, first_login=True)
         if args.chip == "esp32s3":
+            # The next runs boot the image of the first run, so it already
+            # holds the administrator home: add the battery input files there.
+            inject_stack_battery(flash)
+            run(args.chip, qemu, flash, runs, stack_limit=stack_limit, battery=True)
             provisioned = add_wifi_profile(flash, flash.with_name("flash-with-wifi-profile.bin"))
             run(args.chip, qemu, provisioned, runs, expect_wifi_profile=True)
     except SmokeError as error:
