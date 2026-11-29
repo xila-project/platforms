@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Package locally built Wasm guests as unsigned bundles, using each
-# application's own packaging/<app>.json and shortcut.json from an Applications
+# application's own packaging/<app>.json and shortcuts from an Applications
 # source checkout. Used for locale-specific images (translations are compiled
 # into the Wasm), where released bundles only provide the default locale.
 #
@@ -46,9 +46,7 @@ sort -u "$platforms/tools/fs_image/profiles/native.txt" "$platforms/tools/fs_ima
   while read -r app; do
     [[ -n "$app" ]] || continue
     source_directory="$stage/$app"
-    mkdir -p "$source_directory/executables"
-    cp "$source_root/packaging/$app.json" "$source_directory/xila-package.json"
-    cp "$source_root/executables/$app/shortcut.json" "$source_directory/shortcut.json"
-    cp "$wasm_dir/$app.wasm" "$source_directory/executables/$app.wasm"
+    python3 "$source_root/tools/ci/stage_package.py" \
+      --application "$app" --wasm-directory "$wasm_dir" --output "$source_directory"
     "$builder" bundle build "$source_directory" "$output/xila.${app//_/-}"
   done

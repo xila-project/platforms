@@ -15,17 +15,16 @@ The Espressif firmware (`firmware/espressif`), the native runtime
 
 ```json
 {
-  "shortcut": "xila.clock",
+  "shortcut": "xila.clock/main",
   "user": "administrator"
 }
 ```
 
-- `shortcut`: the identifier of an installed shortcut. The firmware reads the
-  bundle's own `/applications/bundles/<identifier>/shortcut.json` (its
-  `@bundle/` paths resolved, as the graphical shell does), or else a native
-  application shortcut, `/configuration/shared/applications/shortcuts/<identifier>.json`
-  (`settings`, `terminal`, ...). The application runs with the shortcut's
-  command and arguments.
+- `shortcut`: use `<package-id>/<name>` for a bundle shortcut. The runtime
+  reads `/applications/bundles/<package-id>/shortcuts/<name>.json` and resolves
+  `@bundle/` paths from the bundle root. Use a single name like `settings`
+  for a shortcut under `/configuration/shared/applications/shortcuts/`.
+  The application runs with the descriptor's command and arguments.
 - `command` and `arguments`, in place of `shortcut`: an absolute executable
   path and its arguments, for a program that has no shortcut.
   `{"command": "/applications/executables/wasm", "arguments": ["/data/shared/kiosk.wasm"], "user": "kiosk"}`.

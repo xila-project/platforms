@@ -18,7 +18,7 @@ pub const MAXIMUM_CONFIGURATION_SIZE: u64 = 4096;
 /// The largest shortcut file read, in bytes.
 pub const MAXIMUM_SHORTCUT_SIZE: u64 = 4096;
 
-/// The installed application bundles: `<identifier>/shortcut.json` in each.
+/// The installed application bundles, each with its own shortcuts directory.
 pub const BUNDLES_PATH: &str = "/applications/bundles";
 
 /// The shortcuts of the native applications: `<identifier>.json`.
@@ -34,7 +34,7 @@ const MAXIMUM_IDENTIFIER_LENGTH: usize = 128;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Program {
     /// The command and arguments of an installed shortcut, by identifier: a
-    /// bundle identifier such as `xila.clock`, or a native application
+    /// bundle shortcut such as `xila.clock/main`, or a native application
     /// shortcut such as `settings`.
     Shortcut(String),
     /// An explicit command, an absolute executable path, with its arguments.
@@ -132,7 +132,7 @@ impl Configuration {
                 if file.arguments.is_some() {
                     return Err(ConfigurationError::ArgumentsWithShortcut);
                 }
-                if !is_valid_identifier(&identifier) {
+                if !is_valid_shortcut_reference(&identifier) {
                     return Err(ConfigurationError::InvalidShortcutIdentifier(identifier));
                 }
                 Program::Shortcut(identifier)
@@ -173,21 +173,39 @@ pub struct ShortcutLocation {
     pub bundle: Option<String>,
 }
 
-/// The shortcut files `identifier` may name: the bundle's own shortcut first,
-/// then a native application shortcut. `identifier` must be valid
-/// ([`is_valid_identifier`]).
-pub fn shortcut_locations(identifier: &str) -> [ShortcutLocation; 2] {
-    let bundle = format!("{BUNDLES_PATH}/{identifier}");
-    [
-        ShortcutLocation {
-            path: format!("{bundle}/shortcut.json"),
-            bundle: Some(bundle),
-        },
-        ShortcutLocation {
-            path: format!("{SHORTCUTS_PATH}/{identifier}.json"),
+fn is_valid_shortcut_reference(reference: &str) -> bool {
+    match reference.split_once('/') {
+        Some((bundle, name)) => {
+            is_valid_identifier(bundle)
+                && is_valid_identifier(name)
+                && name.len() <= 84
+                && name
+                    .as_bytes()
+                    .first()
+                    .is_some_and(u8::is_ascii_alphanumeric)
+        }
+        None => is_valid_identifier(reference),
+    }
+}
+
+/// A qualified bundle shortcut or a native shortcut name.
+pub fn shortcut_location(reference: &str) -> Option<ShortcutLocation> {
+    if !is_valid_shortcut_reference(reference) {
+        return None;
+    }
+    Some(match reference.split_once('/') {
+        Some((identifier, name)) => {
+            let bundle = format!("{BUNDLES_PATH}/{identifier}");
+            ShortcutLocation {
+                path: format!("{bundle}/shortcuts/{name}.json"),
+                bundle: Some(bundle),
+            }
+        }
+        None => ShortcutLocation {
+            path: format!("{SHORTCUTS_PATH}/{reference}.json"),
             bundle: None,
         },
-    ]
+    })
 }
 
 /// What a shortcut runs, with its `@bundle/` paths resolved.
@@ -273,7 +291,7 @@ mod tests {
         let configuration = Configuration::parse(
             r#"{
                 "$schema": "https://example.invalid/startup.schema.json",
-                "shortcut": "xila.clock",
+                "shortcut": "xila.clock/main",
                 "user": "administrator"
             }"#,
         )
@@ -281,7 +299,7 @@ mod tests {
         assert_eq!(
             configuration,
             Configuration {
-                program: Program::Shortcut("xila.clock".into()),
+                program: Program::Shortcut("xila.clock/main".into()),
                 user: "administrator".into(),
             }
         );
@@ -323,20 +341,20 @@ mod tests {
                 ConfigurationError::Syntax,
             ),
             (
-                r#"{"shortcut": "xila.clock"}"#,
+                r#"{"shortcut": "xila.clock/main"}"#,
                 ConfigurationError::MissingUser,
             ),
             (
-                r#"{"shortcut": "xila.clock", "user": ""}"#,
+                r#"{"shortcut": "xila.clock/main", "user": ""}"#,
                 ConfigurationError::MissingUser,
             ),
             (r#"{"user": "a"}"#, ConfigurationError::MissingProgram),
             (
-                r#"{"shortcut": "xila.clock", "command": "/x", "user": "a"}"#,
+                r#"{"shortcut": "xila.clock/main", "command": "/x", "user": "a"}"#,
                 ConfigurationError::AmbiguousProgram,
             ),
             (
-                r#"{"shortcut": "xila.clock", "arguments": [], "user": "a"}"#,
+                r#"{"shortcut": "xila.clock/main", "arguments": [], "user": "a"}"#,
                 ConfigurationError::ArgumentsWithShortcut,
             ),
             (
@@ -364,20 +382,32 @@ mod tests {
     }
 
     #[test]
-    fn bundle_shortcuts_come_before_native_shortcuts() {
-        assert_eq!(
-            shortcut_locations("xila.clock"),
-            [
-                ShortcutLocation {
-                    path: "/applications/bundles/xila.clock/shortcut.json".into(),
+    fn names_bundle_and_native_shortcuts() {
+        for name in ["main", "alternate"] {
+            let reference = format!("xila.clock/{name}");
+            assert_eq!(
+                shortcut_location(&reference),
+                Some(ShortcutLocation {
+                    path: format!("/applications/bundles/xila.clock/shortcuts/{name}.json"),
                     bundle: Some("/applications/bundles/xila.clock".into()),
-                },
-                ShortcutLocation {
-                    path: "/configuration/shared/applications/shortcuts/xila.clock.json".into(),
-                    bundle: None,
-                },
-            ]
+                })
+            );
+        }
+        assert_eq!(
+            shortcut_location("settings"),
+            Some(ShortcutLocation {
+                path: "/configuration/shared/applications/shortcuts/settings.json".into(),
+                bundle: None,
+            })
         );
+        for reference in [
+            "xila.clock/../other",
+            "../main",
+            "xila.clock/.hidden",
+            "xila.clock/",
+        ] {
+            assert!(shortcut_location(reference).is_none(), "{reference}");
+        }
     }
 
     const CLOCK: &str = r#"{

@@ -466,7 +466,8 @@ mod tests {
             fs::create_dir_all(bundle.join(".xila")).unwrap();
             fs::create_dir_all(bundle.join("executables")).unwrap();
             fs::write(bundle.join(".xila/manifest.json"), b"{}").unwrap();
-            fs::write(bundle.join("shortcut.json"), b"{}").unwrap();
+            fs::create_dir(bundle.join("shortcuts")).unwrap();
+            fs::write(bundle.join("shortcuts/main.json"), b"{}").unwrap();
             fs::write(bundle.join("executables").join(executable), b"\0asm").unwrap();
         }
 
@@ -615,7 +616,7 @@ mod tests {
         assert_eq!(
             startup_application::Configuration::parse(configuration).unwrap(),
             startup_application::Configuration {
-                program: startup_application::Program::Shortcut("xila.clock".into()),
+                program: startup_application::Program::Shortcut("xila.clock/main".into()),
                 user: "clock".into(),
             }
         );
@@ -636,7 +637,8 @@ mod tests {
         fs::create_dir_all(bundle.join(".xila")).unwrap();
         fs::create_dir_all(bundle.join("executables")).unwrap();
         fs::write(bundle.join(".xila/manifest.json"), b"{}").unwrap();
-        fs::write(bundle.join("shortcut.json"), b"{}").unwrap();
+        fs::create_dir(bundle.join("shortcuts")).unwrap();
+        fs::write(bundle.join("shortcuts/main.json"), b"{}").unwrap();
         fs::write(bundle.join("executables/clock.wasm"), b"\0asm").unwrap();
         let standard_profile = profile("wt32-sc01", NativeRuntime::Unix).unwrap();
         let standard = tools_image::stage(&standard_profile, &root.join("bundles")).unwrap();

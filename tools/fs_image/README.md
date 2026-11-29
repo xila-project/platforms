@@ -43,7 +43,7 @@ trust prompt.
 
 Each application is seeded as a self-contained bundle at
 `/applications/bundles/<package-id>/` (`.xila/manifest.json`, `executables/`,
-`shortcut.json`, ...), exactly as an installed package. Bundle directories come
+`shortcuts/`, ...), exactly as an installed package. Bundle directories come
 from either source:
 
 - **Released bundles** (official images): `tools/prepare_seed.py` downloads the
@@ -55,7 +55,7 @@ from either source:
   compiled into each guest, so locale-specific images bundle their own build with
   `tools/bundle_applications.sh <applications-source> <wasm-dir> <output>`, which
   runs `xila-package bundle build` (unsigned) with each application's
-  `packaging/<app>.json` and `shortcut.json`.
+  `packaging/<app>.json` and descriptors under `executables/<app>/shortcuts/`.
 
 Native applications are linked into the runtime; only their shortcuts
 ([`shortcuts/`](shortcuts)) are seeded, in

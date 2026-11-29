@@ -40,24 +40,6 @@ pub fn prepare(
     if !xila_package_manifest::compatible(manifest.xila_version, RUNNING_XILA_VERSION) {
         return Err("package requires a Xila version incompatible with this runtime");
     }
-    let entrypoint = manifest
-        .application
-        .as_ref()
-        .ok_or("package lacks an application descriptor")?
-        .entrypoint
-        .as_str();
-    if !xila_package_manifest::is_bundle_executable(entrypoint)
-        || !entrypoint.ends_with(".wasm")
-        || manifest
-            .files
-            .iter()
-            .filter(|item| item.path == entrypoint)
-            .count()
-            != 1
-    {
-        return Err("package entrypoint is incompatible");
-    }
-
     let archive = TarArchiveRef::new(bytes).map_err(|_| "invalid archive")?;
     let mut files = Vec::new();
     for entry in archive.entries() {
@@ -77,11 +59,15 @@ pub fn prepare(
             bytes: entry.data().to_vec(),
         });
     }
-    let payload = &files
+    let mut executables = files
         .iter()
-        .find(|file| file.path == entrypoint)
-        .ok_or("missing payload")?
-        .bytes;
+        .filter(|file| {
+            xila_package_manifest::is_bundle_executable(&file.path) && file.path.ends_with(".wasm")
+        })
+        .peekable();
+    if executables.peek().is_none() {
+        return Err("package contains no bundled WASI executable");
+    }
     // Exactly the proposals the Xila host engine accepts in its default build
     // (executables/wasm/src/host/engine.rs), so a bundle is refused here when
     // the engine would refuse it. Floating-point types are core Wasm, not a
@@ -97,9 +83,11 @@ pub fn prepare(
         | wasmparser::WasmFeatures::TAIL_CALL
         | wasmparser::WasmFeatures::EXTENDED_CONST
         | wasmparser::WasmFeatures::CUSTOM_PAGE_SIZES;
-    wasmparser::Validator::new_with_features(features)
-        .validate_all(payload)
-        .map_err(|_| "invalid or incompatible Wasm module")?;
+    for executable in executables {
+        wasmparser::Validator::new_with_features(features)
+            .validate_all(&executable.bytes)
+            .map_err(|_| "invalid or incompatible Wasm module")?;
+    }
     Ok(files)
 }
 
@@ -107,14 +95,13 @@ pub fn prepare(
 mod tests {
     use super::{RUNNING_XILA_VERSION, prepare};
     use ed25519_dalek::{Signer, SigningKey};
-    use xila_package_manifest::{
-        Application, FORMAT_VERSION, Manifest, ManifestFile, SCHEMA_URL, XilaVersion,
-    };
+    use xila_package_manifest::{FORMAT_VERSION, Manifest, ManifestFile, SCHEMA_URL, XilaVersion};
     use xila_package_verification::PublicKey;
     use xila_package_writer::{SourceFile, write_package};
 
     const WASM: &[u8] = b"\0asm\x01\0\0\0";
     const SHORTCUT: &[u8] = br#"{"name":"Clock"}"#;
+    const ALTERNATE: &[u8] = br#"{"name":"Alternate clock"}"#;
 
     fn sha256(bytes: &[u8]) -> [u8; 32] {
         let mut hash = xila_package_verification::Sha256Verifier::new();
@@ -142,17 +129,16 @@ mod tests {
                     sha256: hex(payload),
                 },
                 ManifestFile {
-                    path: "shortcut.json".into(),
+                    path: "shortcuts/alternate.json".into(),
+                    size: ALTERNATE.len() as u64,
+                    sha256: hex(ALTERNATE),
+                },
+                ManifestFile {
+                    path: "shortcuts/main.json".into(),
                     size: SHORTCUT.len() as u64,
                     sha256: hex(SHORTCUT),
                 },
             ],
-            application: Some(Application {
-                entrypoint: "executables/clock.wasm".into(),
-                display_name: "Clock".into(),
-                icon: "".into(),
-                show_in_launcher: true,
-            }),
             metadata: None,
         }
     }
@@ -181,7 +167,11 @@ mod tests {
                     bytes: payload,
                 },
                 SourceFile {
-                    path: "shortcut.json",
+                    path: "shortcuts/alternate.json",
+                    bytes: ALTERNATE,
+                },
+                SourceFile {
+                    path: "shortcuts/main.json",
                     bytes: SHORTCUT,
                 },
             ],
@@ -205,11 +195,13 @@ mod tests {
             [
                 ".xila/manifest.json",
                 "executables/clock.wasm",
-                "shortcut.json"
+                "shortcuts/alternate.json",
+                "shortcuts/main.json"
             ]
         );
         assert_eq!(files[1].bytes, WASM);
-        assert_eq!(files[2].bytes, SHORTCUT);
+        assert_eq!(files[2].bytes, ALTERNATE);
+        assert_eq!(files[3].bytes, SHORTCUT);
     }
 
     #[test]

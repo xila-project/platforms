@@ -5,11 +5,11 @@
 //! application and the account it runs as:
 //!
 //! ```json
-//! { "shortcut": "xila.clock", "user": "administrator" }
+//! { "shortcut": "xila.clock/main", "user": "administrator" }
 //! ```
 //!
 //! `shortcut` is the identifier of an installed shortcut: an application
-//! bundle (`/applications/bundles/<identifier>/shortcut.json`, with its
+//! bundle (`/applications/bundles/<identifier>/shortcuts/<name>.json`, with its
 //! `@bundle/` paths resolved) or a native application shortcut
 //! (`/configuration/shared/applications/shortcuts/<identifier>.json`). Any
 //! installed application can therefore be the startup application. In its
@@ -38,7 +38,7 @@ use core::{fmt, time::Duration};
 pub use configuration::{
     BUNDLES_PATH, CONFIGURATION_PATH, Configuration, ConfigurationError,
     MAXIMUM_CONFIGURATION_SIZE, MAXIMUM_SHORTCUT_SIZE, Program, SHORTCUTS_PATH, ShortcutLocation,
-    ShortcutProgram, is_valid_identifier, parse_shortcut, program_name, shortcut_locations,
+    ShortcutProgram, is_valid_identifier, parse_shortcut, program_name, shortcut_location,
 };
 pub use restart::Restart;
 
@@ -245,37 +245,38 @@ fn is_written_by_root_only(statistics: &Statistics) -> bool {
                 .contains(Permission::Write))
 }
 
-/// Reads the first shortcut that `identifier` names.
+/// Reads the native or bundle shortcut that `identifier` names.
 async fn read_shortcut(
     virtual_file_system: &VirtualFileSystem,
     task: task::TaskIdentifier,
     identifier: &str,
 ) -> Result<ShortcutProgram, Error> {
-    for location in shortcut_locations(identifier) {
-        let statistics = match virtual_file_system
-            .get_statistics(&location.path.as_str())
-            .await
-        {
-            Ok(statistics) => statistics,
-            Err(xila::io_error::Kind::NotFound) => continue,
-            Err(error) => {
-                return Err(Error::Read {
-                    path: location.path,
-                    error,
-                });
-            }
-        };
-        let text = read_text(
-            virtual_file_system,
-            task,
-            &location.path,
-            &statistics,
-            MAXIMUM_SHORTCUT_SIZE,
-        )
-        .await?;
-        return Ok(parse_shortcut(&text, location.bundle.as_deref())?);
-    }
-    Err(Error::ShortcutNotFound(identifier.into()))
+    let location =
+        shortcut_location(identifier).ok_or_else(|| Error::ShortcutNotFound(identifier.into()))?;
+    let statistics = match virtual_file_system
+        .get_statistics(&location.path.as_str())
+        .await
+    {
+        Ok(statistics) => statistics,
+        Err(xila::io_error::Kind::NotFound) => {
+            return Err(Error::ShortcutNotFound(identifier.into()));
+        }
+        Err(error) => {
+            return Err(Error::Read {
+                path: location.path,
+                error,
+            });
+        }
+    };
+    let text = read_text(
+        virtual_file_system,
+        task,
+        &location.path,
+        &statistics,
+        MAXIMUM_SHORTCUT_SIZE,
+    )
+    .await?;
+    Ok(parse_shortcut(&text, location.bundle.as_deref())?)
 }
 
 async fn read_text(

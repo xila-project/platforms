@@ -90,7 +90,12 @@ fn write_bundle(root: &std::path::Path, app: &str) {
         format!("guest fixture for {app}"),
     )
     .unwrap();
-    fs::write(bundle.join("shortcut.json"), format!("shortcut for {app}")).unwrap();
+    fs::create_dir(bundle.join("shortcuts")).unwrap();
+    fs::write(
+        bundle.join("shortcuts/main.json"),
+        format!("shortcut for {app}"),
+    )
+    .unwrap();
 }
 
 #[test]
