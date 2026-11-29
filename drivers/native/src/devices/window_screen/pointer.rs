@@ -1,6 +1,7 @@
+use device::screen::Point;
 use drivers_shared::devices::SharedPointerQueue;
 use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
-use graphics::{InputData, Point, State};
+use graphics::input::{InputData, State};
 
 pub struct PointerDevice(&'static SharedPointerQueue);
 

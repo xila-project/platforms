@@ -1,4 +1,5 @@
-use audio::{AudioStreamDevice, AudioSystem, Configuration, START, STOP, SampleFormat};
+use audio::{AudioStreamDevice, AudioSystem};
+use device::audio::{Configuration, START, STOP, SampleFormat};
 use drivers_headless::HeadlessAudioOutput;
 use file_system::{BaseOperations, Context, ControlCommand};
 use io_error::Kind;

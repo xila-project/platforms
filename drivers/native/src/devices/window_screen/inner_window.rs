@@ -1,6 +1,7 @@
 use alloc::{sync::Arc, vec::Vec};
 
-use graphics::{Area, ColorRGBA8888, Point, RenderingColor};
+use device::screen::{Area, Point};
+use graphics::color::{ColorRGBA8888, RenderingColor};
 use pixels::Pixels;
 use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
 use winit::window;

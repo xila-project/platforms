@@ -9,6 +9,7 @@ use core::{
     task::{Context, Poll},
 };
 
+use device::screen::{Area, Point};
 use drivers_espressif::console;
 use drivers_shared::devices::{
     display::{DEFAULT_REPORT_INTERVAL_MICROSECONDS, DisplayPerformance},
@@ -19,7 +20,11 @@ use xila::io_error::{Kind, Result};
 use xila::{
     file_system::{self, DirectBaseOperations, DirectCharacterDevice, MountOperations, Size},
     graphics::{
-        self, Area, InputData, InputKind, Point, RenderingColor, RenderingMode, State, lvgl,
+        self,
+        color::RenderingColor,
+        input::{InputData, InputKind, State},
+        lvgl,
+        theme::RenderingMode,
     },
     log, task, time,
 };

@@ -9,6 +9,7 @@ rust-version.workspace = true
 # esp-storage and `xila-drivers-espressif`, which then apply here too. On host
 # targets this crate is empty.
 [target.'cfg(all(target_os = "none", any(target_arch = "xtensa", target_arch = "riscv32")))'.dependencies]
+device = { workspace = true }
 # Use the minimal shell (plus the time commands, which operate the real-time
 # clock this firmware mounts); the board Wi-Fi feature adds the network ones.
 command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main", default-features = false, features = [

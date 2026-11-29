@@ -1,7 +1,7 @@
 use alloc::{boxed::Box, string::String};
 use drivers_shared::devices::send_input_event;
 use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
-use graphics::{InputData, Key, State};
+use graphics::input::{InputData, Key, State};
 use synchronization::{
     blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel, channel::Sender,
 };

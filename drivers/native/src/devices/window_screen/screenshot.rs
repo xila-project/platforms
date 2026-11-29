@@ -1,6 +1,6 @@
 use std::path::Path;
 
-pub use graphics::ScreenshotDimensions;
+pub use device::screen::ScreenshotDimensions;
 
 use super::{FramebufferSnapshot, framebuffer_snapshot};
 

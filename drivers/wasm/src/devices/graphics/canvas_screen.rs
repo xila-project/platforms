@@ -1,11 +1,12 @@
 use core::slice;
 
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
+use device::screen::{Area, GET_RESOLUTION, Point, SET_DRAWING_AREA, WAS_RESIZED};
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectCharacterDevice,
     MountOperations, Size,
 };
-use graphics::{Area, GET_RESOLUTION, Point, RenderingColor, SET_DRAWING_AREA, WAS_RESIZED};
+use graphics::color::RenderingColor;
 use shared::{AnyByLayout, slice::align_slice_to};
 use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
 use task::block_on;
@@ -331,8 +332,8 @@ mod color_conversion_tests {
 
     #[wasm_bindgen_test]
     fn draw_buffer_can_hold_a_full_row_after_viewport_growth() {
-        let initial_resolution = graphics::Point::new(64, 48);
-        let wide_resolution = graphics::Point::new(5120, 1440);
+        let initial_resolution = device::screen::Point::new(64, 48);
+        let wide_resolution = device::screen::Point::new(5120, 1440);
         assert!(
             super::draw_buffer_pixel_count(&initial_resolution) >= wide_resolution.get_x() as usize
         );
@@ -344,7 +345,7 @@ mod color_conversion_tests {
             DRAW_BUFFER_TILE_ROWS, MAXIMUM_DRAW_BUFFER_PIXELS, MINIMUM_DRAW_BUFFER_PIXELS,
             draw_buffer_pixel_count,
         };
-        use graphics::Point;
+        use device::screen::Point;
 
         assert_eq!(
             draw_buffer_pixel_count(&Point::new(800, 600)),

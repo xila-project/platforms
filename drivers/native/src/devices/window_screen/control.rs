@@ -1,5 +1,6 @@
+use device::screen::Point;
 use drivers_shared::devices::SharedPointerQueue;
-use graphics::{Key, Point, State};
+use graphics::input::{Key, State};
 use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Sender};
 use task::block_on;
 

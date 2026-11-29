@@ -9,6 +9,7 @@ default = []
 audio = ["dep:audio", "dep:nanoaudio-web"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+device = { workspace = true }
 file_system = { workspace = true }
 io_error.workspace = true
 drivers_shared = { workspace = true, features = ["input-queue"] }

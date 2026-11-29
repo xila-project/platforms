@@ -65,7 +65,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         && config.display_driver == cli::DisplayDriver::Headless
         && (config.resolution.0 as usize)
             .checked_mul(config.resolution.1 as usize)
-            .is_none_or(|area| area > xila::graphics::SCREEN_SNAPSHOT_MAX_PIXELS)
+            .is_none_or(|area| area > xila::graphics::screenshot::SCREEN_SNAPSHOT_MAX_PIXELS)
     {
         eprintln!(
             "Invalid headless display resolution: area exceeds the {} pixel limit.",
@@ -83,7 +83,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // - Initialize graphics only when using the graphical interface.
     let (graphics_manager, bootsplash): (Option<&'static graphics::Manager>, Option<Bootsplash>) =
         if config.interface == cli::InterfaceMode::Graphical {
-            let resolution = graphics::Point::new(config.resolution.0, config.resolution.1);
+            let resolution = device::screen::Point::new(config.resolution.0, config.resolution.1);
             let (graphics_manager, event_runner) = match config.display_driver {
                 cli::DisplayDriver::Native => {
                     let (screen_device, pointer_device, keyboard_device, runner) =
@@ -100,8 +100,8 @@ async fn main(task_manager: &'static xila::task::Manager) {
                     let keyboard_device: &'static dyn xila::file_system::DirectCharacterDevice =
                         keyboard_device;
                     let input_devices = [
-                        (pointer_device, graphics::InputKind::Pointer),
-                        (keyboard_device, graphics::InputKind::Keypad),
+                        (pointer_device, graphics::input::InputKind::Pointer),
+                        (keyboard_device, graphics::input::InputKind::Keypad),
                     ];
                     let manager = graphics::initialize_with_input_devices(
                         time_manager,

@@ -1,8 +1,9 @@
 use alloc::sync::Arc;
 
 use arboard::Clipboard;
+use device::screen::Point;
 use drivers_shared::devices::{SharedPointerQueue, send_input_event};
-use graphics::{Key, Point, State};
+use graphics::input::{Key, State};
 use pixels::{Pixels, SurfaceTexture};
 use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Sender};
 use winit::{

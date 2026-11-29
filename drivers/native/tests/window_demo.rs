@@ -12,8 +12,9 @@ drivers_std::memory::instantiate_global_allocator!();
 async fn main() {
     use std::{process::exit, ptr::null_mut};
 
+    use device::screen::Point;
     use drivers_native::window_screen;
-    use graphics::{InputKind, Point, get_recommended_buffer_size, lvgl};
+    use graphics::{get_recommended_buffer_size, input::InputKind, lvgl};
 
     let task_instance = Box::leak(Box::new(task::Manager::new()));
     let _users = users::Manager::new();

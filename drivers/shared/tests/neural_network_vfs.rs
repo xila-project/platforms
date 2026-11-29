@@ -2,7 +2,7 @@
 //! Exercise the VFS API with owned heap models and dynamic runtime loaders.
 extern crate critical_section;
 testing::instantiate_global_allocator!();
-use drivers_neural_network::{COMPUTE, GET_INPUT_INFO, GET_OUTPUT_INFO, LOAD, LoadRequest};
+use device::neural_network::{COMPUTE, GET_INPUT_INFO, GET_OUTPUT_INFO, LOAD, LoadRequest};
 use file_system::{AccessFlags, Flags, MemoryDevice, Position};
 use virtual_file_system::File;
 

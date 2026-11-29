@@ -73,7 +73,7 @@ pub trait AsynchronousFlush: Send + Sync {
     ///
     /// When this returns `true`, the memory behind `data` must stay valid and
     /// unmodified until [`wait_for_flush`](Self::wait_for_flush) returns.
-    unsafe fn start_flush(&self, area: xila::graphics::Area, data: &[u8]) -> bool;
+    unsafe fn start_flush(&self, area: device::screen::Area, data: &[u8]) -> bool;
 
     /// Waits for any in-flight flush started by [`start_flush`](Self::start_flush)
     /// to complete.

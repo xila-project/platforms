@@ -1,5 +1,5 @@
 #![cfg(feature = "neural-network-cmsis-nn")]
-use drivers_neural_network::{
+use device::neural_network::{
     COMPUTE, GET_INPUT_COUNT, GET_INPUT_INFO, GET_INPUT_QUANTIZATION, GET_OUTPUT_COUNT,
     GET_OUTPUT_INFO, GET_OUTPUT_QUANTIZATION, QuantizationEntry, QuantizationRequest,
     SET_INPUT_INDEX, SET_OUTPUT_INDEX,
@@ -43,7 +43,7 @@ fn vfs_open_compute_read_and_close_follow_the_character_device_contract() {
         BaseOperations::read_sync(&device, &mut context, &mut output, 0),
         Err(io_error::Kind::DeviceUnavailable)
     );
-    let mut input_info = neural_network::TensorInfo::default();
+    let mut input_info = device::neural_network::TensorInfo::default();
     BaseOperations::control_sync(
         &device,
         &mut context,
@@ -110,7 +110,7 @@ fn command_identifiers_use_the_nn_prefix_and_stable_numbers() {
     );
     assert_eq!(
         GET_INPUT_INFO::IDENTIFIER,
-        ControlCommandIdentifier::new_read::<u32, neural_network::TensorInfo>(b'N', 0x02)
+        ControlCommandIdentifier::new_read::<u32, device::neural_network::TensorInfo>(b'N', 0x02)
     );
     assert_eq!(
         SET_INPUT_INDEX::IDENTIFIER,
@@ -122,7 +122,7 @@ fn command_identifiers_use_the_nn_prefix_and_stable_numbers() {
     );
     assert_eq!(
         GET_OUTPUT_INFO::IDENTIFIER,
-        ControlCommandIdentifier::new_read::<u32, neural_network::TensorInfo>(b'N', 0x05)
+        ControlCommandIdentifier::new_read::<u32, device::neural_network::TensorInfo>(b'N', 0x05)
     );
     assert_eq!(
         SET_OUTPUT_INDEX::IDENTIFIER,
@@ -155,7 +155,7 @@ fn heap_model_and_open_contexts_outlive_the_device() {
     let mut second = Context::new_empty();
     device.open(&mut first).unwrap();
     device.open(&mut second).unwrap();
-    let mut info = neural_network::TensorInfo::default();
+    let mut info = device::neural_network::TensorInfo::default();
     device
         .control_sync(
             &mut first,
