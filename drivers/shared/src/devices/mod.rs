@@ -1,6 +1,5 @@
 #[cfg(feature = "display-mipidsi")]
 pub mod display;
-mod hash;
 #[cfg(feature = "network")]
 mod http_client;
 #[cfg(feature = "network")]
@@ -23,7 +22,6 @@ pub mod terminal;
 pub mod touch;
 mod unsynchronized_time;
 
-pub use hash::*;
 #[cfg(feature = "network")]
 pub use http_client::*;
 #[cfg(feature = "network")]

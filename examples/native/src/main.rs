@@ -404,7 +404,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
             (
                 &"/devices/compute/hasher",
                 CharacterDevice,
-                drivers_shared::devices::HashDevice
+                drivers_core::HashDevice
             ),
         ]
     )
