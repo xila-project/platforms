@@ -17,9 +17,11 @@ by page. The permissions are read and execute, read and write, read only, or no
 access. A page that would need write and execute fails finalization (W^X). The
 check runs before any permission change. AArch64 cleans the data cache and
 invalidates the instruction cache. On the nRF52840 (`drivers/nordic`) images
-come from the SRAM heap and finalization issues DSB and ISB. On the RISC-V
+come from the SRAM heap. Finalization issues a data synchronization barrier
+(DSB) and an instruction synchronization barrier (ISB). On the RISC-V
 Espressif chips (C5, C6, C61, H2, P4) a dedicated arena backs the images. The
-arena lies outside the PMP-locked ranges, for example in `.dram2_uninit`.
+arena lies outside the ranges locked by the physical memory protection
+(PMP), for example in `.dram2_uninit`.
 Finalization runs `fence` and `fence.i`. On the ESP32-S2 and ESP32-S3 (Xtensa,
 split buses) allocations round up to 4-byte alignment and size. The region is
 mirrored from the data bus to the instruction RAM alias on `finish_writes`.

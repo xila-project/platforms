@@ -1,9 +1,9 @@
-# 0030. Wasm memory growth allowance is set per board
+# 0034. Wasm memory growth allowance is set per board
 
 - Status: Accepted
 - Date: 2026-11-28
 - Source: Recorded (https://github.com/xila-project/platforms/issues/250)
-- Crates: `xila-board-wt32-sc01, xila-board-wt32-sc01-plus, xila-board-esp32-p4-function-ev-board, xila-board-esp32-s3-qemu`
+- Crates: `xila-board-esp32-c6-qemu, xila-board-esp32-p4-function-ev-board, xila-board-esp32-s3-qemu, xila-board-wt32-sc01, xila-board-wt32-sc01-plus`
 - Review trigger: issue #250 measures free contiguous memory at guest launch
 
 ## Context
@@ -12,12 +12,13 @@ maximum needs a board-specific allowance above its initial memory. Every guest
 without a maximum reserves the full amount at launch.
 
 ## Decision
-A guest that declares a maximum memory gets one fixed block of that size. A
-guest without a maximum gets one fixed block of its initial memory plus a
-per-board allowance (issue #250). The allowances are 16 KiB on the WT32-SC01
-and 128 KiB on the WT32-SC01 Plus. They are 256 KiB on the ESP32-P4 Function EV
-Board and 64 KiB on the ESP32-S3 QEMU example when Wasm is enabled. The Arduino
-Nano 33 BLE does not mount the Wasm runner.
+A guest that declares a maximum memory gets one fixed block of that size
+(issue #250). A guest without a maximum gets one fixed block of its initial
+memory plus a per-board allowance (issue #250). The allowances are 16 KiB on
+the WT32-SC01 and 128 KiB on the WT32-SC01 Plus. They are 256 KiB on the
+ESP32-P4 Function EV Board. They are 64 KiB on the ESP32-S3 QEMU example and
+16 KiB on the ESP32-C6 QEMU example when Wasm is enabled. The Arduino Nano 33
+BLE does not mount the Wasm runner.
 
 ## Impact on the design priorities
 RAM: the allowance bounds what a guest without a maximum can reserve. The

@@ -8,9 +8,9 @@
 
 ## Context
 The native Linux build needs system packages (clang, mold, libclang, the ALSA
-development files and the other libraries). Four repositories duplicated the
-same lists, and a dependency cycle between the workspace and Platforms made a
-shared list impossible to land first.
+development files and the other libraries). The same package lists were
+duplicated across repositories. A dependency cycle between the workspace and
+Platforms made a shared list impossible to land first (platforms#38).
 
 ## Decision
 The native build packages are declared in `mise.ci.toml` under
@@ -23,7 +23,7 @@ cargo nextest, pinned at 0.9.148 (platforms#156).
 
 ## Impact on the design priorities
 RAM, flash memory, CPU time: none. Security and stability: one audited package
-list instead of four drifting copies. Maintainability: a new native dependency
+list instead of drifting copies. Maintainability: a new native dependency
 is declared in one file. Not measured.
 
 ## Alternatives that were rejected

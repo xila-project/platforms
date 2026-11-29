@@ -29,4 +29,4 @@ Design decisions that concern this crate:
 - [0010.  CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0010-ci-packages-and-nextest.md)
 - [0012.  Official seed images contain released, signed application bundles](../../documentation/decisions/0012-seed-signed-bundles.md)
 - [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
-- [0031.  mold linker for host Linux builds](../../documentation/decisions/0031-mold-linker.md)
+- [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)

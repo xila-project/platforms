@@ -95,5 +95,5 @@ Design decisions that concern this crate:
 - [0006.  Repository layout: one driver crate per backend family](../../documentation/decisions/0006-repository-layout.md)
 - [0010.  CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0010-ci-packages-and-nextest.md)
 - [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
-- [0028.  Boot directly into one startup application](../../documentation/decisions/0028-startup-application.md)
-- [0031.  mold linker for host Linux builds](../../documentation/decisions/0031-mold-linker.md)
+- [0030.  Boot directly into one startup application](../../documentation/decisions/0030-startup-application.md)
+- [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)

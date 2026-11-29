@@ -121,5 +121,5 @@ Design decisions that concern this crate:
 - [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
 - [0015.  Nano 33 BLE flash and RAM layout behind the Arduino bootloader](../../documentation/decisions/0015-nano-33-ble-memory-layout.md)
 - [0016.  Device nodes and boot executables in memory, not in flash](../../documentation/decisions/0016-devices-in-memory.md)
-- [0029.  Time sources per platform: build date, time zone, SNTP, RTC](../../documentation/decisions/0029-time-sources.md)
-- [0031.  mold linker for host Linux builds](../../documentation/decisions/0031-mold-linker.md)
+- [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
+- [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)

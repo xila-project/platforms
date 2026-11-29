@@ -1,4 +1,4 @@
-# 0028. Boot directly into one startup application
+# 0030. Boot directly into one startup application
 
 - Status: Accepted
 - Date: 2026-11-24
@@ -23,8 +23,8 @@ password. When the application ends, it starts again. After a run of 10 seconds
 or more it starts at once. Otherwise it starts after 1, 2, 4 seconds and so on,
 up to a minute. A failing application therefore does not keep the processor
 busy. Invalid files, unknown shortcuts or users, and missing programs are
-logged, and the graphical session starts instead so the device stays usable
-(platforms#227).
+logged. The graphical session then starts instead, so the device stays
+usable (platforms#193, platforms#227).
 
 ## Impact on the design priorities
 RAM, flash memory, CPU time: the backoff keeps a crashing application from

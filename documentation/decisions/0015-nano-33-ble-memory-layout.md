@@ -25,7 +25,8 @@ build date; `SOURCE_DATE_EPOCH` keeps the builds reproducible. Flashing goes
 through the Arduino bootloader. It uses Arduino's fork of bossac
 (1.9.1-arduino2). The mainline bossac does not know the nRF52840. The 1200 bps
 touch enters the bootloader (`flash.sh`). The thumbv7em target builds the
-compact SHA-2 variant, because the unrolled one costs about 26 KB of flash.
+compact SHA-2 variant; the unrolled one costs about 26 KB of flash
+(platforms#88).
 
 ## Impact on the design priorities
 Flash memory: 448 KiB for the firmware and 512 KiB for the file system. The

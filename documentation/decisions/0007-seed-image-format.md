@@ -34,11 +34,13 @@ first boot. That moves the cost to the device, makes the first boot slower and
 less reproducible, and skips the build-time verification of the seeded bundles.
 
 ## Consequences
-Every runtime that needs a disk gets it from `fs_image` (`mise run
-image:native`, `image:browser`, `image:wt32-sc01-plus`). The Espressif boards do
-not use a seeded image: their firmware formats its own flash partition at first
-boot (0023).
+`mise run image:native`, `image:browser`, `image:wt32-sc01` and
+`image:wt32-sc01-plus` build the seeded disks (platforms#180, platforms#194).
+The QEMU examples and the ESP32-P4 board have no seed image. The firmware
+formats their storage partition at first boot.
 
 ## References
 - https://github.com/xila-project/platforms/pull/1.
+- https://github.com/xila-project/platforms/pull/180.
+- https://github.com/xila-project/platforms/pull/194.
 - `tools/fs_image/README.md` in this repository.

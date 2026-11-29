@@ -4,7 +4,7 @@
 - Date: 2026-11-09
 - Source: Recorded (https://github.com/xila-project/platforms/pull/58)
 - Crates: `xila-drivers-shared`
-- Review trigger: a hardware accelerator backend lands (issues #25 to #31) or Core changes the model loader contract
+- Review trigger: a hardware accelerator backend lands (issues #26 to #31) or Core changes the model loader contract
 
 ## Context
 The neural-network device needs a software backend that runs on the supported
@@ -29,15 +29,20 @@ contract in Core, one backend here. Measurements: allocation tests exist in
 ## Alternatives that were rejected
 A TensorFlow Lite Micro or ESP-DL backend compiled into the firmware, or a
 boot-time model mounted by the firmware. Rejected because they cost flash and
-RAM on every boot and tie the firmware to one model (issues #25, #26 stay open
-for hardware accelerators).
+RAM on every boot and tie the firmware to one model. Issue #26 stays open for
+the ESP-DL backend. Issue #25 is closed as not planned; vendor accelerators
+are tracked in issue #27.
 
 ## Consequences
 Adding a backend means implementing the contract and registering it; the seeded
 images do not change.
 
 ## References
+- https://github.com/xila-project/platforms/issues/26.
+- https://github.com/xila-project/platforms/issues/27.
 - https://github.com/xila-project/platforms/pull/58.
+- https://github.com/xila-project/platforms/pull/62.
 - https://github.com/xila-project/platforms/pull/75.
 - https://github.com/xila-project/platforms/pull/76.
+- https://github.com/xila-project/platforms/pull/163.
 - `drivers/shared/NEURAL_NETWORK.md`.

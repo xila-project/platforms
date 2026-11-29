@@ -46,8 +46,12 @@ supersede a record when you make a design choice.
 | 0024 |  Browser draw buffer: one bounded row tile | Accepted | 2026-11-22 |
 | 0025 |  Executable memory for native executables per target | Accepted | 2026-11-22 |
 | 0026 |  Host file system entry operations act on pinned directory handles | Accepted | 2026-11-22 |
-| 0027 |  No compare-and-set on PSRAM on Xtensa; cache erratum flags on ESP32 | Accepted | 2026-11-24 |
-| 0028 |  Boot directly into one startup application | Accepted | 2026-11-24 |
-| 0029 |  Time sources per platform: build date, time zone, SNTP, RTC | Accepted | 2026-11-26 |
-| 0030 |  Wasm memory growth allowance is set per board | Accepted | 2026-11-28 |
-| 0031 |  mold linker for host Linux builds | Accepted | 2026-11-28 |
+| 0027 |  The Espressif boards mount the WebAssembly runner | Accepted | 2026-11-23 |
+| 0028 |  WT32-SC01 Plus clocks: 240 MHz CPU and 80 MHz memories | Accepted | 2026-11-23 |
+| 0029 |  No compare-and-set on PSRAM on Xtensa; cache erratum flags on ESP32 | Accepted | 2026-11-24 |
+| 0030 |  Boot directly into one startup application | Accepted | 2026-11-24 |
+| 0031 |  microSD card support on the WT32-SC01 Plus | Accepted | 2026-11-24 |
+| 0032 |  Time sources per platform: build date, time zone, network time, real-time clock | Accepted | 2026-11-26 |
+| 0033 |  An opt-in second executor on the dual-core WT32-SC01 | Accepted | 2026-11-27 |
+| 0034 |  Wasm memory growth allowance is set per board | Accepted | 2026-11-28 |
+| 0035 |  mold linker for host Linux builds | Accepted | 2026-11-28 |

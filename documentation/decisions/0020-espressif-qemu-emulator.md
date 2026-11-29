@@ -11,11 +11,11 @@ Platforms needed an open-source emulator that boots ESP32 firmware in CI, with a
 display for the graphical checks and no proprietary service.
 
 ## Decision
-Use Espressif's QEMU fork, release `esp-develop-9.2.2_20261109`, downloaded with
+Use Espressif's QEMU fork, release tag `esp-develop-9.2.2-20261109`, downloaded with
 a SHA-256 check (`esp_qemu_version` and `espflash_version` in `mise.toml`;
 platforms#129). It ships Xtensa machines (ESP32, ESP32-S3). It also ships RISC-V
-machines (C3, C5, C6, C61, H2, P4). The S3 machine has a virtual RGB panel.
-`screendump` through QMP captures it. The emulator job runs the
+machines (C3, C5, C6, C61, H2, H4, P4). The S3 machine has a virtual RGB panel.
+`screendump` through the QEMU Machine Protocol (QMP) captures it. The emulator job runs the
 `test:esp32-s3-qemu` and `test:esp32-c6-qemu` board tasks. The job stays
 advisory, outside the `required` gate, while it settles. Hardware board builds
 have their own advisory matrix (platforms#175). The ESP32-C6 image is packed

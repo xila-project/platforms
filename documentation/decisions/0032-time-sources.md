@@ -1,4 +1,4 @@
-# 0029. Time sources per platform: build date, time zone, SNTP, RTC
+# 0032. Time sources per platform: build date, time zone, network time, real-time clock
 
 - Status: Accepted
 - Date: 2026-11-26
@@ -19,7 +19,8 @@ A board without a persistent clock seeds its clock from the build date.
 and the browser example load the stored time zone at start-up. They hand it to
 every task as `TZ`. A missing or invalid setting gives UTC with one warning.
 The seed images write UTC into `/configuration/system/time_zone.json`
-(platforms#238). ESP32 boards with Wi-Fi start the SNTP service after the
+(platforms#238). ESP32 boards with Wi-Fi start the Simple Network Time Protocol (SNTP)
+service after the
 network is up. The device then sets UTC from the network instead of keeping the
 build date (platforms#235). The ESP32 internal RTC accepts writes only within
 the build date and the build date plus one century. The always-on store
