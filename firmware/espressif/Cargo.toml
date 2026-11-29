@@ -74,6 +74,7 @@ display = [
   "drivers_shared/display-mipidsi",
   "drivers_shared/touch-ft6336",
   "xila/graphics",
+  "xila/file_browser",
   "xila/graphics_rendering_rgb565",
 ]
 # Full graphical session and native graphical applications.
