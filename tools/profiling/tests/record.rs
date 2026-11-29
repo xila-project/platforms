@@ -160,7 +160,14 @@ fn assert_process_stopped(pid: &str) {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         match fs::read_to_string(format!("/proc/{pid}/stat")) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+            // The process can exit between the open and the read of its stat
+            // file. The read then fails with ESRCH instead of ENOENT.
+            Err(error)
+                if error.kind() == std::io::ErrorKind::NotFound
+                    || error.raw_os_error() == Some(libc::ESRCH) =>
+            {
+                return;
+            }
             Err(error) => panic!("cannot inspect descendant {pid}: {error}"),
             Ok(stat) => {
                 // The parenthesized process name may itself contain spaces.
