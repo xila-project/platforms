@@ -386,10 +386,10 @@ async fn run_runtime(
     )
     .await
     .map_err(|error| format!("cannot mount in-memory device file system: {error:?}"))?;
-    virtual_file_system::create_default_hierarchy(vfs, task)
+    virtual_file_system::hierarchy::create_default_hierarchy(vfs, task)
         .await
         .map_err(|error| format!("cannot create Xila hierarchy: {error:?}"))?;
-    virtual_file_system::clear_temporary(vfs, task)
+    virtual_file_system::hierarchy::clear_temporary(vfs, task)
         .await
         .map_err(|error| format!("cannot clear temporary storage: {error:?}"))?;
 

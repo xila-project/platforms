@@ -1,7 +1,7 @@
 use super::*;
 use file_system::{
-    Attributes, XILA_DISK_SIGNATURE,
-    mbr::{Mbr, PartitionKind},
+    Attributes,
+    mbr::{Mbr, PartitionKind, XILA_DISK_SIGNATURE},
 };
 
 #[wasm_bindgen_test]
@@ -130,7 +130,7 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
         storage::mount(drive).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    virtual_file_system::create_default_hierarchy(&vfs, task)
+    virtual_file_system::hierarchy::create_default_hierarchy(&vfs, task)
         .await
         .map_err(|e| e.to_string())?;
     for directory in ["/system/accounts/groups", "/system/accounts/users"] {

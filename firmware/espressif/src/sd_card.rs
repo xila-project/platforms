@@ -24,7 +24,9 @@ use xila::io_error::Kind;
 use xila::{
     file_system::{AccessFlags, CreateFlags, Flags, Permissions},
     little_fs, log, task, time,
-    virtual_file_system::{File, ItemStatic, VirtualFileSystem, ignore_already_exists_error},
+    virtual_file_system::{
+        File, ItemStatic, VirtualFileSystem, hierarchy::ignore_already_exists_error,
+    },
 };
 
 /// The block device of the card.

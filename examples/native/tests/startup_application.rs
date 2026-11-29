@@ -13,8 +13,8 @@ use std::{
 };
 use xila::file_system::{
     AccessFlags, AttributeFlags, Attributes, BaseOperations, Context, DirectBaseOperations,
-    FileSystemOperations, Kind, Permissions, XILA_DISK_SIGNATURE,
-    mbr::{Mbr, PartitionKind},
+    FileSystemOperations, Kind, Permissions,
+    mbr::{Mbr, PartitionKind, XILA_DISK_SIGNATURE},
 };
 
 drivers_std::instantiate_global_allocator!();

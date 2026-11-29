@@ -214,12 +214,12 @@ pub async fn mount_gpio_pins(
     virtual_file_system: &virtual_file_system::VirtualFileSystem,
     task: task::TaskIdentifier,
 ) -> xila::io_error::Result<()> {
-    virtual_file_system::ignore_already_exists_error(
+    virtual_file_system::hierarchy::ignore_already_exists_error(
         virtual_file_system
             .create_directory(task, &file_system::Path::DEVICES)
             .await,
     )?;
-    virtual_file_system::ignore_already_exists_error(
+    virtual_file_system::hierarchy::ignore_already_exists_error(
         virtual_file_system
             .create_directory(task, &file_system::Path::GPIO_DEVICES)
             .await,

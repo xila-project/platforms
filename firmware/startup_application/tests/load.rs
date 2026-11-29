@@ -38,7 +38,7 @@ async fn system() -> System {
     let file_system: &'static VirtualFileSystem = Box::leak(Box::new(
         virtual_file_system::initialize(tasks, users, time, little_file_system).unwrap(),
     ));
-    virtual_file_system::create_default_hierarchy(file_system, task)
+    virtual_file_system::hierarchy::create_default_hierarchy(file_system, task)
         .await
         .unwrap();
     users.add_group(KIOSK_GROUP, "kiosk", &[]).await.unwrap();
