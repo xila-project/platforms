@@ -198,7 +198,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         time_manager,
         Box::leak(Box::new(screen_device)),
         Box::leak(Box::new(mouse_device)),
-        graphics::InputKind::Pointer,
+        graphics::input::InputKind::Pointer,
         drivers_wasm::devices::graphics::draw_buffer_pixel_count(&resolution),
         false,
     )
@@ -209,7 +209,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     graphics_manager
         .add_input_device(
             Box::leak(Box::new(keyboard_device)),
-            graphics::InputKind::Keypad,
+            graphics::input::InputKind::Keypad,
         )
         .await
         .unwrap();

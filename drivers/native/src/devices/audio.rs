@@ -102,14 +102,14 @@ fn mix_block<const S: usize, const B: usize, const F: usize, const O: usize, con
 }
 
 fn output_configuration(
-    configuration: ::audio::Configuration,
+    configuration: device::audio::Configuration,
 ) -> Result<nanoaudio::Configuration, Error> {
     let format = match configuration.sample_format().map_err(Error::System)? {
-        ::audio::SampleFormat::U8 => nanoaudio::Format::U8,
-        ::audio::SampleFormat::I16 => nanoaudio::Format::I16,
-        ::audio::SampleFormat::I24 => nanoaudio::Format::I24,
-        ::audio::SampleFormat::I32 => nanoaudio::Format::I32,
-        ::audio::SampleFormat::F32 => nanoaudio::Format::F32,
+        device::audio::SampleFormat::U8 => nanoaudio::Format::U8,
+        device::audio::SampleFormat::I16 => nanoaudio::Format::I16,
+        device::audio::SampleFormat::I24 => nanoaudio::Format::I24,
+        device::audio::SampleFormat::I32 => nanoaudio::Format::I32,
+        device::audio::SampleFormat::F32 => nanoaudio::Format::F32,
     };
     Ok(nanoaudio::Configuration::new(
         configuration.sample_rate,
@@ -332,10 +332,10 @@ mod tests {
 
     #[test]
     fn requests_fixed_system_mix_configuration() {
-        let configuration = output_configuration(::audio::Configuration::new(
+        let configuration = output_configuration(device::audio::Configuration::new(
             SAMPLE_RATE,
             CHANNELS,
-            ::audio::SampleFormat::F32,
+            device::audio::SampleFormat::F32,
         ))
         .unwrap();
         assert_eq!(configuration.sample_rate, 48_000);

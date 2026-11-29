@@ -14,9 +14,10 @@ use core::{
     task::Poll,
 };
 
-use audio::{
-    AudioSystem, Configuration, GET_CONFIGURATION, GET_VOLUME, GET_WRITABLE, OutputHandle,
-    SET_CONFIGURATION, SET_VOLUME, START, STOP, SampleFormat, StreamHandle,
+use audio::{AudioSystem, OutputHandle, StreamHandle};
+use device::audio::{
+    Configuration, GET_CONFIGURATION, GET_VOLUME, GET_WRITABLE, SET_CONFIGURATION, SET_VOLUME,
+    START, STOP, SampleFormat,
 };
 use file_system::{
     BaseOperations, CharacterDevice, Context, ControlCommand, ControlCommandIdentifier,
@@ -40,7 +41,8 @@ const MIX_BLOCK_BYTES: usize = MIX_FRAMES * FRAME_BYTES;
 const MAX_TRANSFER_BYTES: usize = MIX_BLOCK_BYTES;
 const MAX_CONTROL_BYTES: usize = 256;
 const MAX_CONTROL_MESSAGES: usize = 16;
-const OUTPUT_CONFIGURATION: audio::Configuration = Configuration::new(48_000, 2, SampleFormat::F32);
+const OUTPUT_CONFIGURATION: device::audio::Configuration =
+    Configuration::new(48_000, 2, SampleFormat::F32);
 
 /// How long loading the audio worklet may take: it fetches the application's JavaScript glue again.
 const OPEN_TIMEOUT_MS: i32 = 30_000;
@@ -1125,11 +1127,11 @@ mod tests {
         control_rejection, set, shorten,
     };
     use alloc::string::ToString;
-    use audio::{
+    use core::sync::atomic::{AtomicBool, Ordering};
+    use device::audio::{
         Configuration, GET_CONFIGURATION, GET_VOLUME, GET_WRITABLE, SET_CONFIGURATION, SET_VOLUME,
         START, STOP, SampleFormat,
     };
-    use core::sync::atomic::{AtomicBool, Ordering};
     use js_sys::Object;
     use wasm_bindgen::JsValue;
     use wasm_bindgen_test::wasm_bindgen_test;

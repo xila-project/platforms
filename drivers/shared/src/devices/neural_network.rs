@@ -1,11 +1,11 @@
 //! Nanoglia model ownership and accelerator selection for platform assemblies.
-use drivers_neural_network::{LoaderDevice, MAX_TENSOR_RANK, NeuralNetworkDevice};
+use device::neural_network::MAX_TENSOR_RANK;
+use device::neural_network::{QuantizationEntry, TensorInfo};
+use drivers_neural_network::{LoaderDevice, NeuralNetworkDevice};
 use file_system::{BaseOperations, CharacterDevice, Context, MountOperations, Size};
 use io_error::{Kind, Result};
 use nanoglia::{Encoding, Graph, GraphExecutionContext, GraphHandle, OwnedGraph};
-use neural_network::{
-    Backend, Loader, ModelBuffer as CoreModelBuffer, ModelEncoding, QuantizationEntry, TensorInfo,
-};
+use neural_network::{Backend, Loader, ModelBuffer as CoreModelBuffer, ModelEncoding};
 use synchronization::Arc;
 
 pub use nanoglia::{Global, Target};
