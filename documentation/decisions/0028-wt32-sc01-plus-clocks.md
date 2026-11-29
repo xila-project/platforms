@@ -23,8 +23,11 @@ workloads once at boot. It is off by default.
 ## Impact on the design priorities
 CPU time, measured on the board: the CPU loop ran 2.7 times faster. The flash
 read ran 1.8 times faster. The PSRAM transfers ran about twice as fast
-(platforms#185). Power and heat: the active current rises at 240 MHz, as in
-every default ESP-IDF project on this chip. RAM, flash memory: none.
+(platforms#185). Flash memory, measured with `release-embedded`: the default
+build uses 3,258,256 of the 4,194,304 factory bytes (77.7%), and the
+`boot-benchmark` build 3,522,192 bytes (84.0%) (platforms#185). Power and heat:
+the active current rises at 240 MHz, as in every default ESP-IDF project on this
+chip. RAM: none.
 
 ## Alternatives that were rejected
 120 MHz PSRAM. Rejected: 120 MHz needs a phase calibration that esp-hal does
