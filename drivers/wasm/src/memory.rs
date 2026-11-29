@@ -65,16 +65,14 @@ struct Inner {
 
 impl Inner {
     unsafe fn expand(&mut self, new_size: usize) -> Option<usize> {
-        let new_size_rounded = round_to_page_size(new_size, PAGE_SIZE);
+        let new_size_rounded = round_to_page_size(new_size, PAGE_SIZE)?;
         let delta_page_count = new_size_rounded / PAGE_SIZE;
 
         if memory_grow::<0>(delta_page_count) == usize::MAX {
             return None; // failed to grow memory
         }
 
-        let new_size = delta_page_count * PAGE_SIZE;
-
-        Some(new_size)
+        Some(new_size_rounded)
     }
 
     unsafe fn allocate_first_fit(&mut self, layout: Layout) -> Option<NonNull<u8>> {
