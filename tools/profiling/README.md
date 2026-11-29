@@ -104,3 +104,14 @@ cargo run --manifest-path tools/profiling/Cargo.toml -- heap-smoke
 The heaptrack smoke test compiles a local C API stand-in and verifies real native
 allocation events, failed requests, realloc preservation and silence without the
 feature. It does not require installing heaptrack or access to perf events.
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0004.  Profiling is opt-in tooling; ordinary builds carry no instrumentation](../../documentation/decisions/0004-profiling-opt-in.md)
+- [0005.  Board portfolio: a small, deeply qualified reference set](../../documentation/decisions/0005-board-portfolio.md)
+- [0006.  Repository layout: one driver crate per backend family](../../documentation/decisions/0006-repository-layout.md)
+- [0010.  CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0010-ci-packages-and-nextest.md)
+- [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
+- [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)

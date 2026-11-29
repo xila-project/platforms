@@ -112,3 +112,15 @@ are a separate workflow. The raw image can also be used as the source for a
 whole-disk flashing operation on a target with matching geometry and layout;
 flashing an existing disk replaces its data. MCU flashing and hardware startup
 are not validated by this host/browser workflow.
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0005.  Board portfolio: a small, deeply qualified reference set](../../documentation/decisions/0005-board-portfolio.md)
+- [0006.  Repository layout: one driver crate per backend family](../../documentation/decisions/0006-repository-layout.md)
+- [0007.  Seed images: raw MBR disk with one LittleFS partition](../../documentation/decisions/0007-seed-image-format.md)
+- [0010.  CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0010-ci-packages-and-nextest.md)
+- [0012.  Official seed images contain released, signed application bundles](../../documentation/decisions/0012-seed-signed-bundles.md)
+- [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
+- [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)

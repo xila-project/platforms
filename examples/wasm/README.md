@@ -274,3 +274,20 @@ guest build, follow the commands in `../native/README.md` and create a seed with
 those bundles. Serve it as `seed.img` beside the matching browser runtime. Reload in Memory
 or create a saved disk to use the new seed while retaining older saved disks. The guest uses Xila's VFS NN API inside the browser host,
 without WebGPU or a separate JavaScript inference engine.
+
+## Design decisions
+
+Design decisions that concern this crate:
+
+- [0003.  Browser disk persisted in OPFS across reloads (original default)](../../documentation/decisions/0003-browser-opfs-persistent-disk.md)
+- [0005.  Board portfolio: a small, deeply qualified reference set](../../documentation/decisions/0005-board-portfolio.md)
+- [0006.  Repository layout: one driver crate per backend family](../../documentation/decisions/0006-repository-layout.md)
+- [0008.  Browser demonstration published from Platforms Pages](../../documentation/decisions/0008-pages-demo.md)
+- [0010.  CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0010-ci-packages-and-nextest.md)
+- [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
+- [0016.  Device nodes and boot executables in memory, not in flash](../../documentation/decisions/0016-devices-in-memory.md)
+- [0018.  Browser example boots from memory disks by default](../../documentation/decisions/0018-browser-memory-disks.md)
+- [0024.  Browser draw buffer: one bounded row tile](../../documentation/decisions/0024-browser-draw-tile.md)
+- [0030.  Boot directly into one startup application](../../documentation/decisions/0030-startup-application.md)
+- [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
+- [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
