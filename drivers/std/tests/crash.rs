@@ -4,7 +4,8 @@ testing_support::instantiate_global_allocator!();
 
 use std::{os::unix::process::ExitStatusExt as _, path::Path, process::Command};
 
-use ::crash::{Record, ResetReason, list, read};
+use ::crash::persistence::{list, read};
+use ::crash::{Record, ResetReason};
 use drivers_std::crash::{import_pending, install};
 use file_system::MemoryDevice;
 
@@ -38,7 +39,7 @@ async fn next_process_imports_panic_and_signal() {
         little_fs::FileSystem::get_or_format(disk, little_fs::Options::new(256)).unwrap();
     let filesystem =
         virtual_file_system::initialize(task_manager, users, time, filesystem).unwrap();
-    virtual_file_system::create_default_hierarchy(&filesystem, root)
+    virtual_file_system::hierarchy::create_default_hierarchy(&filesystem, root)
         .await
         .unwrap();
 
@@ -97,7 +98,7 @@ async fn import_pending_removes_a_malformed_file() {
         little_fs::FileSystem::get_or_format(disk, little_fs::Options::new(256)).unwrap();
     let filesystem =
         virtual_file_system::initialize(task_manager, users, time, filesystem).unwrap();
-    virtual_file_system::create_default_hierarchy(&filesystem, root)
+    virtual_file_system::hierarchy::create_default_hierarchy(&filesystem, root)
         .await
         .unwrap();
 

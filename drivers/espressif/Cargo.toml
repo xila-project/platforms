@@ -29,6 +29,7 @@ embassy-time-driver = { workspace = true, features = [
 embassy-time-queue-utils = { workspace = true, features = [
   "integrated-timers",
 ], optional = true }
+device = { workspace = true, optional = true }
 file_system = { workspace = true, optional = true }
 log = { workspace = true, optional = true }
 shared = { workspace = true, optional = true }
@@ -156,6 +157,7 @@ time = [
 # ESP32-S3 station backend and Core network integration.
 wifi = [
   "esp32s3",
+  "dep:device",
   "dep:embassy-futures",
   "dep:embassy-net-driver",
   "dep:embassy-sync",

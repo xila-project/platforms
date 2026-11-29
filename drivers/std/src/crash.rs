@@ -300,7 +300,7 @@ pub async fn import_pending(
     }
     // Keep the pending file when the storage import fails, so the next start
     // can retry the report.
-    ::crash::import(file_system, &bytes, storage_capacity)
+    ::crash::persistence::import(file_system, &bytes, storage_capacity)
         .await
         .map_err(io::Error::other)?;
     std::fs::remove_file(pending)

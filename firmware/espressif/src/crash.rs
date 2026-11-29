@@ -71,7 +71,7 @@ pub fn early_boot(metadata: Metadata) -> Option<Box<[u8]>> {
     Some(Box::from(record))
 }
 
-/// Invalidate the retained slot once `xila::crash::import` reported the
+/// Invalidate the retained slot once `xila::crash::persistence::import` reported the
 /// report durable in storage, so the next boot does not read it again.
 pub fn release_retained() {
     if let Some(mut retention) = retention::try_claim_at_boot()

@@ -3,6 +3,15 @@ use core::{
     task::{Context, Poll},
 };
 
+use device::wifi::{
+    CONNECT_WIFI_CLIENT, DISCONNECT_WIFI_CLIENT, GET_WIFI_CAPABILITIES, GET_WIFI_CONNECTION_INFO,
+    GET_WIFI_CONNECTION_STATE, GET_WIFI_LAST_CONNECTION_ERROR, GET_WIFI_RADIO_STATE,
+    GET_WIFI_SCAN_RESULT, GET_WIFI_SCAN_RESULT_COUNT, GET_WIFI_SCAN_STATE, SET_WIFI_RADIO_STATE,
+    START_WIFI_SCAN, WifiAccessPoint, WifiAuthentication, WifiCapabilities,
+    WifiClientConfiguration, WifiConnectionErrorKind, WifiConnectionInfo, WifiConnectionState,
+    WifiRadioState, WifiScanConfiguration, WifiScanPhase, WifiScanResultCount, WifiScanState,
+    WifiSsid,
+};
 use embassy_futures::select::{Either, select};
 use embassy_sync::{
     blocking_mutex::{Mutex, raw::CriticalSectionRawMutex},
@@ -18,17 +27,10 @@ use esp_radio::wifi::{
 };
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectCharacterDevice,
-    IoErrorKind, MountOperations, Result, Size,
+    MountOperations, Size,
 };
-use network::{
-    CONNECT_WIFI_CLIENT, DISCONNECT_WIFI_CLIENT, GET_KIND, GET_WIFI_CAPABILITIES,
-    GET_WIFI_CONNECTION_INFO, GET_WIFI_CONNECTION_STATE, GET_WIFI_LAST_CONNECTION_ERROR,
-    GET_WIFI_RADIO_STATE, GET_WIFI_SCAN_RESULT, GET_WIFI_SCAN_RESULT_COUNT, GET_WIFI_SCAN_STATE,
-    IS_LINK_UP, InterfaceKind, SET_WIFI_RADIO_STATE, START_WIFI_SCAN, WifiAccessPoint,
-    WifiAuthentication, WifiCapabilities, WifiClientConfiguration, WifiConnectionErrorKind,
-    WifiConnectionInfo, WifiConnectionState, WifiRadioState, WifiScanConfiguration, WifiScanPhase,
-    WifiScanResultCount, WifiScanState, WifiSsid,
-};
+use io_error::{Kind as IoErrorKind, Result};
+use network::{GET_KIND, IS_LINK_UP, InterfaceKind};
 use shared::AnyByLayout;
 use task::TaskIdentifier;
 use virtual_file_system::VirtualFileSystem;
