@@ -244,10 +244,8 @@ fn profile(name: &str, native_runtime: NativeRuntime) -> Result<Profile, Box<dyn
     })
 }
 
-/// Write the system configuration of a profile into its staging directory:
-/// the startup application, if the profile has one, and the time zone
-/// setting, UTC (`UTC0`), so that the first start-up finds a valid setting
-/// instead of logging that it uses UTC.
+/// Write the UTC time zone setting into the profile's staging directory.
+/// For the Clock profile, also write the startup configuration and its account.
 fn seed_configuration(staging: &std::path::Path, name: &str) -> Result<(), Box<dyn Error>> {
     if let Some(configuration) = startup_configuration(name)? {
         fs::write(
@@ -258,6 +256,19 @@ fn seed_configuration(staging: &std::path::Path, name: &str) -> Result<(), Box<d
             "Seeded the startup application in {}",
             startup_application::CONFIGURATION_PATH
         );
+    }
+    if name == "wt32-sc01-plus-clock" {
+        // A nonempty hash prevents first-password setup. No SHA-512 digest
+        // in hexadecimal can match "!". The startup application creates the
+        // account's private home before it takes the account's identity.
+        fs::write(
+            staging.join("system/accounts/users/clock"),
+            include_bytes!("../profiles/wt32-sc01-plus-clock-user.json"),
+        )?;
+        fs::write(
+            staging.join("system/accounts/groups/clock"),
+            include_bytes!("../profiles/wt32-sc01-plus-clock-group.json"),
+        )?;
     }
     fs::write(
         staging.join(&local_time::CONFIGURATION_PATH[1..]),
@@ -567,7 +578,7 @@ mod tests {
             startup_application::Configuration::parse(configuration).unwrap(),
             startup_application::Configuration {
                 program: startup_application::Program::Shortcut("xila.clock".into()),
-                user: "administrator".into(),
+                user: "clock".into(),
             }
         );
         let clock_profile = profile("wt32-sc01-plus-clock", NativeRuntime::Unix).unwrap();
@@ -589,6 +600,16 @@ mod tests {
         fs::write(bundle.join(".xila/manifest.json"), b"{}").unwrap();
         fs::write(bundle.join("shortcut.json"), b"{}").unwrap();
         fs::write(bundle.join("executables/clock.wasm"), b"\0asm").unwrap();
+        let standard_profile = profile("wt32-sc01", NativeRuntime::Unix).unwrap();
+        let standard = tools_image::stage(&standard_profile, &root.join("bundles")).unwrap();
+        seed_configuration(standard.path(), "wt32-sc01").unwrap();
+        for path in [
+            "system/accounts/users/clock",
+            "system/accounts/groups/clock",
+        ] {
+            assert!(!standard.path().join(path).exists(), "{path}");
+        }
+
         let staging = tools_image::stage(&clock_profile, &root.join("bundles")).unwrap();
         seed_configuration(staging.path(), "wt32-sc01-plus-clock").unwrap();
         let image_path = root.join("storage.img");
@@ -609,8 +630,7 @@ mod tests {
         let file_system =
             little_fs::FileSystem::new(drive, little_fs::Options::new(256).set_block_cycles(500))
                 .unwrap();
-        // Both files are root's and writable by root only, as the firmware
-        // requires.
+        // All seeded records must be writable only by root.
         let read = |path: &str| {
             let mut context = Context::new_empty();
             file_system
@@ -637,6 +657,26 @@ mod tests {
             read(startup_application::CONFIGURATION_PATH),
             configuration.as_bytes()
         );
+        assert_eq!(
+            read("/system/accounts/users/clock"),
+            b"{\"version\":1,\"identifier\":1001,\"name\":\"clock\",\"primary_group\":1001,\"home\":\"/users/clock\",\"hash\":\"!\",\"salt\":\"\"}\n"
+        );
+        assert_eq!(
+            read("/system/accounts/groups/clock"),
+            b"{\"identifier\":1001,\"name\":\"clock\",\"users\":[]}\n"
+        );
+        for path in ["/system/accounts/users", "/system/accounts/groups"] {
+            let mut attributes = Attributes::new().set_mask(AttributeFlags::all());
+            file_system
+                .get_attributes(path.as_ref(), &mut attributes)
+                .unwrap();
+            assert_eq!(
+                attributes.get_permissions(),
+                Permissions::from_octal(0o700).as_ref(),
+                "{path}"
+            );
+            assert_eq!(attributes.get_user(), Some(&users::UserIdentifier::ROOT));
+        }
         let time_zone = read(local_time::CONFIGURATION_PATH);
         assert_eq!(
             local_time::Setting::from_json(core::str::from_utf8(&time_zone).unwrap()),

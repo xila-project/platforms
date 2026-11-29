@@ -41,6 +41,12 @@ same hardware and cannot follow an installed application.
 A window without the desk fills the whole screen; boards without a graphical
 session still launch the application on the null terminal.
 
+The Clock profile seeds a dedicated `clock` user and group. Its account has no
+usable password and is outside the administrator group. Clock uses the usual
+private application directories in that user's home and reads time through the
+WebAssembly runtime. Clock cannot write the startup configuration or the power
+device.
+
 ## References
 - https://github.com/xila-project/platforms/pull/193.
 - https://github.com/xila-project/platforms/pull/227.
