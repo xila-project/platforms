@@ -138,6 +138,39 @@ fn producer_is_woken_by_drain_and_pending_reader_by_completion() {
     );
 }
 
+#[test]
+fn contended_read_waits_for_the_exchange_lock() {
+    use std::sync::{
+        Arc as StdArc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    struct Count(AtomicUsize);
+    impl std::task::Wake for Count {
+        fn wake(self: StdArc<Self>) {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    let mut client = ClientContext::new();
+    let exchange = client.exchange.clone();
+    let mut inner = exchange.inner.try_lock().unwrap();
+    inner.buffer.as_mut().unwrap()[..4].copy_from_slice(b"body");
+    inner.state = State::Ready;
+    inner.end = 4;
+
+    let wakes = StdArc::new(Count(AtomicUsize::new(0)));
+    let waker = Waker::from(wakes.clone());
+    let mut cx = Context::from_waker(&waker);
+    let mut buffer = [0; 4];
+    assert_eq!(client.poll_read(&mut cx, &mut buffer), Poll::Pending);
+    assert_eq!(wakes.0.load(Ordering::Relaxed), 0);
+
+    drop(inner);
+    assert_eq!(wakes.0.load(Ordering::Relaxed), 1);
+    assert_eq!(client.poll_read(&mut cx, &mut buffer), Poll::Ready(Ok(4)));
+    assert_eq!(&buffer, b"body");
+}
+
 mod memory {
     use super::*;
     use std::{
