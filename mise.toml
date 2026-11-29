@@ -212,7 +212,7 @@ run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p
 
 [tasks."clippy:browser"]
 description = "Lint browser drivers"
-run = "cargo clippy --locked -p xila-drivers-wasm --target wasm32-unknown-unknown --features audio -- -D warnings"
+run = "cargo clippy --locked --lib --tests -p xila-drivers-wasm --target wasm32-unknown-unknown --features audio -- -D warnings"
 
 [tasks."build:profiling"]
 description = "Build the native profiling runtime"
