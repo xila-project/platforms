@@ -1,0 +1,116 @@
+use std::path::Path;
+
+use drivers_std::drive_file::FileDrive;
+use xila::{
+    executable::{self, ExecutableContext, Standard},
+    file_system::CharacterDevice,
+    io_error, little_fs, task, time, users,
+    virtual_file_system::{self, VirtualFileSystem},
+};
+
+pub(super) fn initialize_users_and_time()
+-> time::Result<(&'static users::Manager, &'static time::Manager<'static>)> {
+    let users_manager = Box::leak(Box::new(users::Manager::new()));
+    let time_manager = Box::leak(Box::new(time::Manager::new(
+        &drivers_std::devices::TimeDevice,
+    )?));
+    Ok((users_manager, time_manager))
+}
+
+pub(super) fn open_disk(path: &Path) -> std::io::Result<&'static FileDrive> {
+    Ok(Box::leak(Box::new(FileDrive::open(path)?)))
+}
+
+pub(super) fn mount_disk(drive: &'static FileDrive) -> io_error::Result<little_fs::FileSystem> {
+    little_fs::mount_disk(drive, little_fs::Options::new(256))
+}
+
+pub(super) fn initialize_file_system(
+    task_manager: &'static task::Manager,
+    users_manager: &'static users::Manager,
+    time_manager: &'static time::Manager<'static>,
+    root: little_fs::FileSystem,
+) -> io_error::Result<&'static VirtualFileSystem> {
+    Ok(Box::leak(Box::new(virtual_file_system::initialize(
+        task_manager,
+        users_manager,
+        time_manager,
+        root,
+    )?)))
+}
+
+pub(super) async fn mount_device_file_system(
+    file_system: &'static VirtualFileSystem,
+    task: task::TaskIdentifier,
+) -> io_error::Result<()> {
+    file_system
+        .mount_file_system(
+            xila::memory_file_system::FileSystem::new(),
+            xila::file_system::Path::DEVICES,
+            task,
+        )
+        .await
+}
+
+const STANDARD_INPUT: &str = "/devices/standard_io/input";
+const STANDARD_OUTPUT: &str = "/devices/standard_io/output";
+const STANDARD_ERROR: &str = "/devices/standard_io/error";
+
+type DeviceMount = (&'static str, &'static dyn CharacterDevice);
+
+const STANDARD_DEVICES: [DeviceMount; 4] = [
+    (STANDARD_INPUT, &drivers_std::console::StandardInDevice),
+    (STANDARD_OUTPUT, &drivers_std::console::StandardOutDevice),
+    (STANDARD_ERROR, &drivers_std::console::StandardErrorDevice),
+    ("/devices/time/clock", &drivers_std::devices::TimeDevice),
+];
+
+pub(super) const RANDOM_DEVICE: DeviceMount = (
+    "/devices/random/source",
+    &drivers_shared::devices::RandomDevice,
+);
+pub(super) const NULL_DEVICE: DeviceMount =
+    ("/devices/standard_io/null", &drivers_core::NullDevice);
+pub(super) const HASH_DEVICE: DeviceMount = ("/devices/compute/hasher", &drivers_core::HashDevice);
+
+/// Mounts the four standard devices first, in this order: input, output,
+/// error and clock. Then mounts the additional devices in the given order.
+pub(super) async fn mount_devices(
+    file_system: &VirtualFileSystem,
+    task: task::TaskIdentifier,
+    additional_devices: &[DeviceMount],
+) -> io_error::Result<()> {
+    for &(path, device) in STANDARD_DEVICES.iter().chain(additional_devices) {
+        virtual_file_system::mount_static!(file_system, task, &[(path, CharacterDevice, *device)])
+            .await?;
+    }
+    Ok(())
+}
+
+pub(super) async fn set_default_environment(
+    task_manager: &task::Manager,
+    task: task::TaskIdentifier,
+) -> task::Result<()> {
+    task_manager
+        .set_environment_variable(task, "Paths", "/applications/executables")
+        .await?;
+    task_manager
+        .set_environment_variable(task, "Host", "xila")
+        .await
+}
+
+pub(super) async fn open_standard_streams(
+    file_system: &'static VirtualFileSystem,
+    task: task::TaskIdentifier,
+    context: &'static ExecutableContext,
+) -> executable::Result<Standard<'static>> {
+    Standard::open(
+        &STANDARD_INPUT,
+        &STANDARD_OUTPUT,
+        &STANDARD_ERROR,
+        task,
+        file_system,
+        context,
+    )
+    .await
+}

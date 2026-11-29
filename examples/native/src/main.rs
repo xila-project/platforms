@@ -9,6 +9,8 @@ mod native_executables;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod power;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+mod startup;
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod storage;
 
 static TASK_MANAGER: xila::task::Manager = xila::task::Manager::new();
@@ -38,14 +40,11 @@ async fn main(task_manager: &'static xila::task::Manager) {
     use xila::executable::mount_executables;
     use xila::file_system::AccessFlags;
     use xila::graphics;
-    use xila::little_fs;
     use xila::log;
     use xila::network::{self, ADD_DNS_SERVER, ADD_IP_ADDRESS, ADD_ROUTE};
-    use xila::time;
     use xila::users;
     use xila::virtual_file_system;
     use xila::virtual_file_system::File;
-    use xila::virtual_file_system::mount_static;
 
     power::install_signal_handlers();
 
@@ -78,12 +77,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // - Initialize the system
     log::initialize(&drivers_std::log::Logger).unwrap();
 
-    // Initialize the task manager
-
-    let users_manager: &'static users::Manager = Box::leak(Box::new(users::Manager::new()));
-    let time_manager: &'static time::Manager<'static> = Box::leak(Box::new(
-        time::Manager::new(&drivers_std::devices::TimeDevice).unwrap(),
-    ));
+    let (users_manager, time_manager) = startup::initialize_users_and_time().unwrap();
 
     let task = task_manager.get_current_task_identifier().await;
     // - Initialize graphics only when using the graphical interface.
@@ -171,28 +165,18 @@ async fn main(task_manager: &'static xila::task::Manager) {
         config.disk_size,
     )
     .expect("Failed to import reference disk; existing disks are never replaced");
-    let drive = Box::leak(Box::new(
-        drivers_std::drive_file::FileDrive::open(std::path::Path::new(&config.disk_path))
-            .expect("Failed to open disk"),
-    ));
-    let file_system = little_fs::mount_disk(drive, little_fs::Options::new(256))
-        .expect("Failed to mount existing disk; it was not reformatted");
+    let drive =
+        startup::open_disk(std::path::Path::new(&config.disk_path)).expect("Failed to open disk");
+    let file_system =
+        startup::mount_disk(drive).expect("Failed to mount existing disk; it was not reformatted");
 
-    // Initialize the virtual file system
-    let virtual_file_system: &'static virtual_file_system::VirtualFileSystem = Box::leak(Box::new(
-        virtual_file_system::initialize(task_manager, users_manager, time_manager, file_system)
-            .unwrap(),
-    ));
+    let virtual_file_system =
+        startup::initialize_file_system(task_manager, users_manager, time_manager, file_system)
+            .unwrap();
 
     log::information!("Virtual file system initialized.");
 
-    // - - Mount the devices
-    virtual_file_system
-        .mount_file_system(
-            xila::memory_file_system::FileSystem::new(),
-            xila::file_system::Path::DEVICES,
-            task,
-        )
+    startup::mount_device_file_system(virtual_file_system, task)
         .await
         .expect("Failed to mount the in-memory device file system");
 
@@ -352,61 +336,20 @@ async fn main(task_manager: &'static xila::task::Manager) {
         task_manager,
     )));
 
-    mount_static!(
+    startup::mount_devices(
         virtual_file_system,
         task,
         &[
             (
-                &"/devices/standard_io/input",
-                CharacterDevice,
-                drivers_std::console::StandardInDevice
+                "/devices/compute/informations",
+                &drivers_std::devices::CpuInformationsDevice,
             ),
-            (
-                &"/devices/standard_io/output",
-                CharacterDevice,
-                drivers_std::console::StandardOutDevice
-            ),
-            (
-                &"/devices/standard_io/error",
-                CharacterDevice,
-                drivers_std::console::StandardErrorDevice
-            ),
-            (
-                &"/devices/time/clock",
-                CharacterDevice,
-                drivers_std::devices::TimeDevice
-            ),
-            (
-                &"/devices/compute/informations",
-                CharacterDevice,
-                drivers_std::devices::CpuInformationsDevice
-            ),
-            (
-                &"/devices/random/source",
-                CharacterDevice,
-                drivers_shared::devices::RandomDevice
-            ),
-            (
-                &"/devices/standard_io/null",
-                CharacterDevice,
-                drivers_core::NullDevice
-            ),
-            (
-                &"/devices/network/http_client",
-                CharacterDevice,
-                *http_client
-            ),
-            (
-                &"/devices/network/https_client",
-                CharacterDevice,
-                *https_client
-            ),
-            (
-                &"/devices/compute/hasher",
-                CharacterDevice,
-                drivers_core::HashDevice
-            ),
-        ]
+            startup::RANDOM_DEVICE,
+            startup::NULL_DEVICE,
+            ("/devices/network/http_client", http_client),
+            ("/devices/network/https_client", https_client),
+            startup::HASH_DEVICE,
+        ],
     )
     .await
     .unwrap();
@@ -560,14 +503,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .await
         .expect("Failed to restrict the power device");
 
-    // - - Set the environment variables
-    task_manager
-        .set_environment_variable(task, "Paths", "/applications/executables")
-        .await
-        .unwrap();
-
-    task_manager
-        .set_environment_variable(task, "Host", "xila")
+    startup::set_default_environment(task_manager, task)
         .await
         .unwrap();
 
@@ -668,16 +604,9 @@ async fn main(task_manager: &'static xila::task::Manager) {
         }
     }
 
-    let standard = Standard::open(
-        &"/devices/standard_io/input",
-        &"/devices/standard_io/output",
-        &"/devices/standard_io/error",
-        task,
-        virtual_file_system,
-        executable_context,
-    )
-    .await
-    .unwrap();
+    let standard = startup::open_standard_streams(virtual_file_system, task, executable_context)
+        .await
+        .unwrap();
 
     // - - Execute the shell
     let shell_path = match config.interface {

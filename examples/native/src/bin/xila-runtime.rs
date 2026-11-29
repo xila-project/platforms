@@ -13,6 +13,8 @@ use xila::task;
 
 #[path = "../native_executables.rs"]
 mod native_executables;
+#[path = "../startup.rs"]
+mod startup;
 #[path = "../storage.rs"]
 mod storage;
 
@@ -328,19 +330,15 @@ async fn run_runtime(
     config: Config,
 ) -> Result<i32, String> {
     use xila::{
-        executable::{self, ExecutableContext, Standard},
+        executable::{self, ExecutableContext},
         file_system::Permissions,
-        little_fs, log as xila_log, time, users,
-        virtual_file_system::{self},
+        log as xila_log, users, virtual_file_system,
     };
 
     xila_log::initialize(&drivers_std::log::Logger)
         .map_err(|error| format!("logging initialization failed: {error:?}"))?;
-    let users_manager: &'static users::Manager = Box::leak(Box::new(users::Manager::new()));
-    let time_manager: &'static time::Manager<'static> = Box::leak(Box::new(
-        time::Manager::new(&drivers_std::devices::TimeDevice)
-            .map_err(|error| format!("time initialization failed: {error:?}"))?,
-    ));
+    let (users_manager, time_manager) = startup::initialize_users_and_time()
+        .map_err(|error| format!("time initialization failed: {error:?}"))?;
 
     let size = if config.disk.exists() {
         std::fs::metadata(&config.disk)
@@ -367,25 +365,17 @@ async fn run_runtime(
     }
     storage::prepare_disk(&config.disk, &config.seed, size)
         .map_err(|error| format!("disk initialization failed: {error}"))?;
-    let drive = Box::leak(Box::new(
-        drivers_std::drive_file::FileDrive::open(&config.disk)
-            .map_err(|error| format!("cannot open disk: {error}"))?,
-    ));
-    let root = little_fs::mount_disk(drive, little_fs::Options::new(256))
+    let drive =
+        startup::open_disk(&config.disk).map_err(|error| format!("cannot open disk: {error}"))?;
+    let root = startup::mount_disk(drive)
         .map_err(|error| format!("cannot mount LittleFS disk: {error:?}"))?;
 
-    let vfs: &'static virtual_file_system::VirtualFileSystem = Box::leak(Box::new(
-        virtual_file_system::initialize(task_manager, users_manager, time_manager, root)
-            .map_err(|error| format!("cannot initialize VFS: {error:?}"))?,
-    ));
+    let vfs = startup::initialize_file_system(task_manager, users_manager, time_manager, root)
+        .map_err(|error| format!("cannot initialize VFS: {error:?}"))?;
     let task = task_manager.get_current_task_identifier().await;
-    vfs.mount_file_system(
-        xila::memory_file_system::FileSystem::new(),
-        xila::file_system::Path::DEVICES,
-        task,
-    )
-    .await
-    .map_err(|error| format!("cannot mount in-memory device file system: {error:?}"))?;
+    startup::mount_device_file_system(vfs, task)
+        .await
+        .map_err(|error| format!("cannot mount in-memory device file system: {error:?}"))?;
     virtual_file_system::hierarchy::create_default_hierarchy(vfs, task)
         .await
         .map_err(|error| format!("cannot create Xila hierarchy: {error:?}"))?;
@@ -422,46 +412,14 @@ async fn run_runtime(
             })?;
     }
 
-    xila::virtual_file_system::mount_static!(
+    startup::mount_devices(
         vfs,
         task,
         &[
-            (
-                &"/devices/standard_io/input",
-                CharacterDevice,
-                drivers_std::console::StandardInDevice
-            ),
-            (
-                &"/devices/standard_io/output",
-                CharacterDevice,
-                drivers_std::console::StandardOutDevice
-            ),
-            (
-                &"/devices/standard_io/error",
-                CharacterDevice,
-                drivers_std::console::StandardErrorDevice
-            ),
-            (
-                &"/devices/time/clock",
-                CharacterDevice,
-                drivers_std::devices::TimeDevice
-            ),
-            (
-                &"/devices/random/source",
-                CharacterDevice,
-                drivers_shared::devices::RandomDevice
-            ),
-            (
-                &"/devices/compute/hasher",
-                CharacterDevice,
-                drivers_core::HashDevice
-            ),
-            (
-                &"/devices/standard_io/null",
-                CharacterDevice,
-                drivers_core::NullDevice
-            ),
-        ]
+            startup::RANDOM_DEVICE,
+            startup::HASH_DEVICE,
+            startup::NULL_DEVICE,
+        ],
     )
     .await
     .map_err(|error| format!("cannot mount standard devices: {error:?}"))?;
@@ -501,12 +459,7 @@ async fn run_runtime(
 
     wasm::clear_shutdown_request();
 
-    task_manager
-        .set_environment_variable(task, "Paths", "/applications/executables")
-        .await
-        .map_err(|error| format!("cannot set Xila environment: {error:?}"))?;
-    task_manager
-        .set_environment_variable(task, "Host", "xila")
+    startup::set_default_environment(task_manager, task)
         .await
         .map_err(|error| format!("cannot set Xila environment: {error:?}"))?;
     for (name, value) in &config.environment {
@@ -516,16 +469,9 @@ async fn run_runtime(
             .map_err(|error| format!("cannot set environment variable {name}: {error:?}"))?;
     }
 
-    let standard = Standard::open(
-        &"/devices/standard_io/input",
-        &"/devices/standard_io/output",
-        &"/devices/standard_io/error",
-        task,
-        vfs,
-        context,
-    )
-    .await
-    .map_err(|error| format!("cannot open host standard streams: {error:?}"))?;
+    let standard = startup::open_standard_streams(vfs, task, context)
+        .await
+        .map_err(|error| format!("cannot open host standard streams: {error:?}"))?;
     let mut executable_arguments = config.arguments;
     if config.executable == "/applications/executables/wasm" {
         separate_guest_arguments(&mut executable_arguments);
