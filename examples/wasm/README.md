@@ -40,10 +40,9 @@ settings remain there. Loading accounts never rewrites the saved records; use
 a new saved disk to get the named home. Clock alerts require the application to stay
 open; browser background-tab throttling can delay them.
 
-On a fresh disk, log in as **administrator** and leave the password field
-empty. The account has no password yet, so the login asks for a new password
-and its confirmation before the session starts. Otherwise use your saved credentials. Open the application drawer using the Xila button
-in the dock. Select
+On a fresh disk, enter **administrator** and leave the password field empty.
+Set and confirm a new password when the shell asks. On a disk with a
+password, use your saved credentials. Select an application on the desk, such as
 **Calculator**, **Clock**, **Pixel Painter**, **Text Editor** or **Synth**. Text Editor uses a temporary on-disk working copy and edits UTF-8-safe 4 KiB pages. They can also be launched from Xila's terminal:
 
 ```text

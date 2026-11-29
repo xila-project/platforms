@@ -662,7 +662,7 @@ async fn start(task_manager: &'static task::Manager) {
     // graphical shell is mounted even when a startup application replaces it:
     // the mount is one small in-memory entry, its code is in flash either way,
     // and it must be there if the application cannot start. What a startup
-    // application saves is the shell's running state (login, desk, dock).
+    // application saves is the shell's running state (login, desk and status bar).
     #[cfg(not(feature = "graphics"))]
     let mounted = mount_executables!(
         executable_context,

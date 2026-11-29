@@ -65,7 +65,7 @@ Other keys, such as `$schema`, are ignored.
   without a password. `/configuration/system` is root's.
 
 A window fills its parent, so without the desk an application window fills
-the whole screen: there is no status bar, dock or window title. On a touch
+the whole screen: there is no status bar or window title. On a touch
 display, Core's on-screen keyboard opens when one of its text fields is tapped.
 
 ## Setting it up
@@ -81,7 +81,7 @@ display, Core's on-screen keyboard opens when one of its text fields is tapped.
 ## Limitations
 
 - **Memory.** The application saves the graphical shell's running state: its
-  login screen, desk, dock, status bar and task. The graphical shell itself
+  login screen, desk, status bar and task. The graphical shell itself
   stays mounted: the mount is one small in-memory file entry and the code is
   in flash either way, and it must be there for the fallback.
 - The firmware still contains the graphical shell: removing it from a build

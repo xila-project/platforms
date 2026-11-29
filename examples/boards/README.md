@@ -357,7 +357,7 @@ mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
   --flash-size 16mb --flash-mode dio 0x410000 target/seed/wt32-sc01-plus-clock/storage.img
 ```
 
-The Clock then fills the screen with no login, status bar or dock, and starts
+The Clock then fills the screen with no login or status bar, and starts
 again whenever it ends. The serial console session keeps running for
 maintenance. If the configuration is invalid or the application cannot start,
 the console shows why and the graphical shell starts instead. Boards with a

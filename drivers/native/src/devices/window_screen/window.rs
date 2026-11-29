@@ -148,8 +148,10 @@ impl<'a> ApplicationHandler for Window<'a> {
                         winit::keyboard::NamedKey::Delete => Key::Delete,
                         winit::keyboard::NamedKey::Backspace => Key::Backspace,
                         winit::keyboard::NamedKey::Enter => Key::Enter,
-                        winit::keyboard::NamedKey::NavigateNext => Key::Next,
-                        winit::keyboard::NamedKey::NavigatePrevious => Key::Previous,
+                        winit::keyboard::NamedKey::PageDown
+                        | winit::keyboard::NamedKey::NavigateNext => Key::Next,
+                        winit::keyboard::NamedKey::PageUp
+                        | winit::keyboard::NamedKey::NavigatePrevious => Key::Previous,
                         winit::keyboard::NamedKey::Home => Key::Home,
                         winit::keyboard::NamedKey::End => Key::End,
                         _ => Key::Character(0),
