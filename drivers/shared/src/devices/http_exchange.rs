@@ -9,11 +9,10 @@ use core::{
     time::Duration,
 };
 use embassy_futures::select::{Either, select};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex, signal::Signal};
 use io_error::{Kind, Result};
-use synchronization::{
-    Arc, blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex, signal::Signal,
-};
-use xila_http::{BodyDecoder, parse_response_head};
+use portable_atomic_util::Arc;
+use xila_http::framing::{BodyDecoder, parse_response_head};
 
 /// Must hold a whole response head. GitHub release downloads answer with a
 /// ~5.5 KB redirect head (a ~4 KB Content-Security-Policy line alone), which
@@ -207,9 +206,9 @@ impl Exchange {
     }
 }
 
-fn framing_error(error: xila_http::Error) -> Kind {
+fn framing_error(error: xila_http::framing::Error) -> Kind {
     match error {
-        xila_http::Error::HeadersTooLarge => Kind::FileTooLarge,
+        xila_http::framing::Error::HeadersTooLarge => Kind::FileTooLarge,
         _ => Kind::InputOutput,
     }
 }

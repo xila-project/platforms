@@ -268,13 +268,13 @@ async fn run(task_manager: &'static task::Manager) {
         let mut marker = File::open(
             virtual_file_system,
             task,
-            authentication::SEED_PENDING_PATH,
+            authentication::seed::SEED_PENDING_PATH,
             Flags::new(AccessFlags::Write, Some(CreateFlags::CREATE_TRUNCATE), None),
         )
         .await
         .expect("Failed to mark the first installation");
         marker
-            .write(authentication::SEED_PENDING_CONTENT)
+            .write(authentication::seed::SEED_PENDING_CONTENT)
             .await
             .expect("Failed to mark the first installation");
         marker
@@ -282,7 +282,7 @@ async fn run(task_manager: &'static task::Manager) {
             .await
             .expect("Failed to mark the first installation");
     }
-    authentication::initialize_seeded(&authentication::Context {
+    authentication::seed::initialize_seeded(&authentication::Context {
         virtual_file_system,
         task_manager,
         users_manager,

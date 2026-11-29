@@ -22,13 +22,19 @@ use file_system::{
 };
 use io_error::{Kind, Result};
 use network::{
-    CONNECT_WIFI_CLIENT, DISCONNECT_WIFI_CLIENT, GET_KIND, GET_WIFI_CAPABILITIES,
-    GET_WIFI_CONNECTION_INFO, GET_WIFI_CONNECTION_STATE, GET_WIFI_LAST_CONNECTION_ERROR,
-    GET_WIFI_RADIO_STATE, GET_WIFI_SCAN_RESULT, GET_WIFI_SCAN_RESULT_COUNT, GET_WIFI_SCAN_STATE,
-    IS_LINK_UP, InterfaceKind, SET_WIFI_RADIO_STATE, START_WIFI_SCAN, WifiAccessPoint,
-    WifiAuthentication, WifiCapabilities, WifiClientConfiguration, WifiConnectionErrorKind,
-    WifiConnectionInfo, WifiConnectionState, WifiRadioState, WifiScanConfiguration, WifiScanPhase,
-    WifiScanResultCount, WifiScanState, WifiSsid,
+    GET_KIND, IS_LINK_UP, InterfaceKind,
+    wifi::{CONNECT_WIFI_CLIENT, DISCONNECT_WIFI_CLIENT},
+    wifi::{
+        GET_WIFI_CAPABILITIES, GET_WIFI_CONNECTION_INFO, GET_WIFI_CONNECTION_STATE,
+        GET_WIFI_LAST_CONNECTION_ERROR, GET_WIFI_RADIO_STATE, GET_WIFI_SCAN_RESULT,
+        GET_WIFI_SCAN_RESULT_COUNT, GET_WIFI_SCAN_STATE,
+    },
+    wifi::{
+        SET_WIFI_RADIO_STATE, START_WIFI_SCAN, WifiAccessPoint, WifiAuthentication,
+        WifiCapabilities, WifiClientConfiguration, WifiConnectionErrorKind, WifiConnectionInfo,
+        WifiConnectionState, WifiRadioState, WifiScanConfiguration, WifiScanPhase,
+        WifiScanResultCount, WifiScanState, WifiSsid,
+    },
 };
 use shared::AnyByLayout;
 use task::TaskIdentifier;

@@ -10,6 +10,8 @@ audio = ["dep:audio", "dep:nanoaudio-web"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 device = { workspace = true }
+embassy-sync = { workspace = true }
+portable-atomic-util = { workspace = true }
 file_system = { workspace = true }
 io_error.workspace = true
 drivers_shared = { workspace = true, features = ["input-queue"] }
@@ -20,7 +22,6 @@ memory = { workspace = true }
 graphics = { workspace = true, features = ["rendering_xrgb8888"] }
 critical-section = { workspace = true, features = ["std"] }
 task = { workspace = true }
-synchronization = { workspace = true }
 log = { workspace = true }
 shared = { workspace = true }
 xila_http = { workspace = true }

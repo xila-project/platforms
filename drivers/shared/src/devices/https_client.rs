@@ -14,8 +14,8 @@ use file_system::{
     BaseOperations, CharacterDevice, Context, DirectCharacterDevice, MountOperations, Size,
 };
 use io_error::{Kind, Result};
+use portable_atomic_util::Arc;
 use rand_core::{TryCryptoRng, TryRng};
-use synchronization::Arc;
 use xila_http::HttpRequestParser;
 const DEFAULT_HTTPS_PORT: u16 = 443;
 const TLS_RECORD_BUFFER_SIZE: usize = 16384;

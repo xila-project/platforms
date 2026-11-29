@@ -39,10 +39,10 @@
 //! ```
 use core::{cell::RefCell, ptr::NonNull};
 
+use embassy_sync::blocking_mutex::CriticalSectionMutex;
 use linked_list_allocator::Heap;
 use memory::{Layout, ManagerTrait, utilities::round_to_page_size};
 use memory_exported::CapabilityFlags;
-use synchronization::blocking_mutex::CriticalSectionMutex;
 
 use core::arch::wasm32::memory_grow;
 

@@ -10,6 +10,7 @@ nrf52840 = ["embassy-nrf/nrf52840"]
 usb-console = ["dep:embassy-usb"]
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+embassy-sync = { workspace = true }
 io_error.workspace = true
 device = { workspace = true }
 drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false }
@@ -18,7 +19,6 @@ memory = { workspace = true }
 native_loader = { workspace = true }
 time = { workspace = true }
 task = { workspace = true }
-synchronization = { workspace = true }
 shared = { workspace = true }
 log = { workspace = true }
 
@@ -33,7 +33,6 @@ embassy-executor = { workspace = true, default-features = false, features = [
   "executor-thread",
 ] }
 embassy-time = { workspace = true }
-embassy-sync = { workspace = true }
 embassy-futures = { workspace = true }
 embassy-nrf = { version = "0.11", default-features = false, features = [
   "time-driver-rtc1",
@@ -51,13 +50,13 @@ file_system = { workspace = true }
 log = { workspace = true }
 
 [target.'cfg(not(target_os = "none"))'.dev-dependencies]
+embassy-sync = { workspace = true }
 io_error.workspace = true
 critical-section = { workspace = true, features = ["std"] }
 linked_list_allocator = { workspace = true }
 testing_support = { workspace = true }
 memory = { workspace = true }
 native_loader = { workspace = true }
-synchronization = { workspace = true }
 
 [lib]
 name = "drivers_nordic"

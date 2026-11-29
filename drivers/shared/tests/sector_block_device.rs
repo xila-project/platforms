@@ -1,7 +1,7 @@
 #![cfg(target_os = "linux")]
 //! LittleFS on a sector block device, as the firmware mounts an SD card.
 extern crate critical_section;
-testing::instantiate_global_allocator!();
+testing_support::instantiate_global_allocator!();
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 

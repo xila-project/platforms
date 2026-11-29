@@ -5,6 +5,8 @@ edition = "2024"
 rust-version.workspace = true
 
 [dependencies]
+portable-atomic-util = { workspace = true }
+embassy-sync = { workspace = true }
 io_error.workspace = true
 neural_network = { workspace = true, optional = true }
 drivers_neural_network = { workspace = true, optional = true }
@@ -24,7 +26,6 @@ time = { workspace = true }
 critical-section = { workspace = true }
 network = { workspace = true, optional = true }
 task = { workspace = true, optional = true }
-synchronization = { workspace = true }
 embassy-futures = { workspace = true, optional = true }
 embedded-io-async = { workspace = true, optional = true }
 embedded-tls = { workspace = true, optional = true }
@@ -82,6 +83,7 @@ display-mipidsi = ["dep:embedded-hal", "dep:log", "dep:mipidsi"]
 touch-ft6336 = ["dep:embedded-hal"]
 
 [dev-dependencies]
+testing_support = { workspace = true }
 digits = { workspace = true }
 users = { workspace = true }
 little_fs = { workspace = true }

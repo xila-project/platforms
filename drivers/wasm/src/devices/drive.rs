@@ -9,6 +9,7 @@ compile_error!("The browser drive requires a single browser thread");
 
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicBool, Ordering};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex, signal::Signal};
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectBlockDevice,
     MountOperations, Path, Position, Size,
@@ -18,7 +19,6 @@ use file_system::{
 use io_error::Kind;
 use js_sys::Uint8Array;
 use shared::AnyByLayout;
-use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex, signal::Signal};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{

@@ -37,6 +37,7 @@
 
 use core::task::{Context, Poll};
 
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectBlockDevice,
     MountOperations, Size,
@@ -44,7 +45,6 @@ use file_system::{
 };
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
-use synchronization::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
 
 /// The size of a sector in bytes: the unit of a transfer to the storage.
 pub const SECTOR_SIZE: usize = 512;

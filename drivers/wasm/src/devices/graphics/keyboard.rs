@@ -1,10 +1,10 @@
 use alloc::{boxed::Box, string::String};
 use drivers_shared::devices::send_input_event;
-use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
-use graphics::input::{InputData, Key, State};
-use synchronization::{
+use embassy_sync::{
     blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel, channel::Sender,
 };
+use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
+use graphics::input::{InputData, Key, State};
 use wasm_bindgen::{JsCast, JsValue, prelude::Closure};
 use web_sys::{ClipboardEvent, HtmlCanvasElement, KeyboardEvent};
 

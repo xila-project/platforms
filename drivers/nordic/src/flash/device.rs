@@ -3,6 +3,7 @@ use core::task::Poll;
 use embassy_nrf::Peri;
 use embassy_nrf::nvmc::Nvmc;
 use embassy_nrf::peripherals::NVMC;
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embedded_storage::nor_flash::{NorFlash, ReadNorFlash};
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectBlockDevice,
@@ -12,7 +13,6 @@ use file_system::{
 };
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
-use synchronization::blocking_mutex::raw::CriticalSectionRawMutex;
 
 use super::logic::{
     FLASH_SIZE, PAGE_SIZE, WordAlignedWrite, can_program_without_erase, fill_with_pattern,

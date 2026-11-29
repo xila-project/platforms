@@ -10,5 +10,5 @@ pub async fn initialize_users(
     context: &authentication::Context<'_>,
     _new_disk: bool,
 ) -> authentication::Result<()> {
-    authentication::initialize_seeded(context).await
+    authentication::seed::initialize_seeded(context).await
 }

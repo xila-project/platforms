@@ -5,13 +5,13 @@ use core::{
     ptr::{NonNull, null_mut},
 };
 
+use embassy_sync::blocking_mutex::{CriticalSectionMutex, Mutex};
 use libc::{
     _SC_PAGE_SIZE, MAP_ANONYMOUS, MAP_FAILED, MAP_PRIVATE, PROT_EXEC, PROT_READ, PROT_WRITE, mmap,
     mremap, munmap, sysconf,
 };
 use linked_list_allocator::Heap;
 use memory::{CapabilityFlags, Layout, ManagerTrait};
-use synchronization::blocking_mutex::{CriticalSectionMutex, Mutex};
 
 // Initial heap size and growth constants
 const INITIAL_HEAP_SIZE: usize = 64 * 1024 * 1024; // 256MB - larger to avoid frequent expansions

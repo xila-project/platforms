@@ -6,7 +6,7 @@ use file_system::{BaseOperations, CharacterDevice, Context, MountOperations, Siz
 use io_error::{Kind, Result};
 use nanoglia::{Encoding, Graph, GraphExecutionContext, GraphHandle, OwnedGraph};
 use neural_network::{Backend, Loader, ModelBuffer as CoreModelBuffer, ModelEncoding};
-use synchronization::Arc;
+use portable_atomic_util::Arc;
 
 pub use nanoglia::{Global, Target};
 /// Aligned caller-owned Nanoglia storage; a VFS file can be read directly into its mutable slice.
