@@ -1,10 +1,10 @@
-# 0027. The Espressif boards mount the WebAssembly runner
+# 0027. The WT32-SC01 Plus mounts the WebAssembly runner
 
 - Status: Accepted
 - Date: 2026-11-23
-- Source: Recorded (https://github.com/xila-project/platforms/pull/180, https://github.com/xila-project/platforms/pull/197)
-- Crates: `xila-firmware-espressif, xila-board-wt32-sc01-plus, xila-board-wt32-sc01`
-- Review trigger: a board without PSRAM mounts the runner, or the guest memory placement or translation mode changes
+- Source: Recorded (https://github.com/xila-project/platforms/pull/180)
+- Crates: `xila-firmware-espressif, xila-board-wt32-sc01-plus`
+- Review trigger: the WT32-SC01 enables the `wasm` feature (platforms#197), a board without PSRAM mounts the runner, or the guest memory placement or translation mode changes
 
 ## Context
 The Espressif firmware can run WebAssembly guests next to native executables.
@@ -13,13 +13,13 @@ The runner costs flash and heap. The boards differ in internal SRAM and PSRAM.
 ## Decision
 `firmware/espressif` carries an optional `wasm` Cargo feature. When it is on,
 the firmware mounts `/applications/executables/wasm` on the persistent
-LittleFS storage partition (platforms#180). The WT32-SC01 Plus and the
-WT32-SC01 enable the feature (platforms#180, platforms#197). Translation is
-lazy by default; `--translation eager` overrides it at run time. Allocations
-of 4096 bytes or more go to the PSRAM region first. Smaller allocations go to
-the internal SRAM heap first (platforms#180). The seed images
-`image:wt32-sc01-plus` and `image:wt32-sc01` carry the WebAssembly bundles
-(platforms#180, platforms#194).
+LittleFS storage partition (platforms#180). The WT32-SC01 Plus enables the
+feature (platforms#180). The WT32-SC01 does not enable it. platforms#197 adds
+it. Translation is lazy by default; `--translation eager` overrides it at run
+time. Allocations of 4096 bytes or more go to the PSRAM region first. Smaller
+allocations go to the internal SRAM heap first (platforms#180). The seed image
+`image:wt32-sc01-plus` carries the WebAssembly bundles (platforms#180). The
+seed image `image:wt32-sc01` carries native shortcuts only (platforms#194).
 
 ## Impact on the design priorities
 Flash memory: the runner adds about 954 KiB to the WT32-SC01 Plus firmware
@@ -37,10 +37,10 @@ memory on the internal heap only. Rejected: one guest linear memory needs
 about 1 MiB (platforms#180).
 
 ## Consequences
-Boards that mount the runner need PSRAM for the large allocations. The QEMU
-boards mount it without an external heap.
+A board that mounts the runner needs PSRAM for the large allocations. Only the
+WT32-SC01 Plus mounts the runner.
 
 ## References
 - https://github.com/xila-project/platforms/pull/180.
 - https://github.com/xila-project/platforms/pull/194.
-- https://github.com/xila-project/platforms/pull/197.
+- https://github.com/xila-project/platforms/pull/197, planned for the WT32-SC01.

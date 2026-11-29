@@ -98,8 +98,6 @@ Design decisions that concern this crate:
 - [0010.  CI installs native packages through mise; host tests use nextest](../../../documentation/decisions/0010-ci-packages-and-nextest.md)
 - [0013.  CI and releases run only locked or tagged revisions](../../../documentation/decisions/0013-locked-revisions-in-ci.md)
 - [0023.  One shared Espressif firmware crate and one crate per board](../../../documentation/decisions/0023-espressif-board-layout.md)
-- [0027.  The Espressif boards mount the WebAssembly runner](../../../documentation/decisions/0027-wasm-runner-espressif-boards.md)
 - [0029.  No compare-and-set on PSRAM on Xtensa; cache erratum flags on ESP32](../../../documentation/decisions/0029-xtensa-psram-atomics.md)
-- [0033.  An opt-in second executor on the dual-core WT32-SC01](../../../documentation/decisions/0033-second-executor-wt32-sc01.md)
 - [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
