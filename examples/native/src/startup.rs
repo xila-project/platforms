@@ -73,12 +73,14 @@ pub(super) const NULL_DEVICE: DeviceMount =
     ("/devices/standard_io/null", &drivers_core::NullDevice);
 pub(super) const HASH_DEVICE: DeviceMount = ("/devices/compute/hasher", &drivers_core::HashDevice);
 
+/// Mounts the four standard devices first, in this order: input, output,
+/// error and clock. Then mounts the additional devices in the given order.
 pub(super) async fn mount_devices(
     file_system: &VirtualFileSystem,
     task: task::TaskIdentifier,
-    remaining_devices: &[DeviceMount],
+    additional_devices: &[DeviceMount],
 ) -> io_error::Result<()> {
-    for &(path, device) in STANDARD_DEVICES.iter().chain(remaining_devices) {
+    for &(path, device) in STANDARD_DEVICES.iter().chain(additional_devices) {
         virtual_file_system::mount_static!(file_system, task, &[(path, CharacterDevice, *device)])
             .await?;
     }
