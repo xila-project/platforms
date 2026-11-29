@@ -10,7 +10,7 @@ Keep device interfaces and portable runtime contracts in Core; implement platfor
 
 Treat Xila as an optimization problem. The goal is to give the most features. Every change must respect these constraints, in this order of importance:
 
-1. RAM. Xila runs on devices with 256 KB of RAM or less.
+1. RAM. Xila must run on devices with as little as 256 KB of RAM.
 2. Flash memory, a little less important than RAM.
 3. CPU time, a little less important than flash memory.
 4. Security and stability, a little less important than CPU time.
