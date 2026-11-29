@@ -348,8 +348,8 @@ instead of the graphical shell, a clock or a dashboard for example, when its
 storage holds `/configuration/system/startup.json` (see
 [the startup application](../../firmware/startup_application/README.md)). The
 firmware stays the same. The `wt32-sc01-plus-clock` profile builds a storage
-image with the Clock as the startup application, run by `administrator`, and
-without the other WebAssembly applications:
+image that starts Clock as the dedicated `clock` user. This user cannot log
+in or use `sudo`. The image contains one WebAssembly application:
 
 ```sh
 XILA_IMAGE_PROFILE=wt32-sc01-plus-clock XILA_BUNDLES_DIR=/path/to/bundles mise run image:wt32-sc01-plus

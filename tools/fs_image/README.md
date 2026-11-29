@@ -95,6 +95,8 @@ the Clock bundle, the same native application shortcuts and registry, and
 as `/configuration/system/startup.json`, so the board boots into the Clock
 instead of the graphical shell (see
 [the startup application](../../firmware/startup_application/README.md)).
+Clock runs as the dedicated `clock` account. This account cannot log in or
+use `sudo`. The runtime creates its private application directories on first use.
 `fs_image` checks that file with the firmware's own parser. The other profiles
 have no startup application.
 
