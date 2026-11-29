@@ -1,0 +1,38 @@
+# 0024. Wasm memory growth allowance is set per board
+
+- Status: Accepted
+- Date: 2026-11-28
+- Source: Recorded (https://github.com/xila-project/platforms/issues/250)
+
+## Context
+The Wasm runner reserves each guest's linear memory once. A guest that omits a
+maximum needs a board-specific allowance above its initial memory, and every
+guest without a maximum reserves the full amount at launch.
+
+## Decision
+A guest that declares a maximum memory gets one fixed block of that size. A
+guest without a maximum gets one fixed block of its initial memory plus a
+per-board allowance (issue #250): 16 KiB on the WT32-SC01, 128 KiB on the
+WT32-SC01 Plus, 256 KiB on the ESP32-P4 Function EV Board, 64 KiB on the
+ESP32-S3 QEMU example when Wasm is enabled. The Arduino Nano 33 BLE does not
+mount the Wasm runner.
+
+## Impact on the design priorities
+RAM: the allowance bounds what a guest without a maximum can reserve; the
+per-board values keep the reservation small next to the available memory (for
+example 128 KiB against 2 MiB of PSRAM on the WT32-SC01 Plus). Flash memory,
+CPU time: none. Stability: a fixed block avoids a growth failure at run time.
+Measurements of free contiguous memory at launch are still open in issue #250.
+
+## Alternatives that were rejected
+One global allowance for every board. Rejected: the boards range from 192 KiB
+of internal SRAM to 32 MiB of PSRAM, and a single value is either too small for
+the large boards or too large for the small ones. Standard 64 KiB page growth
+also constrains the minimum useful value.
+
+## Consequences
+New boards pick their allowance when they mount the Wasm runner, and issue
+#250 tracks measuring the real headroom.
+
+## References
+- https://github.com/xila-project/platforms/issues/250

@@ -1,0 +1,43 @@
+# 0022. Boot directly into one startup application
+
+- Status: Accepted
+- Date: 2026-11-24
+- Source: Recorded (https://github.com/xila-project/platforms/pull/193)
+
+## Context
+Most Xila devices are one application (a clock, a thermostat, a dashboard). Such
+a device should boot into that application without the graphical shell and its
+login.
+
+## Decision
+When the file system holds `/configuration/system/startup.json`, the Espressif
+firmware, the native runtime and the browser runtime start that application
+instead of the graphical session (platforms#193). It is a runtime setting, not
+a separate firmware build: any installed application can be the startup
+application. The file names a shortcut (or a command with arguments) and the
+user the application runs as; only root may write it, because it chooses the
+account without a password. When the application ends, it starts again: at once
+after a run of 10 seconds or more, otherwise after 1, 2, 4 seconds and so on up
+to a minute, so a failing application does not keep the processor busy. Invalid
+files, unknown shortcuts or users, and missing programs are logged, and the
+graphical session starts instead so the device stays usable (platforms#227).
+
+## Impact on the design priorities
+RAM, flash memory, CPU time: the backoff keeps a crashing application from
+busy-looping. Security: only root may write the file; the user must exist and
+may run the program. Stability: the device always falls back to a usable session.
+Maintainability: one shared crate (`firmware/startup_application`) serves all
+three runtimes. Not measured.
+
+## Alternatives that were rejected
+A separate firmware build per appliance. Rejected: it multiplies builds for the
+same hardware and cannot follow an installed application.
+
+## Consequences
+A window without the desk fills the whole screen; boards without a graphical
+session still launch the application on the null terminal.
+
+## References
+- https://github.com/xila-project/platforms/pull/193
+- https://github.com/xila-project/platforms/pull/227
+- `firmware/startup_application/README.md`

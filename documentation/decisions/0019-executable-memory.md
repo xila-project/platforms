@@ -1,0 +1,46 @@
+# 0019. Executable memory for native executables per target
+
+- Status: Accepted
+- Date: 2026-11-22
+- Source: Recorded (https://github.com/xila-project/platforms/pull/158)
+
+## Context
+Native executables load at runtime into memory that the processor can execute;
+each target needs its own placement and cache synchronization (issue #115).
+
+## Decision
+Each driver implements Core's `ExecutableMemory` contract. On Unix hosts
+(`drivers/std`) one anonymous mapping per image is set page by page to read and
+execute, read and write, read only, or no access; a page that would need write
+and execute fails finalization (W^X), and the check runs before any permission
+change; AArch64 cleans the data cache and invalidates the instruction cache. On
+the nRF52840 (`drivers/nordic`) images come from the SRAM heap and finalization
+issues DSB and ISB. On the RISC-V Espressif chips (C5, C6, C61, H2, P4) a
+dedicated arena outside the PMP-locked ranges (for example `.dram2_uninit`)
+backs the images, and finalization runs `fence` and `fence.i`. On the
+ESP32-S2 and ESP32-S3 (Xtensa, split instruction and data buses) allocations
+round up to 4-byte alignment and size, the region is mirrored from the data bus
+to the instruction RAM alias on `finish_writes`, and instruction fetch is
+synchronized with `memw` and `isync` (platforms#158, platforms#242).
+
+## Impact on the design priorities
+Security: W^X on hosts; on the microcontrollers the placement keeps executable
+pages out of the firmware's own regions. Stability: cache and bus
+synchronization prevents executing stale bytes. RAM, flash memory: the arenas
+are small and explicit (for example 48 KiB on the C6 QEMU board). CPU time: not
+measured.
+
+## Alternatives that were rejected
+Executing from the general heap. Rejected because nothing separates code from
+data, and a W^X policy is impossible.
+
+## Consequences
+The `native-dev` and `native-linked` features register the handler in the
+example firmwares; the QEMU smoke test runs a self-test stub through the arena
+(platforms#242).
+
+## References
+- https://github.com/xila-project/platforms/pull/158
+- https://github.com/xila-project/platforms/pull/242
+- https://github.com/xila-project/platforms/issues/115
+- `drivers/espressif/src/executable_memory.rs`

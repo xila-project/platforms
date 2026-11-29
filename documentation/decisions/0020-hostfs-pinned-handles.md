@@ -1,0 +1,39 @@
+# 0020. Host file system entry operations act on pinned directory handles
+
+- Status: Accepted
+- Date: 2026-11-22
+- Source: Recorded (https://github.com/xila-project/platforms/pull/159)
+
+## Context
+The native runtime mounts host directories into the Xila namespace, and confined
+lookups (the ones behind a resolved root) must not escape the host mount through
+a swapped parent directory or a symbolic link.
+
+## Decision
+On Linux, `HostFileSystem` pins each opened directory (a `cap_std` `Dir`) and
+performs every entry operation (lookup, create, remove, rename, link, symbolic
+link, attributes) on one validated entry name inside that handle, with
+`openat`, `unlinkat`, `renameat` and `linkat`. No parent path is resolved again.
+Directories open with `O_DIRECTORY | O_NOFOLLOW`; files are pinned with
+`openat2(O_PATH | O_NOFOLLOW)` and reopened through procfs, so device nodes are
+never opened. Metadata uses `AT_SYMLINK_NOFOLLOW`, and link targets are returned
+as stored so the virtual file system checks them. macOS and Windows keep the
+path-based operations and report no confined namespace (platforms#159).
+
+## Impact on the design priorities
+Security: a confined lookup cannot escape the host mount; escapes fail with
+`PathEscapesRoot` (WASI `ENOTCAPABLE`). Stability: tested against concurrent
+rename races. RAM, flash memory, CPU time: one pinned handle per open directory;
+not measured.
+
+## Alternatives that were rejected
+Resolving the parent path again on every operation. Rejected because a rename
+between the resolution and the operation escapes the confinement.
+
+## Consequences
+Other hosts keep path-based operations, and confined lookups into a host mount
+fail there; this restriction is documented in the module.
+
+## References
+- https://github.com/xila-project/platforms/pull/159
+- `drivers/native/src/devices/host_file_system.rs`
