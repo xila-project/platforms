@@ -60,13 +60,12 @@ build_xtensa() {
     }
     local clang_libraries=("$esp_root"/xtensa-esp32-elf-clang/*/esp-clang/lib)
 
-    # Call8 cannot reach the ROM's memcpy from flash, so use long C calls.
     export PATH="$gcc_bin:$PATH"
     target_environment=${target//-/_}
     # Use Espressif's libclang and keep bindgen off the host's C library headers.
     export LIBCLANG_PATH="${clang_libraries[0]}"
     export "CC_$target_environment=xtensa-$chip-elf-gcc"
-    export "CFLAGS_$target_environment=-mlongcalls${c_flags:+ $c_flags}"
+    export "CFLAGS_$target_environment=$c_flags"
     export "BINDGEN_EXTRA_CLANG_ARGS_$target_environment=-ffreestanding"
     # bindgen passes no `--target` for host builds, such as the LVGL bindings
     # that the WebAssembly runtime's build script reads, and Espressif's
