@@ -63,7 +63,7 @@ publisher-signature / SHA-256 inventory check **only at installation time**.
 Normal execution of the installed Wasm never repeats the package signature
 check. The installed package is stored at
 `/applications/bundles/<package-id>/`; application-owned shortcuts in the bundle are discovered automatically by
-Graphical Shell when opening the drawer. Upgrades and package downloading are
+the graphical shell when it opens the desk. Upgrades and package downloading are
 not implemented yet.
 
 ```text
