@@ -28,11 +28,7 @@ network = { workspace = true, optional = true }
 task = { workspace = true, optional = true }
 embassy-futures = { workspace = true, optional = true }
 embedded-io-async = { workspace = true, optional = true }
-embedded-tls = { workspace = true, optional = true }
 embedded-io = { workspace = true, optional = true }
-rand_core = { version = "0.10", default-features = false, optional = true }
-# embedded-tls 0.19 still requires the rand_core 0.6 traits.
-rand_core_06 = { package = "rand_core", version = "0.6", default-features = false, optional = true }
 
 embedded-hal = { workspace = true, optional = true }
 # `Display::set_pixels_raw` (almindor/mipidsi#205) is not released yet: switch
@@ -50,15 +46,13 @@ default = ["network"]
 network = [
   "dep:network",
   "dep:xila_http",
-  "dep:embedded-tls",
   "dep:embedded-io",
   "dep:embedded-io-async",
-  "dep:rand_core",
-  "dep:rand_core_06",
   "dep:embassy-futures",
   "dep:task",
   "dep:log",
 ]
+transport_layer_security = ["network", "network/transport_layer_security"]
 input-queue = ["dep:log"]
 neural-network-core = [
   "dep:neural_network",
@@ -95,6 +89,10 @@ virtual_file_system = { workspace = true }
 critical-section = { workspace = true, features = ["std"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dev-dependencies]
+ed25519-dalek = { version = "3", default-features = false }
+rcgen = { version = "0.14" }
+rustls-webpki = { version = "0.103.17", default-features = false }
+sha2 = { version = "0.11", default-features = false }
 embassy-executor = { workspace = true, features = [
   "platform-std",
   "executor-thread",
@@ -106,7 +104,7 @@ name = "drivers_shared"
 
 [[test]]
 name = "https"
-required-features = ["network"]
+required-features = ["transport_layer_security"]
 
 [[test]]
 name = "input_event_queue"

@@ -329,11 +329,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
         network_manager,
         task_manager,
     )));
-    let https_client = Box::leak(Box::new(drivers_shared::devices::HttpsClientDevice::new(
-        &drivers_shared::devices::RandomDevice,
-        network_manager,
-        task_manager,
-    )));
 
     startup::mount_devices(
         virtual_file_system,
@@ -346,12 +341,31 @@ async fn main(task_manager: &'static xila::task::Manager) {
             startup::RANDOM_DEVICE,
             startup::NULL_DEVICE,
             ("/devices/network/http_client", http_client),
-            ("/devices/network/https_client", https_client),
             startup::HASH_DEVICE,
         ],
     )
     .await
     .unwrap();
+
+    #[cfg(feature = "transport_layer_security")]
+    if let Ok(publisher_key) = std::env::var("XILA_TLS_ANCHOR_PUBLIC_KEY") {
+        match drivers_shared::devices::HttpsClientDevice::configure(
+            network_manager,
+            task_manager,
+            &publisher_key,
+            None,
+            core::num::NonZeroUsize::new(4).unwrap(),
+        ) {
+            Ok(device) => startup::mount_devices(
+                virtual_file_system,
+                task,
+                &[("/devices/network/https_client", Box::leak(Box::new(device)))],
+            )
+            .await
+            .expect("Failed to mount HTTPS client device"),
+            Err(error) => log::warning!("HTTPS: cannot configure the trust store ({error})"),
+        }
+    }
 
     if config.networking {
         let (interface_device, controller_device) =

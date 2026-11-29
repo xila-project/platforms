@@ -20,7 +20,10 @@ def serve(raw):
             connection.settimeout(10)
             request = b""
             while b"\r\n\r\n" not in request:
-                request += connection.recv(4096)
+                fragment = connection.recv(4096)
+                if not fragment:
+                    return
+                request += fragment
             path = request.split(b" ")[1]
             if path == b"/chunked":
                 response = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 999\r\n\r\n5;ext=yes\r\nhello\r\n6\r\n world\r\n0\r\nTrailer: ignored\r\n\r\n"

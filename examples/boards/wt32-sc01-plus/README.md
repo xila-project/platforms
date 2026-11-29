@@ -161,6 +161,25 @@ five-line profile for the desired network and reboot. The firmware reads the
 profile's address settings at startup. Returning to the network through
 Settings continues to use DHCP.
 
+## Verified HTTPS
+
+The board enables the `transport_layer_security` feature. Set
+`XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's 64-digit
+hexadecimal Ed25519 public key when you build the firmware. The firmware
+mounts `/devices/network/https_client` only when it has a valid publisher
+key.
+
+Set `XILA_TRUST_ANCHORS_DIRECTORY` to the directory of signed anchor files
+when you build the seed image. To update an existing device, install new
+signed files in `/system/trust/anchors` as root. The browser example uses
+its browser's trust store. See the
+[Core trust store format](https://github.com/xila-project/core/tree/main/subsystems/network#trust-store)
+for the file layout and permissions.
+
+The board allows two concurrent TLS connections. A missing or invalid
+anchor prevents the connection. The client checks certificate validity
+against the system clock, with the firmware build date as its lower bound.
+
 ## Time synchronization
 
 When Wi-Fi is enabled, the firmware sets the UTC clock from the network with

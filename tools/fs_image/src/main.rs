@@ -114,6 +114,11 @@ fn run() -> Result<(), Box<dyn Error>> {
             let profile = profile(name, native_runtime.unwrap_or_else(NativeRuntime::host))?;
             let staging = tools_image::stage(&profile, &directory)?;
             seed_configuration(staging.path(), name)?;
+            if matches!(name, "native" | "wt32-sc01-plus" | "wt32-sc01-plus-clock")
+                && let Some(directory) = std::env::var_os("XILA_TRUST_ANCHORS_DIRECTORY")
+            {
+                seed_trust_anchors(staging.path(), std::path::Path::new(&directory))?;
+            }
             println!("Prepared {name} bundle: {}", profile.applications.join(","));
             tools_image::build_with(&output, size, Some(staging.path()), geometry)?
         }
@@ -275,6 +280,36 @@ fn seed_configuration(staging: &std::path::Path, name: &str) -> Result<(), Box<d
         local_time::Setting::utc().to_json(),
     )?;
     println!("Seeded UTC in {}", local_time::CONFIGURATION_PATH);
+    Ok(())
+}
+
+/// Copy pre-signed trust anchor files into the image.
+fn seed_trust_anchors(
+    staging: &std::path::Path,
+    source: &std::path::Path,
+) -> Result<(), Box<dyn Error>> {
+    let destination = staging.join("system/trust/anchors");
+    fs::create_dir_all(&destination)?;
+    let mut count = 0;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_str().ok_or("invalid trust anchor file name")?;
+        if name.len() != 64
+            || !name
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+            || !entry.file_type()?.is_file()
+            || !(85..=4096).contains(&entry.metadata()?.len())
+        {
+            return Err(format!("invalid trust anchor file {name}").into());
+        }
+        fs::copy(entry.path(), destination.join(name))?;
+        count += 1;
+    }
+    if count == 0 {
+        return Err("the trust anchor directory is empty".into());
+    }
     Ok(())
 }
 

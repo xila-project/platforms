@@ -382,16 +382,24 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 drivers_wasm::devices::HttpClientDevice::HTTP
             ),
             (
-                &"/devices/network/https_client",
-                CharacterDevice,
-                drivers_wasm::devices::HttpClientDevice::HTTPS
-            ),
-            (
                 &"/devices/compute/hasher",
                 CharacterDevice,
                 drivers_core::HashDevice
             ),
         ]
+    )
+    .await
+    .unwrap();
+
+    #[cfg(feature = "transport_layer_security")]
+    mount_static!(
+        virtual_file_system,
+        task,
+        &[(
+            &"/devices/network/https_client",
+            CharacterDevice,
+            drivers_wasm::devices::HttpClientDevice::HTTPS
+        )]
     )
     .await
     .unwrap();

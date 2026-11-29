@@ -127,7 +127,9 @@ The OS canvas still uses the existing localized LVGL Montserrat Regular subsets 
   raw HTTP/1.1 request written, then the response head and the decoded body
   read) on top of Fetch, so Weather and the shell's `web_request` work against
   servers that allow cross-origin requests (for example Open-Meteo). The
-  browser owns the connection: `Host`, `Connection`, `User-Agent`,
+  default `transport_layer_security` feature mounts the HTTPS device. The
+  browser verifies HTTPS certificates against its own trust store. It owns
+  the connection: `Host`, `Connection`, `User-Agent`,
   `Accept-Encoding` and other headers pages may not set are dropped (the browser
   sets them; `User-Agent` is not CORS-safelisted either), redirects are followed by the
   browser, failures are all reported as an I/O error, and raw sockets and

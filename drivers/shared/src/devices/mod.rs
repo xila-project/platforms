@@ -4,7 +4,7 @@ pub mod display;
 mod http_client;
 #[cfg(feature = "network")]
 mod http_common;
-#[cfg(feature = "network")]
+#[cfg(feature = "transport_layer_security")]
 mod https_client;
 #[cfg(feature = "input-queue")]
 mod input_event_queue;
@@ -24,8 +24,8 @@ mod unsynchronized_time;
 
 #[cfg(feature = "network")]
 pub use http_client::*;
-#[cfg(feature = "network")]
-pub use https_client::*;
+#[cfg(feature = "transport_layer_security")]
+pub use https_client::HttpsClientDevice;
 #[cfg(feature = "input-queue")]
 pub use input_event_queue::*;
 pub use pointer_queue::*;
