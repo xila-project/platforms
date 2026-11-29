@@ -27,9 +27,9 @@ To start over, erase its first pages from the bootloader.
 | File system | `0x80000`-`0x100000` (512 KiB) | LittleFS, 4 KiB blocks |
 
 `memory.x` holds these addresses. Builds with `native-linked` or `native-dev`
-use `memory-native.x` instead (see Linked C programs). The RAM is 256 KiB: static data, then the
-heap, then 32 KiB of stack; the last 256 bytes carry the message of a crash
-across the reset.
+use `memory-native.x` instead (see Linked C programs). The RAM is 256 KiB.
+It holds static data, the heap, and a 32 KiB stack. When `crash-report` is
+enabled, the last 256 bytes hold the crash record and the stack starts below it.
 
 ## Linked C programs
 
@@ -55,9 +55,12 @@ address, it formats the partition and creates the default account.
 
 - Opening the port at 1200 baud and closing it reboots into the bootloader
   (`stty -F /dev/ttyACM0 1200 hupcl`); `flash.sh` does it.
-- A panic or fault stores its message, which the next start logs, and resets.
-  After three in a row the board stays in its bootloader.
+- A panic or fault resets the board. After three consecutive crashes, the
+  board stays in the bootloader.
 - Double-tapping the reset button always enters the bootloader.
+
+Build with `--features crash-report` to save the panic or fault message across
+a reset. The next start logs it once. This feature is off by default.
 
 Build with `--features bring-up` when the console itself is in doubt: the start
 then waits for a terminal before doing anything that can fail, and the board
@@ -125,3 +128,4 @@ Design decisions that concern this crate:
 - [0016.  Device nodes and boot executables in memory, not in flash](../../documentation/decisions/0016-devices-in-memory.md)
 - [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
+- [0038. Make the Nano 33 BLE crash report optional](../../documentation/decisions/0038-nano-crash-report-feature.md)

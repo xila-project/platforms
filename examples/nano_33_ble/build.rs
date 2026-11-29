@@ -36,5 +36,12 @@ fn main() {
     };
     fs::copy(memory_script, out.join("memory.x")).unwrap();
     println!("cargo:rustc-link-search={}", out.display());
+    // The record is outside the stack and heap so it can survive a reset.
+    let crash_record_size = if env::var_os("CARGO_FEATURE_CRASH_REPORT").is_some() {
+        256
+    } else {
+        0
+    };
+    println!("cargo:rustc-link-arg-bins=--defsym=CRASH_RECORD_SIZE={crash_record_size}");
     println!("cargo:rustc-link-arg-bins=-Tlink.x");
 }
