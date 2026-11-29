@@ -1,7 +1,7 @@
 # 0003. Browser disk persisted in OPFS across reloads (original default)
 
 - Status: Superseded by 0018
-- Date: 2026-10-13
+- Date: 2026-10-12
 - Source: Recorded (https://github.com/xila-project/core/pull/256)
 - Crates: `xila-wasm-example, xila-drivers-wasm`
 - Review trigger: revisit only through 0018

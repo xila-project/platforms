@@ -23,7 +23,7 @@ draft waits for platforms#246.
 |---|---|---|---|
 | 0001 |  Native window backend: pixels and winit instead of SDL2 | Accepted | 2024-11-16 |
 | 0002 |  Native networking: smoltcp over a TUN/TAP interface, opt-in | Accepted | 2026-01-25 |
-| 0003 |  Browser disk persisted in OPFS across reloads (original default) | Superseded by 0018 | 2026-10-13 |
+| 0003 |  Browser disk persisted in OPFS across reloads (original default) | Superseded by 0018 | 2026-10-12 |
 | 0004 |  Profiling is opt-in tooling; ordinary builds carry no instrumentation | Accepted | 2026-10-14 |
 | 0005 |  Board portfolio: a small, deeply qualified reference set | Accepted | 2026-10-16 |
 | 0006 |  Repository layout: one driver crate per backend family | Accepted | 2026-10-27 |
@@ -53,5 +53,5 @@ draft waits for platforms#246.
 | 0030 |  Boot directly into one startup application | Accepted | 2026-11-24 |
 | 0031 |  microSD card support on the WT32-SC01 Plus | Accepted | 2026-11-24 |
 | 0032 |  Time sources per platform: build date, time zone, network time, real-time clock | Accepted | 2026-11-26 |
-| 0034 |  Wasm memory growth allowance is set per board | Accepted | 2026-11-28 |
+| 0034 |  Wasm memory growth allowance is set per board | Accepted | 2026-11-27 |
 | 0035 |  mold linker for host Linux builds | Accepted | 2026-11-28 |
