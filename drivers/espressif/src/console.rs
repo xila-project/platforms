@@ -18,7 +18,8 @@ mod main_stack;
 use core::{
     cell::{Cell, RefCell},
     fmt,
-    future::poll_fn,
+    future::{Future, poll_fn},
+    pin::Pin,
     task::{Context, Poll},
 };
 
@@ -27,7 +28,10 @@ use drivers_shared::devices::terminal::{
     EchoBuffer, EchoSink, LogAdmission, LogGate, LogImportance, RingBuffer, TerminalInputDevice,
     TerminalOutputDevice,
 };
-use embassy_futures::join::join;
+use embassy_futures::{
+    join::join,
+    select::{Either, select},
+};
 use embassy_sync::waitqueue::{MultiWakerRegistration, WakerRegistration};
 use esp_hal::{
     Async, Blocking,
@@ -629,11 +633,63 @@ impl ConsoleRunner {
     }
 }
 
+/// Completes the second time that its task polls it.
+///
+/// A task polls all of its pending futures each time that it wakes up. This
+/// future therefore completes at the first wake-up after it starts.
+struct AfterWakeUp {
+    polled: bool,
+}
+
+impl Future for AfterWakeUp {
+    type Output = ();
+
+    fn poll(mut self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<()> {
+        if core::mem::replace(&mut self.polled, true) {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    }
+}
+
+/// Reads received bytes. Starts the read again at each wake-up of the task, so
+/// that it arms the receive interrupts again.
+///
+/// The future of `read_async` in esp-hal enables its interrupts in its first
+/// poll only. The interrupt handler disables each interrupt that fires, then
+/// wakes the task. The future completes only if the event is still set when
+/// the task polls it. The Espressif QEMU UART model clears the receive timeout
+/// event when more bytes arrive. If that happens between the interrupt and the
+/// poll, the future stays pending with all of its interrupts disabled. The
+/// received bytes then stay in the FIFO and nothing wakes the task.
+///
+/// A new `read_async` future first reads the FIFO count, then enables the
+/// interrupts. A wake-up that finds no event therefore finds the bytes, or
+/// arms the interrupts again. `read_async` is cancellation safe, so no byte is
+/// lost when the read starts again.
+async fn read_received(
+    receive: &mut UartRx<'static, Async>,
+    buffer: &mut [u8],
+) -> core::result::Result<usize, RxError> {
+    loop {
+        match select(
+            receive.read_async(&mut *buffer),
+            AfterWakeUp { polled: false },
+        )
+        .await
+        {
+            Either::First(result) => return result,
+            Either::Second(()) => {}
+        }
+    }
+}
+
 async fn receive_bytes(mut receive: UartRx<'static, Async>) -> ! {
     let mut buffer = [0; TRANSFER_SIZE];
     let mut last_warning = None;
     loop {
-        let overflow = match receive.read_async(&mut buffer).await {
+        let overflow = match read_received(&mut receive, &mut buffer).await {
             Ok(count) => accept_input(&buffer[..count]),
             Err(RxError::FifoOverflowed) => true,
             Err(_) => false,
