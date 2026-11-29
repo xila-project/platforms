@@ -51,9 +51,9 @@ jobs:
   deep:
     name: Deep validation for release tag
     if: startsWith(github.ref, 'refs/tags/v')
-    uses: xila-project/core/.github/workflows/extended.yml@e39a26e1f1e6ff8f0c5bd7f19e1bf25ad748dc9e
+    uses: xila-project/core/.github/workflows/extended.yml@e383c067ec127294739618a41e1d93cebad722b5
     with:
-      core_ref: e39a26e1f1e6ff8f0c5bd7f19e1bf25ad748dc9e
+      core_ref: e383c067ec127294739618a41e1d93cebad722b5
     secrets: inherit
 
   runtime-pr:
@@ -178,7 +178,7 @@ jobs:
         (startsWith(github.ref, 'refs/tags/v') &&
          needs.primary.result == 'success' &&
          needs.deep.result == 'success' &&
-         needs.deep.outputs.validated-sha == 'e39a26e1f1e6ff8f0c5bd7f19e1bf25ad748dc9e')
+         needs.deep.outputs.validated-sha == 'e383c067ec127294739618a41e1d93cebad722b5')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 60
