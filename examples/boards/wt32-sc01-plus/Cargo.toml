@@ -81,3 +81,6 @@ usb-human-interface = [
 [[bin]]
 name = "wt32_sc01_plus"
 path = "src/main.rs"
+
+[build-dependencies]
+nanoflash = { version = "0.1.1", features = ["build"] }

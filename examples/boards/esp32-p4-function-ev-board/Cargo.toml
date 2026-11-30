@@ -33,3 +33,6 @@ native-linked = ["firmware/native-linked"]
 [[bin]]
 name = "esp32_p4_function_ev_board"
 path = "src/main.rs"
+
+[build-dependencies]
+nanoflash = { version = "0.1.1", features = ["build"] }

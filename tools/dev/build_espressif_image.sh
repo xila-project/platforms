@@ -4,7 +4,7 @@
 # target/espressif-emulator/BOARD-flash.bin, next to a copy of the firmware,
 # target/espressif-emulator/BOARD.elf, for `espflash flash`.
 #
-#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf] [CARGO_ARGUMENTS...]
+#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|application] [CARGO_ARGUMENTS...]
 #
 # BOARD is a folder of examples/boards: esp32-s3-qemu, esp32-c6-qemu,
 # esp32-p4-function-ev-board, wt32-sc01 or wt32-sc01-plus.
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 if (( $# < 4 )); then
-    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image] [CARGO_ARGUMENTS...]" >&2
+    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image|application] [CARGO_ARGUMENTS...]" >&2
     exit 2
 fi
 
@@ -25,7 +25,7 @@ board=$4
 # An optional fifth argument `elf` stops after the firmware ELF, without the
 # flash image; every argument after it (or after BOARD) goes to Cargo.
 output=image
-if [[ ${5:-} == elf || ${5:-} == image ]]; then
+if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application ]]; then
     output=$5
     shift 5
 else
@@ -35,8 +35,11 @@ directory="examples/boards/$board"
 test -f "$directory/Cargo.toml" || { echo "Unknown Espressif board: $board" >&2; exit 2; }
 package="xila-board-$board"
 binary=${board//-/_}
-partition_table="$directory/partitions.csv"
 root="$PWD/target/espressif-emulator"
+partition_table="$directory/partitions.csv"
+if [[ -f "$directory/layout.toml" ]]; then
+    partition_table="$root/$board-partition-table.bin"
+fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 
 prepare_native_sdk() {
@@ -175,10 +178,25 @@ case "$board" in
 esac
 
 mkdir -p "$root"
+# nanoflash owns board layouts for physical boards (#145). Keep espflash for QEMU image builds.
+if [[ -f "$directory/layout.toml" ]]; then
+    nanoflash layout write "$directory/layout.toml" --format espressif --output "$partition_table"
+fi
 cp "$CARGO_TARGET_DIR/$target/release-embedded/$binary" "$root/$board.elf"
 
 if [[ "$output" == elf ]]; then
     echo "Firmware: $root/$board.elf"
+    exit 0
+fi
+
+if [[ "$output" == application ]]; then
+    application="$root/$board-application.bin"
+    "$root/tools/espflash-$espflash_version/espflash" save-image --skip-update-check \
+        --chip "$chip" --flash-size "$flash_size" --flash-mode "$flash_mode" \
+        "${flash_frequency_arguments[@]}" "$root/$board.elf" "$application"
+    python3 tools/ci/validate_espressif_images.py "$application"
+    echo "Firmware: $root/$board.elf"
+    echo "Application image: $application"
     exit 0
 fi
 

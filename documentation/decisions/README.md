@@ -58,3 +58,4 @@ draft waits for platforms#246.
 | 0036 |  Board crates declare the exposed and withheld GPIO pins                         | Accepted | 2026-11-24 |
 | 0037 |  Share the startup steps of the two native binaries                              | Accepted | 2026-11-29 |
 | 0038 | Make the Nano 33 BLE crash report optional | Accepted | 2026-11-29 |
+| 0039 | nanoflash owns board layouts and flashing | Accepted | 2026-11-30 |

@@ -3298,6 +3298,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanoflash"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da0e4197b2730ac5e68cc41b0ec4607e1f37a827aefd57fb14c518f53f756a46"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml 1.1.8+spec-1.1.0",
+]
+
+[[package]]
 name = "nanoglia"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6406,6 +6417,7 @@ dependencies = [
  "esp-hal",
  "esp-println",
  "esp-storage",
+ "nanoflash",
  "xila",
  "xila-drivers-espressif",
  "xila-firmware-espressif",
@@ -6419,6 +6431,7 @@ dependencies = [
  "esp-hal",
  "esp-println",
  "esp-storage",
+ "nanoflash",
  "xila",
  "xila-drivers-espressif",
  "xila-firmware-espressif",
@@ -6432,6 +6445,7 @@ dependencies = [
  "esp-hal",
  "esp-println",
  "esp-storage",
+ "nanoflash",
  "xila",
  "xila-drivers-espressif",
  "xila-firmware-espressif",
@@ -6447,6 +6461,7 @@ dependencies = [
  "esp-println",
  "esp-storage",
  "mipidsi",
+ "nanoflash",
  "static_cell",
  "xila",
  "xila-drivers-espressif",
@@ -6462,6 +6477,7 @@ dependencies = [
  "esp-hal",
  "esp-storage",
  "mipidsi",
+ "nanoflash",
  "xila",
  "xila-drivers-espressif",
  "xila-drivers-shared",
@@ -7114,6 +7130,7 @@ dependencies = [
  "cortex-m",
  "cortex-m-rt",
  "embassy-nrf",
+ "nanoflash",
  "xila",
  "xila-c-demo",
  "xila-command-line-shell",

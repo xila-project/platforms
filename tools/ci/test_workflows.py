@@ -1,4 +1,5 @@
 """Policy checks for platform builds, release gates and seed ownership."""
+from hashlib import sha256
 from pathlib import Path
 import re
 import os
@@ -10,6 +11,7 @@ import unittest
 import yaml
 
 from locked_revision import locked_revision
+from validate_espressif_images import validate_image
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -19,6 +21,50 @@ def read(name):
 
 
 class PlatformWorkflowPolicy(unittest.TestCase):
+    def test_nanoflash_tasks_pass_an_unquoted_port_and_preserve_storage(self):
+        tasks = tomllib.loads(read('mise.toml'))['tasks']
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            executable = directory / 'nanoflash'
+            arguments = directory / 'arguments'
+            executable.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$NANOFLASH_ARGUMENTS"\n')
+            executable.chmod(0o755)
+            environment = os.environ | {
+                'PATH': f'{directory}:{os.environ["PATH"]}',
+                'FLASH_PORT': '/dev/test-port',
+                'NANOFLASH_ARGUMENTS': str(arguments),
+            }
+            for name in sorted(name for name in tasks if name.startswith('flash:')):
+                arguments.unlink(missing_ok=True)
+                subprocess.run(['sh', '-eu', '-c', tasks[name]['run']], check=True,
+                               cwd=ROOT, env=environment)
+                values = arguments.read_text().splitlines()
+                self.assertEqual(values[-2:], ['--port', '/dev/test-port'], name)
+
+        for board in ('wt32-sc01', 'wt32-sc01-plus'):
+            normal = tomllib.loads(read(f'examples/boards/{board}/manifest.toml'))
+            erased = tomllib.loads(read(f'examples/boards/{board}/manifest-erase-storage.toml'))
+            self.assertNotIn('storage', [image['partition'] for image in normal['board'][0]['image']])
+            self.assertIn('storage', [image['partition'] for image in erased['board'][0]['image']])
+
+    def test_committed_espressif_images_have_valid_checksums_and_digests(self):
+        images = sorted((ROOT / 'examples/boards').glob('**/*.bin'))
+        self.assertTrue(images)
+        for image in images:
+            validate_image(image)
+
+    def test_espressif_manifests_pin_bootloaders_and_use_local_firmware(self):
+        for manifest in sorted((ROOT / 'examples/boards').glob('*/manifest*.toml')):
+            for board in tomllib.loads(manifest.read_text())['board']:
+                if board['protocol'] != 'espressif':
+                    continue
+                with self.subTest(manifest=manifest):
+                    images = {image['partition']: image for image in board['image']}
+                    bootloader = images['bootloader']
+                    data = (manifest.parent / bootloader['path']).read_bytes()
+                    self.assertEqual(bootloader['sha256'], sha256(data).hexdigest())
+                    self.assertNotIn('sha256', images['firmware'])
+
     def test_littlefs_configuration_is_owned_by_core(self):
         self.assertFalse((ROOT / 'config/littlefs/little_fs_config.h').exists())
         self.assertNotIn('LITTLEFS_CONFIG', read('.cargo/config.toml'))

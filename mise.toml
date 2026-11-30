@@ -5,6 +5,7 @@ esp_gcc_version = "16.1.0_20260609"
 littlefs_python_version = "0.19.0"
 esp_qemu_version = "9.2.2_20261109"
 espflash_version = "4.7.0"
+nanoflash_version = "0.1.1"
 node_version = "24.22.0"
 wasm_bindgen_version = "0.2.129"
 taplo_version = "0.10.0"
@@ -15,6 +16,17 @@ nextest_version = "0.9.148"
 pyyaml_version = "6.0.3"
 # Same binaryen release as Applications' build:applications (wasm-opt).
 binaryen_version = "133"
+
+
+[tools."http:nanoflash"]
+version = "{{ vars.nanoflash_version }}"
+[tools."http:nanoflash".platforms]
+linux-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-unknown-linux-musl.tar.gz", checksum = "sha256:49a059604a24427d74bf1156cdaf88c5aff21bf001b8cfeeb5b2ee6223d1b1b3", bin_path = "nanoflash-x86_64-unknown-linux-musl" }
+linux-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-unknown-linux-musl.tar.gz", checksum = "sha256:3b0091935ef31c850da691ba8de8d3e17b9f23e42c48b08b9ed74ca707884bf2", bin_path = "nanoflash-aarch64-unknown-linux-musl" }
+macos-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-apple-darwin.tar.gz", checksum = "sha256:3ace37a14e58a8fbc599c54f950919e2cd4cff09684274442da7a938d1c33e47", bin_path = "nanoflash-x86_64-apple-darwin" }
+macos-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-apple-darwin.tar.gz", checksum = "sha256:dbe6a2b27682e9ccb7159b8b0675551b4e5ec48ebbafdd3fbad53cd01604cd12", bin_path = "nanoflash-aarch64-apple-darwin" }
+windows-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-pc-windows-msvc.zip", checksum = "sha256:d17e4d1b75c48c217dedcf898cce6c87c4a0a71c48641cac0dcd77a4d27eb2de", bin_path = "nanoflash-x86_64-pc-windows-msvc" }
+windows-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-pc-windows-msvc.zip", checksum = "sha256:418e7c1265e8e0757f542f06c19396d21bbdcd2310bd7d290510025df74a0eda", bin_path = "nanoflash-aarch64-pc-windows-msvc" }
 
 [env]
 # Every build of this repository describes the final firmware, not Core: the
@@ -41,6 +53,7 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", compone
 
 [tasks."release:nano-33-ble-image"]
 description = "Export the built Nano 33 BLE ELF as a raw firmware image"
+depends = ["build:nano-33-ble"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
   "llvm-tools",
 ], targets = [
@@ -57,12 +70,59 @@ mkdir -p target/release-artifacts
   target/release-artifacts/nano-33-ble.bin
 """
 
+[tasks."image:nano-33-ble"]
+description = "Create an erased LittleFS storage image for the Nano 33 BLE"
+run = '''
+set -eu
+output=target/seed/nano-33-ble/storage.img
+mkdir -p "${output%/*}"
+python3 - "$output" <<'PYTHON'
+import sys
+with open(sys.argv[1], "wb") as image:
+    block = b"\xff" * 4096
+    for _ in range(128):
+        image.write(block)
+PYTHON
+'''
+
 [tasks."flash:nano-33-ble"]
-description = "Build the Arduino Nano 33 BLE firmware and flash it through the Arduino bootloader"
-depends = ["build:nano-33-ble"]
-# Arduino's fork of bossac: the mainline one does not know the nRF52840.
-tools."http:bossac" = { version = "1.9.1-arduino2", bin_path = "bin", platforms = { linux-x64 = { url = "https://downloads.arduino.cc/tools/bossac-1.9.1-arduino2-linux64.tar.gz" }, linux-arm64 = { url = "https://downloads.arduino.cc/tools/bossac-1.9.1-arduino2-linuxaarch64.tar.gz" }, macos-x64 = { url = "https://downloads.arduino.cc/tools/bossac-1.9.1-arduino2-osx.tar.gz" }, macos-arm64 = { url = "https://downloads.arduino.cc/tools/bossac-1.9.1-arduino2-osx.tar.gz" } } }
-run = "examples/nano_33_ble/flash.sh target/thumbv7em-none-eabihf/release-embedded/nano_33_ble_example"
+description = "Build and flash only the Arduino Nano 33 BLE firmware"
+depends = ["build:nano-33-ble", "release:nano-33-ble-image"]
+run = 'nanoflash flash --board examples/nano_33_ble/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}"'
+
+[tasks."flash:nano-33-ble-erase-storage"]
+description = "Erase the Nano 33 BLE file system by writing a blank storage image"
+depends = [
+  "build:nano-33-ble",
+  "release:nano-33-ble-image",
+  "image:nano-33-ble",
+]
+run = 'nanoflash flash --board examples/nano_33_ble/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}"'
+
+[tasks."flash:wt32-sc01"]
+description = "Build and flash the WT32-SC01 firmware with nanoflash"
+depends = ["build:wt32-sc01-application"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 port}"'
+
+[tasks."flash:wt32-sc01-erase-storage"]
+description = "Erase WT32-SC01 storage and delete all files"
+depends = ["build:wt32-sc01-application", "image:wt32-sc01"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 port}"'
+
+[tasks."flash:wt32-sc01-plus"]
+description = "Build and flash the WT32-SC01 Plus firmware with nanoflash"
+depends = ["build:wt32-sc01-plus-application"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+
+[tasks."flash:wt32-sc01-plus-erase-storage"]
+description = "Erase WT32-SC01 Plus storage and delete all files"
+depends = ["build:wt32-sc01-plus-application", "image:wt32-sc01-plus"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+
+[tasks."flash:wt32-sc01-plus-usb-human-interface"]
+description = "Flash the WT32-SC01 Plus firmware with the USB human interface feature"
+depends = ["build:wt32-sc01-plus-usb-human-interface-application"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-human-interface.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
 
 [tasks."check:browser"]
 description = "Check the browser runtime and driver tests"
@@ -132,15 +192,11 @@ cargo run --locked -p xila-fs-image -- target/seed/browser/seed.img 16777216 --b
 '''
 
 [tasks."image:wt32-sc01"]
-description = "Create a raw LittleFS storage image with native shortcuts for the WT32-SC01"
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
+description = "Create a raw LittleFS storage image with native shortcuts for the WT32-SC01"
 run = '''
 set -eu
-partition_size=$(awk -F ',' '$1 == "storage" { print $5 }' examples/boards/wt32-sc01/partitions.csv)
-if [ -z "$partition_size" ]; then
-  echo "Missing storage partition size in partitions.csv" >&2
-  exit 1
-fi
+partition_size=$(nanoflash layout check examples/boards/wt32-sc01/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
 output=target/seed/wt32-sc01
 if [ -L target/seed ] || [ -L "$output" ]; then
   echo "Refusing a symbolic link in the seed output path" >&2
@@ -167,11 +223,7 @@ case "$profile" in
     exit 1
     ;;
 esac
-partition_size=$(awk -F ',' '$1 == "storage" { print $5 }' examples/boards/wt32-sc01-plus/partitions.csv)
-if [ -z "$partition_size" ]; then
-  echo "Missing storage partition size in partitions.csv" >&2
-  exit 1
-fi
+partition_size=$(nanoflash layout check examples/boards/wt32-sc01-plus/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
 output="target/seed/$profile"
 if [ -L target/seed ] || [ -L "$output" ]; then
   echo "Refusing a symbolic link in the seed output path" >&2
@@ -292,14 +344,38 @@ depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01"
 
 [tasks."build:wt32-sc01-plus"]
+tools.node = "{{ vars.node_version }}"
 description = "Build the WT32-SC01 Plus firmware (examples/boards/wt32-sc01-plus) and merge it into a 16 MiB flash image"
 depends = ["setup:espflash"]
-tools.node = "{{ vars.node_version }}"
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus"
 
 [tasks."build:wt32-sc01-plus-elf"]
 description = "Build the WT32-SC01 Plus firmware ELF"
+depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf"
+
+[tasks."build:wt32-sc01-elf"]
+description = "Build the WT32-SC01 firmware ELF"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf"
+
+[tasks."build:wt32-sc01-application"]
+description = "Build the WT32-SC01 application image with its flash settings"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 application"
+
+[tasks."build:wt32-sc01-plus-application"]
+description = "Build the WT32-SC01 Plus application image with its flash settings"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus application"
+
+[tasks."build:wt32-sc01-plus-usb-human-interface-application"]
+description = "Build the WT32-SC01 Plus USB human interface application image"
+depends = ["setup:espflash"]
+run = '''
+bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus application --features usb-human-interface
+mv target/espressif-emulator/wt32-sc01-plus-application.bin target/espressif-emulator/wt32-sc01-plus-application-usb-human-interface.bin
+'''
 
 [tasks."check:wt32-sc01-plus-usb-human-interface"]
 description = "Check the WT32-SC01 Plus firmware built with the usb-human-interface feature (ELF only, no flash image)"

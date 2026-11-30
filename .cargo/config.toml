@@ -21,8 +21,7 @@ rustflags = [
 
 [target.xtensa-esp32s3-espidf]
 linker = "ldproxy"
-# runner = "espflash --monitor" # Select this runner for espflash v1.x.x
-runner = "espflash flash --monitor" # Select this runner for espflash v2.x.x
+runner = "nanoflash run --board examples/boards/wt32-sc01-plus/manifest.toml"
 rustflags = [
   "--cfg",
   "espidf_time64",
@@ -30,14 +29,14 @@ rustflags = [
 
 [target.xtensa-esp32-espidf]
 linker = "ldproxy"
-# runner = "espflash --monitor" # Select this runner for espflash v1.x.x
-runner = "espflash flash --monitor" # Select this runner for espflash v2.x.x
+runner = "nanoflash run --board examples/boards/wt32-sc01/manifest.toml"
 rustflags = [
   "--cfg",
   "espidf_time64",
 ] # Extending time_t for ESP IDF 5: https://github.com/esp-rs/rust/issues/110
 
 [target.thumbv7em-none-eabihf]
+runner = "nanoflash run --board examples/nano_33_ble/manifest.toml"
 # The default SHA-512 is fully unrolled (about 26 KB); the compact variant is a
 # loop, which fits the Nano 33 BLE's 448 KB of program flash.
 rustflags = ["--cfg", 'sha2_backend_soft="compact"']

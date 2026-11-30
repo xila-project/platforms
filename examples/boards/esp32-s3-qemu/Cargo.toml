@@ -31,3 +31,6 @@ xila = { git = "https://github.com/xila-project/core", branch = "main", default-
 [[bin]]
 name = "esp32_s3_qemu"
 path = "src/main.rs"
+
+[build-dependencies]
+nanoflash = { version = "0.1.1", features = ["build"] }

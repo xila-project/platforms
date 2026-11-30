@@ -47,3 +47,8 @@ emulates them. The C6 switches back to DIO when Espressif fixes the read model
 - https://github.com/xila-project/platforms/issues/12.
 - https://github.com/xila-project/platforms/issues/130.
 - `tools/dev/install_espressif_emulator.sh`, `tools/dev/espressif_smoke.py`.
+
+
+## Physical-board flashing update
+
+Decision 0039 supersedes the espflash physical-board flashing parts of this record. espflash remains for the QEMU image merge because nanoflash does not yet merge emulator images.
