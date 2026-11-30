@@ -104,6 +104,7 @@ c_demo = { package = "xila-c-demo", git = "https://github.com/xila-project/appli
 hexdump = { package = "xila-hexdump", git = "https://github.com/xila-project/applications", branch = "main", features = [
   "native-linked",
 ] }
+storage_format = { package = "xila-format", git = "https://github.com/xila-project/applications", branch = "main" }
 digits = { package = "xila-digits", git = "https://github.com/xila-project/applications", branch = "main", default-features = false }
 file_manager = { package = "xila-file-manager", git = "https://github.com/xila-project/applications", branch = "main" }
 command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main" }

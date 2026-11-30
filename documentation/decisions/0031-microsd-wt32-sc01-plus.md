@@ -21,8 +21,10 @@ SPI mode. The card clock is 20 MHz. `drivers/shared` adds `SectorBlockDevice`:
 a byte-addressed block device over 512-byte sectors. It reports 4096-byte
 blocks to the file system. It holds one sector buffer and does
 read-modify-write for partial sectors. The firmware never formats a card
-without a request. The user writes `erase` into
-`/configuration/system/format_sd_card` and reboots.
+without confirmation. The optional `storage-format` feature registers the
+card with the virtual file system. The `format /devices/storage/sd_card`
+command confirms the erase and then formats and mounts the card immediately.
+The WT32-SC01 Plus enables this feature by default.
 
 ## Impact on the design priorities
 Flash memory: the support adds about 60 KiB; measured on the WT32-SC01 Plus
@@ -40,8 +42,8 @@ write (256 KiB in 1,129 ms) and 176 KiB/s read (256 KiB in 1,458 ms) with
 SPI mode. Rejected: native SD mode works with `esp_hal::sdmmc`, so SPI is not
 built. 512-byte LittleFS blocks. Rejected: the lookahead bitmap fills after
 each 2 MiB of new data, and the measured read rate drops from 677 to 176 KiB/s
-and the write rate from 250 to 227 KiB/s (platforms#218). A format shell command. Rejected: it needs a format
-operation in Core; tracked in issue #219.
+and the write rate from 250 to 227 KiB/s (platforms#218). A boot request
+file was used until Core provided the format operation (platforms#219).
 
 ## Consequences
 The root of a new card gets the permissions of a shared directory. GPIO 38 is
