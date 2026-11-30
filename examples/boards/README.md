@@ -209,7 +209,7 @@ yet.
 
 **The merged image overwrites the stored data.** It spans the whole flash,
 including the erased `storage` partition of
-[partitions.csv](wt32-sc01-plus/layout.toml), where the LittleFS file system
+[layout.toml](wt32-sc01-plus/layout.toml), where the LittleFS file system
 lives. A raw write of it at offset zero replaces that partition: the accounts,
 the installed applications and every stored file are lost. Use it only to
 provision a fresh or wiped board. To upgrade a board that already has the
@@ -235,7 +235,7 @@ espflash can bypass the selection of the bundled QIO boot loader.
 To write only the application, to the `factory` partition, and leave the
 installed boot loader, the partition table and the `storage` partition
 untouched, on a board whose partition table already matches
-[partitions.csv](wt32-sc01-plus/layout.toml), build the application image and
+[layout.toml](wt32-sc01-plus/layout.toml), build the application image and
 write it at the partition's offset, read from the partition table:
 
 ```sh
@@ -297,7 +297,7 @@ To seed the `storage` partition with the native application shortcuts
 and the Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor and Weather
 WebAssembly application bundles, build the raw
 4096-byte-block LittleFS image. The task reads the image size from the
-`storage` row of [partitions.csv](wt32-sc01-plus/layout.toml).
+`storage` row of [layout.toml](wt32-sc01-plus/layout.toml).
 
 Until format-v2 releases are pinned, build the WebAssembly guests from the
 locked Applications revision, package them with `tools/bundle_applications.sh`,
@@ -487,7 +487,7 @@ espflash flash --chip esp32 --port /dev/ttyUSB0 \
 
 Build and write the raw LittleFS image to populate the application menu with
 Activity, File Manager, Settings and Terminal. The task reads the image size
-from the `storage` row in [partitions.csv](wt32-sc01/layout.toml).
+from the `storage` row in [layout.toml](wt32-sc01/layout.toml).
 The classic firmware does not enable the WebAssembly runtime (the firmware's
 `wasm` feature), so its seed image contains only native application shortcuts
 and no WebAssembly bundles. Writing the storage image replaces the partition contents.

@@ -7,6 +7,11 @@ layout = "layout.toml"
 reset = "espressif-classic"
 
 [[board.image]]
+partition = "bootloader"
+path = "bootloader.bin"
+sha256 = "d669e75ef0a904d1d286198275183e1e75a9b7d529492eb4936754001c46cd2a"
+
+[[board.image]]
 partition = "firmware"
 path = "../../../target/espressif-emulator/wt32-sc01.elf"
 

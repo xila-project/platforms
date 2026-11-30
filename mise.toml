@@ -85,13 +85,21 @@ PYTHON
 '''
 
 [tasks."flash:nano-33-ble"]
-description = "Build the Arduino Nano 33 BLE firmware and flash it through nanoflash"
+description = "Build and flash only the Arduino Nano 33 BLE firmware"
+depends = [
+  "build:nano-33-ble",
+  "release:nano-33-ble-image",
+]
+run = 'nanoflash flash --board examples/nano_33_ble/manifest.toml --port \"${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}\"'
+
+[tasks."flash:nano-33-ble-erase-storage"]
+description = "Erase the Nano 33 BLE file system by writing a blank storage image"
 depends = [
   "build:nano-33-ble",
   "release:nano-33-ble-image",
   "image:nano-33-ble",
 ]
-run = 'nanoflash flash --board examples/nano_33_ble/manifest.toml --port \"${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}\"'
+run = 'nanoflash flash --board examples/nano_33_ble/manifest-erase-storage.toml --port \"${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}\"'
 
 [tasks."flash:wt32-sc01"]
 description = "Build and flash the WT32-SC01 firmware with nanoflash"

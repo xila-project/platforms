@@ -8,6 +8,11 @@ reset = "espressif-usb-serial-jtag"
 application-devices = [{ vendor = 0x303a, product = 0x1001 }]
 
 [[board.image]]
+partition = "bootloader"
+path = "bootloader.bin"
+sha256 = "4f155bdc907bf7e8d3d5b2847806c7be2142e6deb7991a81e332ceb548f08840"
+
+[[board.image]]
 partition = "firmware"
 path = "../../../target/espressif-emulator/wt32-sc01-plus.elf"
 

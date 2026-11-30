@@ -16,7 +16,7 @@ The default layout (`examples/nano_33_ble/memory.x`) gives the firmware 448 KiB
 at `0x10000..0x80000`. LittleFS gets the last 512 KiB at `0x80000..0x100000`. The
 firmware formats the file system when it finds none. The linker refuses a
 firmware that would reach the file system. Builds with the `native-dev` or
-`native-linked` features use `memory-native.x` instead. That layout gives 576
+`native-dev` or `native-linked` features use `layout-native.toml` instead. That layout gives 576
 KiB of firmware (`0x10000..0xA0000`). LittleFS gets 384 KiB
 (`0xA0000..0x100000`). The native C SDK grows the firmware past the default slot
 (platforms#242). RAM: static data, then the heap, then 32 KiB of stack; the last
@@ -53,7 +53,7 @@ hardware. A smaller file system is not possible: a flash page is 4 KiB and
 LittleFS spends two blocks on every directory.
 
 ## Consequences
-`build.rs` selects `memory-native.x` whenever `native-dev` or `native-linked`
+`build.rs` selects `layout-native.toml` whenever `native-dev` or `native-linked`
 is on. The file system address therefore changes with the feature. Flashing
 keeps the file system, because bossac writes only the pages of the image.
 
@@ -63,7 +63,7 @@ keeps the file system, because bossac writes only the pages of the image.
 - https://github.com/xila-project/platforms/pull/238.
 - https://github.com/xila-project/platforms/issues/252.
 - https://github.com/xila-project/workspace/issues/20.
-- `examples/nano_33_ble/memory.x`, `memory-native.x`, `build.rs`, `flash.sh`,
+- `examples/nano_33_ble/layout.toml`, `layout-native.toml`, `build.rs`,
   `README.md`.
 
 

@@ -6,8 +6,8 @@ base-address = 0x0
 [[partition]]
 name = "bootloader"
 role = "bootloader"
-offset = 0x0
-size = "32 KiB"
+offset = 0x1000
+size = "28 KiB"
 
 [[partition]]
 name = "partition-table"

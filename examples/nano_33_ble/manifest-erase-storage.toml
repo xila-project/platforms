@@ -1,0 +1,18 @@
+[[board]]
+identifier = "arduino-nano-33-ble"
+name = "Arduino Nano 33 BLE"
+protocol = "samba"
+chip = "nrf52840"
+layout = "layout.toml"
+reset = "touch-1200"
+application-devices = [{ vendor = 0x2341, product = 0x805a }, { vendor = 0x1209, product = 0x0001 }]
+bootloader-devices = [{ vendor = 0x2341, product = 0x005a }]
+
+[[board.image]]
+partition = "firmware"
+path = "../../target/release-artifacts/nano-33-ble.bin"
+
+
+[[board.image]]
+partition = "storage"
+path = "../../target/seed/nano-33-ble/storage.img"

@@ -15,8 +15,9 @@ password yet: press Enter at the password prompt, then type a new password and
 its confirmation. The session starts after the password is set.
 
 On first start, the firmware formats the LittleFS partition and creates the
-default account. Flashing again with the same layout keeps the file system.
-To start over, erase its first pages from the bootloader.
+default account. The default flash task writes the firmware only and keeps the
+file system. To replace the file system with a blank image, run
+`mise run flash:nano-33-ble-erase-storage`. This deletes all files.
 
 ## Layout
 
@@ -54,6 +55,9 @@ address, it formats the partition and creates the default account.
 
 - Opening the port at 1200 baud and closing it reboots into the bootloader
   (`stty -F /dev/ttyACM0 1200 hupcl`). The nanoflash task performs this touch and waits for the bootloader.
+- nanoflash 0.1.1 can connect before the bootloader is ready after the 1200 baud
+  reset. If it reports `Protocol error while connecting`, run the same task a
+  second time.
 - A panic or fault resets the board. After three consecutive crashes, the
   board stays in the bootloader.
 - Double-tapping the reset button always enters the bootloader.
@@ -131,4 +135,8 @@ Design decisions that concern this crate:
 
 ## Flashing with nanoflash
 
-The board layout and manifest are in this directory. Build the firmware and storage image, set `FLASH_PORT`, then run the board-specific `mise run flash:*` task. The task calls nanoflash and writes the firmware and storage images. Do not run the task without a board connected.
+The board layout and manifest are in this directory. Build the firmware, set
+`FLASH_PORT`, then run `mise run flash:nano-33-ble`. The task calls nanoflash and
+writes the firmware only. To delete all files, run
+`mise run flash:nano-33-ble-erase-storage`. Do not run either task without a
+board connected.
