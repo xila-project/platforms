@@ -50,25 +50,25 @@ Or build the firmware ELF only (as CI does):
 mise run check:wt32-sc01-plus-usb-human-interface
 ```
 
-Flashing a firmware built with the feature needs the BOOT button: hold BOOT,
-press and release RESET, then release BOOT. espflash enters download mode over
-the USB Serial/JTAG controller, and that controller no longer answers while
-this firmware runs, so the automatic reset-into-download-mode does not work.
-Then flash the ELF with the board's partition table, like any other WT32-SC01
-Plus firmware (see [the board README](../README.md)); the ELF writes the boot
-loader, the partition table and the application, never the `storage` partition,
-so the accounts and files survive the update:
+The USB Serial/JTAG controller cannot reset the board into download mode
+while this firmware runs. To enter download mode, hold BOOT, press and release
+RESET, then release BOOT.
+
+Set `FLASH_PORT` to the port that appears in download mode. The task builds
+the USB human interface application image. It writes the bootloader, the
+partition table and the application image. It preserves the `storage`
+partition.
 
 ```sh
-export FLASH_PORT=/dev/ttyACM0   # the port the board's USB-C shows as, in download mode
-mise run flash:wt32-sc01-plus
+export FLASH_PORT=/dev/ttyACM0
+mise run flash:wt32-sc01-plus-usb-human-interface
 ```
 
-Do not flash the merged `wt32-sc01-plus-flash.bin` at offset zero on a board
-that already has data: it spans the whole flash and replaces the `storage`
-partition. To go back to the default firmware, flash it the same way (BOOT held
-at reset); the USB Serial/JTAG controller answers again and espflash's
-auto-reset works, and the host sees `303a:1001` again.
+Writing the merged `wt32-sc01-plus-flash.bin` at offset zero replaces the
+`storage` partition. To restore the default firmware, enter download mode
+with BOOT and RESET, then run `mise run flash:wt32-sc01-plus`. The USB
+Serial/JTAG controller can reset the board again and the host sees
+`303a:1001`.
 
 The USB identifiers of the composite device are the test pair of pid.codes
 (`1209:0001`), the same as the Nordic USB console, with manufacturer `Xila`

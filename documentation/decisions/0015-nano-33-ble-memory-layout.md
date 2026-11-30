@@ -16,7 +16,7 @@ The default layout (`examples/nano_33_ble/layout.toml`) gives the firmware 448 K
 at `0x10000..0x80000`. LittleFS gets the last 512 KiB at `0x80000..0x100000`. The
 firmware formats the file system when it finds none. The linker refuses a
 firmware that would reach the file system. Builds with the `native-dev` or
-`native-dev` or `native-linked` features use `layout-native.toml` instead. That layout gives 576
+`native-linked` features use `layout-native.toml` instead. That layout gives 576
 KiB of firmware (`0x10000..0xA0000`). LittleFS gets 384 KiB
 (`0xA0000..0x100000`). The native C SDK grows the firmware past the default slot
 (platforms#242). RAM: static data, then the heap, then 32 KiB of stack; the last

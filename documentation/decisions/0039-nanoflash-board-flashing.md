@@ -7,22 +7,48 @@
 
 Platforms uses nanoflash-cli 0.1.1 for board flashing. Each physical board has one nanoflash layout and a primary board manifest. The layout is the source of truth for flash size, firmware offset and size, storage offset and size, and the generated family partition data. The manifest lists the images written by the task. The Nano default manifest lists firmware only. Its separate erase-storage manifest also lists an all-`0xFF` storage image and is destructive.
 
-Nanoflash 0.1.1 does not patch Espressif image headers from a manifest or layout. The WT32 manifests therefore use bootloaders extracted from espflash 4.7.0 reference images. The exact source is the espflash crate resource at `espflash-4.7.0/resources/bootloaders/esp32-bootloader.bin` or `esp32s3-bootloader.bin`. Recreate the reference image with the pinned binary and the board build task:
+Nanoflash 0.1.1 does not patch Espressif image headers. The WT32 manifests use
+bootloaders from espflash 4.7.0. The bootloader resources in that release are
+`resources/bootloaders/esp32-bootloader.bin` and
+`resources/bootloaders/esp32s3-bootloader.bin`. The build patches the headers
+and recalculates the appended SHA-256 digest when it merges the images.
+
+On Platforms `main`, the `mise run build:wt32-sc01-plus` task runs this
+equivalent command after it builds the ELF file:
 
 ```sh
-mise run build:wt32-sc01-plus
-# Equivalent command after the ELF and generated partition table exist:
 target/espressif-emulator/tools/espflash-4.7.0/espflash save-image \
   --skip-update-check --chip esp32s3 --flash-size 16mb --flash-mode qio \
-  --flash-freq 80mhz --partition-table \
-  target/espressif-emulator/wt32-sc01-plus-partition-table.bin \
+  --flash-freq 80mhz --partition-table examples/boards/wt32-sc01-plus/partitions.csv \
   --partition-table-offset 0x8000 --merge \
   target/espressif-emulator/wt32-sc01-plus.elf reference.bin
 ```
 
-Extract 20,592 bytes at offset `0x0` for the ESP32-S3 bootloader. Extract 25,856 bytes at offset `0x1000` for the ESP32 bootloader. The committed headers are `e9 03 02 4f` for the Plus bootloader, `e9 03 02 20` for the classic bootloader, `e9 05 00 4f` for the Plus application and `e9 05 02 20` for the classic application. The committed bootloader SHA-256 digests are `48c0f1b802e2b1a6187885471d1d2c27b3c5650e1cc5ced3132b6947f87696ef` and `0ba68d8429fd280838a8c79cf67f8341e5d64ba85805a5210263242d8e57c401`.
+With the nanoflash layout, use the generated
+`target/espressif-emulator/wt32-sc01-plus-partition-table.bin` in the same command.
 
-The WT32 application images are prebuilt with espflash `save-image` without `--merge`. The classic uses DIO at 40 MHz and 4 MiB. The Plus uses QIO at 80 MHz and 16 MiB. The mise application-image tasks depend on the matching ELF build, and all WT32 flash tasks use those application images. The USB human interface task builds and flashes a separate feature image. The Nano export task depends on the Nano build, so it cannot export an older or missing ELF.
+The Plus bootloader starts at `0x0`. The classic bootloader starts at `0x1000`.
+Read the segment count from byte 1 of the 24-byte image header. For each
+segment, read its little-endian length from the last four bytes of the
+eight-byte segment header. Advance by the header size and the segment length.
+After the last segment, round the image length plus one up to a multiple of
+16 bytes. The last byte at that boundary is the segment checksum. The next
+32 bytes hold the SHA-256 digest. The image ends after the digest.
+
+The Plus bootloader is 22,032 bytes. Its first eight bytes are
+`e9 03 02 4f 1c 89 3c 40`, its segment checksum is `74`, and its appended digest is
+`8ca44fa41820fffab7cc83642eaa4a5f87d3eefc8af4e80630e005c7c9676450`.
+Its file SHA-256 is `c8f834525d9a70daa37c990c662371cb3457ef1de55037d38d7be7061ba2dfe2`.
+The Plus bootloader uses DIO. It switches the flash to quad I/O for the QIO
+application. The classic board uses DIO at 40 MHz and 4 MiB.
+
+The WT32 application tasks build the matching ELF and run espflash
+`save-image` without `--merge`. These tasks check the header, segment checksum
+and appended digest before the flash task starts. The manifests pin the
+committed bootloader digests. The generated application image changes with
+the build and has its own appended digest. The USB human interface task
+builds a separate feature image. The Nano export task builds its ELF before
+the export.
 
 Nanoflash writes the ESP32 bootloader at `0x1000` and the ESP32-S3 bootloader at `0x0`, as required by their layouts. The Nano 33 BLE uses its SAM-BA writer. The Cargo runner uses `nanoflash run` where a target has a manifest. The mise `flash:*` tasks require `FLASH_PORT` and call `nanoflash flash`.
 

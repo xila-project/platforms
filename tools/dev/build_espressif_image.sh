@@ -194,6 +194,7 @@ if [[ "$output" == application ]]; then
     "$root/tools/espflash-$espflash_version/espflash" save-image --skip-update-check \
         --chip "$chip" --flash-size "$flash_size" --flash-mode "$flash_mode" \
         "${flash_frequency_arguments[@]}" "$root/$board.elf" "$application"
+    python3 tools/ci/validate_espressif_images.py "$application"
     echo "Firmware: $root/$board.elf"
     echo "Application image: $application"
     exit 0
