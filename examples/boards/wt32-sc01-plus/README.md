@@ -4,7 +4,8 @@ The board starts its ESP32-S3 station in 2.4 GHz mode and exposes
 `/devices/network/wlan0`. It can scan and associate with open and WPA2 Personal
 networks. The Settings Wi-Fi panel can turn the radio on and off, scan, connect
 and disconnect when the graphical firmware includes Settings. Core owns
-Ethernet frame processing, IP addressing and DNS.
+Ethernet frame processing, IP addressing and DNS. The board selects the
+firmware `network-settings` feature to include the Settings Network tab.
 
 ## Linked C programs
 

@@ -25,6 +25,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
   "neural-network",
   "wasm",
   "wifi",
+  "network-settings",
 ] }
 # `Display::set_pixels_raw` (almindor/mipidsi#205) is not released yet: switch
 # to the next crates.io release once it is out.

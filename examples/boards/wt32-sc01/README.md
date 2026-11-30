@@ -5,6 +5,9 @@ flash and 8 MB of PSRAM, and a 3.5-inch 480 × 320 touch screen. The build and
 flash steps, the display pins and the memory notes are in the
 [board README](../README.md#build-and-flash-the-wt32-sc01-firmware).
 
+The firmware leaves the `network-settings` feature off. The Settings
+application omits the Network tab.
+
 ## GPIO
 
 The firmware mounts a GPIO device for each free pin of the expansion

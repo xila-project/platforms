@@ -125,6 +125,8 @@ usb-human-interface = [
   "drivers_peripherals/human-interface",
 ]
 
+network-settings = ["settings?/network-settings"]
+
 # The `time_zone` shell command (show and set the time zone with a TZ string).
 time-zone-command = ["command_line_shell/time-zone-command"]
 # The UTC offset form of the Settings time zone section. It applies only with
