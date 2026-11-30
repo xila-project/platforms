@@ -163,7 +163,27 @@ Settings continues to use DHCP.
 
 ## Verified HTTPS
 
-The board enables the `transport_layer_security` feature. Set
+The default firmware includes Wi-Fi. Verified HTTPS is off by default. To
+include it in an experimental build, pass `--features transport_layer_security`.
+For the USB human interface variant, pass
+`--features transport_layer_security,usb-human-interface`.
+
+The factory application partition holds 4,194,304 bytes. Espressif Rust
+1.97.0.0 can fail with `Cannot select: XtensaISD::PCREL_WRAPPER` on a build
+with TLS. The experimental builds below use Rustls at `opt-level = "s"`
+and disable LLVM's DAG combiner during the final build. Image creation
+rejects both TLS variants because they exceed the partition capacity.
+See [LLVM #227826](https://github.com/llvm/llvm-project/issues/227826) and
+[Platforms #186](https://github.com/xila-project/platforms/issues/186).
+
+| Build | Application bytes | Main stack bytes |
+|---|---:|---:|
+| Default | 3,763,408 | 46,856 |
+| USB human interface | 3,801,200 | 45,040 |
+| Experimental TLS | 5,007,904 | 42,656 |
+| Experimental TLS and USB human interface | 5,052,672 | 44,960 |
+
+For an experimental build, set
 `XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's 64-digit
 hexadecimal Ed25519 public key when you build the firmware. The firmware
 mounts `/devices/network/https_client` only when it has a valid publisher
@@ -250,9 +270,12 @@ require cache-accessible internal SRAM. Rust allocations made by radio
 threads, interrupts and calls into the radio library also use internal SRAM.
 Normal Xila thread allocations prefer the 2 MiB PSRAM when it is available.
 
-The Wi-Fi firmware reserves 188 KiB (192,512 bytes) for the internal heap.
-The board linker enforces a 40 KiB main stack. LittleFS copies flash transfers
-through an internal SRAM buffer so the ROM can access them with caches suspended.
+The linker enforces a 40 KiB minimum main stack. The Wi-Fi firmware reserves
+188 KiB (192,512 bytes) for the internal heap. When `usb-human-interface` and
+`transport_layer_security` are both enabled, the firmware reserves 184 KiB
+(188,416 bytes) for the internal heap to leave room for the stack. LittleFS
+copies flash transfers through an internal SRAM buffer so the ROM can access
+them with caches suspended.
 The radio caps frame buffers at six static receive, twelve dynamic receive
 and eight dynamic transmit. At about 1.6 KB per frame they can account for
 roughly 42 KB, plus scheduler stacks, management frames and WPA state.
