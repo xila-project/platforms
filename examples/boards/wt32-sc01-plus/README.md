@@ -297,29 +297,23 @@ measured.
 
 ### Format
 
-The firmware never formats a card by itself. To format the card with LittleFS,
-write a request file as root and restart. Only root and the members of its
-group can write to `/configuration/system`. The `administrator` account
-cannot.
+The default `storage-format` feature installs the native `format` command.
+To erase a card and mount a new LittleFS file system, run this command as
+root or as a member of the administrator group.
 
-`sudo` runs external commands only, and `echo` is a command of the shell, so
-start a root shell first. In the command-line shell (the console, or the
-Terminal application), type:
-
-```
-sudo command_line_shell
-echo erase > /configuration/system/format_sd_card
-reboot
+```text
+format /devices/storage/sd_card
 ```
 
-At the next boot, the firmware removes the file and formats the card, whatever
-it holds. A file that does not contain the text `erase` is removed without
-effect. A format request is for one boot: with no card in the slot, the
-firmware discards it. If the firmware cannot remove the file, it does not
-format the card, so that a request cannot repeat at each boot. If the format
-fails, the card stays unmounted: write the request again to retry.
+Type `/devices/storage/sd_card` again at the prompt. The command erases the
+card and mounts it at `/media/sd_card` without a reboot. If the command
+reports that the resource is busy, close files, directory handles, and raw
+device handles for the card before you retry. The new file system is a shared
+directory.
 
-This file is temporary. platforms#219 tracks a shell command that replaces it.
+Use `format --yes /devices/storage/sd_card` only when the calling script has
+already confirmed that the card can be erased. The firmware mounts existing
+LittleFS cards at boot. It formats a card only through the command.
 
 ### Test
 

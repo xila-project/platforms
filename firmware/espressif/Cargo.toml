@@ -65,8 +65,11 @@ package = { workspace = true, optional = true }
 # Statically linked C programs (`native-linked` feature).
 c_demo = { workspace = true, optional = true }
 hexdump = { workspace = true, optional = true }
+storage_format = { workspace = true, optional = true }
 
 [features]
+# The native format command for registered removable block devices.
+storage-format = ["dep:storage_format", "storage_format/storage-format"]
 # Minimal LVGL display and pointer support.
 display = [
   "dep:embedded-hal",

@@ -9,14 +9,13 @@
 //! - A card that holds LittleFS is mounted at `/media/sd_card`. The root of
 //!   a new card becomes a shared directory: every user can create entries,
 //!   and only the owner of an entry can remove or rename it.
-//! - The firmware never formats a card by itself. A card from another device
-//!   holds files, so a card without LittleFS stays unmounted. The user formats
-//!   it by creating [`FORMAT_REQUEST_PATH`] with the text `erase` and
-//!   rebooting. The firmware removes the file before it acts on it, so one
-//!   request formats one card, once.
-//! - The file [`TEST_REQUEST_PATH`] asks for a write and read-back test of the
-//!   mounted card at the next boot. The firmware removes it likewise.
+//! - A card without LittleFS stays unmounted. Use the `format` command
+//!   to erase the card and mount a new file system.
+//! - The firmware consumes [`TEST_REQUEST_PATH`] at boot to run a write
+//!   and read-back test on a mounted card.
 
+#[cfg(feature = "storage-format")]
+use alloc::borrow::ToOwned;
 use alloc::{boxed::Box, string::String, vec};
 use core::time::Duration;
 
@@ -37,15 +36,6 @@ const MEDIA_PATH: &str = "/media";
 
 /// Where a card that holds LittleFS is mounted.
 pub const MOUNT_PATH: &str = "/media/sd_card";
-
-/// A file that asks the next boot to format the card with LittleFS. It is a
-/// workaround until Core can format a device from a shell command: see
-/// xila-project/platforms#219.
-pub const FORMAT_REQUEST_PATH: &str = "/configuration/system/format_sd_card";
-
-/// The text that [`FORMAT_REQUEST_PATH`] must hold. It makes an empty file,
-/// created by `touch` or by mistake, harmless.
-const FORMAT_CONFIRMATION: &str = "erase";
 
 /// A file that asks the next boot to test the mounted card.
 pub const TEST_REQUEST_PATH: &str = "/configuration/system/test_sd_card";
@@ -99,23 +89,13 @@ impl SdCardSlot {
     }
 }
 
-/// What the user asked for with a request file.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Request {
-    None,
-    Confirmed,
-}
-
-/// Reads and removes the request file `path`. A file whose text is not
-/// `confirmation` is removed without effect.
-async fn take_request(
+/// Remove a test request before acting on it.
+async fn take_test_request(
     virtual_file_system: &VirtualFileSystem,
     task: task::TaskIdentifier,
-    path: &str,
-    confirmation: Option<&str>,
-) -> Request {
-    let mut buffer = [0u8; 32];
-    let length = match File::open(
+) -> bool {
+    let path = TEST_REQUEST_PATH;
+    match File::open(
         virtual_file_system,
         task,
         path,
@@ -123,37 +103,20 @@ async fn take_request(
     )
     .await
     {
-        Ok(mut file) => {
-            let result = file.read(&mut buffer).await;
+        Ok(file) => {
             let _ = file.close(virtual_file_system).await;
-            match result {
-                Ok(length) => length,
-                Err(error) => {
-                    log::warning!("Xila: SD card: cannot read {path}: {error}");
-                    0
-                }
-            }
         }
-        Err(Kind::NotFound) => return Request::None,
+        Err(Kind::NotFound) => return false,
         Err(error) => {
             log::warning!("Xila: SD card: cannot open {path}: {error}");
-            return Request::None;
+            return false;
         }
-    };
-    // The request is one use only: remove it first. If that fails, do not act
-    // on it, or every boot would repeat it.
+    }
     if let Err(error) = virtual_file_system.remove(task, path).await {
-        log::warning!("Xila: SD card: cannot remove {path}: {error}; the request is ignored");
-        return Request::None;
+        log::warning!("Xila: SD card: cannot remove {path}: {error}");
+        return false;
     }
-    let text = core::str::from_utf8(&buffer[..length]).unwrap_or("").trim();
-    match confirmation {
-        Some(expected) if text != expected => {
-            log::warning!("Xila: SD card: {path} must hold the text \"{expected}\"; ignored");
-            Request::None
-        }
-        _ => Request::Confirmed,
-    }
+    true
 }
 
 /// Probes the slot and, with a card, exposes and mounts it. Logs one line when
@@ -164,22 +127,12 @@ pub(super) async fn start(
     task: task::TaskIdentifier,
     time_manager: &'static time::Manager<'static>,
 ) {
-    let format = take_request(
-        virtual_file_system,
-        task,
-        FORMAT_REQUEST_PATH,
-        Some(FORMAT_CONFIRMATION),
-    )
-    .await;
-    let test = take_request(virtual_file_system, task, TEST_REQUEST_PATH, None).await;
+    let test = take_test_request(virtual_file_system, task).await;
 
     let card = match (slot.opener)() {
         Ok(card) => card,
         Err(reason) => {
             log::information!("Xila: SD card: none ({reason})");
-            if format == Request::Confirmed {
-                log::warning!("Xila: SD card: the format request is discarded: no card");
-            }
             return;
         }
     };
@@ -198,28 +151,6 @@ pub(super) async fn start(
         return;
     }
 
-    let options = little_fs::Options::new(CACHE_SIZE);
-    let file_system = if format == Request::Confirmed {
-        log::warning!("Xila: SD card: formatting with LittleFS, as requested");
-        little_fs::FileSystem::new_format(card.direct, options)
-    } else {
-        little_fs::FileSystem::new(card.direct, options)
-    };
-    let file_system = match file_system {
-        Ok(file_system) => file_system,
-        Err(error) if format == Request::Confirmed => {
-            log::error!("Xila: SD card: format failed: {error}");
-            return;
-        }
-        Err(_) => {
-            log::warning!(
-                "Xila: SD card: not formatted for Xila, so not mounted; to format it, write \
-                 \"{FORMAT_CONFIRMATION}\" to {FORMAT_REQUEST_PATH} and reboot (this erases the card)"
-            );
-            return;
-        }
-    };
-
     if let Err(error) = ignore_already_exists_error(
         virtual_file_system
             .create_directory(task, &MEDIA_PATH)
@@ -236,6 +167,30 @@ pub(super) async fn start(
         log::error!("Xila: SD card: cannot create {MOUNT_PATH}: {error}");
         return;
     }
+    #[cfg(feature = "storage-format")]
+    if let Err(error) = virtual_file_system
+        .register_format_target(xila::virtual_file_system::FormatTarget {
+            device_path: xila::file_system::Path::from_str(DEVICE_PATH).to_owned(),
+            kind: "littlefs",
+            mount_point: xila::file_system::Path::from_str(MOUNT_PATH).to_owned(),
+            device: card.direct,
+            format: format_card,
+        })
+        .await
+    {
+        log::error!("Xila: SD card: cannot register {DEVICE_PATH} for formatting: {error}");
+    }
+
+    let options = little_fs::Options::new(CACHE_SIZE);
+    let file_system = match little_fs::FileSystem::new(card.direct, options) {
+        Ok(file_system) => file_system,
+        Err(error) => {
+            log::warning!("Xila: SD card: cannot mount LittleFS at {MOUNT_PATH}: {error}");
+            #[cfg(feature = "storage-format")]
+            log::information!("Xila: SD card: use format {DEVICE_PATH} to erase the card");
+            return;
+        }
+    };
     if let Err(error) = virtual_file_system
         .mount_file_system(file_system, MOUNT_PATH, task)
         .await
@@ -247,9 +202,24 @@ pub(super) async fn start(
 
     share_new_root(virtual_file_system, task).await;
 
-    if test == Request::Confirmed {
+    if test {
         run_test(virtual_file_system, task, time_manager).await;
     }
+}
+
+#[cfg(feature = "storage-format")]
+fn format_card(
+    device: &'static dyn xila::file_system::DirectBlockDevice,
+) -> Result<Box<dyn xila::file_system::FileSystemOperations>, Kind> {
+    use xila::file_system::{Attributes, FileSystemOperations, Path};
+
+    let file_system =
+        little_fs::FileSystem::new_format(device, little_fs::Options::new(CACHE_SIZE))?;
+    file_system.set_attributes(
+        Path::ROOT,
+        &Attributes::new().set_permissions(Permissions::SHARED_DIRECTORY),
+    )?;
+    Ok(Box::new(file_system))
 }
 
 /// Makes the root of a new card a shared directory, as `/data/shared`: every

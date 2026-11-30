@@ -90,6 +90,15 @@ pub(crate) async fn mount(
         )
         .await;
     }
+    #[cfg(feature = "storage-format")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/format",
+        storage_format::FormatExecutable,
+    )
+    .await;
     #[cfg(feature = "native-linked")]
     {
         mount_one(
