@@ -4,6 +4,15 @@ ESP-IDF
 Copyright Espressif Systems
 SPDX-License-Identifier: Apache-2.0
 
-The WT32-SC01 and WT32-SC01 Plus bootloader images are based on the
-espflash 4.7.0 crate resources. espflash is maintained by the esp-rs project.
-See https://github.com/esp-rs/espflash for the source and license information.
+The WT32-SC01 and WT32-SC01 Plus bootloader images are extracted from images
+created with the espflash 4.7.0 crate resources:
+
+- `espflash-4.7.0/resources/bootloaders/esp32-bootloader.bin`
+- `espflash-4.7.0/resources/bootloaders/esp32s3-bootloader.bin`
+
+espflash is maintained by the Espflash Project Developers.
+
+MIT License or Apache License, Version 2.0
+Copyright (c) 2022-2025 The Espflash Project Developers
+
+See https://github.com/esp-rs/espflash for the complete license terms.

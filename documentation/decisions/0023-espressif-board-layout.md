@@ -9,7 +9,7 @@
 ## Context
 `examples/esp32` used to build every chip and board from one crate, through
 mutually exclusive Cargo features and `cfg` branches (issue #173).
-`partitions.csv` reserved a 3 MB application partition and 960 KB of LittleFS on
+The previous partition table reserved a 3 MB application partition and 960 KB of LittleFS on
 every chip. The 4 MB chips cannot hold that. The 16 MB ESP32-P4 wasted 12 MB
 (platforms#171).
 
@@ -20,8 +20,8 @@ supervisor. A board calls `initialize_heap()` and then `run(Board)`. `Board`
 carries the name, the console port, the flash and its storage partition. It also
 carries the random device, the memory report and the sessions to start. Each
 board in `examples/boards/<board>` selects exactly one chip feature, sets its
-pins and peripherals, and provides its panic handler. Each board keeps its
-`partitions.csv` beside it. The shared build script
+pins and peripherals, and provides its panic handler. Each physical board keeps its
+nanoflash `layout.toml` beside it. The shared build script
 (`examples/boards/build_support.rs`) passes the LittleFS partition to the
 firmware. The variables are `XILA_STORAGE_OFFSET` and `XILA_STORAGE_LENGTH`. The
 table and the firmware therefore cannot disagree. The partition tables are sized

@@ -33,7 +33,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 'NANOFLASH_ARGUMENTS': str(arguments),
             }
             for name in ('flash:nano-33-ble', 'flash:nano-33-ble-erase-storage',
-                         'flash:wt32-sc01', 'flash:wt32-sc01-plus'):
+                         'flash:wt32-sc01', 'flash:wt32-sc01-erase-storage',
+                         'flash:wt32-sc01-plus', 'flash:wt32-sc01-plus-erase-storage'):
                 subprocess.run(['sh', '-eu', '-c', tasks[name]['run']], check=True,
                                cwd=ROOT, env=environment)
                 values = arguments.read_text().splitlines()

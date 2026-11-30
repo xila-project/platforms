@@ -12,7 +12,7 @@
 //!   the PSRAM at 80 MHz. Enable the `boot-benchmark` feature to log their
 //!   speed once at boot.
 //! - PSRAM: added to the heap, and checked at boot by [`firmware::psram_self_test`].
-//! - Flash: 16 MB, partitioned by `partitions.csv`.
+//! - Flash: 16 MB, partitioned by `layout.toml`.
 //! - microSD card: a slot that carries the card's clock on GPIO 39, command
 //!   on GPIO 40, data 0 on GPIO 38 and data 3 (chip select) on GPIO 41. The
 //!   firmware reads the card in native SD mode with a 1-bit bus, at boot only:
@@ -53,7 +53,7 @@ mod screen;
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
-/// The `storage` partition of `partitions.csv`.
+/// The `storage` partition of `layout.toml`.
 const STORAGE: StoragePartition = StoragePartition {
     offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
     length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,

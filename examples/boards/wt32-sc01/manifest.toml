@@ -13,4 +13,5 @@ sha256 = "0ba68d8429fd280838a8c79cf67f8341e5d64ba85805a5210263242d8e57c401"
 
 [[board.image]]
 partition = "firmware"
-path = "../../../target/espressif-emulator/wt32-sc01.elf"
+path = "../../../target/espressif-emulator/wt32-sc01-application.bin"
+sha256 = "c93b3c07b1d3f2b2edd288a1d3f3f6a502d0f740c54ffc62cc4e511ccf787688"

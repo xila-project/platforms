@@ -10,11 +10,12 @@ application-devices = [{ vendor = 0x303a, product = 0x1001 }]
 [[board.image]]
 partition = "bootloader"
 path = "bootloader.bin"
-sha256 = "e87eb693b9434cfe06327d7e6781416335a93ad5dc598654b93df7397aa74eb2"
+sha256 = "48c0f1b802e2b1a6187885471d1d2c27b3c5650e1cc5ced3132b6947f87696ef"
 
 [[board.image]]
 partition = "firmware"
-path = "../../../target/espressif-emulator/wt32-sc01-plus.elf"
+path = "../../../target/espressif-emulator/wt32-sc01-plus-application.bin"
+sha256 = "4514cb614d61b04786e4d8e4c4dc6673b9c3b39f79b8d033a7f4ba50bfc5d571"
 
 
 [[board.image]]

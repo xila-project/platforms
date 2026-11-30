@@ -92,7 +92,7 @@ built with `--no-default-features` (3,788,352 bytes):
 
 | Features | Flash | Added |
 |---|---:|---:|
-| none of the above (Settings TZ string field only) | 3,788,352 | — |
+| none of the above (Settings TZ string field only) | 3,788,352 | none |
 | `time-zone-offset-form` (slim form) | 3,791,952 | 3,600 bytes |
 | `time-zone-names-all` (default) | 3,801,496 | 13,144 bytes |
 | `time-zone-offset-form`, `time-zone-names-all` | 3,803,508 | 15,156 bytes |
@@ -220,31 +220,32 @@ partition layout does not keep its storage this way: see the migration below.
 Connect the board's USB-C port and set `FLASH_PORT` to its device path
 (`/dev/ttyACM0` on Linux).
 
-Flash the ELF with the board's partition table:
+Back up the storage before you flash. The task assumes that the board already
+uses the partition layout in [layout.toml](wt32-sc01-plus/layout.toml).
+
+Flash the board with nanoflash:
 
 ```sh
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:wt32-sc01-plus
 ```
 
-With espflash's bundled boot loader, the ELF command and the merged image
-write the same headers: DIO at 80 MHz for the second-stage boot loader, which
-the ROM requires and which switches the flash chip to quad I/O, and QIO at
-80 MHz for the application. A boot loader that you configured locally in
-espflash can bypass the selection of the bundled QIO boot loader.
+The task writes the espflash 4.7.0 DIO bootloader at 80 MHz and the QIO
+application at 80 MHz. The bootloader switches the flash chip to quad I/O.
 
-To write only the application, to the `factory` partition, and leave the
-installed boot loader, the partition table and the `storage` partition
-untouched, on a board whose partition table already matches
-[layout.toml](wt32-sc01-plus/layout.toml), build the application image and
-write it at the partition's offset, read from the partition table:
+To write only the application, leave the installed bootloader, partition table
+and storage untouched. The board partition table must already match
+[layout.toml](wt32-sc01-plus/layout.toml):
 
 ```sh
-mise run flash:wt32-sc01-plus
+mise run build:wt32-sc01-plus-application
+mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
+  0x10000 target/espressif-emulator/wt32-sc01-plus-application.bin
 ```
 
-An application-only update keeps the flash mode of the boot loader that is
-already installed, so a board that was flashed with a DIO boot loader needs one
-`espflash flash` of the ELF, as above, to install the QIO boot loader.
+An application-only update keeps the flash mode of the bootloader that is
+already installed. Run the full `mise run flash:wt32-sc01-plus` task once when
+the board has an older bootloader.
 
 The CPU runs at 240 MHz, where esp-hal starts the ESP32-S3 at 80 MHz, and the
 flash and the PSRAM at 80 MHz, the flash in quad I/O mode.
@@ -273,10 +274,8 @@ and a HID keyboard, media remote, mouse and system control. Build it with the
 feature and flash the ELF as above:
 
 ```sh
-mise run build:wt32-sc01-plus -- --features usb-human-interface
-# Hold BOOT, press and release RESET, release BOOT (download mode: the USB
-# Serial/JTAG controller no longer answers while this firmware runs), then:
-mise run flash:wt32-sc01-plus
+mise run build:wt32-sc01-plus-usb-human-interface-application
+mise run flash:wt32-sc01-plus-usb-human-interface
 ```
 
 The host then sees the pid.codes test pair `1209:0001`: a composite device with
@@ -310,7 +309,7 @@ kernels run the model's floating-point fully connected and softmax operators.
 The 102,644-byte model needs about 201 KiB of PSRAM during loading and 100 KiB
 while open. The guest keeps its own 100 KiB model copy in WebAssembly linear
 memory and reserves a 64 KiB stack there. With tensor and guest runtime memory,
-budget roughly 300 KiB steady and 400–450 KiB during loading. These are estimates
+budget roughly 300 KiB steady and 400-450 KiB during loading. These are estimates
 from the allocation sizes. The loader caps the staging buffer at 256 KiB.
 Weather requires a Wi-Fi connection.
 
@@ -479,10 +478,8 @@ mount the moved partition and formats it on first boot. Restore any saved files
 after the upgrade.
 
 ```sh
-espflash flash --chip esp32 --port /dev/ttyUSB0 \
-  --flash-size 4mb --flash-mode dio \
-  --partition-table examples/boards/wt32-sc01/layout.toml --partition-table-offset 0x8000 \
-  --monitor target/espressif-emulator/wt32-sc01.elf
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
+mise run flash:wt32-sc01
 ```
 
 Build and write the raw LittleFS image to populate the application menu with

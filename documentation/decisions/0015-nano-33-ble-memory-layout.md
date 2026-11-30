@@ -12,7 +12,7 @@ Arduino bootloader owns the first 64 KiB of flash and starts the application at
 0x10000. The board has no clock that survives a power cycle.
 
 ## Decision
-The default layout (`examples/nano_33_ble/memory.x`) gives the firmware 448 KiB
+The default layout (`examples/nano_33_ble/layout.toml`) gives the firmware 448 KiB
 at `0x10000..0x80000`. LittleFS gets the last 512 KiB at `0x80000..0x100000`. The
 firmware formats the file system when it finds none. The linker refuses a
 firmware that would reach the file system. Builds with the `native-dev` or
@@ -52,8 +52,8 @@ LittleFS spends two blocks on every directory.
 
 ## Consequences
 `build.rs` selects `layout-native.toml` whenever `native-dev` or `native-linked`
-is on. The file system address therefore changes with the feature. Flashing
-keeps the file system, because bossac writes only the pages of the image.
+is on. The file system address therefore changes with the feature. The nanoflash manifest
+writes only the firmware image and keeps the file system.
 
 ## References
 - https://github.com/xila-project/platforms/pull/71.
