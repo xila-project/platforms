@@ -127,7 +127,10 @@ client. Set `XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's
 The example mounts `/devices/network/https_client` only when it has a valid
 publisher key. When networking is enabled, the example starts the Simple
 Network Time Protocol (SNTP) service. HTTPS requires the first successful
-network time synchronization.
+network time synchronization. Both HTTPS and SNTP reject time before the
+build date. The build reads `SOURCE_DATE_EPOCH` in Unix seconds. Mise
+defaults it to the commit time. Direct Cargo builds use the current time
+when the variable is unset.
 
 Set `XILA_TRUST_ANCHORS_DIRECTORY` to a directory of signed anchor files
 before running `mise run image:native`. For an existing disk, install the

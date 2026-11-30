@@ -349,11 +349,14 @@ async fn main(task_manager: &'static xila::task::Manager) {
 
     #[cfg(feature = "transport_layer_security")]
     if let Ok(publisher_key) = std::env::var("XILA_TLS_ANCHOR_PUBLIC_KEY") {
+        let build_epoch = env!("XILA_BUILD_EPOCH")
+            .parse::<u64>()
+            .expect("the build script emits Unix seconds");
         match drivers_shared::devices::HttpsClientDevice::configure(
             network_manager,
             task_manager,
             &publisher_key,
-            None,
+            Some(build_epoch),
             core::num::NonZeroUsize::new(4).unwrap(),
         ) {
             Ok(device) => {
@@ -370,7 +373,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
                         network_manager,
                         time_manager,
                         virtual_file_system,
-                        xila::time::Timestamp::from_nanos(0),
+                        xila::time::Timestamp::from(Duration::from_secs(build_epoch)),
                     )
                     .start(task)
                     .await
