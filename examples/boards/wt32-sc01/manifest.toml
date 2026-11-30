@@ -9,12 +9,8 @@ reset = "espressif-classic"
 [[board.image]]
 partition = "bootloader"
 path = "bootloader.bin"
-sha256 = "d669e75ef0a904d1d286198275183e1e75a9b7d529492eb4936754001c46cd2a"
+sha256 = "0ba68d8429fd280838a8c79cf67f8341e5d64ba85805a5210263242d8e57c401"
 
 [[board.image]]
 partition = "firmware"
 path = "../../../target/espressif-emulator/wt32-sc01.elf"
-
-[[board.image]]
-partition = "storage"
-path = "../../../target/seed/wt32-sc01/storage.img"

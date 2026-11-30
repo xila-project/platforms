@@ -1,0 +1,9 @@
+Third-party notices for bootloader.bin files
+
+ESP-IDF
+Copyright Espressif Systems
+SPDX-License-Identifier: Apache-2.0
+
+The WT32-SC01 and WT32-SC01 Plus bootloader images are based on the
+espflash 4.7.0 crate resources. espflash is maintained by the esp-rs project.
+See https://github.com/esp-rs/espflash for the source and license information.

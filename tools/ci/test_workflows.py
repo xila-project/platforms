@@ -19,6 +19,32 @@ def read(name):
 
 
 class PlatformWorkflowPolicy(unittest.TestCase):
+    def test_nanoflash_tasks_pass_an_unquoted_port_and_preserve_storage(self):
+        tasks = tomllib.loads(read('mise.toml'))['tasks']
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            executable = directory / 'nanoflash'
+            arguments = directory / 'arguments'
+            executable.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$NANOFLASH_ARGUMENTS"\n')
+            executable.chmod(0o755)
+            environment = os.environ | {
+                'PATH': f'{directory}:{os.environ["PATH"]}',
+                'FLASH_PORT': '/dev/test-port',
+                'NANOFLASH_ARGUMENTS': str(arguments),
+            }
+            for name in ('flash:nano-33-ble', 'flash:nano-33-ble-erase-storage',
+                         'flash:wt32-sc01', 'flash:wt32-sc01-plus'):
+                subprocess.run(['sh', '-eu', '-c', tasks[name]['run']], check=True,
+                               cwd=ROOT, env=environment)
+                values = arguments.read_text().splitlines()
+                self.assertEqual(values[-2:], ['--port', '/dev/test-port'], name)
+
+        for board in ('wt32-sc01', 'wt32-sc01-plus'):
+            normal = tomllib.loads(read(f'examples/boards/{board}/manifest.toml'))
+            erased = tomllib.loads(read(f'examples/boards/{board}/manifest-erase-storage.toml'))
+            self.assertNotIn('storage', [image['partition'] for image in normal['board'][0]['image']])
+            self.assertIn('storage', [image['partition'] for image in erased['board'][0]['image']])
+
     def test_littlefs_configuration_is_owned_by_core(self):
         self.assertFalse((ROOT / 'config/littlefs/little_fs_config.h').exists())
         self.assertNotIn('LITTLEFS_CONFIG', read('.cargo/config.toml'))

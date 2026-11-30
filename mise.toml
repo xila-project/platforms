@@ -86,11 +86,8 @@ PYTHON
 
 [tasks."flash:nano-33-ble"]
 description = "Build and flash only the Arduino Nano 33 BLE firmware"
-depends = [
-  "build:nano-33-ble",
-  "release:nano-33-ble-image",
-]
-run = 'nanoflash flash --board examples/nano_33_ble/manifest.toml --port \"${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}\"'
+depends = ["build:nano-33-ble", "release:nano-33-ble-image"]
+run = 'nanoflash flash --board examples/nano_33_ble/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}"'
 
 [tasks."flash:nano-33-ble-erase-storage"]
 description = "Erase the Nano 33 BLE file system by writing a blank storage image"
@@ -99,17 +96,27 @@ depends = [
   "release:nano-33-ble-image",
   "image:nano-33-ble",
 ]
-run = 'nanoflash flash --board examples/nano_33_ble/manifest-erase-storage.toml --port \"${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}\"'
+run = 'nanoflash flash --board examples/nano_33_ble/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}"'
 
 [tasks."flash:wt32-sc01"]
 description = "Build and flash the WT32-SC01 firmware with nanoflash"
+depends = ["build:wt32-sc01"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 port}"'
+
+[tasks."flash:wt32-sc01-erase-storage"]
+description = "Erase WT32-SC01 storage and delete all files"
 depends = ["build:wt32-sc01", "image:wt32-sc01"]
-run = 'nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port \"${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 port}\"'
+run = 'nanoflash flash --board examples/boards/wt32-sc01/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 port}"'
 
 [tasks."flash:wt32-sc01-plus"]
 description = "Build and flash the WT32-SC01 Plus firmware with nanoflash"
+depends = ["build:wt32-sc01-plus"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+
+[tasks."flash:wt32-sc01-plus-erase-storage"]
+description = "Erase WT32-SC01 Plus storage and delete all files"
 depends = ["build:wt32-sc01-plus", "image:wt32-sc01-plus"]
-run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port \"${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}\"'
+run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
 
 [tasks."check:browser"]
 description = "Check the browser runtime and driver tests"

@@ -21,10 +21,8 @@ KiB of firmware (`0x10000..0xA0000`). LittleFS gets 384 KiB
 (`0xA0000..0x100000`). The native C SDK grows the firmware past the default slot
 (platforms#242). RAM: static data, then the heap, then 32 KiB of stack; the last
 256 bytes survive a reset and carry the crash message. Decision 0038 makes this reservation optional: it exists only when the `crash-report` feature is on. The clock starts from the
-build date; `SOURCE_DATE_EPOCH` keeps the builds reproducible. Flashing goes
-through the Arduino bootloader. It uses Arduino's fork of bossac
-(1.9.1-arduino2). The mainline bossac does not know the nRF52840. The 1200 bps
-touch enters the bootloader (`flash.sh`). The thumbv7em target builds the
+build date; `SOURCE_DATE_EPOCH` keeps the builds reproducible. The original flashing implementation used Arduino's fork of bossac
+(1.9.1-arduino2). Decision 0039 supersedes that implementation with nanoflash. The thumbv7em target builds the
 compact SHA-2 variant; the unrolled one costs about 26 KB of flash
 (platforms#88).
 

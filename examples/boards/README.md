@@ -531,8 +531,8 @@ unsupported, and Settings hides its slider there.
 
 ## Flashing with nanoflash
 
-The board layout and manifest are in this directory. Build the firmware and storage image, set `FLASH_PORT`, then run the board-specific `mise run flash:*` task. The task calls nanoflash and writes the firmware and storage images. Do not run the task without a board connected.
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.
 
 ## Flashing physical boards
 
-The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run `mise run flash:wt32-sc01` or `mise run flash:wt32-sc01-plus`. The task writes the firmware and storage images from the board manifest.
+The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the matching `mise run flash:wt32-sc01` or `mise run flash:wt32-sc01-plus` task. The default task preserves storage. Run the matching `-erase-storage` task only when you want to delete all stored files.

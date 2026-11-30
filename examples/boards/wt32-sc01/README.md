@@ -108,4 +108,4 @@ Design decisions that concern this crate:
 
 ## Flashing with nanoflash
 
-The board layout and manifest are in this directory. Build the firmware and storage image, set `FLASH_PORT`, then run the board-specific `mise run flash:*` task. The task calls nanoflash and writes the firmware and storage images. Do not run the task without a board connected.
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.

@@ -10,12 +10,8 @@ application-devices = [{ vendor = 0x303a, product = 0x1001 }]
 [[board.image]]
 partition = "bootloader"
 path = "bootloader.bin"
-sha256 = "4f155bdc907bf7e8d3d5b2847806c7be2142e6deb7991a81e332ceb548f08840"
+sha256 = "e87eb693b9434cfe06327d7e6781416335a93ad5dc598654b93df7397aa74eb2"
 
 [[board.image]]
 partition = "firmware"
 path = "../../../target/espressif-emulator/wt32-sc01-plus.elf"
-
-[[board.image]]
-partition = "storage"
-path = "../../../target/seed/wt32-sc01-plus/storage.img"
