@@ -177,16 +177,18 @@ its browser's trust store. See the
 for the file layout and permissions.
 
 The board allows two concurrent TLS connections. A missing or invalid
-anchor prevents the connection. The client checks certificate validity
-against the system clock, with the firmware build date as its lower bound.
+anchor prevents the connection. HTTPS requires a successful network time
+synchronization. The client rejects UTC before the firmware build date or
+before the latest time already observed by TLS.
 
 ## Time synchronization
 
 When Wi-Fi is enabled, the firmware sets the UTC clock from the network with
 SNTP (UDP port 123) once an interface has an address, then resynchronizes
 every hour. Until the first success, the clock starts from the build date, and
-answers before the build date are rejected. Native and browser builds keep
-taking UTC from the host.
+answers before the build date are rejected. The native example takes its
+initial time from the host and synchronizes over the network when HTTPS and
+networking are configured. The browser uses host time.
 
 The servers come from `/configuration/system/sntp.json`, a JSON object written
 by root only (root ownership, and neither the group nor others may write it),

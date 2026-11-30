@@ -125,7 +125,9 @@ The default `transport_layer_security` feature enables the native HTTPS
 client. Set `XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's
 64-digit hexadecimal Ed25519 public key before starting the example.
 The example mounts `/devices/network/https_client` only when it has a valid
-publisher key.
+publisher key. When networking is enabled, the example starts the Simple
+Network Time Protocol (SNTP) service. HTTPS requires the first successful
+network time synchronization.
 
 Set `XILA_TRUST_ANCHORS_DIRECTORY` to a directory of signed anchor files
 before running `mise run image:native`. For an existing disk, install the

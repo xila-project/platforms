@@ -356,13 +356,28 @@ async fn main(task_manager: &'static xila::task::Manager) {
             None,
             core::num::NonZeroUsize::new(4).unwrap(),
         ) {
-            Ok(device) => startup::mount_devices(
-                virtual_file_system,
-                task,
-                &[("/devices/network/https_client", Box::leak(Box::new(device)))],
-            )
-            .await
-            .expect("Failed to mount HTTPS client device"),
+            Ok(device) => {
+                startup::mount_devices(
+                    virtual_file_system,
+                    task,
+                    &[("/devices/network/https_client", Box::leak(Box::new(device)))],
+                )
+                .await
+                .expect("Failed to mount HTTPS client device");
+                if config.networking
+                    && let Err(error) = network::sntp::Service::new(
+                        task_manager,
+                        network_manager,
+                        time_manager,
+                        virtual_file_system,
+                        xila::time::Timestamp::from_nanos(0),
+                    )
+                    .start(task)
+                    .await
+                {
+                    log::warning!("Xila: cannot start the SNTP service ({error:?})");
+                }
+            }
             Err(error) => log::warning!("HTTPS: cannot configure the trust store ({error})"),
         }
     }

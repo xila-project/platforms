@@ -241,6 +241,15 @@ async fn https_device_with_real_tls_server() {
         &signing_key,
     )
     .await;
+    context
+        .time_manager
+        .set_realtime(time::RealtimeSample {
+            timestamp: context.time_manager.realtime_now().unwrap(),
+            source: time::ClockSource::Network,
+            resolution: context.time_manager.realtime_resolution(),
+            accuracy: None,
+        })
+        .unwrap();
     let policy =
         network::tls::TrustPolicy::new(signing_key.verifying_key().to_bytes(), None).unwrap();
     let service = manager

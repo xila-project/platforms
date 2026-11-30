@@ -13,9 +13,10 @@
 //! WebAssembly memory.
 //!
 //! Browser limits that remain visible to guests: the server must allow
-//! cross-origin requests (CORS), redirects are followed by the browser instead
-//! of being returned, plain `http` fails from an `https` page (mixed content),
-//! and failures do not say whether DNS, TLS, CORS or the network caused them.
+//! cross-origin requests (CORS). The browser rejects redirects for HTTPS
+//! requests and follows them for HTTP requests. Plain `http` fails from an
+//! `https` page (mixed content). The browser does not report whether DNS,
+//! TLS, CORS or the network caused a request failure.
 mod fetch;
 mod request;
 mod response;
