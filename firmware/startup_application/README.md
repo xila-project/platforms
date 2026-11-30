@@ -37,10 +37,21 @@ Other keys, such as `$schema`, are ignored.
 
 ### Existing Clock installations
 
-The format 3 Clock bundle supplies `shortcuts/main.json`. After you replace
-the old bundle, edit the persisted `/configuration/system/startup.json` as
-root. Change only the `shortcut` value from `xila.clock` to
-`dev.xila.clock/main`. Keep the `user` value, file permissions and Clock data.
+The format 3 Clock bundle supplies `shortcuts/main.json`. Migrate the Clock
+data before the replacement bundle starts.
+
+1. Read the `user` in `/configuration/system/startup.json` and locate that
+   account's home directory. Stop Clock. Back up both `settings.0` and
+   `settings.1` from `<home>/applications/xila.clock/configuration/` if
+   they exist. They store alarms and preferences.
+2. Follow the [package migration instructions](https://github.com/xila-project/applications/blob/main/executables/package/README.md#move-installed-packages-from-format-2-to-format-3)
+   to replace the bundle. Keep automatic Clock startup disabled during the
+   migration.
+3. Copy the saved files to `<home>/applications/dev.xila.clock/configuration/`.
+   Keep the owner, group and permissions for the directory and files.
+4. As root, set `shortcut` in the startup configuration to
+   `dev.xila.clock/main`. Keep the original `user`, file owner and permissions.
+   Restart the device and check the restored alarms and preferences.
 
 An unqualified value selects a shared shortcut. An old Clock value therefore
 falls back to the graphical session when the shared shortcut is absent.
