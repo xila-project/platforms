@@ -340,7 +340,7 @@ async fn run(task_manager: &'static task::Manager) {
     #[cfg(not(any(feature = "native-dev", feature = "native-linked")))]
     const PATHS: &str = "/system/executables";
     task_manager
-        .set_environment_variable(task, "Paths", PATHS)
+        .set_environment_variable(task, "PATH", PATHS)
         .await
         .expect("Failed to set the environment");
     task_manager

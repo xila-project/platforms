@@ -92,7 +92,7 @@ pub(super) async fn set_default_environment(
     task: task::TaskIdentifier,
 ) -> task::Result<()> {
     task_manager
-        .set_environment_variable(task, "Paths", "/applications/executables")
+        .set_environment_variable(task, "PATH", "/applications/executables")
         .await?;
     task_manager
         .set_environment_variable(task, "Host", "xila")
