@@ -17,7 +17,7 @@ use xila::{
 const KIOSK: UserIdentifier = UserIdentifier::new(1001);
 const KIOSK_GROUP: GroupIdentifier = GroupIdentifier::new(1001);
 const RUNTIME: &str = "/applications/executables/runtime";
-const CLOCK_BUNDLE: &str = "/applications/bundles/xila.clock";
+const CLOCK_BUNDLE: &str = "/applications/bundles/dev.xila.clock";
 
 struct System {
     file_system: &'static VirtualFileSystem,
@@ -120,12 +120,12 @@ async fn a_bundle_shortcut_runs_as_the_configured_user() {
     let system = system().await;
     system.install_clock().await;
     system
-        .configure(r#"{"shortcut": "xila.clock/main", "user": "kiosk"}"#)
+        .configure(r#"{"shortcut": "dev.xila.clock/main", "user": "kiosk"}"#)
         .await;
     assert_eq!(
         system.load().await.unwrap(),
         Some(Application {
-            name: "xila.clock/main".into(),
+            name: "dev.xila.clock/main".into(),
             command: RUNTIME.into(),
             arguments: vec![
                 format!("{CLOCK_BUNDLE}/executables/clock.wasm"),
@@ -147,10 +147,10 @@ async fn a_bundle_shortcut_runs_as_the_configured_user() {
         )
         .await;
     system
-        .configure(r#"{"shortcut": "xila.clock/alternate", "user": "kiosk"}"#)
+        .configure(r#"{"shortcut": "dev.xila.clock/alternate", "user": "kiosk"}"#)
         .await;
     let application = system.load().await.unwrap().unwrap();
-    assert_eq!(application.name, "xila.clock/alternate");
+    assert_eq!(application.name, "dev.xila.clock/alternate");
     assert_eq!(
         application.arguments[0],
         format!("{CLOCK_BUNDLE}/executables/clock.wasm")
@@ -199,16 +199,16 @@ async fn problems_are_reported_instead_of_starting_something_else() {
     ));
 
     system
-        .configure(r#"{"shortcut": "xila.clock/main", "user": "kiosk"}"#)
+        .configure(r#"{"shortcut": "dev.xila.clock/main", "user": "kiosk"}"#)
         .await;
     assert!(matches!(
         system.load().await,
-        Err(Error::ShortcutNotFound(identifier)) if identifier == "xila.clock/main"
+        Err(Error::ShortcutNotFound(identifier)) if identifier == "dev.xila.clock/main"
     ));
 
     system.install_clock().await;
     system
-        .configure(r#"{"shortcut": "xila.clock/main", "user": "nobody"}"#)
+        .configure(r#"{"shortcut": "dev.xila.clock/main", "user": "nobody"}"#)
         .await;
     assert!(matches!(system.load().await, Err(Error::UnknownUser)));
 
@@ -226,7 +226,7 @@ async fn problems_are_reported_instead_of_starting_something_else() {
         .await
         .unwrap();
     system
-        .configure(r#"{"shortcut": "xila.clock/main", "user": "kiosk"}"#)
+        .configure(r#"{"shortcut": "dev.xila.clock/main", "user": "kiosk"}"#)
         .await;
     assert!(matches!(
         system.load().await,

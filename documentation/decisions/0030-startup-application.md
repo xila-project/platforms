@@ -55,6 +55,6 @@ device.
 ## Update for package format 3
 
 A startup configuration identifies a bundle shortcut as `<package-id>/<name>`.
-The Clock profile selects `xila.clock/main`. An unqualified name identifies a
+The Clock profile selects `dev.xila.clock/main`. An unqualified name identifies a
 native shortcut in shared configuration. This permits a device to select
 one of several shortcuts in the same installed bundle.

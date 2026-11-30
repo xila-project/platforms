@@ -59,3 +59,6 @@ The image builder preserves these files and their names when it copies the
 verified bundle. Official images require republished format 3 archives
 pinned in the seed lockfile. See
 [package_manager#33](https://github.com/xila-project/package_manager/issues/33).
+
+Each archive entry pins its own `publisher_key`. Seed preparation requires this
+key for released archives. Local unsigned integration fixtures can omit it.

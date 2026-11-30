@@ -48,5 +48,5 @@ sort -u "$platforms/tools/fs_image/profiles/native.txt" "$platforms/tools/fs_ima
     source_directory="$stage/$app"
     python3 "$source_root/tools/ci/stage_package.py" \
       --application "$app" --wasm-directory "$wasm_dir" --output "$source_directory"
-    "$builder" bundle build "$source_directory" "$output/xila.${app//_/-}"
+    "$builder" bundle build "$source_directory" "$output/dev.xila.${app//_/-}"
   done

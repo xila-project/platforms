@@ -16,7 +16,7 @@ mounts them. This crate keeps Platforms' seed data (`profiles/`, `shortcuts/`,
 cargo run -p xila-fs-image -- empty.img
 # Import a directory; host ownership and timestamps are deliberately ignored.
 cargo run -p xila-fs-image -- populated.img 16777216 --root ./root
-# Seed a profile from verified application bundle directories (xila.clock/, ...).
+# Seed a profile from verified application bundle directories (dev.xila.clock/, ...).
 cargo run -p xila-fs-image -- native.img 16777216 --bundle native --bundles-dir bundles
 cargo run -p xila-fs-image -- browser.img 16777216 --bundle wasm --bundles-dir bundles
 # Seed the Nano 33 BLE storage partition for a release.
@@ -49,8 +49,8 @@ from either source:
 - **Released bundles** (official images): `tools/prepare_seed.py` downloads the
   archives pinned in [`profiles/bundles.lock.json`](profiles/bundles.lock.json)
   (URL, version, SHA-256), verifies their identity, Xila version compatibility,
-  file hashes and publisher signature (`publisher_key`), and extracts complete
-  bundles.
+  file hashes and publisher signature against each entry's `publisher_key`,
+  and extracts complete bundles.
 - **Locally built guests** (Pages demos, Docker, development): translations are
   compiled into each guest, so locale-specific images bundle their own build with
   `tools/bundle_applications.sh <applications-source> <wasm-dir> <output>`, which

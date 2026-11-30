@@ -6,19 +6,19 @@ To prepare an entire seed profile, `tools/prepare_seed.py` reads a JSON lockfile
 
 ```json
 {
-  "publisher_key": "<base64 raw Ed25519 public key>",
   "applications": {
     "clock": {
-      "name": "xila.clock",
-      "version": "0.2.1",
-      "url": "https://github.com/xila-project/applications/releases/download/xila.clock-v0.2.1/xila.clock-0.2.1-wasm32-wasip1.xpk",
-      "sha256": "<64 lowercase hex characters>"
+      "name": "dev.xila.clock",
+      "version": "<release version>",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.clock-v<release version>/dev.xila.clock-<release version>-wasm32-wasip1.xpk",
+      "sha256": "<64 lowercase hex characters>",
+      "publisher_key": "<base64 raw Ed25519 public key>"
     }
   }
 }
 ```
 
-Use `"archive": "<path relative to the lockfile>"` instead of `url` for a local archive; URLs must be HTTPS. Build `xila-prepare-applications`, then run `python3 tools/prepare_seed.py --profile native --output bundles --tool target/debug/xila-prepare-applications` and pass the directory to `xila-fs-image --bundle native --bundles-dir bundles`. Use `--profile browser` and `--bundle wasm` for the browser set. The signature proves which key signed a bundle; whether to trust that key is decided by the pinned `publisher_key` (see `xila-project/registry`).
+Use `"archive": "<path relative to the lockfile>"` instead of `url` for a local archive; Each release URL must use HTTPS and its entry must pin the trusted key for that archive. Local unsigned test archives can omit the publisher key. Build `xila-prepare-applications`, then run `python3 tools/prepare_seed.py --profile native --output bundles --tool target/debug/xila-prepare-applications` and pass the directory to `xila-fs-image --bundle native --bundles-dir bundles`. Use `--profile browser` and `--bundle wasm` for the browser set. The signature proves which key signed a bundle; whether to trust that key is decided by the pinned `publisher_key` (see `xila-project/registry`).
 
 ## Design decisions
 

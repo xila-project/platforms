@@ -34,7 +34,7 @@ const MAXIMUM_IDENTIFIER_LENGTH: usize = 128;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Program {
     /// The command and arguments of an installed shortcut, by identifier: a
-    /// bundle shortcut such as `xila.clock/main`, or a native application
+    /// bundle shortcut such as `dev.xila.clock/main`, or a native application
     /// shortcut such as `settings`.
     Shortcut(String),
     /// An explicit command, an absolute executable path, with its arguments.
@@ -291,7 +291,7 @@ mod tests {
         let configuration = Configuration::parse(
             r#"{
                 "$schema": "https://example.invalid/startup.schema.json",
-                "shortcut": "xila.clock/main",
+                "shortcut": "dev.xila.clock/main",
                 "user": "administrator"
             }"#,
         )
@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(
             configuration,
             Configuration {
-                program: Program::Shortcut("xila.clock/main".into()),
+                program: Program::Shortcut("dev.xila.clock/main".into()),
                 user: "administrator".into(),
             }
         );
@@ -341,20 +341,20 @@ mod tests {
                 ConfigurationError::Syntax,
             ),
             (
-                r#"{"shortcut": "xila.clock/main"}"#,
+                r#"{"shortcut": "dev.xila.clock/main"}"#,
                 ConfigurationError::MissingUser,
             ),
             (
-                r#"{"shortcut": "xila.clock/main", "user": ""}"#,
+                r#"{"shortcut": "dev.xila.clock/main", "user": ""}"#,
                 ConfigurationError::MissingUser,
             ),
             (r#"{"user": "a"}"#, ConfigurationError::MissingProgram),
             (
-                r#"{"shortcut": "xila.clock/main", "command": "/x", "user": "a"}"#,
+                r#"{"shortcut": "dev.xila.clock/main", "command": "/x", "user": "a"}"#,
                 ConfigurationError::AmbiguousProgram,
             ),
             (
-                r#"{"shortcut": "xila.clock/main", "arguments": [], "user": "a"}"#,
+                r#"{"shortcut": "dev.xila.clock/main", "arguments": [], "user": "a"}"#,
                 ConfigurationError::ArgumentsWithShortcut,
             ),
             (
@@ -372,7 +372,12 @@ mod tests {
 
     #[test]
     fn identifiers_are_single_safe_names() {
-        for identifier in ["xila.clock", "file_manager", "xila.pixel-painter", "a"] {
+        for identifier in [
+            "dev.xila.clock",
+            "file_manager",
+            "dev.xila.pixel-painter",
+            "a",
+        ] {
             assert!(is_valid_identifier(identifier), "{identifier}");
         }
         for identifier in ["", ".", "..", ".hidden", "a/b", "a\\b", "a b", "é"] {
@@ -384,12 +389,12 @@ mod tests {
     #[test]
     fn names_bundle_and_native_shortcuts() {
         for name in ["main", "alternate"] {
-            let reference = format!("xila.clock/{name}");
+            let reference = format!("dev.xila.clock/{name}");
             assert_eq!(
                 shortcut_location(&reference),
                 Some(ShortcutLocation {
-                    path: format!("/applications/bundles/xila.clock/shortcuts/{name}.json"),
-                    bundle: Some("/applications/bundles/xila.clock".into()),
+                    path: format!("/applications/bundles/dev.xila.clock/shortcuts/{name}.json"),
+                    bundle: Some("/applications/bundles/dev.xila.clock".into()),
                 })
             );
         }
@@ -401,10 +406,10 @@ mod tests {
             })
         );
         for reference in [
-            "xila.clock/../other",
+            "dev.xila.clock/../other",
             "../main",
-            "xila.clock/.hidden",
-            "xila.clock/",
+            "dev.xila.clock/.hidden",
+            "dev.xila.clock/",
         ] {
             assert!(shortcut_location(reference).is_none(), "{reference}");
         }
@@ -422,14 +427,16 @@ mod tests {
 
     #[test]
     fn bundle_shortcuts_resolve_their_paths() {
-        let program = parse_shortcut(CLOCK, Some("/applications/bundles/xila.clock")).unwrap();
+        let program = parse_shortcut(CLOCK, Some("/applications/bundles/dev.xila.clock")).unwrap();
         assert_eq!(
             program,
             ShortcutProgram {
                 command: "/applications/executables/wasm".into(),
-                arguments: vec!["/applications/bundles/xila.clock/executables/clock.wasm".into()],
+                arguments: vec![
+                    "/applications/bundles/dev.xila.clock/executables/clock.wasm".into()
+                ],
                 bundle_files: vec![
-                    "/applications/bundles/xila.clock/executables/clock.wasm".into()
+                    "/applications/bundles/dev.xila.clock/executables/clock.wasm".into()
                 ],
             }
         );

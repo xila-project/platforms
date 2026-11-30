@@ -15,7 +15,7 @@ The Espressif firmware (`firmware/espressif`), the native runtime
 
 ```json
 {
-  "shortcut": "xila.clock/main",
+  "shortcut": "dev.xila.clock/main",
   "user": "administrator"
 }
 ```
@@ -40,10 +40,7 @@ Other keys, such as `$schema`, are ignored.
 The format 3 Clock bundle supplies `shortcuts/main.json`. After you replace
 the old bundle, edit the persisted `/configuration/system/startup.json` as
 root. Change only the `shortcut` value from `xila.clock` to
-`xila.clock/main`. Keep the `user` value, file permissions and Clock data.
-Use the installed package identifier if the release also changes its
-namespace. For example, a bundle named `dev.xila.clock` needs
-`dev.xila.clock/main`.
+`dev.xila.clock/main`. Keep the `user` value, file permissions and Clock data.
 
 An unqualified value selects a shared shortcut. An old Clock value therefore
 falls back to the graphical session when the shared shortcut is absent.
