@@ -580,7 +580,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
 
     // - - Set the environment variables
     task_manager
-        .set_environment_variable(task, "Paths", "/applications/executables")
+        .set_environment_variable(task, "PATH", "/applications/executables")
         .await
         .unwrap();
 

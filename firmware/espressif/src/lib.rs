@@ -691,7 +691,7 @@ async fn start(task_manager: &'static task::Manager) {
     task_manager
         .set_environment_variable(
             task,
-            "Paths",
+            "PATH",
             "/system/executables:/applications/executables",
         )
         .await
