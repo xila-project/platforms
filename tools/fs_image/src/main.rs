@@ -435,17 +435,19 @@ mod tests {
         }
 
         let image_path = root.join("storage.img");
-        let partition_table =
-            include_str!("../../../examples/boards/wt32-sc01-plus/partitions.csv");
-        let partition_size = partition_table
-            .lines()
-            .find_map(|line| {
-                let mut fields = line.split(',').map(str::trim);
-                (fields.next() == Some("storage")).then(|| fields.nth(3).unwrap())
-            })
+        let layout = include_str!("../../../examples/boards/wt32-sc01-plus/layout.toml");
+        let storage = layout
+            .split("[[partition]]")
+            .find(|partition| partition.contains("name = \"storage\""))
             .unwrap();
-        let partition_size =
-            u64::from_str_radix(partition_size.strip_prefix("0x").unwrap(), 16).unwrap();
+        let partition_size = storage
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("size = "))
+            .unwrap()
+            .trim_matches('\"')
+            .strip_prefix("0x")
+            .unwrap();
+        let partition_size = u64::from_str_radix(partition_size, 16).unwrap();
         let geometry = Geometry::raw(4096);
         let staging = tools_image::stage(&board_profile, &bundles).unwrap();
         tools_image::build_with(&image_path, partition_size, Some(staging.path()), geometry)
