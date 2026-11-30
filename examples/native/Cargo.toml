@@ -37,7 +37,13 @@ getargs-derive = { workspace = true }
 [features]
 neural-network = ["drivers_shared/neural-network"]
 # Host audio and the portable NN demo are available in the default runtime.
-default = ["audio", "neural-network", "human-interface"]
+default = [
+  "audio",
+  "neural-network",
+  "human-interface",
+  "transport_layer_security",
+]
+transport_layer_security = ["drivers_shared/transport_layer_security"]
 audio = ["dep:audio", "drivers_native/audio"]
 # Linux uinput human interface emulation at /devices/human_interface/emulation (no-op on
 # other hosts). Without write access to /dev/uinput the device is not mounted.

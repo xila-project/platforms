@@ -266,6 +266,7 @@ run = """
 set -eu
 cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336
 cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336 --doc
+cargo test --locked -p xila-drivers-shared --features transport_layer_security --test https -- --ignored
 """
 
 [tasks."clippy:drivers"]

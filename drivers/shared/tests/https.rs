@@ -1,4 +1,4 @@
-#![cfg(feature = "network")]
+#![cfg(feature = "transport_layer_security")]
 //! Full HTTPS device test using a local Python/OpenSSL TLS server. The relay
 //! connects Xila's isolated smoltcp loopback to the host's loopback socket;
 //! TLS records pass through unchanged, including the real handshake.
@@ -7,8 +7,11 @@ use network::TcpSocket;
 drivers_std::memory::instantiate_global_allocator!();
 use alloc::{format, vec::Vec};
 use core::{future::poll_fn, time::Duration};
-use file_system::{BaseOperations, Context};
+use ed25519_dalek::{Signer, SigningKey};
+use file_system::{AccessFlags, BaseOperations, Context, CreateFlags, Flags, Path, Permissions};
 use io_error::Kind;
+use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair, KeyUsagePurpose};
+use sha2::{Digest, Sha256};
 use std::{
     io::{BufRead, BufReader, Read, Write},
     process::{Child, Command, Stdio},
@@ -18,6 +21,7 @@ struct Server {
     child: Child,
     directory: std::path::PathBuf,
     port: u16,
+    authority: rcgen::Certificate,
 }
 impl Server {
     fn start() -> Self {
@@ -25,31 +29,21 @@ impl Server {
         std::fs::create_dir_all(&directory).unwrap();
         let key = directory.join("key.pem");
         let cert = directory.join("cert.pem");
-        assert!(
-            Command::new("openssl")
-                .args([
-                    "req",
-                    "-x509",
-                    "-newkey",
-                    "ec",
-                    "-pkeyopt",
-                    "ec_paramgen_curve:P-256",
-                    "-nodes",
-                    "-days",
-                    "1",
-                    "-subj",
-                    "/CN=localhost",
-                    "-keyout"
-                ])
-                .arg(&key)
-                .arg("-out")
-                .arg(&cert)
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status()
-                .expect("openssl required")
-                .success()
-        );
+        let mut parameters = CertificateParams::default();
+        parameters.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        parameters.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+        let authority_key = KeyPair::generate().unwrap();
+        let authority = parameters.self_signed(&authority_key).unwrap();
+        let issuer = Issuer::new(parameters, authority_key);
+        let leaf_key = KeyPair::generate().unwrap();
+        let mut parameters = CertificateParams::new(["127.0.0.1".into()]).unwrap();
+        parameters.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ServerAuth];
+        std::fs::write(
+            &cert,
+            parameters.signed_by(&leaf_key, &issuer).unwrap().pem(),
+        )
+        .unwrap();
+        std::fs::write(&key, leaf_key.serialize_pem()).unwrap();
         let mut child = Command::new("python3")
             .arg(concat!(
                 env!("CARGO_MANIFEST_DIR"),
@@ -69,6 +63,7 @@ impl Server {
             child,
             directory,
             port,
+            authority,
         }
     }
 }
@@ -78,6 +73,61 @@ impl Drop for Server {
         let _ = self.child.wait();
         let _ = std::fs::remove_dir_all(&self.directory);
     }
+}
+
+async fn install_test_anchor(
+    file_system: &virtual_file_system::VirtualFileSystem,
+    task: task::TaskIdentifier,
+    authority: &rcgen::Certificate,
+    signing_key: &SigningKey,
+) {
+    const STORE: &str = "/system/trust/anchors";
+    for directory in ["/system/trust", STORE] {
+        file_system
+            .create_directory_with_permissions(
+                task,
+                &Path::from_str(directory),
+                Permissions::from_octal(0o755).unwrap(),
+            )
+            .await
+            .unwrap();
+    }
+    let anchor = webpki::anchor_from_trusted_cert(authority.der()).unwrap();
+    let digest = Sha256::digest(&anchor.subject);
+    let filename = digest
+        .iter()
+        .fold(alloc::string::String::new(), |mut filename, byte| {
+            use core::fmt::Write;
+            write!(filename, "{byte:02x}").unwrap();
+            filename
+        });
+    let path = format!("{STORE}/{filename}");
+    let mut data = b"XILA-TLS-ANCHORS-V1\0".to_vec();
+    for field in [
+        anchor.subject.as_ref(),
+        anchor.subject_public_key_info.as_ref(),
+        &[],
+    ] {
+        data.extend_from_slice(&u16::try_from(field.len()).unwrap().to_be_bytes());
+        data.extend_from_slice(field);
+    }
+    let signature = signing_key.sign(&data).to_bytes();
+    let mut file = virtual_file_system::File::open_with_permissions(
+        file_system,
+        task,
+        Path::from_str(&path),
+        Flags::new(
+            AccessFlags::Write,
+            Some(CreateFlags::CREATE_EXCLUSIVE),
+            None,
+        ),
+        Permissions::from_octal(0o644).unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(file.write(&signature).await.unwrap(), signature.len());
+    assert_eq!(file.write(&data).await.unwrap(), data.len());
+    file.close(file_system).await.unwrap();
 }
 
 async fn relay(mut socket: TcpSocket, host_port: u16) {
@@ -131,7 +181,7 @@ async fn relay(mut socket: TcpSocket, host_port: u16) {
 }
 
 #[task::test]
-#[ignore = "requires python3 and openssl; local TLS 1.3 end-to-end test"]
+#[ignore = "requires Python TLS support; local TLS 1.3 end-to-end test"]
 async fn https_device_with_real_tls_server() {
     let standard = testing::initialize(false, false).await;
     let context = standard.context;
@@ -183,8 +233,29 @@ async fn https_device_with_real_tls_server() {
         .unwrap();
     interface.close(context.virtual_file_system).await.unwrap();
     let server = Server::start();
-    static RANDOM: drivers_shared::devices::RandomDevice = drivers_shared::devices::RandomDevice;
-    let device = drivers_shared::devices::HttpsClientDevice::new(&RANDOM, manager, tasks);
+    let signing_key = SigningKey::from_bytes(&[33; 32]);
+    install_test_anchor(
+        context.virtual_file_system,
+        task,
+        &server.authority,
+        &signing_key,
+    )
+    .await;
+    context
+        .time_manager
+        .set_realtime(time::RealtimeSample {
+            timestamp: context.time_manager.realtime_now().unwrap(),
+            source: time::ClockSource::Network,
+            resolution: context.time_manager.realtime_resolution(),
+            accuracy: None,
+        })
+        .unwrap();
+    let policy =
+        network::tls::TrustPolicy::new(signing_key.verifying_key().to_bytes(), None).unwrap();
+    let service = manager
+        .configure_tls(policy, core::num::NonZeroUsize::MIN)
+        .unwrap();
+    let device = drivers_shared::devices::HttpsClientDevice::new(service, tasks);
     for (path, length, truncated) in [
         ("/length", 11, false),
         ("/chunked", 11, false),

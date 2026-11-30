@@ -47,6 +47,17 @@ WT32-SC01 Plus 2,418,128 bytes (57.65% of its 4 MiB partition) (platforms#187).
 RAM, CPU time: none. Stability: the firmware and the table cannot disagree on
 the storage offset.
 
+## Verified HTTPS on the WT32-SC01 Plus
+
+Keep the 4 MiB factory partition and the existing LittleFS offset.
+The default and USB human interface images fit with TLS disabled. With the
+compiler workaround, their TLS variants require 5,007,904 and 5,052,672
+application bytes, respectively. Leave the `transport_layer_security`
+Cargo feature off by default. When both TLS and `usb-human-interface` are
+enabled, reserve 184 KiB for the internal heap to give the main stack at
+least 40 KiB. The linker enforces this minimum. The other builds reserve
+188 KiB for the internal heap. See [Platforms #186](https://github.com/xila-project/platforms/issues/186).
+
 ## Alternatives that were rejected
 One crate with per-chip features. Rejected in issue #173: mutually exclusive
 features hide the dependency graph and make every board change touch shared

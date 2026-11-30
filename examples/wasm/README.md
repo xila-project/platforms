@@ -127,11 +127,14 @@ The OS canvas still uses the existing localized LVGL Montserrat Regular subsets 
   raw HTTP/1.1 request written, then the response head and the decoded body
   read) on top of Fetch, so Weather and the shell's `web_request` work against
   servers that allow cross-origin requests (for example Open-Meteo). The
-  browser owns the connection: `Host`, `Connection`, `User-Agent`,
+  default `transport_layer_security` feature mounts the HTTPS device. The
+  browser verifies HTTPS certificates against its own trust store. It owns
+  the connection: `Host`, `Connection`, `User-Agent`,
   `Accept-Encoding` and other headers pages may not set are dropped (the browser
-  sets them; `User-Agent` is not CORS-safelisted either), redirects are followed by the
-  browser, failures are all reported as an I/O error, and raw sockets and
-  `dns_resolve` are unavailable. Plain `http` only works from an `http` page.
+  sets them; `User-Agent` is not CORS-safelisted either). The browser rejects
+  HTTPS redirects and follows HTTP redirects. Failures are reported as I/O
+  errors. Raw sockets and `dns_resolve` are unavailable. Plain `http` only works
+  from an `http` page.
   The body is read from the browser one chunk at a time, so large responses do
   not accumulate in WebAssembly memory.
 - The `package` installer is mounted at `/applications/executables/package` and
@@ -139,9 +142,8 @@ The OS canvas still uses the existing localized LVGL Montserrat Regular subsets 
   needs no network and works, and so do the registry lookups behind
   `package search` and `package info`: `registry.xila.dev` answers with
   `access-control-allow-origin: *`. Downloading a package archive from a
-  GitHub release does not work: GitHub answers the redirect to the download
-  without any `access-control-allow-origin` header, so the browser blocks the
-  response.
+  GitHub release does not work because the release URL redirects to the
+  archive.
 - Runtime limitations still apply, including the supported graphics subset,
   clock-only WASI polling, unsupported suspension in WebAssembly start sections,
   and the currently unused stack-size option.

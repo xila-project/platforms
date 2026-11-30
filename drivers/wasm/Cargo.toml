@@ -76,6 +76,7 @@ web-sys = { version = "0.3.64", features = [
   "RequestCache",
   "RequestCredentials",
   "RequestMode",
+  "RequestRedirect",
   "Request",
   "Response",
   "RequestInit",

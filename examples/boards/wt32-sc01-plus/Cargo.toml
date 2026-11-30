@@ -42,6 +42,7 @@ xila = { git = "https://github.com/xila-project/core", branch = "main", default-
 # See examples/boards/README.md for the flash cost of each.
 default = ["storage-format", "time-zone-names-all"]
 storage-format = ["firmware/storage-format"]
+transport_layer_security = ["firmware/transport_layer_security"]
 time-zone-command = ["firmware/time-zone-command"]
 time-zone-offset-form = ["firmware/time-zone-offset-form"]
 time-zone-names-africa = ["firmware/time-zone-names-africa"]

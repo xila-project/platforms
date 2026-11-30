@@ -600,30 +600,40 @@ async fn start(task_manager: &'static task::Manager) {
             manager,
             task_manager,
         )));
-        let https_client = Box::leak(Box::new(drivers_shared::devices::HttpsClientDevice::new(
-            random_device,
-            manager,
-            task_manager,
-        )));
-        // The PSRAM-first global allocator also serves the TLS record buffers.
         mount_static!(
             virtual_file_system,
             task,
-            &[
-                (
-                    &"/devices/network/http_client",
-                    CharacterDevice,
-                    *http_client
-                ),
-                (
-                    &"/devices/network/https_client",
-                    CharacterDevice,
-                    *https_client
-                ),
-            ]
+            &[(
+                &"/devices/network/http_client",
+                CharacterDevice,
+                *http_client
+            )]
         )
         .await
-        .expect("Failed to mount HTTP client devices");
+        .expect("Failed to mount HTTP client device");
+
+        #[cfg(feature = "transport_layer_security")]
+        if let Some(publisher_key) = option_env!("XILA_TLS_ANCHOR_PUBLIC_KEY") {
+            match drivers_shared::devices::HttpsClientDevice::configure(
+                manager,
+                task_manager,
+                publisher_key,
+                Some(BUILD_EPOCH),
+                core::num::NonZeroUsize::new(2).unwrap(),
+            ) {
+                Ok(device) => {
+                    let device = Box::leak(Box::new(device));
+                    mount_static!(
+                        virtual_file_system,
+                        task,
+                        &[(&"/devices/network/https_client", CharacterDevice, *device)]
+                    )
+                    .await
+                    .expect("Failed to mount HTTPS client device");
+                }
+                Err(error) => log::warning!("HTTPS: cannot configure the trust store ({error})"),
+            }
+        }
 
         // Set UTC from the network once Wi-Fi is up. The build date stays the
         // initial value until the first successful synchronization, and is

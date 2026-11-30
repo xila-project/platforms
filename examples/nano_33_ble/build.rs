@@ -52,6 +52,7 @@ SECTIONS
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
         .unwrap_or_else(|| {
+            println!("cargo:rerun-if-changed=src");
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |elapsed| elapsed.as_secs())

@@ -119,7 +119,26 @@ events still expose only an 8-bit character and guest window events do not expos
 key data. Applications that consume those events cannot reliably receive Unicode;
 verify the destination widget before sending text.
 
-### Selecting controls and waiting for state
+### Verified HTTPS
+
+The default `transport_layer_security` feature enables the native HTTPS
+client. Set `XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's
+64-digit hexadecimal Ed25519 public key before starting the example.
+The example mounts `/devices/network/https_client` only when it has a valid
+publisher key. When networking is enabled, the example starts the Simple
+Network Time Protocol (SNTP) service. HTTPS requires the first successful
+network time synchronization. Both HTTPS and SNTP reject time before the
+build date. The build reads `SOURCE_DATE_EPOCH` in Unix seconds. Mise
+defaults it to the commit time. Direct Cargo builds use the current time
+when the variable is unset.
+
+Set `XILA_TRUST_ANCHORS_DIRECTORY` to a directory of signed anchor files
+before running `mise run image:native`. For an existing disk, install the
+signed files in `/system/trust/anchors` as root. See the
+[Core trust store format](https://github.com/xila-project/core/tree/main/subsystems/network#trust-store)
+for the file layout and permissions.
+
+## Selecting controls and waiting for state
 
 Inspect `capabilities` first to discover the protocol version, operations and limits.
 The tree covers the active screen and top/system layers after layout, including

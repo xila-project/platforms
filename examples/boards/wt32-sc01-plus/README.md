@@ -158,13 +158,54 @@ five-line profile for the desired network and reboot. The firmware reads the
 profile's address settings at startup. Returning to the network through
 Settings continues to use DHCP.
 
+## Verified HTTPS
+
+The default firmware includes Wi-Fi. Verified HTTPS is off by default. To
+include it in an experimental build, pass `--features transport_layer_security`.
+For the USB human interface variant, pass
+`--features transport_layer_security,usb-human-interface`.
+
+The factory application partition holds 4,194,304 bytes. Espressif Rust
+1.97.0.0 can fail with `Cannot select: XtensaISD::PCREL_WRAPPER` on a build
+with TLS. The experimental builds below use Rustls at `opt-level = "s"`
+and disable LLVM's DAG combiner during the final build. Image creation
+rejects both TLS variants because they exceed the partition capacity.
+See [LLVM #227826](https://github.com/llvm/llvm-project/issues/227826) and
+[Platforms #186](https://github.com/xila-project/platforms/issues/186).
+
+| Build | Application bytes | Main stack bytes |
+|---|---:|---:|
+| Default | 3,763,408 | 46,856 |
+| USB human interface | 3,801,200 | 45,040 |
+| Experimental TLS | 5,007,904 | 42,656 |
+| Experimental TLS and USB human interface | 5,052,672 | 44,960 |
+
+For an experimental build, set
+`XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's 64-digit
+hexadecimal Ed25519 public key when you build the firmware. The firmware
+mounts `/devices/network/https_client` only when it has a valid publisher
+key.
+
+Set `XILA_TRUST_ANCHORS_DIRECTORY` to the directory of signed anchor files
+when you build the seed image. To update an existing device, install new
+signed files in `/system/trust/anchors` as root. The browser example uses
+its browser's trust store. See the
+[Core trust store format](https://github.com/xila-project/core/tree/main/subsystems/network#trust-store)
+for the file layout and permissions.
+
+The board allows two concurrent TLS connections. A missing or invalid
+anchor prevents the connection. HTTPS requires a successful network time
+synchronization. The client rejects UTC before the firmware build date or
+before the latest time already observed by TLS.
+
 ## Time synchronization
 
 When Wi-Fi is enabled, the firmware sets the UTC clock from the network with
 SNTP (UDP port 123) once an interface has an address, then resynchronizes
 every hour. Until the first success, the clock starts from the build date, and
-answers before the build date are rejected. Native and browser builds keep
-taking UTC from the host.
+answers before the build date are rejected. The native example takes its
+initial time from the host and synchronizes over the network when HTTPS and
+networking are configured. The browser uses host time.
 
 The servers come from `/configuration/system/sntp.json`, a JSON object written
 by root only (root ownership, and neither the group nor others may write it),
@@ -226,9 +267,12 @@ require cache-accessible internal SRAM. Rust allocations made by radio
 threads, interrupts and calls into the radio library also use internal SRAM.
 Normal Xila thread allocations prefer the 2 MiB PSRAM when it is available.
 
-The Wi-Fi firmware reserves 188 KiB (192,512 bytes) for the internal heap.
-The board linker enforces a 40 KiB main stack. LittleFS copies flash transfers
-through an internal SRAM buffer so the ROM can access them with caches suspended.
+The linker enforces a 40 KiB minimum main stack. The Wi-Fi firmware reserves
+188 KiB (192,512 bytes) for the internal heap. When `usb-human-interface` and
+`transport_layer_security` are both enabled, the firmware reserves 184 KiB
+(188,416 bytes) for the internal heap to leave room for the stack. LittleFS
+copies flash transfers through an internal SRAM buffer so the ROM can access
+them with caches suspended.
 The radio caps frame buffers at six static receive, twelve dynamic receive
 and eight dynamic transmit. At about 1.6 KB per frame they can account for
 roughly 42 KB, plus scheduler stacks, management frames and WPA state.

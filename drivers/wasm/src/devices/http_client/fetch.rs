@@ -11,7 +11,7 @@ use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
     AbortController, Headers, ReadableStream, ReadableStreamDefaultReader, ReferrerPolicy,
-    RequestCache, RequestCredentials, RequestInit, RequestMode, Response,
+    RequestCache, RequestCredentials, RequestInit, RequestMode, RequestRedirect, Response,
 };
 
 fn global_function(name: &str) -> Result<Function> {
@@ -98,6 +98,9 @@ pub(super) fn options(
     options.set_method(request.method);
     options.set_headers(&headers);
     options.set_mode(RequestMode::Cors);
+    if request.url.starts_with("https://") {
+        options.set_redirect(RequestRedirect::Error);
+    }
     // Match the native devices, which never serve cached responses.
     options.set_cache(RequestCache::NoStore);
     // No ambient cookies or HTTP authentication; also keeps `Access-Control-Allow-Origin: *` valid.
