@@ -26,8 +26,7 @@ To start over, erase its first pages from the bootloader.
 | Firmware | `0x10000`-`0x80000` (448 KiB) | Xila |
 | File system | `0x80000`-`0x100000` (512 KiB) | LittleFS, 4 KiB blocks |
 
-`memory.x` holds these addresses. Builds with `native-linked` or `native-dev`
-use `memory-native.x` instead (see Linked C programs). The RAM is 256 KiB.
+The `layout.toml` file holds these addresses. The build script generates the linker script and layout constants from it. The RAM is 256 KiB.
 It holds static data, the heap, and a 32 KiB stack. When `crash-report` is
 enabled, the last 256 bytes hold the crash record and the stack starts below it.
 
@@ -54,7 +53,7 @@ address, it formats the partition and creates the default account.
 ## Recovery
 
 - Opening the port at 1200 baud and closing it reboots into the bootloader
-  (`stty -F /dev/ttyACM0 1200 hupcl`); `flash.sh` does it.
+  (`stty -F /dev/ttyACM0 1200 hupcl`). The nanoflash task performs this touch and waits for the bootloader.
 - A panic or fault resets the board. After three consecutive crashes, the
   board stays in the bootloader.
 - Double-tapping the reset button always enters the bootloader.
@@ -129,3 +128,7 @@ Design decisions that concern this crate:
 - [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0038. Make the Nano 33 BLE crash report optional](../../documentation/decisions/0038-nano-crash-report-feature.md)
+
+## Flashing with nanoflash
+
+The board layout and manifest are in this directory. Build the firmware and storage image, set `FLASH_PORT`, then run the board-specific `mise run flash:*` task. The task calls nanoflash and writes the firmware and storage images. Do not run the task without a board connected.

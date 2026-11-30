@@ -19,9 +19,9 @@ Each board crate:
 
 - selects exactly one chip feature of esp-hal, `xila-drivers-espressif`,
   esp-storage and the bootloader crate in its own `Cargo.toml`;
-- keeps its partition table, `partitions.csv`, beside it. Its build script
-  (`build_support.rs`) passes the LittleFS partition of that table to the
-  firmware, so the table and the firmware cannot disagree;
+- keeps its nanoflash layout and board manifest beside it. Its build script
+  (`build_support.rs`) passes the LittleFS partition generated from that layout
+  to the firmware, so the table and the firmware cannot disagree;
 - provides its panic handler and its application descriptor.
 
 `mise run build:BOARD` builds a board, copies its firmware to
@@ -209,7 +209,7 @@ yet.
 
 **The merged image overwrites the stored data.** It spans the whole flash,
 including the erased `storage` partition of
-[partitions.csv](wt32-sc01-plus/partitions.csv), where the LittleFS file system
+[partitions.csv](wt32-sc01-plus/layout.toml), where the LittleFS file system
 lives. A raw write of it at offset zero replaces that partition: the accounts,
 the installed applications and every stored file are lost. Use it only to
 provision a fresh or wiped board. To upgrade a board that already has the
@@ -223,10 +223,7 @@ Connect the board's USB-C port and set `FLASH_PORT` to its device path
 Flash the ELF with the board's partition table:
 
 ```sh
-mise run run:espflash -- flash --chip esp32s3 --port "$FLASH_PORT" \
-  --flash-size 16mb --flash-mode qio --flash-freq 80mhz \
-  --partition-table examples/boards/wt32-sc01-plus/partitions.csv --partition-table-offset 0x8000 \
-  --monitor target/espressif-emulator/wt32-sc01-plus.elf
+mise run flash:wt32-sc01-plus
 ```
 
 With espflash's bundled boot loader, the ELF command and the merged image
@@ -238,18 +235,11 @@ espflash can bypass the selection of the bundled QIO boot loader.
 To write only the application, to the `factory` partition, and leave the
 installed boot loader, the partition table and the `storage` partition
 untouched, on a board whose partition table already matches
-[partitions.csv](wt32-sc01-plus/partitions.csv), build the application image and
+[partitions.csv](wt32-sc01-plus/layout.toml), build the application image and
 write it at the partition's offset, read from the partition table:
 
 ```sh
-factory_offset=$(awk -F ',' '$1 == "factory" { gsub(/ /, "", $4); print $4 }' \
-  examples/boards/wt32-sc01-plus/partitions.csv)
-mise run run:espflash -- save-image --chip esp32s3 \
-  --flash-size 16mb --flash-mode qio --flash-freq 80mhz \
-  target/espressif-emulator/wt32-sc01-plus.elf \
-  target/espressif-emulator/wt32-sc01-plus-application.bin
-mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
-  "$factory_offset" target/espressif-emulator/wt32-sc01-plus-application.bin
+mise run flash:wt32-sc01-plus
 ```
 
 An application-only update keeps the flash mode of the boot loader that is
@@ -286,10 +276,7 @@ feature and flash the ELF as above:
 mise run build:wt32-sc01-plus -- --features usb-human-interface
 # Hold BOOT, press and release RESET, release BOOT (download mode: the USB
 # Serial/JTAG controller no longer answers while this firmware runs), then:
-mise run run:espflash -- flash --chip esp32s3 --port "$FLASH_PORT" \
-  --flash-size 16mb --flash-mode qio --flash-freq 80mhz \
-  --partition-table examples/boards/wt32-sc01-plus/partitions.csv --partition-table-offset 0x8000 \
-  --monitor target/espressif-emulator/wt32-sc01-plus.elf
+mise run flash:wt32-sc01-plus
 ```
 
 The host then sees the pid.codes test pair `1209:0001`: a composite device with
@@ -310,7 +297,7 @@ To seed the `storage` partition with the native application shortcuts
 and the Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor and Weather
 WebAssembly application bundles, build the raw
 4096-byte-block LittleFS image. The task reads the image size from the
-`storage` row of [partitions.csv](wt32-sc01-plus/partitions.csv).
+`storage` row of [partitions.csv](wt32-sc01-plus/layout.toml).
 
 Until format-v2 releases are pinned, build the WebAssembly guests from the
 locked Applications revision, package them with `tools/bundle_applications.sh`,
@@ -494,13 +481,13 @@ after the upgrade.
 ```sh
 espflash flash --chip esp32 --port /dev/ttyUSB0 \
   --flash-size 4mb --flash-mode dio \
-  --partition-table examples/boards/wt32-sc01/partitions.csv --partition-table-offset 0x8000 \
+  --partition-table examples/boards/wt32-sc01/layout.toml --partition-table-offset 0x8000 \
   --monitor target/espressif-emulator/wt32-sc01.elf
 ```
 
 Build and write the raw LittleFS image to populate the application menu with
 Activity, File Manager, Settings and Terminal. The task reads the image size
-from the `storage` row in [partitions.csv](wt32-sc01/partitions.csv).
+from the `storage` row in [partitions.csv](wt32-sc01/layout.toml).
 The classic firmware does not enable the WebAssembly runtime (the firmware's
 `wasm` feature), so its seed image contains only native application shortcuts
 and no WebAssembly bundles. Writing the storage image replaces the partition contents.
@@ -541,3 +528,11 @@ then starts at full brightness; restoring the saved appearance at boot and at
 login then sets the user's level from Settings, which never goes below about
 10 %. Other boards, and the native and browser examples, report brightness as
 unsupported, and Settings hides its slider there.
+
+## Flashing with nanoflash
+
+The board layout and manifest are in this directory. Build the firmware and storage image, set `FLASH_PORT`, then run the board-specific `mise run flash:*` task. The task calls nanoflash and writes the firmware and storage images. Do not run the task without a board connected.
+
+## Flashing physical boards
+
+The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run `mise run flash:wt32-sc01` or `mise run flash:wt32-sc01-plus`. The task writes the firmware and storage images from the board manifest.

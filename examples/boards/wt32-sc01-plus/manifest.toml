@@ -1,0 +1,16 @@
+[[board]]
+identifier = "wt32-sc01-plus"
+name = "WT32-SC01 Plus"
+protocol = "espressif"
+chip = "esp32-s3"
+layout = "layout.toml"
+reset = "espressif-usb-serial-jtag"
+application-devices = [{ vendor = 0x303a, product = 0x1001 }]
+
+[[board.image]]
+partition = "firmware"
+path = "../../../target/espressif-emulator/wt32-sc01-plus.elf"
+
+[[board.image]]
+partition = "storage"
+path = "../../../target/seed/wt32-sc01-plus/storage.img"

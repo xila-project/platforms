@@ -35,8 +35,11 @@ directory="examples/boards/$board"
 test -f "$directory/Cargo.toml" || { echo "Unknown Espressif board: $board" >&2; exit 2; }
 package="xila-board-$board"
 binary=${board//-/_}
-partition_table="$directory/partitions.csv"
 root="$PWD/target/espressif-emulator"
+partition_table="$directory/partitions.csv"
+if [[ -f "$directory/layout.toml" ]]; then
+    partition_table="$root/$board-partition-table.bin"
+fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 
 prepare_native_sdk() {
@@ -175,6 +178,10 @@ case "$board" in
 esac
 
 mkdir -p "$root"
+# nanoflash owns board layouts for physical boards (#145). Keep espflash for QEMU image builds.
+if [[ -f "$directory/layout.toml" ]]; then
+    nanoflash layout write "$directory/layout.toml" --format espressif --output "$partition_table"
+fi
 cp "$CARGO_TARGET_DIR/$target/release-embedded/$binary" "$root/$board.elf"
 
 if [[ "$output" == elf ]]; then

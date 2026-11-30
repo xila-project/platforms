@@ -1,4 +1,0 @@
-# Name, Type, SubType, Offset, Size, Flags
-# 16 MB flash: a 4 MiB application and the rest (3056 blocks of 4096 bytes) for LittleFS.
-factory, app, factory, 0x10000, 0x400000,
-storage, data, littlefs, 0x410000, 0xBF0000,

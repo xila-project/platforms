@@ -61,10 +61,7 @@ so the accounts and files survive the update:
 
 ```sh
 export FLASH_PORT=/dev/ttyACM0   # the port the board's USB-C shows as, in download mode
-mise run run:espflash -- flash --chip esp32s3 --port "$FLASH_PORT" \
-  --flash-size 16mb --flash-mode qio --flash-freq 80mhz \
-  --partition-table examples/boards/wt32-sc01-plus/partitions.csv --partition-table-offset 0x8000 \
-  --monitor target/espressif-emulator/wt32-sc01-plus.elf
+mise run flash:wt32-sc01-plus
 ```
 
 Do not flash the merged `wt32-sc01-plus-flash.bin` at offset zero on a board
@@ -444,3 +441,7 @@ Design decisions that concern this crate:
 - [0031.  microSD card support on the WT32-SC01 Plus](../../../documentation/decisions/0031-microsd-wt32-sc01-plus.md)
 - [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
+
+## Flashing with nanoflash
+
+The board layout and manifest are in this directory. Build the firmware and storage image, set `FLASH_PORT`, then run the board-specific `mise run flash:*` task. The task calls nanoflash and writes the firmware and storage images. Do not run the task without a board connected.

@@ -65,3 +65,8 @@ keeps the file system, because bossac writes only the pages of the image.
 - https://github.com/xila-project/workspace/issues/20.
 - `examples/nano_33_ble/memory.x`, `memory-native.x`, `build.rs`, `flash.sh`,
   `README.md`.
+
+
+## Flashing tool update
+
+Decision 0039 supersedes the bossac and hand-written linker-script parts of this record. The layout and manifest in `examples/nano_33_ble/` now generate the linker regions and use nanoflash.

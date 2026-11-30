@@ -103,14 +103,14 @@ pub fn heap_region() -> (*mut u8, usize) {
 
 /// The part of the internal flash that holds the root file system: its
 /// address and its size.
+mod layout {
+    include!(concat!(env!("OUT_DIR"), "/nanoflash_layout.rs"));
+}
+
 pub fn storage_region() -> (usize, usize) {
-    unsafe extern "C" {
-        static _storage_start: u8;
-        static _storage_size: u8;
-    }
     (
-        (&raw const _storage_start) as usize,
-        (&raw const _storage_size) as usize,
+        layout::storage::ADDRESS as usize,
+        layout::storage::SIZE as usize,
     )
 }
 

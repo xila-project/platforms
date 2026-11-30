@@ -1,0 +1,15 @@
+[[board]]
+identifier = "wt32-sc01"
+name = "WT32-SC01"
+protocol = "espressif"
+chip = "esp32"
+layout = "layout.toml"
+reset = "espressif-classic"
+
+[[board.image]]
+partition = "firmware"
+path = "../../../target/espressif-emulator/wt32-sc01.elf"
+
+[[board.image]]
+partition = "storage"
+path = "../../../target/seed/wt32-sc01/storage.img"
