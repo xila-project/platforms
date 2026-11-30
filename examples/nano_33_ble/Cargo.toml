@@ -6,6 +6,7 @@ rust-version.workspace = true
 
 [features]
 default = []
+crash-report = []
 # Bring-up aid, for a board with no debug probe: the start waits for a host
 # terminal on the USB port, so that nothing is logged or crashes unseen, and
 # the board reboots into the Arduino bootloader when none opened the port

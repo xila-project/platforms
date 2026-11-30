@@ -135,9 +135,12 @@ async fn run(task_manager: &'static task::Manager) {
     }
 
     log::information!("Xila on Arduino Nano 33 BLE");
-    let mut crash_message = [0; 248];
-    if let Some(message) = board::take_crash_message(&mut crash_message) {
-        log::error!("The previous run crashed: {message}");
+    #[cfg(feature = "crash-report")]
+    {
+        let mut crash_message = [0; 248];
+        if let Some(message) = board::take_crash_message(&mut crash_message) {
+            log::error!("The previous run crashed: {message}");
+        }
     }
     // Let the console send the lines above before the start goes on: what
     // follows may crash before it yields.

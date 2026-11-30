@@ -9,15 +9,14 @@
    spends two blocks on every directory, and the default hierarchy of Xila
    alone has 35 of them (288 KiB).
 
-   RAM: the bootloader runs at every reset and uses the bottom of the RAM, so
-   what must survive a reset (the message of a crash) lives in the last 256
-   bytes, which nothing of the bootloader reaches. */
+   RAM: the optional crash record uses the last 256 bytes. The bootloader
+   uses the bottom of RAM on every reset. */
 MEMORY
 {
   FLASH   : ORIGIN = 0x00010000, LENGTH = 448K
   STORAGE : ORIGIN = 0x00080000, LENGTH = 512K
-  RAM     : ORIGIN = 0x20000000, LENGTH = 256K - 256
-  CRASH   : ORIGIN = 0x20000000 + 256K - 256, LENGTH = 256
+  RAM     : ORIGIN = 0x20000000, LENGTH = 256K - CRASH_RECORD_SIZE
+  CRASH   : ORIGIN = 0x20000000 + 256K - CRASH_RECORD_SIZE, LENGTH = CRASH_RECORD_SIZE
 }
 
 SECTIONS
@@ -27,10 +26,11 @@ SECTIONS
     KEEP(*(.crash_record));
   } > CRASH
 }
+ASSERT(SIZEOF(.crash_record) == CRASH_RECORD_SIZE, "Incorrect crash record size")
 
 _storage_start = ORIGIN(STORAGE);
 _storage_size = LENGTH(STORAGE);
 
-/* The stack: the 32 KiB below the crash record. The heap lies between the
-   static data and this limit. */
+/* Reserve 32 KiB for the stack at the top of the application RAM.
+   The heap ends at the bottom of the stack. */
 _heap_end = ORIGIN(RAM) + LENGTH(RAM) - 32K;
