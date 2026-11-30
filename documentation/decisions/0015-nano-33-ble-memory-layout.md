@@ -20,7 +20,7 @@ firmware that would reach the file system. Builds with the `native-dev` or
 KiB of firmware (`0x10000..0xA0000`). LittleFS gets 384 KiB
 (`0xA0000..0x100000`). The native C SDK grows the firmware past the default slot
 (platforms#242). RAM: static data, then the heap, then 32 KiB of stack; the last
-256 bytes survive a reset and carry the crash message. The clock starts from the
+256 bytes survive a reset and carry the crash message. Decision 0038 makes this reservation optional: it exists only when the `crash-report` feature is on. The clock starts from the
 build date; `SOURCE_DATE_EPOCH` keeps the builds reproducible. Flashing goes
 through the Arduino bootloader. It uses Arduino's fork of bossac
 (1.9.1-arduino2). The mainline bossac does not know the nRF52840. The 1200 bps

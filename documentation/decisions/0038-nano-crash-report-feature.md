@@ -22,8 +22,9 @@ flash partitions, and reset counter in both builds.
 
 Disabling the feature releases 256 bytes of RAM to the heap. A release
 build with the feature off uses 386,248 bytes of flash. The same build
-with the feature on uses 442,832 bytes. The board enters the bootloader
-after three consecutive crashes in both builds.
+with the feature on uses 442,832 bytes. In both builds, the board enters
+the bootloader after three crashes that happen before startup clears the
+reset counter.
 
 ## Alternatives that were rejected
 
