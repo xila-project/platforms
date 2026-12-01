@@ -55,3 +55,16 @@ Nanoflash writes the ESP32 bootloader at `0x1000` and the ESP32-S3 bootloader at
 The QEMU image build keeps espflash because it merges the firmware with the emulated flash image. Nanoflash does not yet merge QEMU images. The QEMU partition tables remain in their existing CSV files until that capability is available.
 
 The generated WT32 partition tables preserve the existing factory and storage offsets and sizes. The generated Nano linker regions preserve the existing 448 KiB firmware region at `0x10000`, the 512 KiB storage region at `0x80000`, and the 256 KiB RAM region. Decision records 0015 and 0020 remain historical records. Their flashing-tool choices are superseded by this record.
+
+## Release files
+
+The release build uses the same board layouts and Espressif bootloaders as the
+local flash tasks. It builds a seeded storage image for each board, including
+the Nano 33 BLE. The installation manifest includes the layout. The Espressif
+update manifest gives the firmware offset from the layout directly, so
+nanoflash preserves the partition table as well as storage. Use the update
+manifest only on a device with the published layout.
+
+Platforms CI publishes the combined board files under the existing
+`xila-nano-33-ble` artifact name. The workspace release workflow collects that
+artifact from the validated Platforms revision.

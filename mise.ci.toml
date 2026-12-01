@@ -178,6 +178,37 @@ description = "Build the optimized native executable for release"
 extends = "ci:rust"
 run = "cargo build --locked --release -p xila-native-example"
 
+[tasks."image:nano-33-ble-seed"]
+description = "Seed the Nano 33 BLE LittleFS storage partition for a release"
+extends = "nano-33-ble-rust"
+run = '''
+set -eu
+partition_size=$(nanoflash layout check examples/nano_33_ble/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
+output=target/seed/nano-33-ble
+mkdir -p "$output"
+staging=$(mktemp -d "$output/.image.XXXXXXXX")
+trap 'rm -rf -- "$staging"' EXIT
+cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$partition_size" \
+  --layout raw --block-size 4096 --bundle nano-33-ble --bundles-dir "$staging"
+python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
+  "$staging/storage.img" "$output/seed.img"
+'''
+
+[tasks."release:nano-33-ble"]
+description = "Build and validate the Arduino Nano 33 BLE release files"
+depends = ["release:nano-33-ble-image", "image:nano-33-ble-seed"]
+run = "python3 tools/ci/package_board.py nano-33-ble"
+
+[tasks."release:wt32-sc01"]
+description = "Build and validate the WT32-SC01 release files"
+depends = ["build:wt32-sc01-application", "image:wt32-sc01"]
+run = "python3 tools/ci/package_board.py wt32-sc01"
+
+[tasks."release:wt32-sc01-plus"]
+description = "Build and validate the default WT32-SC01 Plus release files"
+depends = ["build:wt32-sc01-plus-application", "image:wt32-sc01-plus"]
+run = "python3 tools/ci/package_board.py wt32-sc01-plus"
+
 [tasks."release:browser-revision"]
 description = "Record the Platforms commit used for the browser artifact"
 run = "git rev-parse HEAD > pages/demonstrations/platform-revision.txt"
