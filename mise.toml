@@ -192,7 +192,7 @@ cargo run --locked -p xila-fs-image -- target/seed/browser/seed.img 16777216 --b
 
 [tasks."image:wt32-sc01"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
-description = "Create a raw LittleFS storage image with native shortcuts for the WT32-SC01"
+description = "Create a raw LittleFS storage image for the WT32-SC01 from signed bundles, or from XILA_BUNDLES_DIR"
 run = '''
 set -eu
 partition_size=$(nanoflash layout check examples/boards/wt32-sc01/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
@@ -204,8 +204,15 @@ fi
 mkdir -p "$output"
 staging=$(mktemp -d "$output/.image.XXXXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
+if [ -n "${XILA_BUNDLES_DIR:-}" ]; then
+  bundles=$XILA_BUNDLES_DIR
+else
+  bundles="$staging/bundles"
+  python3 tools/prepare_seed.py --profile wt32-sc01 --output "$bundles" \
+    --tool "${CARGO_TARGET_DIR:-target}/debug/xila-prepare-applications"
+fi
 cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
-  --layout raw --block-size 4096 --bundle wt32-sc01 --bundles-dir "$staging"
+  --layout raw --block-size 4096 --bundle wt32-sc01 --bundles-dir "$bundles"
 python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''
@@ -364,6 +371,11 @@ tools.node = "{{ vars.node_version }}"
 description = "Build the WT32-SC01 application image with its flash settings"
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 application"
+
+[tasks."check:wt32-sc01-wifi"]
+description = "Check the WT32-SC01 Wi-Fi-only firmware without WebAssembly or the neural-network loader"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --no-default-features --features wifi"
 
 [tasks."build:wt32-sc01-plus-application"]
 tools.node = "{{ vars.node_version }}"
