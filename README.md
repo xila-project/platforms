@@ -37,6 +37,36 @@ For CJK builds, set `XILA_FONT_CATALOG_ROOTS` to the Applications checkout (or a
 
 The ESP32 sources and Wokwi board files are retained from Core, but the current Espressif driver is gated out on host targets and still contains legacy API references. The Wokwi files have not been built or run.
 
+## Board release files
+
+The [Platforms releases](https://github.com/xila-project/platforms/releases)
+publish these files for the Arduino Nano 33 BLE (`nano-33-ble`), WT32-SC01
+(`wt32-sc01`) and WT32-SC01 Plus (`wt32-sc01-plus`). Replace `BOARD` with the
+name in parentheses.
+
+| File | Contents |
+|---|---|
+| `BOARD.bin` | Firmware image |
+| `BOARD-storage.img` | Seeded LittleFS image sized to the storage partition |
+| `BOARD-layout.toml` | nanoflash board layout |
+| `BOARD-bootloader.bin` | Complete Espressif bootloader for the WT32 boards |
+| `BOARD-install.json` | nanoflash manifest for a full installation |
+| `BOARD-update.json` | nanoflash manifest for a firmware update |
+
+Download the manifest and the files it references from the same release. Each
+manifest includes the SHA-256 digest of every image it references. The full
+installation replaces all board files and accounts. On the WT32 boards, it
+also writes the bootloader and generates the partition table from the layout.
+The Arduino installation uses the board's existing bootloader.
+
+A firmware update preserves the storage partition. The WT32 update assumes
+that the device already uses the published layout. The release uses the
+default configuration of each board. HTTPS is disabled on the WT32-SC01 Plus
+because the image with TLS exceeds the 4 MiB firmware partition.
+
+The ESP32-P4X-Function-EV-Board is a build-only target. See the
+[board portfolio decision](documentation/decisions/0005-board-portfolio.md).
+
 ## ESP32-S3 and ESP32-C6 in Espressif's QEMU
 
 The Espressif boards in [`examples/boards`](examples/boards) share the firmware in `firmware/espressif`, which boots Xila's task manager, virtual file system, serial console and command-line shell on the `drivers/espressif` runtime drivers (executor, time, serial console, memory, random and power), backed by LittleFS on a flash partition. The `esp32-s3-qemu` and `esp32-c6-qemu` boards are Espressif's emulated machines. The ESP32-S3 emulator board also verifies `/devices/random/source` and renders one LVGL frame. It runs headless in [Espressif's QEMU fork](https://github.com/espressif/qemu), so no board is needed. On Linux (x86_64 or aarch64), after `MISE_ENV=ci mise run ci:packages-espressif` (apt-based systems; it installs the native packages) and `npm ci`:

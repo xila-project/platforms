@@ -68,7 +68,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 ))
             }
             Some("--bundle") => bundle = Some(arguments.next().ok_or(
-                "--bundle requires native, wasm, wt32-sc01, wt32-sc01-plus or wt32-sc01-plus-clock",
+                "--bundle requires native, wasm, nano-33-ble, wt32-sc01, wt32-sc01-plus or wt32-sc01-plus-clock",
             )?),
             Some("--bundles-dir") => {
                 bundles = Some(PathBuf::from(
@@ -127,7 +127,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         _ => {
             return Err(
-                "use --root or --bundle native|wasm|wt32-sc01|wt32-sc01-plus|wt32-sc01-plus-clock --bundles-dir <directory> [--native-runtime unix|windows] [--layout mbr|raw] [--block-size <bytes>]"
+                "use --root or --bundle native|wasm|nano-33-ble|wt32-sc01|wt32-sc01-plus|wt32-sc01-plus-clock --bundles-dir <directory> [--native-runtime unix|windows] [--layout mbr|raw] [--block-size <bytes>]"
                     .into(),
             );
         }
@@ -186,7 +186,7 @@ impl NativeRuntime {
 }
 
 /// Platforms' seed profile: `native`, `wasm` (the browser profile),
-/// `wt32-sc01`, `wt32-sc01-plus` or `wt32-sc01-plus-clock`, a
+/// `nano-33-ble`, `wt32-sc01`, `wt32-sc01-plus` or `wt32-sc01-plus-clock`, a
 /// single-application WT32-SC01 Plus that boots into the Clock
 /// ([`startup_configuration`]).
 /// `native_runtime` only affects the `native` profile.
@@ -201,6 +201,7 @@ fn profile(name: &str, native_runtime: NativeRuntime) -> Result<Profile, Box<dyn
             include_str!("../profiles/browser.txt"),
             include_str!("../profiles/browser-shortcuts.txt"),
         ),
+        "nano-33-ble" => ("", ""),
         "wt32-sc01" => ("", wt32_shortcuts),
         "wt32-sc01-plus" => (
             include_str!("../profiles/wt32-sc01-plus.txt"),
@@ -214,7 +215,7 @@ fn profile(name: &str, native_runtime: NativeRuntime) -> Result<Profile, Box<dyn
         ),
         _ => {
             return Err(
-                "bundle must be native, wasm, wt32-sc01, wt32-sc01-plus or wt32-sc01-plus-clock"
+                "bundle must be native, wasm, nano-33-ble, wt32-sc01, wt32-sc01-plus or wt32-sc01-plus-clock"
                     .into(),
             );
         }

@@ -439,7 +439,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         for task in ('clippy:drivers', 'test:drivers', 'test:seed', 'firmware:test',
                      'ci:profiling', 'ci:profiling-runtime-tests', 'ci:profiling-native-tests',
                      'clippy:browser', 'check:browser', 'test:browser-http', 'test:browser-drivers',
-                     'build:nano-33-ble'):
+                     'release:nano-33-ble'):
             self.assertIn(f'mise run {task}', ci)
         browser_tests = tomllib.loads(read('mise.ci.toml'))['tasks']['ci:browser-node-tests']['run']
         self.assertIn('drivers/wasm/tests/seed.test.mjs', browser_tests)
@@ -491,9 +491,39 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         tasks = [step['run'] for step in job['steps'] if 'run' in step]
         self.assertEqual(tasks, [
             'mise run ci:packages-linker',
-            'mise run build:nano-33-ble',
-            'mise run release:nano-33-ble-image',
+            'mise run release:nano-33-ble',
         ])
+
+    def test_nano_release_tasks_share_one_rust_toolchain_request(self):
+        mise = tomllib.loads(read('mise.toml'))
+        ci = tomllib.loads(read('mise.ci.toml'))
+        for name in ('build:nano-33-ble', 'release:nano-33-ble-image', 'image:nano-33-ble-seed'):
+            task = (mise['tasks'] | ci['tasks'])[name]
+            self.assertEqual(task['extends'], 'nano-33-ble-rust')
+        rust = mise['task_templates']['nano-33-ble-rust']['tools']['rust']
+        self.assertIn('llvm-tools', rust['components'])
+        self.assertIn('thumbv7em-none-eabihf', rust['targets'])
+
+    def test_board_release_files_reach_the_workspace_collector(self):
+        jobs = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']
+        nano = jobs['nano-33-ble']
+        espressif = jobs['espressif-boards']
+        self.assertEqual(
+            {row['task'] for row in espressif['strategy']['matrix']['include']
+             if row['task'].startswith('release:')},
+            {'release:wt32-sc01', 'release:wt32-sc01-plus'},
+        )
+        for job in (nano, espressif):
+            upload = next(step for step in job['steps']
+                          if step.get('uses', '').startswith('actions/upload-artifact@'))
+            self.assertTrue(upload['with']['name'].startswith('xila-board-'))
+            self.assertEqual(upload['with']['if-no-files-found'], 'error')
+        bundle = jobs['board-release']
+        self.assertCountEqual(bundle['needs'], ['nano-33-ble', 'espressif-boards'])
+        merge = bundle['steps'][0]['with']
+        self.assertEqual(merge['name'], 'xila-nano-33-ble')
+        self.assertEqual(merge['pattern'], 'xila-board-*')
+        self.assertFalse(merge['separate-directories'])
 
     def test_quality_reuses_shared_job_without_weakening_gate(self):
         ci = read('.github/workflows/ci.yml')

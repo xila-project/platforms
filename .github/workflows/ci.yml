@@ -98,17 +98,13 @@ jobs:
           cache-generation: v1-platforms-nano-33-ble
       - name: "Setup | Clang and linker dependencies"
         run: mise run ci:packages-linker
-      - name: "Build | Arduino Nano 33 BLE firmware"
-        run: mise run build:nano-33-ble
-      - name: "Build | Export Nano 33 BLE image"
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: mise run release:nano-33-ble-image
-      - name: "Report | Upload Nano 33 BLE release input"
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: "Build | Arduino Nano 33 BLE release files"
+        run: mise run release:nano-33-ble
+      - name: "Report | Upload Arduino Nano 33 BLE release files"
         uses: actions/upload-artifact@v7
         with:
-          name: xila-nano-33-ble
-          path: target/release-artifacts/nano-33-ble.bin
+          name: xila-board-nano-33-ble
+          path: target/board-release/nano-33-ble/
           if-no-files-found: error
   browser:
     name: "Build & Test / Browser platform"
@@ -215,12 +211,12 @@ jobs:
             name: WT32-SC01
             xtensa: true
             graphics: true
-            task: build:wt32-sc01
+            task: release:wt32-sc01
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
             xtensa: true
             graphics: true
-            task: build:wt32-sc01-plus
+            task: release:wt32-sc01-plus
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB human interface)
             xtensa: true
@@ -242,8 +238,28 @@ jobs:
         # Xila's graphics converts its fonts with the locked `lv_font_conv`.
         if: matrix.graphics
         run: mise run ci:deps-npm
-      - name: "Build | ${{ startsWith(matrix.task, 'check:') && 'Firmware ELF only (check)' || 'Flash image' }}"
+      - name: "Build | ${{ startsWith(matrix.task, 'check:') && 'Firmware ELF only (check)' || startsWith(matrix.task, 'release:') && 'Release files' || 'Flash image' }}"
         run: mise run ${{ matrix.task }}
+      - name: "Report | Upload board release files"
+        if: startsWith(matrix.task, 'release:')
+        uses: actions/upload-artifact@v7
+        with:
+          name: xila-board-${{ matrix.board }}
+          path: target/board-release/${{ matrix.board }}/
+          if-no-files-found: error
+  board-release:
+    name: "Report / Board release files"
+    needs: [nano-33-ble, espressif-boards]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: "Report | Combine board release files"
+        uses: actions/upload-artifact/merge@v7
+        with:
+          # The workspace release workflow looks up this artifact by name.
+          name: xila-nano-33-ble
+          pattern: xila-board-*
+          separate-directories: false
   required:
     if: always()
     needs: [quality, native, nano-33-ble, browser]

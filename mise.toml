@@ -42,23 +42,22 @@ SOURCE_DATE_EPOCH = "{{ env.SOURCE_DATE_EPOCH | default(value=exec(command='tool
 description = "Build the native runtime"
 run = "cargo build --locked -p xila-native-example"
 
-[tasks."build:nano-33-ble"]
-description = "Build the Arduino Nano 33 BLE firmware"
-run = "cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf --profile release-embedded"
-tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
+[task_templates."nano-33-ble-rust".tools]
+rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
   "llvm-tools",
 ], targets = [
   "thumbv7em-none-eabihf",
 ] }
 
+[tasks."build:nano-33-ble"]
+description = "Build the Arduino Nano 33 BLE firmware"
+run = "cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf --profile release-embedded"
+extends = "nano-33-ble-rust"
+
 [tasks."release:nano-33-ble-image"]
 description = "Export the built Nano 33 BLE ELF as a raw firmware image"
 depends = ["build:nano-33-ble"]
-tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
-  "llvm-tools",
-], targets = [
-  "thumbv7em-none-eabihf",
-] }
+extends = "nano-33-ble-rust"
 run = """
 set -eu
 system_root="$(rustc --print sysroot)"
@@ -361,11 +360,13 @@ depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf"
 
 [tasks."build:wt32-sc01-application"]
+tools.node = "{{ vars.node_version }}"
 description = "Build the WT32-SC01 application image with its flash settings"
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 application"
 
 [tasks."build:wt32-sc01-plus-application"]
+tools.node = "{{ vars.node_version }}"
 description = "Build the WT32-SC01 Plus application image with its flash settings"
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus application"
