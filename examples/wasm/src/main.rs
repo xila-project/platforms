@@ -303,7 +303,8 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 match drivers_wasm::devices::WebAudioDevice::start_from_user_gesture().await {
                     Ok(device) => device,
                     Err(error) => {
-                        log::error!("Failed to start browser audio: {error}");
+                        // The driver already logs every start failure at error level.
+                        log::information!("Failed to start browser audio: {error}");
                         button.set_text_content(Some("Audio start failed; click to retry"));
                         status.set_text_content(Some(&error.summary()));
                         status.set_hidden(false);
@@ -322,7 +323,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 }
                 Err(error) => {
                     log::error!("Failed to mount browser audio: {error}");
-                    button.set_text_content(Some("Audio mount failed"));
+                    button.set_text_content(Some("Audio mount failed; click to retry"));
                     status.set_text_content(Some(&format!(
                         "Browser audio started but could not be mounted: {error}"
                     )));
