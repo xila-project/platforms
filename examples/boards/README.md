@@ -76,7 +76,7 @@ The board crates pass these features to the firmware:
 | Board | Default | Flash used (partition) |
 |---|---|---|
 | `wt32-sc01-plus` | `time-zone-names-all` | 3,801,496 bytes (4 MiB, 9.4 % free) |
-| `wt32-sc01` | `time-zone-offset-form` | 1,740,783 bytes (2.25 MiB, 26.2 % free) |
+| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 2,775,904 bytes (2.75 MiB, 3.7 % free) |
 | `esp32-s3-qemu` | `time-zone-command` | 1,834,352 bytes (2 MiB, 12.5 % free) |
 | `esp32-c6-qemu` | `time-zone-command` | 827,006 bytes (1.5 MiB, 47.4 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` | 698,828 bytes (3 MiB, 77.8 % free) |
@@ -360,9 +360,8 @@ the CPU at 240 MHz. It starts the command-line shell on UART0 at 115200 baud
 through the CP210x bridge and starts the graphical shell when the display
 initializes.
 The 192 KiB runtime heap comprises 96 KiB in primary DRAM and 96 KiB in
-DRAM2 reclaimed after ESP-IDF bootloader handoff. The rest of primary DRAM
-holds static data and the main stack (about 77 KiB; the link fails below
-40 KiB, see [main_stack.x](wt32-sc01/main_stack.x)). The ESP32 can
+DRAM2 reclaimed after ESP-IDF bootloader handoff. The PSRAM global heap adds
+4,390,912 bytes on the measured board run. The ESP32 can
 directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
 mapping to the heap as region 2: allocations of 4 KiB or more go there first,
 and smaller ones only when the internal regions are full. See the
@@ -468,32 +467,48 @@ WT32-SC01 modules carry ESP32 revision v1.0 silicon, older than esp-hal's
 default minimum (v3.0), so the build lowers `ESP_HAL_CONFIG_MIN_CHIP_REVISION`
 to v1.0; the PSRAM cache workaround above covers that revision's erratum.
 
-On the 4 MiB flash, the factory application occupies 2.25 MiB at `0x10000`.
-LittleFS uses the remaining 1.6875 MiB at `0x250000`.
+On the 4 MiB flash, the factory application occupies 2.75 MiB at `0x10000`.
+LittleFS uses the remaining 1.1875 MiB from `0x2D0000` to `0x400000`.
 
-**Migration from the 1.5 MiB factory layout.** Back up your storage data before
-upgrading. Flash the firmware with the new partition table, then reflash the
-storage image at the new offset. Without a storage image, the firmware cannot
-mount the moved partition and formats it on first boot. Restore any saved files
-after the upgrade.
+**Migration from the 1.5 MiB or 2.25 MiB factory layout.** Back up your storage
+data before upgrading. Flash the firmware with the new partition table, then
+reflash the storage image at `0x2D0000`. The old storage partition overlaps the
+new factory partition. Restore saved files after the upgrade.
 
 ```sh
 export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:wt32-sc01
 ```
 
-Build and write the raw LittleFS image to populate the application menu with
-Activity, File Manager, Settings and Terminal. The task reads the image size
-from the `storage` row in [layout.toml](wt32-sc01/layout.toml).
-The classic firmware does not enable the WebAssembly runtime (the firmware's
-`wasm` feature), so its seed image contains only native application shortcuts
-and no WebAssembly bundles. Writing the storage image replaces the partition contents.
+The default board profile enables WebAssembly and the neural-network loader.
+Wi-Fi is off because the combined image does not fit the 4 MiB flash budget.
+The signed format 3 seed contains Calculator and Digits. It also contains named
+shortcuts for Activity, File Manager, Settings and Terminal. Set
+`XILA_BUNDLES_DIR` only when testing locally built bundles.
 
 ```sh
 mise run image:wt32-sc01
-mise run run:espflash -- write-bin --chip esp32 --port /dev/ttyUSB0 \
-  --flash-size 4mb --flash-mode dio 0x250000 target/seed/wt32-sc01/storage.img
+mise run flash:wt32-sc01-erase-storage
 ```
+
+The classic profiles were measured on current `main` against the 2,883,584-byte
+factory partition.
+
+| Features | Factory image | Remaining capacity |
+|---|---:|---:|
+| WebAssembly | 2,712,544 bytes | 171,040 bytes |
+| WebAssembly and neural-network loader | 2,775,904 bytes | 107,680 bytes |
+| WebAssembly and Wi-Fi | 3,663,168 bytes | -779,584 bytes |
+| WebAssembly, neural-network loader and Wi-Fi | 3,724,112 bytes | -840,528 bytes |
+
+The Wi-Fi-only configuration disables WebAssembly and the neural-network loader
+and is checked with `mise run check:wt32-sc01-wifi`. Wi-Fi stays off in the
+seeded classic image because the 4 MiB flash budget cannot hold the default
+runtime and seeded applications with Wi-Fi.
+
+The PSRAM global heap reports 4,390,912 bytes and the main stack high-water
+mark reports 23,632 bytes of 79,348 bytes after the PSRAM heap change. The
+earlier Wi-Fi stack failure measurement is obsolete.
 
 Look for `Xila: board WT32-SC01`, `Xila: PSRAM 4194304 bytes (registered: true)`,
 `Xila: PSRAM self-test passed`, `Xila: PSRAM atomics self-test passed`,

@@ -18,8 +18,6 @@ esp-hal = { version = "=1.2.2", features = ["esp32", "unstable"] }
 esp-storage = { version = "0.10", features = ["esp32"] }
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "graphics",
-  "neural-network",
-  "wasm",
 ] }
 esp-println = { version = "0.18", default-features = false, features = [
   "esp32",
@@ -30,11 +28,14 @@ static_cell = "2"
 xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
 
 [features]
-# Time zone features of Settings and the shell, passed to the firmware. The
-# default is the UTC offset form only: no zone names and no `time_zone` shell
-# command, to keep the 2.25 MiB application partition for code. See
+# The classic image enables WebAssembly and the neural-network loader. Wi-Fi
+# remains an opt-in build feature because it does not fit the 4 MiB flash
+# layout with the seeded applications. See
 # examples/boards/README.md for the flash cost of each.
-default = ["time-zone-offset-form"]
+default = ["wasm", "neural-network", "time-zone-offset-form"]
+wasm = ["firmware/wasm"]
+neural-network = ["firmware/neural-network"]
+wifi = ["firmware/wifi", "firmware/network-settings"]
 time-zone-command = ["firmware/time-zone-command"]
 time-zone-offset-form = ["firmware/time-zone-offset-form"]
 time-zone-names-africa = ["firmware/time-zone-names-africa"]

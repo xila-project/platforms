@@ -19,12 +19,12 @@ size = "4 KiB"
 name = "firmware"
 role = "firmware"
 offset = 0x10000
-size = "0x240000"
+size = "0x2C0000"
 alignment = "64 KiB"
 
 [[partition]]
 name = "storage"
 role = "storage"
-offset = 0x250000
-size = "0x1B0000"
+offset = 0x2D0000
+size = "0x130000"
 filesystem = "littlefs"
