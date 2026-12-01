@@ -230,6 +230,11 @@ impl MemoryManager {
         }
     }
 
+    #[cfg(feature = "wifi")]
+    pub(crate) fn get_free_for_capabilities(&self, capabilities: CapabilityFlags) -> usize {
+        self.inner.get_free_for_capabilities(capabilities)
+    }
+
     /// Returns per-region and aggregate heap statistics.
     pub fn get_statistics(&self) -> Statistics<REGION_COUNT> {
         self.inner.get_statistics()

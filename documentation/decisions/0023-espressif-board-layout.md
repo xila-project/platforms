@@ -47,6 +47,20 @@ WT32-SC01 Plus 2,418,128 bytes (57.65% of its 4 MiB partition) (platforms#187).
 RAM, CPU time: none. Stability: the firmware and the table cannot disagree on
 the storage offset.
 
+## WebAssembly on the classic WT32-SC01
+
+The WebAssembly profile moves the LittleFS start from `0x2D0000` in the
+original pull request to `0x330000` (platforms#197). The factory partition has
+3,276,800 bytes. The 64 KiB-aligned boundary leaves at least 64 KiB free
+after the firmware image. LittleFS has 851,968 bytes. The signed Calculator
+and Digits bundles contain 278,073 bytes of extracted files, and the release
+build verifies that the complete seeded image fits.
+
+Keep the neural-network loader because Digits uses it for recognition.
+It saves too little flash to restore the earlier partition size when off.
+Verified HTTPS and crash reports are already off on this profile. Back up
+and restore storage data when migrating from an earlier partition table.
+
 ## Verified HTTPS on the WT32-SC01 Plus
 
 Keep the 4 MiB factory partition and the existing LittleFS offset.

@@ -109,7 +109,7 @@ The board crates pass these features to the firmware:
 | Board | Default | Flash used (partition) |
 |---|---|---|
 | `wt32-sc01-plus` | `time-zone-names-all` | 3,801,496 bytes (4 MiB, 9.4 % free) |
-| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 2,775,904 bytes (2.75 MiB, 3.7 % free) |
+| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 3,154,720 bytes (3.125 MiB, 3.7 % free) |
 | `esp32-s3-qemu` | `time-zone-command` | 1,834,352 bytes (2 MiB, 12.5 % free) |
 | `esp32-c6-qemu` | `time-zone-command` | 827,006 bytes (1.5 MiB, 47.4 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` | 698,828 bytes (3 MiB, 77.8 % free) |
@@ -500,12 +500,12 @@ WT32-SC01 modules carry ESP32 revision v1.0 silicon, older than esp-hal's
 default minimum (v3.0), so the build lowers `ESP_HAL_CONFIG_MIN_CHIP_REVISION`
 to v1.0; the PSRAM cache workaround above covers that revision's erratum.
 
-On the 4 MiB flash, the factory application occupies 2.75 MiB at `0x10000`.
-LittleFS uses the remaining 1.1875 MiB from `0x2D0000` to `0x400000`.
+On the 4 MiB flash, the factory application has 3.125 MiB from `0x10000` to
+`0x330000`. LittleFS uses 832 KiB from `0x330000` to `0x400000`.
 
-**Migration from the 1.5 MiB or 2.25 MiB factory layout.** Back up your storage
-data before upgrading. Flash the firmware with the new partition table, then
-reflash the storage image at `0x2D0000`. The old storage partition overlaps the
+**Migration from an earlier factory layout.** Back up your storage data
+before upgrading. Flash the firmware with the new partition table, then
+reflash the storage image at `0x330000`. The old storage partition overlaps the
 new factory partition. Restore saved files after the upgrade.
 
 ```sh
@@ -524,24 +524,19 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The classic profiles were measured on current `main` against the 2,883,584-byte
-factory partition.
+The default application image uses 3,154,720 bytes and leaves 122,080 bytes
+free in the factory partition. The two signed bundles have 278,073 bytes of
+extracted content. The seeded LittleFS image fits the 851,968-byte storage
+partition.
 
-| Features | Factory image | Remaining capacity |
-|---|---:|---:|
-| WebAssembly | 2,712,544 bytes | 171,040 bytes |
-| WebAssembly and neural-network loader | 2,775,904 bytes | 107,680 bytes |
-| WebAssembly and Wi-Fi | 3,663,168 bytes | -779,584 bytes |
-| WebAssembly, neural-network loader and Wi-Fi | 3,724,112 bytes | -840,528 bytes |
+The Wi-Fi-only configuration disables WebAssembly and the neural-network loader.
+Build it with `mise run check:wt32-sc01-wifi`. Its application image uses
+2,959,408 bytes. Wi-Fi stays off in the seeded image because the 4 MiB flash
+cannot hold Wi-Fi, the default runtime and the seeded applications together.
 
-The Wi-Fi-only configuration disables WebAssembly and the neural-network loader
-and is checked with `mise run check:wt32-sc01-wifi`. Wi-Fi stays off in the
-seeded classic image because the 4 MiB flash budget cannot hold the default
-runtime and seeded applications with Wi-Fi.
-
-The PSRAM global heap reports 4,390,912 bytes and the main stack high-water
-mark reports 23,632 bytes of 79,348 bytes after the PSRAM heap change. The
-earlier Wi-Fi stack failure measurement is obsolete.
+On the earlier PSRAM heap build (#203), the board reported a 4,390,912-byte
+global heap and a main stack high-water mark of 23,632 bytes out of 79,348
+bytes.
 
 Look for `Xila: board WT32-SC01`, `Xila: PSRAM 4194304 bytes (registered: true)`,
 `Xila: PSRAM self-test passed`, `Xila: PSRAM atomics self-test passed`,

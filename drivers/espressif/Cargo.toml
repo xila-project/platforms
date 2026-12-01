@@ -41,15 +41,11 @@ esp-hal = { version = "=1.2.2", default-features = false, features = [
   "unstable",
 ], optional = true }
 esp-radio = { version = "=1.0.0-beta.1", default-features = false, features = [
-  "esp32s3",
   "unstable",
   "wifi",
 ], optional = true }
 esp-radio-rtos-driver = { version = "=0.4.2", optional = true }
-esp-rtos = { version = "=0.4.0", features = [
-  "esp-radio",
-  "esp32s3",
-], optional = true }
+esp-rtos = { version = "=0.4.0", features = ["esp-radio"], optional = true }
 device = { workspace = true, optional = true }
 memory = { workspace = true }
 network = { workspace = true, optional = true }
@@ -161,9 +157,8 @@ time = [
   "dep:embassy-time-queue-utils",
 ]
 
-# ESP32-S3 station backend and Core network integration.
+# Station backend and Core network integration. The board selects the chip.
 wifi = [
-  "esp32s3",
   "dep:device",
   "dep:embassy-futures",
   "dep:embassy-net-driver",
@@ -184,7 +179,7 @@ wifi = [
 
 # Supported Espressif chips (esp-hal 1.2.2). Enable exactly one; without one
 # the crate is empty.
-esp32 = ["dep:esp-hal", "esp-hal/esp32"]
+esp32 = ["dep:esp-hal", "esp-hal/esp32", "esp-radio?/esp32", "esp-rtos?/esp32"]
 esp32c2 = ["dep:esp-hal", "esp-hal/esp32c2"]
 esp32c3 = ["dep:esp-hal", "esp-hal/esp32c3"]
 esp32c5 = ["dep:esp-hal", "esp-hal/esp32c5"]
@@ -193,7 +188,12 @@ esp32c61 = ["dep:esp-hal", "esp-hal/esp32c61"]
 esp32h2 = ["dep:esp-hal", "esp-hal/esp32h2"]
 esp32p4 = ["dep:esp-hal", "esp-hal/esp32p4"]
 esp32s2 = ["dep:esp-hal", "esp-hal/esp32s2"]
-esp32s3 = ["dep:esp-hal", "esp-hal/esp32s3"]
+esp32s3 = [
+  "dep:esp-hal",
+  "esp-hal/esp32s3",
+  "esp-radio?/esp32s3",
+  "esp-rtos?/esp32s3",
+]
 esp32s31 = ["dep:esp-hal", "esp-hal/esp32s31"]
 
 [lib]

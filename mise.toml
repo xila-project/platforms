@@ -207,6 +207,7 @@ trap 'rm -rf -- "$staging"' EXIT
 if [ -n "${XILA_BUNDLES_DIR:-}" ]; then
   bundles=$XILA_BUNDLES_DIR
 else
+  cargo build --locked -p xila-prepare-applications
   bundles="$staging/bundles"
   python3 tools/prepare_seed.py --profile wt32-sc01 --output "$bundles" \
     --tool "${CARGO_TARGET_DIR:-target}/debug/xila-prepare-applications"
@@ -373,6 +374,7 @@ depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 application"
 
 [tasks."check:wt32-sc01-wifi"]
+env.XILA_ESP32_RADIO_BUILD = "1"
 description = "Check the WT32-SC01 Wi-Fi-only firmware without WebAssembly or the neural-network loader"
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --no-default-features --features wifi"

@@ -401,7 +401,7 @@ mod tests {
             .and_then(|value| value.strip_suffix('"'))
             .and_then(|value| usize::from_str_radix(value, 16).ok())
             .unwrap();
-        assert_eq!(capacity, 0x130000);
+        assert_eq!(capacity, 0xD0000);
         assert_eq!(profile.applications, ["calculator", "digits"]);
         assert_eq!(profile.shortcuts.len(), 4);
 
