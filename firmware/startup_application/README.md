@@ -15,17 +15,16 @@ The Espressif firmware (`firmware/espressif`), the native runtime
 
 ```json
 {
-  "shortcut": "xila.clock",
+  "shortcut": "dev.xila.clock/main",
   "user": "administrator"
 }
 ```
 
-- `shortcut`: the identifier of an installed shortcut. The firmware reads the
-  bundle's own `/applications/bundles/<identifier>/shortcut.json` (its
-  `@bundle/` paths resolved, as the graphical shell does), or else a native
-  application shortcut, `/configuration/shared/applications/shortcuts/<identifier>.json`
-  (`settings`, `terminal`, ...). The application runs with the shortcut's
-  command and arguments.
+- `shortcut`: use `<package-id>/<name>` for a bundle shortcut. The runtime
+  reads `/applications/bundles/<package-id>/shortcuts/<name>.json` and resolves
+  `@bundle/` paths from the bundle root. Use a single name like `settings`
+  for a shortcut under `/configuration/shared/applications/shortcuts/`.
+  The application runs with the descriptor's command and arguments.
 - `command` and `arguments`, in place of `shortcut`: an absolute executable
   path and its arguments, for a program that has no shortcut.
   `{"command": "/applications/executables/wasm", "arguments": ["/data/shared/kiosk.wasm"], "user": "kiosk"}`.
@@ -35,6 +34,28 @@ The Espressif firmware (`firmware/espressif`), the native runtime
   first boot.
 
 Other keys, such as `$schema`, are ignored.
+
+### Existing Clock installations
+
+The format 3 Clock bundle supplies `shortcuts/main.json`. Migrate the Clock
+data before the replacement bundle starts.
+
+1. Read the `user` in `/configuration/system/startup.json` and locate that
+   account's home directory. Stop Clock. Back up both `settings.0` and
+   `settings.1` from `<home>/applications/xila.clock/configuration/` if
+   they exist. They store alarms and preferences.
+2. Follow the [package migration instructions](https://github.com/xila-project/applications/blob/main/executables/package/README.md#move-installed-packages-from-format-2-to-format-3)
+   to replace the bundle. Keep automatic Clock startup disabled during the
+   migration.
+3. Copy the saved files to `<home>/applications/dev.xila.clock/configuration/`.
+   Keep the owner, group and permissions for the directory and files.
+4. As root, set `shortcut` in the startup configuration to
+   `dev.xila.clock/main`. Keep the original `user`, file owner and permissions.
+   Restart the device and check the restored alarms and preferences.
+
+An unqualified value selects a shared shortcut. An old Clock value therefore
+falls back to the graphical session when the shared shortcut is absent.
+New Clock seed images already set the qualified value for their bundle.
 
 ## Behaviour
 

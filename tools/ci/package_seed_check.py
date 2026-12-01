@@ -25,14 +25,15 @@ def main() -> None:
         root = Path(directory)
         lock = {"applications": {}}
         for app in APPS:
-            package = "xila." + app.replace("_", "-")
-            version = json.loads((args.applications / f"packaging/{app}.json").read_text())["version"]
+            manifest = json.loads((args.applications / f"packaging/{app}.json").read_text())
+            package = manifest["name"]
+            version = manifest["version"]
             filename = f"{package}-{version}-wasm32-wasip1.xpk"
             subprocess.run([
                 "python3", str(args.package_manager / "tools/package_wasm.py"),
                 "--wasm-root", str(args.wasm_dir), "--wasm-path", f"{app}.wasm",
                 "--manifest-root", str(args.applications), "--manifest-path", f"packaging/{app}.json",
-                "--shortcut-path", f"executables/{app}/shortcut.json",
+                "--shortcuts-directory", f"executables/{app}/shortcuts",
                 "--staging", str(root / f"{app}-stage"), "--manifest-output", str(root / f"{app}.json"),
                 "--output", str(root / "packages"), "--builder", str(args.builder),
             ], check=True)

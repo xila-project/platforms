@@ -51,3 +51,10 @@ device.
 - https://github.com/xila-project/platforms/pull/193.
 - https://github.com/xila-project/platforms/pull/227.
 - `firmware/startup_application/README.md`.
+
+## Update for package format 3
+
+A startup configuration identifies a bundle shortcut as `<package-id>/<name>`.
+The Clock profile selects `dev.xila.clock/main`. An unqualified name identifies a
+native shortcut in shared configuration. This permits a device to select
+one of several shortcuts in the same installed bundle.
