@@ -5,7 +5,7 @@ esp_gcc_version = "16.1.0_20260609"
 littlefs_python_version = "0.19.0"
 esp_qemu_version = "9.2.2_20261109"
 espflash_version = "4.7.0"
-nanoflash_version = "0.1.1"
+nanoflash_version = "0.1.2"
 node_version = "24.22.0"
 wasm_bindgen_version = "0.2.129"
 taplo_version = "0.10.0"
@@ -21,12 +21,12 @@ binaryen_version = "133"
 [tools."http:nanoflash"]
 version = "{{ vars.nanoflash_version }}"
 [tools."http:nanoflash".platforms]
-linux-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-unknown-linux-musl.tar.gz", checksum = "sha256:49a059604a24427d74bf1156cdaf88c5aff21bf001b8cfeeb5b2ee6223d1b1b3", bin_path = "nanoflash-x86_64-unknown-linux-musl" }
-linux-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-unknown-linux-musl.tar.gz", checksum = "sha256:3b0091935ef31c850da691ba8de8d3e17b9f23e42c48b08b9ed74ca707884bf2", bin_path = "nanoflash-aarch64-unknown-linux-musl" }
-macos-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-apple-darwin.tar.gz", checksum = "sha256:3ace37a14e58a8fbc599c54f950919e2cd4cff09684274442da7a938d1c33e47", bin_path = "nanoflash-x86_64-apple-darwin" }
-macos-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-apple-darwin.tar.gz", checksum = "sha256:dbe6a2b27682e9ccb7159b8b0675551b4e5ec48ebbafdd3fbad53cd01604cd12", bin_path = "nanoflash-aarch64-apple-darwin" }
-windows-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-pc-windows-msvc.zip", checksum = "sha256:d17e4d1b75c48c217dedcf898cce6c87c4a0a71c48641cac0dcd77a4d27eb2de", bin_path = "nanoflash-x86_64-pc-windows-msvc" }
-windows-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-pc-windows-msvc.zip", checksum = "sha256:418e7c1265e8e0757f542f06c19396d21bbdcd2310bd7d290510025df74a0eda", bin_path = "nanoflash-aarch64-pc-windows-msvc" }
+linux-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-unknown-linux-musl.tar.gz", checksum = "sha256:dfe499e77534bf3f16b503a5c7c69b7e7daf60c6a18322090b5f3e22d9688dbf", bin_path = "nanoflash-x86_64-unknown-linux-musl" }
+linux-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-unknown-linux-musl.tar.gz", checksum = "sha256:a98e5489a3f9b2765b2b905aa52236abbff6064680c7cde92cd9cbb48f61176e", bin_path = "nanoflash-aarch64-unknown-linux-musl" }
+macos-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-apple-darwin.tar.gz", checksum = "sha256:2a6cb15eb062cdd7ddbf09bb74612dfb4d5cf16779660e78c83ee1dbbf390faf", bin_path = "nanoflash-x86_64-apple-darwin" }
+macos-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-apple-darwin.tar.gz", checksum = "sha256:35d34b137f4b1df2168a0d0a1f42fdbe75b67bad62face5050aaa66abd85aa91", bin_path = "nanoflash-aarch64-apple-darwin" }
+windows-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-pc-windows-msvc.zip", checksum = "sha256:4227051404d5f7c43a6c59a86d43b863e9e09eff3cbb23400e423670402a4715", bin_path = "nanoflash-x86_64-pc-windows-msvc" }
+windows-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-pc-windows-msvc.zip", checksum = "sha256:a94888fc616dfe1b3aee2af95841b82e4f030251634f1590ea65384f574c0244", bin_path = "nanoflash-aarch64-pc-windows-msvc" }
 
 [env]
 # Every build of this repository describes the final firmware, not Core: the
