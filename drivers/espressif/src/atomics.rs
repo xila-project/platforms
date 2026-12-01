@@ -25,14 +25,14 @@
 //!   read and write inside a critical section, which masks interrupts and
 //!   holds esp-hal's lock against the other core.
 //!
-//! [`xila_esp32_hardware_compare_and_set`] is the only function of the
-//! firmware that uses `S32C1I`; `tools/dev/build_espressif_image.sh` checks
-//! this in the ELF file. No address in PSRAM can therefore reach the
-//! instruction.
+//! [`xila_esp32_hardware_compare_and_set`] is the only Xila function that uses
+//! `S32C1I`. `tools/dev/build_espressif_image.sh` checks the ELF file for
+//! unexpected uses. The precompiled Wi-Fi library uses the instruction only
+//! on internal memory. Its exception handlers must preserve SCOMPARE1 (#208).
 //!
-//! The instruction compares with the SCOMPARE1 register, which the exception
-//! handlers no longer save once the feature is disabled, so that function
-//! masks interrupts while it sets the register and runs the instruction.
+//! The function masks interrupts while it sets SCOMPARE1 and runs the
+//! instruction. This also protects builds whose exception handlers do not
+//! preserve SCOMPARE1.
 //!
 //! Loads need no protection: an aligned load of at most 32 bits is atomic.
 //! Stores to PSRAM take the critical section too, so that a store cannot be
@@ -78,10 +78,8 @@ pub unsafe extern "C" fn xila_esp32_hardware_compare_and_set(
     //     wsr.scompare1 a3
     //     s32c1i a4, a2, 0
     //
-    // Interrupts are masked around them. Without the feature, the exception
-    // handlers of xtensa-lx-rt do not save SCOMPARE1, so a handler that runs
-    // between the two instructions and performs an atomic operation of its
-    // own would change what this one compares with.
+    // Interrupts are masked around the two instructions. This protects the
+    // comparison on builds whose exception handlers do not preserve SCOMPARE1.
     //
     // SAFETY: the caller provides a valid word in internal memory. The
     // interrupt level is restored to what it was.

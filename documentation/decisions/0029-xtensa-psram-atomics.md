@@ -19,16 +19,27 @@ feature (`-C target-feature=-s32c1i`) and adds
 `-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw`. The
 compiler then calls the `__atomic_*` functions.
 `drivers/espressif/src/atomics.rs` provides them. Internal memory takes the
-hardware instruction. The instruction runs inside an interrupt-masked pair,
-because the exception handlers no longer save SCOMPARE1 without the feature.
+hardware instruction. The function masks interrupts around the comparison.
 PSRAM takes a plain read and write inside a critical section. Stores to PSRAM
 take the critical section too. `tools/dev/build_espressif_image.sh` checks the
-ELF so that `S32C1I` appears in one function only
-(`xila_esp32_hardware_compare_and_set`). The C code of the board builds gets
-the same erratum workaround through `CFLAGS`. LVGL's C code is compiled with
+ELF for unexpected uses of S32C1I. The C code of the board builds gets the
+same erratum workaround through `CFLAGS`. LVGL's C code is compiled with
 `-mlongcalls`, as ESP-IDF does. Calls to the ROM routines can be out of range
 otherwise. Issue #247 tracks the removal. See issues #208 and #209 for the
 precompiled Wi-Fi libraries on the classic board.
+
+## Precompiled Wi-Fi code on the classic WT32-SC01
+
+The Wi-Fi library uses S32C1I on static data and on its own allocations
+(platforms#208). Its allocation hooks require internal memory. The Wi-Fi
+build sets `-s32c1i` in the Cargo profile and exempts only `xtensa-lx-rt`.
+This lets the runtime save and restore SCOMPARE1 across interrupts. The
+compiler still routes the firmware's atomic operations through the address
+check. The Wi-Fi build disables link-time optimization so the compiler
+assembles the runtime with its own instruction set. The ELF check admits
+only the known Wi-Fi functions and requires the interrupt context to
+preserve SCOMPARE1 when any of those functions is present. Both C and Rust
+keep the PSRAM cache workaround.
 
 ## Impact on the design priorities
 Security and stability: no silent race on PSRAM; the erratum workaround removes

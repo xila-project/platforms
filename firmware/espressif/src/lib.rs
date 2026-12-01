@@ -178,7 +178,7 @@ unsafe fn deallocate_stack(ptr: *mut u8, layout: core::alloc::Layout) {
 static WIFI: Mutex<RefCell<Option<drivers_espressif::wifi::Hardware>>> =
     Mutex::new(RefCell::new(None));
 
-/// Starts Xila and makes the board's optional ESP32-S3 radio available after mounting storage.
+/// Starts Xila and makes the board's optional Espressif radio available after mounting storage.
 #[cfg(feature = "wifi")]
 pub fn run_with_wifi(board: Board, radio: drivers_espressif::wifi::Hardware) -> ! {
     critical_section::with(|section| WIFI.borrow(section).replace(Some(radio)));
