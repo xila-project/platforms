@@ -30,9 +30,7 @@ const STORAGE: StoragePartition = StoragePartition {
 // The primary DRAM linker region is 192 KiB, shared by static data and the
 // stack. Reserving 96 KiB here alongside the 96 KiB reclaimed DRAM2 region
 // gives 192 KiB of DMA-capable internal heap while keeping about 64 KiB of
-// primary DRAM for the main stack (checked at link time against 40 KiB). With
-// the WebAssembly runtime and the neural network loader the static data is
-// larger than before, and Wi-Fi's static allocations would not fit (#200).
+// primary DRAM for the main stack. The linker requires at least 40 KiB.
 const INTERNAL_HEAP_SIZE: usize = 96 * 1024;
 static INTERNAL_HEAP: StaticCell<[MaybeUninit<u8>; INTERNAL_HEAP_SIZE]> = StaticCell::new();
 
@@ -65,6 +63,10 @@ fn main() -> ! {
         "Could not register reclaimed internal SRAM"
     );
 
+    // The Wi-Fi scheduler and its startup watchdog use timer group 0.
+    #[cfg(feature = "wifi")]
+    let timer_group = TimerGroup::new(peripherals.TIMG1);
+    #[cfg(not(feature = "wifi"))]
     let timer_group = TimerGroup::new(peripherals.TIMG0);
     drivers_espressif::time::initialize(timer_group.timer0);
 
@@ -126,7 +128,7 @@ fn main() -> ! {
                 .expect("the build date fits in a signed timestamp"),
         ),
     ));
-    firmware::run(Board {
+    let board = Board {
         name: "WT32-SC01",
         console: serial.into(),
         flash_storage: FlashStorage::new(peripherals.FLASH),
@@ -149,7 +151,20 @@ fn main() -> ! {
             &[session::CONSOLE]
         },
         display,
-    })
+    };
+    #[cfg(feature = "wifi")]
+    {
+        firmware::run_with_wifi(
+            board,
+            drivers_espressif::wifi::Hardware::Station(drivers_espressif::wifi::Peripherals {
+                radio: peripherals.WIFI,
+                scheduler_timer: peripherals.TIMG0,
+                scheduler_interrupt: peripherals.FROM_CPU_INTR0,
+            }),
+        )
+    }
+    #[cfg(not(feature = "wifi"))]
+    firmware::run(board)
 }
 
 type ScreenReport = Result<(u8, u8), String>;
