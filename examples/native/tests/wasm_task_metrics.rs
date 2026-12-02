@@ -62,6 +62,7 @@ async fn guest_receives_executor_metrics() {
             control: Default::default(),
             context,
             pending: None,
+            task_metrics: Default::default(),
             graphics: wasm::graphics::GraphicsState::new(context.graphics_manager),
             wasi: WasiContext {
                 files: Default::default(),
@@ -91,9 +92,11 @@ async fn guest_receives_executor_metrics() {
         "the import answered unavailable: the task_metrics feature is off"
     );
     assert_eq!(status, STATUS_SUCCESS);
+    // Default guests receive executor totals. Per-task records require the
+    // launcher grant, so this guest has no task records.
     // The snapshot header at offset 16: timestamp, executor count, task count.
     let (timestamp, executors, tasks) = (word(16), half(24), half(28));
-    assert!(timestamp > 0 && executors >= 1 && tasks >= 1);
+    assert!(timestamp > 0 && executors >= 1 && tasks == 0);
     // The first executor record at offset 64 is 32 bytes: identifier, busy,
     // idle, sample clock. Its clock value is set and not after the header's.
     assert_eq!(word(64), 0);
