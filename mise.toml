@@ -144,7 +144,7 @@ set -eu
 if [ -z "${CHROMEDRIVER:-}" ] && [ -n "${CHROMEWEBDRIVER:-}" ]; then
   export CHROMEDRIVER="$CHROMEWEBDRIVER/chromedriver"
 fi
-cargo test --locked -p xila-drivers-wasm --features audio --target wasm32-unknown-unknown --lib --test browser_input
+cargo test --locked -p xila-drivers-wasm --features audio,task_metrics --target wasm32-unknown-unknown --lib --test browser_input --test executor
 """
 
 [tasks."test:seed"]
@@ -274,7 +274,7 @@ run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p
 
 [tasks."clippy:browser"]
 description = "Lint browser drivers"
-run = "cargo clippy --locked --lib --tests -p xila-drivers-wasm --target wasm32-unknown-unknown --features audio -- -D warnings"
+run = "cargo clippy --locked --lib --tests -p xila-drivers-wasm --target wasm32-unknown-unknown --features audio,task_metrics -- -D warnings"
 
 [tasks."build:profiling"]
 description = "Build the native profiling runtime"

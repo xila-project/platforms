@@ -23,6 +23,9 @@ Serve the example over localhost or HTTPS. Saved disks require support for
 the origin-private file system, `FileSystemFileHandle.createWritable`, and
 Web Locks.
 
+The example enables `xila-drivers-wasm/task_metrics`. It reports task poll time
+and the time the browser executor waits between polls.
+
 ## Running guest WebAssembly applications
 
 Calculator, Clock, Pixel Painter, Text Editor and Synth are provisioned in
@@ -32,7 +35,7 @@ commits it after mounting LittleFS and initializing accounts.
 
 Clock's settings directory is provisioned per user at
 `<home>/applications/clock/configuration`, in the home recorded in the account
-(`/users/administrator` for the seeded account). Its saved preferences and
+(`/users/alice` for an account named `alice`). Its saved preferences and
 alarm follow the persistence limits of the selected disk. Accounts saved
 before homes were recorded keep their numeric home: on such a saved disk the
 administrator's home stays `/users/1000`, so Clock and other application
@@ -40,9 +43,8 @@ settings remain there. Loading accounts never rewrites the saved records; use
 a new saved disk to get the named home. Clock alerts require the application to stay
 open; browser background-tab throttling can delay them.
 
-On a fresh disk, enter **administrator** and leave the password field empty.
-Set and confirm a new password when the shell asks. On a disk with a
-password, use your saved credentials. Select an application on the desk, such as
+On a fresh disk, choose a user name and enter and confirm a password. On a
+disk with an existing account, use your saved credentials. Select an application on the desk, such as
 **Calculator**, **Clock**, **Pixel Painter**, **Text Editor** or **Synth**. Text Editor uses a temporary on-disk working copy and edits UTF-8-safe 4 KiB pages. They can also be launched from Xila's terminal:
 
 ```text

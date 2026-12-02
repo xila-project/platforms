@@ -37,8 +37,7 @@ LVGL_MARKER = "Xila: LVGL frame flushed"
 STACK_MARKER = "Xila: main stack high-water"
 LOGIN_MARKER = "User name:"
 SHELL_PROMPT = re.compile(r"administrator@xila:[^\r\n]*\$ ")
-# Password that the first login gives to the seeded administrator account of
-# the emulator flash image, which is discarded after the run.
+# Password for the account created during the first emulator run.
 FIRST_PASSWORD = b"smoke-password"
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 LINKED_STACK_MARK = re.compile(r"Linked program stack high-water mark: (\d+) / (\d+) bytes")
@@ -305,11 +304,7 @@ def send_paced(emulator, line):
 
 def login(emulator, uart, deadline, position, first_login):
     send_line(emulator, b"administrator")
-    _, position = wait_for_uart(emulator, uart, re.compile("Password:"), deadline, position)
     if first_login:
-        # The seeded account has no password: the first login sets one before
-        # the session starts.
-        send_line(emulator, b"")
         _, position = wait_for_uart(emulator, uart, re.compile("New password:"), deadline, position)
         send_line(emulator, FIRST_PASSWORD)
         _, position = wait_for_uart(
@@ -317,6 +312,7 @@ def login(emulator, uart, deadline, position, first_login):
         )
         send_line(emulator, FIRST_PASSWORD)
     else:
+        _, position = wait_for_uart(emulator, uart, re.compile("Password:"), deadline, position)
         send_line(emulator, FIRST_PASSWORD)
     _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
     return position
