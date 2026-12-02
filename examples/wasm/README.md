@@ -23,6 +23,9 @@ Serve the example over localhost or HTTPS. Saved disks require support for
 the origin-private file system, `FileSystemFileHandle.createWritable`, and
 Web Locks.
 
+The example enables `xila-drivers-wasm/task_metrics`. It reports task poll time
+and the time the browser executor waits between polls.
+
 ## Running guest WebAssembly applications
 
 Calculator, Clock, Pixel Painter, Text Editor and Synth are provisioned in

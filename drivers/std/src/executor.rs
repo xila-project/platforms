@@ -220,8 +220,9 @@ mod tests {
         }
 
         let idle_nanoseconds = || {
-            let snapshot = task::block_on(MANAGER.get_metrics()).unwrap();
-            snapshot.executors[0].idle_nanoseconds.unwrap()
+            let mut executors = [task::metrics::ExecutorMetricsSlot::default()];
+            MANAGER.sample_metrics(&mut executors, &mut []).unwrap();
+            executors[0].metrics().unwrap().idle_nanoseconds.unwrap()
         };
         let first = idle_nanoseconds();
 
