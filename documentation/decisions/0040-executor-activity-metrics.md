@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-02
-- Source: Recorded in this change
+- Source: Recorded (https://github.com/xila-project/platforms/pull/312)
 - Crates: `xila-native-example`, `xila-firmware-espressif`, `xila-nano-33-ble-example`
 - Review trigger: a firmware image approaches its partition limit
 

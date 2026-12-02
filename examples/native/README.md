@@ -401,3 +401,4 @@ Design decisions that concern this crate:
 - [0030.  Boot directly into one startup application](../../documentation/decisions/0030-startup-application.md)
 - [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
+- [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
