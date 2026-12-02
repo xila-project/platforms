@@ -59,6 +59,7 @@ wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applicati
   "host",
   "memory_32",
   "lazy_translation",
+  "task_metrics",
 ], optional = true }
 # Package installer: packages contain WebAssembly applications, so it is
 # mounted with the WebAssembly runtime.
