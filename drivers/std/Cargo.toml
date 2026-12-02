@@ -42,7 +42,7 @@ profiling = ["task/profiling", "dep:miniserde"]
 human-interface = ["dep:device", "peripherals/human-interface"]
 
 [dev-dependencies]
-task = { workspace = true, features = ["test_harness"] }
+task = { workspace = true, features = ["metrics", "test_harness"] }
 little_fs = { workspace = true }
 critical-section = { workspace = true, features = ["std"] }
 testing_support = { workspace = true }

@@ -24,7 +24,9 @@ native-linked = ["dep:c_demo", "dep:hexdump", "xila/native-linked"]
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 # Not the workspace entries: this board has no network, and a workspace member
 # cannot turn off default features the workspace entry leaves on.
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
+xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false, features = [
+  "task_metrics",
+] }
 c_demo = { workspace = true, optional = true }
 hexdump = { workspace = true, optional = true }
 command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main", default-features = false }

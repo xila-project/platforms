@@ -3,6 +3,7 @@ mod signal;
 use embassy_executor::{Spawner, raw};
 use signal::WorkSignal;
 use static_cell::StaticCell;
+use task::metrics::ExecutorActivity;
 
 static WORK: WorkSignal = WorkSignal::new();
 static EXECUTOR: StaticCell<Executor> = StaticCell::new();
@@ -29,14 +30,17 @@ impl Executor {
     ///
     /// All interrupts and tasks that wake the executor must run on this core.
     /// Keep the other application core parked while using this executor.
+    /// With task metrics enabled, start the time driver before calling this method.
     pub fn start(&'static mut self, initialize: impl FnOnce(Spawner)) -> ! {
-        initialize(self.inner.spawner());
+        let spawner = self.inner.spawner();
+        let activity = ExecutorActivity::new(spawner);
+        initialize(spawner);
 
         loop {
             WORK.begin_poll();
             // SAFETY: this loop owns the executor and never polls it reentrantly.
             unsafe { self.inner.poll() };
-            sleep_unless_pending(&WORK);
+            sleep_unless_pending(&WORK, &activity);
         }
     }
 }
@@ -63,35 +67,37 @@ impl Executor {
 /// instruction, so a pending interrupt is taken at once and ends the wait.
 /// `PS` is then restored in both paths.
 #[cfg(target_arch = "xtensa")]
-fn sleep_unless_pending(work: &WorkSignal) {
+fn sleep_unless_pending(work: &WorkSignal, activity: &ExecutorActivity) {
     if work.is_pending() {
         return;
     }
 
-    // SAFETY: the sequence only masks interrupts, reads one byte of a live
-    // static, optionally sleeps, and restores the previous `PS` value.
-    unsafe {
-        core::arch::asm!(
-            "rsil {state}, 5",
-            "l8ui {pending}, {flag}, 0",
-            "bnez {pending}, 2f",
-            "waiti 0",
-            "2:",
-            "wsr.ps {state}",
-            "rsync",
-            state = out(reg) _,
-            pending = out(reg) _,
-            flag = in(reg) work.flag_address(),
-            options(nostack),
-        );
-    }
+    activity.measure_idle(|| {
+        // SAFETY: the sequence only masks interrupts, reads one byte of a live
+        // static, optionally sleeps, and restores the previous `PS` value.
+        unsafe {
+            core::arch::asm!(
+                "rsil {state}, 5",
+                "l8ui {pending}, {flag}, 0",
+                "bnez {pending}, 2f",
+                "waiti 0",
+                "2:",
+                "wsr.ps {state}",
+                "rsync",
+                state = out(reg) _,
+                pending = out(reg) _,
+                flag = in(reg) work.flag_address(),
+                options(nostack),
+            );
+        }
+    });
 }
 
 /// RISC-V: only `mstatus.MIE` is cleared (the interrupt threshold is left
 /// unchanged). `wfi` still returns when an enabled interrupt is pending with
 /// `MIE` clear; the interrupt is taken when `MIE` is restored.
 #[cfg(target_arch = "riscv32")]
-fn sleep_unless_pending(work: &WorkSignal) {
+fn sleep_unless_pending(work: &WorkSignal, activity: &ExecutorActivity) {
     // Like esp-hal's `wait_for_interrupt`, do not sleep while a debugger is
     // attached: unless the wait mode is forced on, the debugger cannot access
     // memory while the core waits. This skips the wait whenever one is attached.
@@ -99,21 +105,23 @@ fn sleep_unless_pending(work: &WorkSignal) {
         return;
     }
 
-    // SAFETY: the sequence only clears `mstatus.MIE`, reads one byte of a live
-    // static, optionally sleeps, and sets `MIE` again only if it was set.
-    unsafe {
-        core::arch::asm!(
-            "csrrci {status}, mstatus, 8",
-            "lbu {pending}, 0({flag})",
-            "bnez {pending}, 2f",
-            "wfi",
-            "2:",
-            "andi {status}, {status}, 8",
-            "csrs mstatus, {status}",
-            status = out(reg) _,
-            pending = out(reg) _,
-            flag = in(reg) work.flag_address(),
-            options(nostack),
-        );
-    }
+    activity.measure_idle(|| {
+        // SAFETY: the sequence only clears `mstatus.MIE`, reads one byte of a live
+        // static, optionally sleeps, and sets `MIE` again only if it was set.
+        unsafe {
+            core::arch::asm!(
+                "csrrci {status}, mstatus, 8",
+                "lbu {pending}, 0({flag})",
+                "bnez {pending}, 2f",
+                "wfi",
+                "2:",
+                "andi {status}, {status}, 8",
+                "csrs mstatus, {status}",
+                status = out(reg) _,
+                pending = out(reg) _,
+                flag = in(reg) work.flag_address(),
+                options(nostack),
+            );
+        }
+    });
 }
