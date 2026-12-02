@@ -79,15 +79,7 @@ fn entry() -> ! {
     // allocated yet.
     unsafe { __DRIVERS_NORDIC_MEMORY_ALLOCATOR.init(start, size) };
 
-    run();
-    unreachable!()
-}
-
-#[xila::task::run(
-    executor = drivers_nordic::executor::instantiate_static_executor!(),
-    manager = &TASK_MANAGER
-)]
-async fn run(task_manager: &'static task::Manager) {
+    // Start the monotonic clock before the executor reads it for task metrics.
     let mut configuration = embassy_nrf::config::Config::default();
     // USB needs the crystal; `init` waits for it.
     configuration.hfclk_source = embassy_nrf::config::HfclkSource::ExternalXtal;
@@ -97,6 +89,20 @@ async fn run(task_manager: &'static task::Manager) {
     configuration.debug = embassy_nrf::config::Debug::NotConfigured;
     let peripherals = embassy_nrf::init(configuration);
 
+    drivers_nordic::executor::instantiate_static_executor!().start(move |spawner| {
+        let identifier = TASK_MANAGER.register_spawner(spawner).unwrap();
+        task::block_on(TASK_MANAGER.spawn_on(
+            spawner,
+            task::Manager::ROOT_TASK_IDENTIFIER,
+            "run",
+            Some(identifier),
+            move |_| run(&TASK_MANAGER, peripherals),
+        ))
+        .expect("Failed to spawn startup task");
+    })
+}
+
+async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Peripherals) {
     #[cfg(feature = "bring-up")]
     board::start_bootloader_fallback();
 

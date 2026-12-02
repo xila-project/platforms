@@ -1,5 +1,6 @@
 use core::sync::atomic::{AtomicBool, Ordering};
 use embassy_executor::{Spawner, raw};
+use task::metrics::ExecutorActivity;
 
 /// Single-threaded Cortex-M executor using WFE/SEV for power-efficient idle waiting.
 pub struct Executor {
@@ -35,31 +36,37 @@ impl Executor {
     }
 
     /// Run the executor until stopped.
+    ///
+    /// With task metrics enabled, start the time driver before calling this method.
     pub fn run(&'static self, init: impl FnOnce(Spawner, &'static Self)) {
+        let spawner = self.spawner();
+        let activity = ExecutorActivity::new(spawner);
         drivers_shared::executor::run_until_stopped(
             &self.stop,
-            || init(self.inner.spawner(), self),
-            || self.poll_and_wait(),
+            || init(spawner, self),
+            || self.poll_and_wait(&activity),
         );
     }
 
     /// Start the executor loop; does not return.
+    ///
+    /// With task metrics enabled, start the time driver before calling this method.
     pub fn start(&'static mut self, init: impl FnOnce(Spawner)) -> ! {
         let executor: &'static Self = self;
+        let spawner = executor.spawner();
+        let activity = ExecutorActivity::new(spawner);
 
         drivers_shared::executor::run_forever(
-            || init(executor.inner.spawner()),
-            || executor.poll_and_wait(),
+            || init(spawner),
+            || executor.poll_and_wait(&activity),
         )
     }
 
     /// Poll the executor, then sleep until an event (`sev` from a wake-up or
     /// from [`Executor::stop`], or an interrupt) arrives.
-    fn poll_and_wait(&'static self) {
-        unsafe {
-            self.inner.poll();
-            cortex_m::asm::wfe();
-        }
+    fn poll_and_wait(&'static self, activity: &ExecutorActivity) {
+        unsafe { self.inner.poll() };
+        activity.measure_idle(cortex_m::asm::wfe);
     }
 }
 
