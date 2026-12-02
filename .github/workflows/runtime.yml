@@ -142,11 +142,10 @@ jobs:
           set -eu
           mkdir -p "$PWD/runtime-shell-state"
           chmod 0777 "$PWD/runtime-shell-state"
-          # The seeded account has no password: the first login sets one
-          # (the two smoke-password lines) before the session starts.
+          # Create the first account with a user name and a confirmed password.
           # `$HOME` is literal here: the Xila shell expands it, not bash.
           # shellcheck disable=SC2016
-          shell_output="$(printf 'administrator\n\nsmoke-password\nsmoke-password\necho shell-smoke-ok\necho home=$HOME\ncd $HOME\npwd\nexit\n' | \
+          shell_output="$(printf 'administrator\nsmoke-password\nsmoke-password\necho shell-smoke-ok\necho home=$HOME\ncd $HOME\npwd\nexit\n' | \
             docker run --rm -i --network none --read-only \
               --tmpfs /tmp:rw,noexec,nosuid,size=16m \
               --mount "type=bind,src=$PWD/runtime-shell-state,dst=/var/lib/xila" \
@@ -300,11 +299,10 @@ jobs:
           set -eu
           mkdir -p "$PWD/runtime-shell-state"
           chmod 0777 "$PWD/runtime-shell-state"
-          # The seeded account has no password: the first login sets one
-          # (the two smoke-password lines) before the session starts.
+          # Create the first account with a user name and a confirmed password.
           # `$HOME` is literal here: the Xila shell expands it, not bash.
           # shellcheck disable=SC2016
-          shell_output="$(printf 'administrator\n\nsmoke-password\nsmoke-password\necho shell-smoke-ok\necho home=$HOME\ncd $HOME\npwd\nexit\n' | \
+          shell_output="$(printf 'administrator\nsmoke-password\nsmoke-password\necho shell-smoke-ok\necho home=$HOME\ncd $HOME\npwd\nexit\n' | \
             docker run --rm -i --network none --read-only \
               --tmpfs /tmp:rw,noexec,nosuid,size=16m \
               --mount "type=bind,src=$PWD/runtime-shell-state,dst=/var/lib/xila" \
