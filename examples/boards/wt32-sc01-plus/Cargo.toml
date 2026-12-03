@@ -39,6 +39,7 @@ xila = { git = "https://github.com/xila-project/core", branch = "main", default-
 can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
 can-loopback = ["can"]
+one_wire = ["firmware/one_wire"]
 # Time zone features of Settings and the shell, passed to the firmware. The
 # default is all zone names: the board ships the whole IANA table and the raw
 # TZ string editor, so the UTC offset form stays opt-in through its own

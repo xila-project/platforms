@@ -542,6 +542,25 @@ The display and touch bring-up is tracked in [issue #177][classic-issue].
 [esp32-errata]: https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32/03-errata-description/index.html
 [classic-issue]: https://github.com/xila-project/platforms/issues/177
 
+## 1-Wire on the WT32-SC01 boards
+
+Build with `--features one_wire` to mount the standard-speed bus at
+`/devices/one_wire/one_wire0`. The feature reserves the data pin and removes
+its GPIO node.
+
+| Board | Header data pin | RMT transmit | RMT receive |
+|---|---|---:|---:|
+| WT32-SC01 | IO27 (GPIO 27) | 0 | 1 |
+| WT32-SC01 Plus | J5 pin 6, EXT_IO4 (GPIO 13) | 0 | 4 |
+
+Each channel uses one RMT memory block and a 1 MHz tick. The display backlight
+uses LEDC. The board firmware has no other RMT user.
+
+Connect the sensor data line to the header pin. Connect a 4.7 kOhm resistor
+between data and 3.3 V. Connect the sensor power to 3.3 V and use a common
+ground. The bus uses open-drain signaling with an external pull-up. Use
+external sensor power for devices that need a strong pull-up.
+
 ## Backlight brightness
 
 Both WT32-SC01 boards drive their backlight pin with the LED controller

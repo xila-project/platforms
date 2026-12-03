@@ -55,6 +55,9 @@ pub struct Board {
     #[cfg(feature = "pwm")]
     /// Optional LEDC endpoint, mounted at `/devices/pwm/main`.
     pub pwm: Option<&'static EspPwm>,
+    /// The standard-speed bus mounted at `/devices/one_wire/one_wire0`.
+    #[cfg(feature = "one_wire")]
+    pub one_wire: Option<drivers_espressif::peripherals::one_wire::RmtBus<'static>>,
     /// The real-time clock, mounted at `/devices/time/real_time_clock` through
     /// the upper half and used to seed UTC at start-up and to write UTC back.
     /// On the ESP32 family this is the internal RTC

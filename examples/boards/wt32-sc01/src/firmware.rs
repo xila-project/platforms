@@ -130,6 +130,17 @@ fn main() -> ! {
                 .expect("the build date fits in a signed timestamp"),
         ),
     ));
+    #[cfg(feature = "one_wire")]
+    let one_wire = {
+        use drivers_espressif::peripherals::one_wire::RmtBus;
+        use esp_hal::{rmt::Rmt, time::Rate};
+
+        let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80)).expect("Failed to initialize RMT");
+        let clock = rmt.frequency();
+        RmtBus::new(rmt.channel0, rmt.channel1, clock, peripherals.GPIO27)
+            .expect("Failed to configure the 1-Wire bus")
+    };
+
     firmware::run(Board {
         name: "WT32-SC01",
         console: serial.into(),
@@ -157,6 +168,8 @@ fn main() -> ! {
         pwm: Some(Box::leak(Box::new(
             EspPwm::new(ledc, peripherals.GPIO33).expect("Failed to configure the PWM output"),
         ))),
+        #[cfg(feature = "one_wire")]
+        one_wire: Some(one_wire),
         real_time_clock: Some(real_time_clock),
         sessions: if display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]

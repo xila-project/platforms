@@ -136,6 +136,17 @@ reports that the action is unsupported.
 - The USB identifiers are the test pair of pid.codes (`1209:0001`).
 - Input goes through a line discipline (echo, backspace, line buffering).
 
+## 1-Wire
+
+Build with `mise run build:nano-33-ble -- --features one_wire` to mount
+`/devices/one_wire/one_wire0`. The feature assigns UARTE0 to the bus and
+reserves D2 for receive and D3 for open-drain transmit. UARTE1 continues to
+serve the header UART and USB serves the console.
+
+Connect D2, D3 and the sensor data line together. Connect a 4.7 kOhm resistor
+between data and 3.3 V. Connect the sensor power to 3.3 V and use a common
+ground. Use external sensor power for devices that need a strong pull-up.
+
 ## Design decisions
 
 Design decisions that concern this crate:

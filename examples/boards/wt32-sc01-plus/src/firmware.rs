@@ -169,6 +169,17 @@ fn main() -> ! {
                 .expect("the build date fits in a signed timestamp"),
         ),
     ));
+    #[cfg(feature = "one_wire")]
+    let one_wire = {
+        use drivers_espressif::peripherals::one_wire::RmtBus;
+        use esp_hal::{rmt::Rmt, time::Rate};
+
+        let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80)).expect("Failed to initialize RMT");
+        let clock = rmt.frequency();
+        RmtBus::new(rmt.channel0, rmt.channel4, clock, peripherals.GPIO13)
+            .expect("Failed to configure the 1-Wire bus")
+    };
+
     let board = Board {
         name: "WT32-SC01 Plus",
         console,
@@ -202,6 +213,8 @@ fn main() -> ! {
             peripherals.GPIO14,
             cfg!(feature = "can-loopback"),
         )),
+        #[cfg(feature = "one_wire")]
+        one_wire: Some(one_wire),
         #[cfg(feature = "usb-human-interface")]
         human_interface: Some(usb_human_interface.controller),
         adc: None,
