@@ -7,6 +7,7 @@ pub mod executor;
 pub mod flash;
 pub mod gpio;
 pub mod memory;
+pub mod peripherals;
 pub mod random;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub mod time;

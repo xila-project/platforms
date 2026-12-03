@@ -31,8 +31,14 @@ c_demo = { workspace = true, optional = true }
 hexdump = { workspace = true, optional = true }
 command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main", default-features = false }
 drivers_core = { workspace = true, features = ["hash"] }
-drivers_peripherals = { workspace = true }
-peripherals = { workspace = true, features = ["power"] }
+drivers_peripherals = { workspace = true, features = [
+  "adc",
+  "i2c",
+  "pwm",
+  "spi",
+  "uart",
+] }
+peripherals = { workspace = true, features = ["i2c", "power", "pwm", "spi"] }
 drivers_nordic = { workspace = true }
 # Use the terminal driver without the network clients.
 drivers_shared = { package = "xila-drivers-shared", path = "../../drivers/shared", default-features = false }
