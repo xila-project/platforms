@@ -54,6 +54,8 @@ use xila::{
 
 #[cfg(feature = "display")]
 pub use board::AsynchronousFlush;
+#[cfg(feature = "can")]
+pub use board::can_controller;
 pub use board::{Board, Display, ExternalMemory, MemoryReport, StoragePartition, parse_decimal};
 pub use drivers_espressif;
 pub use sd_card::{OpenedSdCard, SdCardSlot};
@@ -221,6 +223,8 @@ async fn start(task_manager: &'static task::Manager) {
         sd_card,
         display,
         gpio,
+        #[cfg(feature = "can")]
+        can,
         real_time_clock,
         #[cfg(feature = "usb-human-interface")]
         human_interface,
@@ -469,6 +473,20 @@ async fn start(task_manager: &'static task::Manager) {
         drivers_espressif::shared::mount_pin_devices(virtual_file_system, task, gpio)
             .await
             .expect("Failed to mount the GPIO devices");
+    }
+
+    #[cfg(feature = "can")]
+    if let Some(controller) = can {
+        let configuration = controller.configuration();
+        drivers_peripherals::can::mount_can(
+            virtual_file_system,
+            task,
+            "can0",
+            controller,
+            configuration,
+        )
+        .await
+        .expect("Failed to mount the CAN device");
     }
 
     // - Human interface emulation, on boards that provide a controller (the

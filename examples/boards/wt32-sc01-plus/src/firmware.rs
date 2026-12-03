@@ -188,6 +188,13 @@ fn main() -> ! {
             peripherals.GPIO41,
         )),
         gpio: Some(gpio::controller()),
+        #[cfg(feature = "can")]
+        can: Some(firmware::can_controller(
+            peripherals.TWAI0,
+            peripherals.GPIO21,
+            peripherals.GPIO14,
+            cfg!(feature = "can-loopback"),
+        )),
         #[cfg(feature = "usb-human-interface")]
         human_interface: Some(usb_human_interface.controller),
         real_time_clock: Some(real_time_clock),

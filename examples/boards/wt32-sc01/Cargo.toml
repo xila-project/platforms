@@ -28,6 +28,10 @@ static_cell = "2"
 xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
 
 [features]
+# Reserve two expansion pins for a CAN transceiver.
+can = ["firmware/can"]
+# Use the same pins with a TX-to-RX jumper and no transceiver.
+can-loopback = ["can"]
 # Time zone features of Settings and the shell, passed to the firmware. The
 # default is the UTC offset form only: no zone names and no `time_zone` shell
 # command, to keep the 2.25 MiB application partition for code. See
