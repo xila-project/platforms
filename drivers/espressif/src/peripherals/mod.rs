@@ -17,6 +17,21 @@ pub mod adc;
 pub mod can;
 #[cfg(feature = "i2c")]
 pub mod i2c;
+#[cfg(all(
+    feature = "one_wire",
+    any(
+        feature = "esp32",
+        feature = "esp32c3",
+        feature = "esp32c5",
+        feature = "esp32c6",
+        feature = "esp32h2",
+        feature = "esp32p4",
+        feature = "esp32s2",
+        feature = "esp32s3",
+        feature = "esp32s31",
+    )
+))]
+pub mod one_wire;
 pub mod pins;
 #[cfg(all(
     feature = "pwm",

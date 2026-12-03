@@ -5,6 +5,7 @@ edition = "2024"
 rust-version.workspace = true
 
 [features]
+one_wire = ["drivers_nordic/one_wire", "drivers_peripherals/one_wire"]
 default = []
 crash-report = []
 # Bring-up aid, for a board with no debug probe: the start waits for a host

@@ -79,7 +79,12 @@ pub const NANO_33_BLE_RESERVED_PINS_MASK: u64 = (1u64 << PIN_VDD_ENV_ENABLE)
     | (1u64 << PIN_D13)
     | (1u64 << PIN_A0)
     | (1u64 << PIN_A4)
-    | (1u64 << PIN_A5);
+    | (1u64 << PIN_A5)
+    | if cfg!(feature = "one_wire") {
+        (1u64 << PIN_D2) | (1u64 << PIN_D3)
+    } else {
+        0
+    };
 
 pub struct PinEntry {
     pub path: &'static str,
@@ -88,11 +93,13 @@ pub struct PinEntry {
 }
 
 pub const BOARD_PINS: &[PinEntry] = &[
+    #[cfg(not(feature = "one_wire"))]
     PinEntry {
         path: "/devices/gpio/d2",
         pin_index: PIN_D2,
         initial_output: None,
     },
+    #[cfg(not(feature = "one_wire"))]
     PinEntry {
         path: "/devices/gpio/d3",
         pin_index: PIN_D3,

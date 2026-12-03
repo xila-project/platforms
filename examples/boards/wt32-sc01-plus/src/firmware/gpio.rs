@@ -69,8 +69,14 @@ const USED_BY_BOARD: u64 = pins_mask(LCD)
     | pins_mask(MODULE_MEMORY)
     | pins_mask(PWM);
 
+const ONE_WIRE_PINS: u64 = if cfg!(feature = "one_wire") {
+    pins_mask(&[13])
+} else {
+    0
+};
+
 const _: () = assert!(
-    pins_mask(&EXPOSED) & USED_BY_BOARD == 0,
+    pins_mask(&EXPOSED) & USED_BY_BOARD == 0 && ONE_WIRE_PINS & !pins_mask(&EXPOSED) == 0,
     "An exposed GPIO pin is also used by the board"
 );
 
@@ -81,11 +87,9 @@ const EXPOSED_MASK: u64 = pins_mask(&EXPOSED)
         u64::MAX
     };
 
-// SAFETY: the withheld mask is every pin except those of `EXPOSED_MASK`, and
-// nothing else in the firmware uses an exposed pin: the display, touch
-// panel, backlight and console take the pins of `USED_BY_BOARD`. The other
-// pins of the chip are withheld.
-static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !EXPOSED_MASK) };
+// SAFETY: the mask excludes pins outside `EXPOSED` and reserves the pins
+// used by CAN and 1-Wire when their features are enabled.
+static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !EXPOSED_MASK | ONE_WIRE_PINS) };
 
 /// The controller of the Extended IO pins.
 pub(super) fn controller() -> &'static Gpio {

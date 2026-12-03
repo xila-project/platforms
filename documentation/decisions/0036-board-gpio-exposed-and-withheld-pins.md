@@ -40,6 +40,16 @@ The WT32-SC01 withholds GPIO 33 for PWM. The WT32-SC01 Plus withholds GPIO
 11 for PWM. Both boards include the PWM pin in `USED_BY_BOARD` so their GPIO
 controllers cannot reconfigure it.
 
+## 1-Wire reservation
+
+The `one_wire` feature reserves GPIO 27 on the WT32-SC01 and GPIO 13 on the
+WT32-SC01 Plus. Each board sets the reservation in the GPIO mask at build
+time. These pins are separate from the CAN pins.
+
+The Nano 33 BLE uses UARTE0. The board reserves D2 and D3 because the HAL
+takes separate receive and transmit pin tokens. The wiring joins the two
+pins at the bus. The transmit pin has an open-drain output.
+
 ## References
 
 - https://github.com/xila-project/platforms/issues/221.

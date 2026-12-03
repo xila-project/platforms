@@ -228,6 +228,8 @@ async fn start(task_manager: &'static task::Manager) {
         adc,
         #[cfg(feature = "pwm")]
         pwm,
+        #[cfg(feature = "one_wire")]
+        one_wire,
         real_time_clock,
         #[cfg(feature = "usb-human-interface")]
         human_interface,
@@ -508,6 +510,13 @@ async fn start(task_manager: &'static task::Manager) {
         )
         .await
         .expect("Failed to mount the PWM device");
+    }
+
+    #[cfg(feature = "one_wire")]
+    if let Some(bus) = one_wire {
+        drivers_peripherals::one_wire::mount_one_wire(virtual_file_system, task, "one_wire0", bus)
+            .await
+            .expect("Failed to mount the 1-Wire bus");
     }
 
     // - Human interface emulation, on boards that provide a controller (the

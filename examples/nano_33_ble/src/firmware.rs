@@ -153,6 +153,14 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     #[cfg(feature = "bring-up")]
     task::Manager::sleep(Duration::from_millis(500)).await;
 
+    #[cfg(feature = "one_wire")]
+    let one_wire = peripherals::one_wire::UartBus::new(
+        drivers_nordic::peripherals::one_wire::NordicOneWirePort::new(
+            peripherals.UARTE0,
+            peripherals.P1_11,
+            peripherals.P1_12,
+        ),
+    );
     let header = crate::header_peripherals::HeaderPeripherals {
         i2c: peripherals.TWISPI0,
         i2c_data: peripherals.P0_31,
@@ -292,6 +300,10 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     crate::pins::mount_gpio_pins(virtual_file_system, task)
         .await
         .expect("Failed to mount GPIO pins");
+    #[cfg(feature = "one_wire")]
+    drivers_peripherals::one_wire::mount_one_wire(virtual_file_system, task, "one_wire0", one_wire)
+        .await
+        .expect("Failed to mount the 1-Wire bus");
     header
         .mount(virtual_file_system, task)
         .await

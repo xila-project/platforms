@@ -102,6 +102,7 @@ i2c = ["dep:embedded-hal", "dep:peripherals", "peripherals/i2c"]
 spi = ["dep:embedded-hal", "dep:peripherals", "peripherals/spi"]
 pwm = ["dep:embedded-hal", "dep:peripherals", "peripherals/pwm"]
 uart = ["dep:embedded-io", "dep:peripherals", "peripherals/uart"]
+one_wire = ["dep:peripherals", "peripherals/one_wire"]
 
 # Shell runtime drivers.
 console = [

@@ -77,6 +77,7 @@ storage_format = { workspace = true, optional = true }
 can = ["drivers_espressif/can", "drivers_peripherals/can"]
 # LEDC output on chips supported by esp-hal.
 pwm = ["drivers_espressif/pwm", "drivers_peripherals/pwm"]
+one_wire = ["drivers_espressif/one_wire", "drivers_peripherals/one_wire"]
 # The native format command for registered removable block devices.
 storage-format = ["dep:storage_format", "storage_format/storage-format"]
 # Minimal LVGL display and pointer support.
