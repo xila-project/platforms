@@ -371,9 +371,13 @@ fn interrupt_handler() {
             let _ = registers.err_code_cap().read();
             BUS_ERROR.borrow(section).set(true);
         }
+        // The TRM says that a transmit interrupt that occurs in the same APB
+        // cycle as the INT_RAW read is lost. A free transmit buffer shows it.
+        let transmit =
+            pending.tx_int_st().bit_is_set() || registers.status().read().tx_buf_st().bit_is_set();
         receive
             || bus_error
-            || pending.tx_int_st().bit_is_set()
+            || transmit
             || pending.err_passive_int_st().bit_is_set()
             || pending.err_warn_int_st().bit_is_set()
             || pending.overrun_int_st().bit_is_set()
