@@ -56,12 +56,6 @@ impl I2c<SevenBitAddress> for NordicI2cBus<'_> {
         operations: &mut [Operation<'_>],
     ) -> Result<(), Error> {
         validate_i2c(address, operations)?;
-
-        // An empty read has no data phase. In particular, do not check a DMA
-        // receive count left by the preceding transfer.
-        if matches!(operations, [Operation::Read(buffer)] if buffer.is_empty()) {
-            return Ok(());
-        }
         self.0
             .blocking_transaction(address, operations)
             .map_err(map_error)

@@ -21,13 +21,20 @@ pub(super) fn i2c_frequency(frequency_hz: u32) -> Result<I2cFrequency, i2c::Erro
 
 /// Validate before starting DMA. Use the single-operation and two-operation
 /// paths that TWIM can execute through a single STOP.
+///
+/// Transactions without data (an empty list, an empty read or an empty write)
+/// are not supported. The embassy-nrf TWIM driver skips the address phase for
+/// them, or compares the result with a DMA count left by the previous
+/// transfer. An address probe would then report a device that is not present,
+/// or a bus error that did not occur.
 pub(super) fn validate_i2c(address: u8, operations: &[I2cOperation<'_>]) -> Result<(), i2c::Error> {
     if address > 0x7f {
         return Err(i2c::Error::Unsupported);
     }
 
     match operations {
-        [] | [I2cOperation::Read(_) | I2cOperation::Write(_)] => Ok(()),
+        [I2cOperation::Read(read)] if !read.is_empty() => Ok(()),
+        [I2cOperation::Write(write)] if !write.is_empty() => Ok(()),
         [I2cOperation::Write(write), I2cOperation::Read(read)]
         | [I2cOperation::Read(read), I2cOperation::Write(write)]
             if !write.is_empty() && !read.is_empty() =>
@@ -190,6 +197,20 @@ mod tests {
             Err(i2c::Error::Unsupported)
         );
         assert_eq!(validate_i2c(0x80, &[]), Err(i2c::Error::Unsupported));
+        assert_eq!(validate_i2c(0x7f, &[I2cOperation::Write(&[1])]), Ok(()));
+        assert_eq!(
+            validate_i2c(0x7f, &[I2cOperation::Read(&mut other)]),
+            Ok(())
+        );
+        assert_eq!(validate_i2c(0x7f, &[]), Err(i2c::Error::Unsupported));
+        assert_eq!(
+            validate_i2c(0x7f, &[I2cOperation::Write(&[])]),
+            Err(i2c::Error::Unsupported)
+        );
+        assert_eq!(
+            validate_i2c(0x7f, &[I2cOperation::Read(&mut [])]),
+            Err(i2c::Error::Unsupported)
+        );
     }
 
     #[test]
