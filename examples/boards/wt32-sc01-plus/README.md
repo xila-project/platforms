@@ -452,7 +452,7 @@ the devices with:
 ls /devices/gpio
 ```
 
-The output lists `pin10`, `pin11`, `pin12`, `pin13`, `pin14` and `pin21`.
+The output lists the GPIO devices for the current firmware features.
 Applications use the `CONFIGURE`, `RELEASE` and `GET_CAPABILITIES` control
 commands of kind `b'g'` on `/devices/gpio/pin<number>`, and then read or write
 one byte (`0` or `1`). A read or write fails with `DeviceUnavailable` until

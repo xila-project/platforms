@@ -81,7 +81,7 @@ the devices with:
 ls /devices/gpio
 ```
 
-The output lists the twelve devices of the table. Applications use the
+The output lists the GPIO devices for the current firmware features. Applications use the
 `CONFIGURE`, `RELEASE` and `GET_CAPABILITIES` control commands of kind `b'g'` on
 `/devices/gpio/pin<number>`, and then read or write one byte (`0` or `1`). A read
 or write fails with `DeviceUnavailable` until `CONFIGURE` configures the line.
