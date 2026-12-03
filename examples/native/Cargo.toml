@@ -17,7 +17,7 @@ c_demo = { workspace = true }
 file_manager = { workspace = true }
 command_line_shell = { workspace = true }
 graphical_shell = { workspace = true }
-wasm = { workspace = true, features = ["host", "graphics"] }
+wasm = { workspace = true, features = ["host", "graphics", "task_metrics"] }
 terminal = { workspace = true }
 # All IANA zone names: the host has the room.
 settings = { workspace = true, features = ["time-zone-names-all"] }
@@ -64,3 +64,7 @@ path = "src/main.rs"
 
 [dev-dependencies]
 serde_json = "1.0"
+task = { workspace = true, features = ["test_harness"] }
+testing = { workspace = true }
+testing_support = { workspace = true }
+wasmi = { version = "2.0.2", default-features = false }

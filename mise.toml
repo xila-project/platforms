@@ -155,7 +155,7 @@ set -eu
 cargo nextest run --locked -p xila-fs-image -p xila-prepare-applications -p xila-startup-application
 cargo test --locked -p xila-fs-image -p xila-prepare-applications -p xila-startup-application --doc
 cargo clippy --locked -p xila-startup-application --all-targets -- -D warnings
-cargo nextest run --locked -p xila-native-example --test startup_application
+cargo nextest run --locked -p xila-native-example --test startup_application --test wasm_task_metrics
 """
 
 [tasks."image:native"]
