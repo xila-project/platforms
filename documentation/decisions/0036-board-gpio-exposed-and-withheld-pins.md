@@ -36,6 +36,10 @@ Boards expose only some of their GPIO pins on their connectors. Other pins serve
 - New boards must list both sets; the build fails on a conflict.
 - The command-line shell exposes the pins through `/devices/gpio/pin<number>`.
 
+The WT32-SC01 withholds GPIO 33 for PWM. The WT32-SC01 Plus withholds GPIO
+11 for PWM. Both boards include the PWM pin in `USED_BY_BOARD` so their GPIO
+controllers cannot reconfigure it.
+
 ## References
 
 - https://github.com/xila-project/platforms/issues/221.

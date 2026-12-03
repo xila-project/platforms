@@ -64,7 +64,12 @@
     )
 ))]
 
-#[cfg(any(feature = "sd-card", feature = "usb-human-interface"))]
+#[cfg(any(
+    feature = "adc",
+    feature = "pwm",
+    feature = "sd-card",
+    feature = "usb-human-interface",
+))]
 extern crate alloc;
 
 const SELECTED_CHIPS: u8 = cfg!(feature = "esp32") as u8

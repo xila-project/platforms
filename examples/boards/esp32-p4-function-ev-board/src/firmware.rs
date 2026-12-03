@@ -4,10 +4,11 @@
 //! esp-hal 1.2.2 cannot enable the ESP32-P4 entropy source
 //! (<https://github.com/esp-rs/esp-hal/issues/5982>), so the board has none.
 extern crate alloc;
-use alloc::boxed::Box;
 
 use core::panic::PanicInfo;
 
+use alloc::boxed::Box;
+use drivers_espressif::peripherals::adc::EspAdc;
 use drivers_espressif::random::RandomDevice;
 use esp_hal::{
     psram::{Psram, PsramConfig},
@@ -73,6 +74,10 @@ fn main() -> ! {
         display: None,
         sd_card: None,
         gpio: None,
+        adc: Some(
+            EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110)
+                .expect("Failed to configure the ADC input"),
+        ),
         real_time_clock: Some(real_time_clock),
         sessions: &[session::CONSOLE],
     })

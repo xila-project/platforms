@@ -28,9 +28,12 @@
 //!   function translation by default; large Wasmi buffers (4096 bytes and up,
 //!   including guest linear memory and module source) land in PSRAM.
 
+extern crate alloc;
+
 use alloc::{boxed::Box, format};
 use core::{fmt::Write, panic::PanicInfo};
 
+use drivers_espressif::peripherals::pwm::{self, EspPwm};
 use drivers_espressif::{random::RandomDevice, sd_card::SdCard};
 use drivers_shared::devices::SectorBlockDevice;
 use esp_hal::{
@@ -132,28 +135,31 @@ fn main() -> ! {
     #[cfg(feature = "usb-human-interface")]
     let console = usb_human_interface.console;
 
-    let display = screen::start(screen::Pins {
-        lcd_cam: peripherals.LCD_CAM,
-        dma: peripherals.DMA_CH0,
-        data: (
-            peripherals.GPIO9,
-            peripherals.GPIO46,
-            peripherals.GPIO3,
-            peripherals.GPIO8,
-            peripherals.GPIO18,
-            peripherals.GPIO17,
-            peripherals.GPIO16,
-            peripherals.GPIO15,
-        ),
-        write_clock: peripherals.GPIO47,
-        command_data: peripherals.GPIO0,
-        reset: peripherals.GPIO4,
-        backlight: peripherals.GPIO45,
-        ledc: peripherals.LEDC,
-        i2c: peripherals.I2C0,
-        touch_data: peripherals.GPIO6,
-        touch_clock: peripherals.GPIO5,
-    });
+    let ledc = pwm::initialize(peripherals.LEDC);
+    let display = screen::start(
+        screen::Pins {
+            lcd_cam: peripherals.LCD_CAM,
+            dma: peripherals.DMA_CH0,
+            data: (
+                peripherals.GPIO9,
+                peripherals.GPIO46,
+                peripherals.GPIO3,
+                peripherals.GPIO8,
+                peripherals.GPIO18,
+                peripherals.GPIO17,
+                peripherals.GPIO16,
+                peripherals.GPIO15,
+            ),
+            write_clock: peripherals.GPIO47,
+            command_data: peripherals.GPIO0,
+            reset: peripherals.GPIO4,
+            backlight: peripherals.GPIO45,
+            i2c: peripherals.I2C0,
+            touch_data: peripherals.GPIO6,
+            touch_clock: peripherals.GPIO5,
+        },
+        &ledc,
+    );
 
     let real_time_clock = Box::leak(Box::new(
         drivers_espressif::real_time_clock::InternalRealTimeClock::new(
@@ -197,6 +203,10 @@ fn main() -> ! {
         )),
         #[cfg(feature = "usb-human-interface")]
         human_interface: Some(usb_human_interface.controller),
+        adc: None,
+        pwm: Some(Box::leak(Box::new(
+            EspPwm::new(ledc, peripherals.GPIO11).expect("Failed to configure the PWM output"),
+        ))),
         real_time_clock: Some(real_time_clock),
         sessions: if display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]

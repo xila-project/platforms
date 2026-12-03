@@ -10,8 +10,8 @@ application omits the Network tab.
 
 ## GPIO
 
-The firmware mounts a GPIO device for each free pin of the expansion
-connectors, at `/devices/gpio/pin<number>`, where `<number>` is the GPIO number
+The firmware mounts devices on the free pins of the expansion
+connectors. For GPIO devices, `/devices/gpio/pin<number>` uses the GPIO number
 of the ESP32. The pin table is `src/firmware/gpio.rs`. The tracking issue is
 [platforms#221](https://github.com/xila-project/platforms/issues/221), and the
 control commands are in Core's `devices/src/gpio.rs`
@@ -32,7 +32,7 @@ both connectors.
 | `/devices/gpio/pin26` | IO26 (I2S_DSDIN) | |
 | `/devices/gpio/pin27` | IO27 | |
 | `/devices/gpio/pin32` | IO32 | |
-| `/devices/gpio/pin33` | IO33 | |
+| `/devices/pwm/main` | IO33 | |
 | `/devices/gpio/pin34` | IO34 | Input only |
 | `/devices/gpio/pin35` | IO35 (I2S_ASDOUT) | Input only |
 | `/devices/gpio/pin36` | SENSOR_VP | Input only |

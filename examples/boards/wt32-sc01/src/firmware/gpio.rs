@@ -33,7 +33,7 @@ use drivers_espressif::{
 };
 
 /// Connector pins that no function of the board uses.
-const EXPOSED: [u8; 12] = [2, 4, 5, 12, 25, 26, 27, 32, 33, 34, 35, 36];
+const EXPOSED: [u8; 11] = [2, 4, 5, 12, 25, 26, 27, 32, 34, 35, 36];
 
 /// Console: UART0 transmit 1 (connector signal TXD) and receive 3.
 const CONSOLE: &[u8] = &[1, 3];
@@ -53,13 +53,17 @@ const TOUCH: &[u8] = &[18, 19, 39];
 /// Flash of the module (GPIO 6 to 11) and its PSRAM (GPIO 16 and 17).
 const MODULE_MEMORY: &[u8] = &[6, 7, 8, 9, 10, 11, 16, 17];
 
+/// PWM output on the expansion connector.
+const PWM: &[u8] = &[33];
+
 /// Every pin that a function of the board uses. Some of them are on the
 /// connectors too, as the figure shows.
 const USED_BY_BOARD: u64 = pins_mask(CONSOLE)
     | pins_mask(DOWNLOAD)
     | pins_mask(DISPLAY)
     | pins_mask(TOUCH)
-    | pins_mask(MODULE_MEMORY);
+    | pins_mask(MODULE_MEMORY)
+    | pins_mask(PWM);
 
 const _: () = assert!(
     pins_mask(&EXPOSED) & USED_BY_BOARD == 0,
