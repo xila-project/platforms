@@ -141,6 +141,13 @@ fn main() -> ! {
         system_check: Some(log_screen_report),
         sd_card: None,
         gpio: Some(gpio::controller()),
+        #[cfg(feature = "can")]
+        can: Some(firmware::can_controller(
+            peripherals.TWAI0,
+            peripherals.GPIO26,
+            peripherals.GPIO25,
+            cfg!(feature = "can-loopback"),
+        )),
         real_time_clock: Some(real_time_clock),
         sessions: if display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]

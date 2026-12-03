@@ -533,3 +533,24 @@ The board layout and manifest are in this directory. Build the firmware, set `FL
 ## Flashing physical boards
 
 The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the matching `mise run flash:wt32-sc01` or `mise run flash:wt32-sc01-plus` task. The default task preserves storage. Run the matching `-erase-storage` task only when you want to delete all stored files.
+
+## CAN
+
+Enable `can` on a WT32-SC01 or WT32-SC01 Plus to mount
+`/devices/can/can0`. The board uses classic CAN at 500 kbit/s and reserves
+the two pins in this table. It removes their GPIO device nodes.
+
+| Board | Transmit | Receive |
+|---|---|---|
+| WT32-SC01 | IO25 (GPIO 25) | IO26 (GPIO 26) |
+| WT32-SC01 Plus | J5 pin 7 (GPIO 14) | J5 pin 8 (GPIO 21) |
+
+For a CAN bus, connect the pins to a transceiver with 3.3 V logic. For
+single-board self-test, build with `can-loopback` and connect transmit to
+receive with a jumper. Send a classic data frame and poll for a readable
+frame with the same identifier and data.
+
+The bit rate and mode are fixed when the board initializes TWAI. Applications
+can change the acceptance filters at runtime. See
+[the CAN device ABI](https://github.com/xila-project/core/blob/dace53c9fe7f97313815331827278829f9fe32b5/devices/src/can.rs)
+for the frame format and control commands.

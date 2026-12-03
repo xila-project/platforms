@@ -71,11 +71,18 @@ const _: () = assert!(
     "An exposed GPIO pin is also used by the board"
 );
 
-// SAFETY: the withheld mask is every pin except those of `EXPOSED`, and
-// nothing else of the firmware uses a pin of `EXPOSED`: the display, touch
+const EXPOSED_MASK: u64 = pins_mask(&EXPOSED)
+    & if cfg!(feature = "can") {
+        !pins_mask(&[14, 21])
+    } else {
+        u64::MAX
+    };
+
+// SAFETY: the withheld mask is every pin except those of `EXPOSED_MASK`, and
+// nothing else in the firmware uses an exposed pin: the display, touch
 // panel, backlight and console take the pins of `USED_BY_BOARD`. The other
 // pins of the chip are withheld.
-static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !pins_mask(&EXPOSED)) };
+static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !EXPOSED_MASK) };
 
 /// The controller of the Extended IO pins.
 pub(super) fn controller() -> &'static Gpio {

@@ -70,6 +70,7 @@ hexdump = { workspace = true, optional = true }
 storage_format = { workspace = true, optional = true }
 
 [features]
+can = ["drivers_espressif/can", "drivers_peripherals/can"]
 # The native format command for registered removable block devices.
 storage-format = ["dep:storage_format", "storage_format/storage-format"]
 # Minimal LVGL display and pointer support.

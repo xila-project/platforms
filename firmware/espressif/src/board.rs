@@ -43,6 +43,9 @@ pub struct Board {
     /// line it exposes. The board decides which lines it exposes: it withholds
     /// every pin that its own drivers use. `None` mounts no GPIO device.
     pub gpio: Option<&'static Gpio>,
+    /// The CAN controller mounted at `/devices/can/can0`.
+    #[cfg(feature = "can")]
+    pub can: Option<drivers_espressif::peripherals::can::EspCan>,
     /// The real-time clock, mounted at `/devices/time/real_time_clock` through
     /// the upper half and used to seed UTC at start-up and to write UTC back.
     /// On the ESP32 family this is the internal RTC
@@ -58,6 +61,30 @@ pub struct Board {
     pub human_interface: Option<drivers_espressif::human_interface::UsbHumanInterfaceController>,
     /// The sessions to start, each on its own terminal.
     pub sessions: &'static [Session],
+}
+
+/// Constructs a board CAN controller at 500 kbit/s.
+#[cfg(feature = "can")]
+pub fn can_controller(
+    peripheral: esp_hal::peripherals::TWAI0<'static>,
+    receive: impl esp_hal::gpio::interconnect::PeripheralInput<'static>,
+    transmit: impl esp_hal::gpio::interconnect::PeripheralOutput<'static>,
+    loopback: bool,
+) -> drivers_espressif::peripherals::can::EspCan {
+    use peripherals::can::{BusConfiguration, Mode};
+
+    let mode = if loopback {
+        Mode::Loopback
+    } else {
+        Mode::Normal
+    };
+    let configuration = BusConfiguration {
+        nominal_bit_rate: 500_000,
+        data_bit_rate: None,
+        mode,
+    };
+    drivers_espressif::peripherals::can::EspCan::new(peripheral, receive, transmit, configuration)
+        .expect("Failed to configure CAN")
 }
 
 /// Asynchronous flush hooks for a screen whose bus can stream one LVGL draw
