@@ -7,6 +7,8 @@ mod board;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 mod firmware;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
+mod header_peripherals;
+#[cfg(all(target_arch = "arm", target_os = "none"))]
 mod pins;
 
 #[cfg(not(all(target_arch = "arm", target_os = "none")))]

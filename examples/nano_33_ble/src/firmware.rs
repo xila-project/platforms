@@ -153,6 +153,28 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     #[cfg(feature = "bring-up")]
     task::Manager::sleep(Duration::from_millis(500)).await;
 
+    let header = crate::header_peripherals::HeaderPeripherals {
+        i2c: peripherals.TWISPI0,
+        i2c_data: peripherals.P0_31,
+        i2c_clock: peripherals.P0_02,
+        spi: peripherals.SPI2,
+        spi_clock: peripherals.P0_13,
+        spi_data_out: peripherals.P1_01,
+        spi_data_in: peripherals.P1_08,
+        spi_select: peripherals.P1_02,
+        uart: peripherals.UARTE1,
+        uart_receive: peripherals.P1_10,
+        uart_transmit: peripherals.P1_03,
+        uart_timer: peripherals.TIMER2,
+        uart_connection_start: peripherals.PPI_CH0,
+        uart_connection_count: peripherals.PPI_CH1,
+        uart_connection_group: peripherals.PPI_GROUP0,
+        adc: peripherals.SAADC,
+        adc_input: peripherals.P0_04,
+        pwm: peripherals.PWM0,
+        pwm_output: peripherals.P1_13,
+    };
+
     // - Subsystems.
     let users_manager: &'static users::Manager = Box::leak(Box::new(users::Manager::new()));
     // No clock survives a power cycle, and the file system needs a date: start
@@ -270,6 +292,10 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     crate::pins::mount_gpio_pins(virtual_file_system, task)
         .await
         .expect("Failed to mount GPIO pins");
+    header
+        .mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the header peripherals");
 
     // - Accounts. A file system this start just formatted is a first
     // installation: only then may the default account be created.

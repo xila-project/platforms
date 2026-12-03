@@ -1,0 +1,293 @@
+use embedded_hal::{i2c::Operation as I2cOperation, spi::Operation as SpiOperation};
+use peripherals::{i2c, pwm, spi, uart};
+
+pub(super) const I2C_MAX_FREQUENCY_HZ: u32 = 390_000;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum I2cFrequency {
+    Kilohertz100,
+    Kilohertz250,
+    Kilohertz390,
+}
+
+pub(super) fn i2c_frequency(frequency_hz: u32) -> Result<I2cFrequency, i2c::Error> {
+    match frequency_hz {
+        100_000 => Ok(I2cFrequency::Kilohertz100),
+        250_000 => Ok(I2cFrequency::Kilohertz250),
+        I2C_MAX_FREQUENCY_HZ => Ok(I2cFrequency::Kilohertz390),
+        _ => Err(i2c::Error::Unsupported),
+    }
+}
+
+/// Validate before starting DMA. Use the single-operation and two-operation
+/// paths that TWIM can execute through a single STOP.
+///
+/// Transactions without data (an empty list, an empty read or an empty write)
+/// are not supported. The embassy-nrf TWIM driver skips the address phase for
+/// them, or compares the result with a DMA count left by the previous
+/// transfer. An address probe would then report a device that is not present,
+/// or a bus error that did not occur.
+pub(super) fn validate_i2c(address: u8, operations: &[I2cOperation<'_>]) -> Result<(), i2c::Error> {
+    if address > 0x7f {
+        return Err(i2c::Error::Unsupported);
+    }
+
+    match operations {
+        [I2cOperation::Read(read)] if !read.is_empty() => Ok(()),
+        [I2cOperation::Write(write)] if !write.is_empty() => Ok(()),
+        [I2cOperation::Write(write), I2cOperation::Read(read)]
+        | [I2cOperation::Read(read), I2cOperation::Write(write)]
+            if !write.is_empty() && !read.is_empty() =>
+        {
+            Ok(())
+        }
+        _ => Err(i2c::Error::Unsupported),
+    }
+}
+
+pub(super) const SPI_FREQUENCIES_HZ: [u32; 7] = [
+    125_000, 250_000, 500_000, 1_000_000, 2_000_000, 4_000_000, 8_000_000,
+];
+
+/// Return the fastest supported clock at or below the requested limit.
+pub(super) fn spi_frequency(limit_hz: u32) -> Result<usize, spi::SpiError> {
+    if limit_hz > SPI_FREQUENCIES_HZ[6] {
+        return Err(spi::SpiError::FrequencyNotSupported);
+    }
+    SPI_FREQUENCIES_HZ
+        .iter()
+        .rposition(|&frequency| frequency <= limit_hz)
+        .ok_or(spi::SpiError::FrequencyNotSupported)
+}
+
+pub(super) fn validate_spi_word_size(bits_per_word: u8) -> Result<(), spi::SpiError> {
+    if bits_per_word == 8 {
+        Ok(())
+    } else {
+        Err(spi::SpiError::BitsPerWordNotSupported)
+    }
+}
+
+pub(super) fn validate_spi_operation(
+    operation: &SpiOperation<'_, u8>,
+) -> Result<(), spi::SpiError> {
+    match operation {
+        SpiOperation::Transfer(read, write) if read.len() != write.len() => {
+            Err(spi::SpiError::InvalidSegment)
+        }
+        _ => Ok(()),
+    }
+}
+
+pub(super) const ADC_RESOLUTION_BITS: u8 = 12;
+// The 600 mV internal reference and gain of 1/6 give a nominal 3600 mV full scale.
+pub(super) const ADC_FULL_SCALE_MILLIVOLTS: u32 = 3600;
+
+pub(super) fn adc_code(sample: i16) -> u16 {
+    sample.clamp(0, (1 << ADC_RESOLUTION_BITS) - 1) as u16
+}
+
+const PWM_CLOCK_HZ: u32 = 16_000_000;
+pub(super) const PWM_MIN_FREQUENCY_HZ: u32 = 4;
+pub(super) const PWM_MAX_FREQUENCY_HZ: u32 = 1_000_000;
+pub(super) const PWM_MAX_DUTY: u16 = u16::MAX;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct PwmPeriod {
+    pub prescaler_shift: u8,
+    pub top: u16,
+}
+
+impl PwmPeriod {
+    pub fn from_frequency(frequency_hz: u32) -> Result<Self, pwm::Error> {
+        if !(PWM_MIN_FREQUENCY_HZ..=PWM_MAX_FREQUENCY_HZ).contains(&frequency_hz) {
+            return Err(pwm::Error::InvalidFrequency);
+        }
+
+        // Use the fastest counter clock whose period fits the 15-bit top value.
+        for prescaler_shift in 0..=7 {
+            let clock_hz = PWM_CLOCK_HZ >> prescaler_shift;
+            let top = (clock_hz + frequency_hz / 2) / frequency_hz;
+            if top <= 0x7fff {
+                return Ok(Self {
+                    prescaler_shift,
+                    top: top as u16,
+                });
+            }
+        }
+        Err(pwm::Error::InvalidFrequency)
+    }
+
+    pub fn frequency_hz(self) -> u32 {
+        (PWM_CLOCK_HZ >> self.prescaler_shift) / u32::from(self.top)
+    }
+
+    pub fn compare(self, duty: u16) -> u16 {
+        let scale = u32::from(PWM_MAX_DUTY);
+        ((u32::from(self.top) * u32::from(duty) + scale / 2) / scale) as u16
+    }
+}
+
+pub(super) const UART_BAUD_RATES: [u32; 18] = [
+    1200, 2400, 4800, 9600, 14_400, 19_200, 28_800, 31_250, 38_400, 56_000, 57_600, 76_800,
+    115_200, 230_400, 250_000, 460_800, 921_600, 1_000_000,
+];
+
+pub(super) const UART_CAPABILITIES: uart::Capabilities = uart::Capabilities {
+    min_baud_rate: UART_BAUD_RATES[0],
+    max_baud_rate: UART_BAUD_RATES[17],
+    data_five: false,
+    data_six: false,
+    data_seven: false,
+    data_eight: true,
+    stop_two: false,
+    parity_even: false,
+    parity_odd: false,
+    rts_cts: false,
+    xon_xoff: false,
+};
+
+pub(super) fn uart_baud_rate(configuration: &uart::Config) -> Result<usize, uart::Error> {
+    UART_CAPABILITIES.check(configuration)?;
+    UART_BAUD_RATES
+        .binary_search(&configuration.baud_rate)
+        .map_err(|_| uart::Error::UnsupportedBaudRate)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn i2c_accepts_hardware_frequencies_only() {
+        assert_eq!(i2c_frequency(100_000), Ok(I2cFrequency::Kilohertz100));
+        assert_eq!(i2c_frequency(250_000), Ok(I2cFrequency::Kilohertz250));
+        assert_eq!(i2c_frequency(390_000), Ok(I2cFrequency::Kilohertz390));
+        for frequency in [0, 10_000, 300_000, 400_000] {
+            assert_eq!(i2c_frequency(frequency), Err(i2c::Error::Unsupported));
+        }
+    }
+
+    #[test]
+    fn i2c_checks_transaction_before_hardware_access() {
+        let mut read = [0];
+        let mut other = [0];
+        assert_eq!(
+            validate_i2c(
+                0x7f,
+                &[I2cOperation::Write(&[1]), I2cOperation::Read(&mut read)]
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            validate_i2c(
+                0x7f,
+                &[I2cOperation::Read(&mut read), I2cOperation::Write(&[])]
+            ),
+            Err(i2c::Error::Unsupported)
+        );
+        assert_eq!(
+            validate_i2c(
+                0x7f,
+                &[
+                    I2cOperation::Read(&mut read),
+                    I2cOperation::Read(&mut other)
+                ]
+            ),
+            Err(i2c::Error::Unsupported)
+        );
+        assert_eq!(validate_i2c(0x80, &[]), Err(i2c::Error::Unsupported));
+        assert_eq!(validate_i2c(0x7f, &[I2cOperation::Write(&[1])]), Ok(()));
+        assert_eq!(
+            validate_i2c(0x7f, &[I2cOperation::Read(&mut other)]),
+            Ok(())
+        );
+        assert_eq!(validate_i2c(0x7f, &[]), Err(i2c::Error::Unsupported));
+        assert_eq!(
+            validate_i2c(0x7f, &[I2cOperation::Write(&[])]),
+            Err(i2c::Error::Unsupported)
+        );
+        assert_eq!(
+            validate_i2c(0x7f, &[I2cOperation::Read(&mut [])]),
+            Err(i2c::Error::Unsupported)
+        );
+    }
+
+    #[test]
+    fn spi_rounds_down_and_validates_operations() {
+        for (index, frequency_hz) in SPI_FREQUENCIES_HZ.into_iter().enumerate() {
+            assert_eq!(spi_frequency(frequency_hz), Ok(index));
+        }
+        assert_eq!(spi_frequency(3_000_000), Ok(4));
+        for limit in [0, 124_999, 8_000_001] {
+            assert_eq!(
+                spi_frequency(limit),
+                Err(spi::SpiError::FrequencyNotSupported)
+            );
+        }
+        assert_eq!(validate_spi_word_size(8), Ok(()));
+        assert_eq!(
+            validate_spi_word_size(16),
+            Err(spi::SpiError::BitsPerWordNotSupported)
+        );
+        assert_eq!(
+            validate_spi_operation(&SpiOperation::Transfer(&mut [0; 2], &[0])),
+            Err(spi::SpiError::InvalidSegment)
+        );
+    }
+
+    #[test]
+    fn adc_clamps_single_ended_codes() {
+        assert_eq!(ADC_FULL_SCALE_MILLIVOLTS, 3600);
+        assert_eq!(adc_code(-1), 0);
+        assert_eq!(adc_code(0), 0);
+        assert_eq!(adc_code(1234), 1234);
+        assert_eq!(adc_code(4095), 4095);
+        assert_eq!(adc_code(i16::MAX), 4095);
+    }
+
+    #[test]
+    fn pwm_preserves_duty_scale_when_the_period_changes() {
+        let slow = PwmPeriod::from_frequency(PWM_MIN_FREQUENCY_HZ).unwrap();
+        let fast = PwmPeriod::from_frequency(PWM_MAX_FREQUENCY_HZ).unwrap();
+        assert_eq!(
+            (slow.prescaler_shift, slow.top, slow.frequency_hz()),
+            (7, 31_250, 4)
+        );
+        assert_eq!(
+            (fast.prescaler_shift, fast.top, fast.frequency_hz()),
+            (0, 16, 1_000_000)
+        );
+        for period in [slow, fast] {
+            assert_eq!(period.compare(0), 0);
+            assert_eq!(period.compare(PWM_MAX_DUTY / 2), period.top / 2);
+            assert_eq!(period.compare(PWM_MAX_DUTY), period.top);
+        }
+        for frequency in [0, 3, 1_000_001] {
+            assert_eq!(
+                PwmPeriod::from_frequency(frequency),
+                Err(pwm::Error::InvalidFrequency)
+            );
+        }
+    }
+
+    #[test]
+    fn uart_accepts_only_supported_baud_rates_and_framing() {
+        let mut configuration = uart::Config::default();
+        for (index, baud_rate) in UART_BAUD_RATES.into_iter().enumerate() {
+            configuration.baud_rate = baud_rate;
+            assert_eq!(uart_baud_rate(&configuration), Ok(index));
+        }
+        configuration.baud_rate = 100_000;
+        assert_eq!(
+            uart_baud_rate(&configuration),
+            Err(uart::Error::UnsupportedBaudRate)
+        );
+        configuration.baud_rate = 115_200;
+        configuration.parity = uart::Parity::Even;
+        assert_eq!(
+            uart_baud_rate(&configuration),
+            Err(uart::Error::UnsupportedParity)
+        );
+    }
+}

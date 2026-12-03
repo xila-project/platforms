@@ -13,6 +13,16 @@ usb-console = ["dep:embassy-usb"]
 embassy-sync = { workspace = true }
 io_error.workspace = true
 device = { workspace = true }
+peripherals = { workspace = true, features = [
+  "adc",
+  "i2c",
+  "pwm",
+  "spi",
+  "uart",
+] }
+embedded-hal.workspace = true
+embedded-io.workspace = true
+embassy-embedded-hal = "0.6"
 drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false }
 file_system = { workspace = true }
 memory = { workspace = true }
@@ -43,6 +53,14 @@ embassy-usb = { version = "0.6.0", default-features = false, features = [
 ], optional = true }
 
 [dev-dependencies]
+peripherals = { workspace = true, features = [
+  "adc",
+  "i2c",
+  "pwm",
+  "spi",
+  "uart",
+] }
+embedded-hal.workspace = true
 # The byte ring is host-testable, so the host tests link the shared crate too.
 drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false }
 device = { workspace = true }

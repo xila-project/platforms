@@ -68,41 +68,59 @@ Build with `--features bring-up` when the console itself is in doubt: the start
 then waits for a terminal before doing anything that can fail, and the board
 returns to its bootloader if none opened the port within a minute.
 
-## GPIO Devices
+## Header peripherals
 
-Header pins and onboard LEDs are exposed as character devices under `/devices/gpio/`:
+| Device | Controller | Header pins |
+|---|---|---|
+| `/devices/i2c/i2c0` | TWIM0 | A4 data, A5 clock |
+| `/devices/spi/spi2.0` | SPIM2 | D10 active-low select, D11 output, D12 input, D13 clock |
+| `/devices/uart/uart1` | UARTE1 | D0 transmit, D1 receive |
+| `/devices/adc/a0` | SAADC, channel 0 | A0 |
+| `/devices/pwm/d5` | PWM0, channel 0 | D5 |
 
-- Header digital pins: `/devices/gpio/d0` .. `/devices/gpio/d13`
-- Header analog pins: `/devices/gpio/a0` .. `/devices/gpio/a7`
-- Onboard LEDs:
-  - `/devices/gpio/d13` (yellow `LED_BUILTIN`, P0.13, active-high, initially off)
-  - `/devices/gpio/led_red` (P0.24, active-low, initially off)
-  - `/devices/gpio/led_green` (P0.16, active-low, initially off)
-  - `/devices/gpio/led_blue` (P0.06, active-low, initially off)
+SPIM2 has its own hardware instance. TWIM0 shares an instance with SPIM0,
+and TWIM1 shares an instance with SPIM1. The USB controller serves the
+console and logger. UARTE1 uses TIMER2 and two peripheral interconnect
+channels for continuous reception.
 
-### Shell Usage
+- **I2C:** Use external pull-ups on A4 and A5. The bus uses seven-bit addresses
+  and starts at 100 kHz. It supports 100, 250, and 390 kHz. The 390 kHz setting
+  uses the timing specified by Nordic anomaly 219. Select one of these
+  frequencies before you transfer data. The frequency control can store
+  other values below the maximum, but transfers reject them. The controller
+  supports a single read or write, or one write and one read with a repeated
+  START. A write from flash can contain at most 64 bytes.
+- **SPI:** The controller uses 8-bit words and starts at 1 MHz. It rounds
+  requested frequencies from 125 kHz to 8 MHz down to a supported clock.
+  D13 also drives the yellow onboard LED, which follows the SPI clock.
+- **UART:** The default is 115200 baud, eight data bits, one stop bit, no parity,
+  and no flow control. Baud rates come from the UARTE hardware table.
+  Reads and writes on the device node are nonblocking. The receive ring
+  holds 128 bytes and the transmit ring holds 64 bytes. The transmit
+  discard command returns an I/O error while bytes are pending.
+- **ADC:** The converter runs hardware offset calibration at startup.
+  A read returns one unsigned 12-bit sample in two little-endian bytes.
+  The nominal full-scale voltage for conversion is 3600 mV.
+- **PWM:** The output starts at 1 kHz and 0% duty cycle. The duty scale is
+  0 through 65535. Frequency requests from 4 Hz through 1 MHz are rounded
+  to a period the hardware counter can generate.
 
-Read pin level (returns the text `0` or `1` followed by a newline):
-```sh
-cat /devices/gpio/d13
-```
+## GPIO devices
 
-Write output level:
-```sh
-# Turn on yellow LED_BUILTIN (P0.13, active-high):
-echo 1 > /devices/gpio/d13
-# Turn off yellow LED_BUILTIN:
-echo 0 > /devices/gpio/d13
+Header pins reserved for peripherals do not have GPIO nodes. Other header
+pins are available as `/devices/gpio/d2` through `d4`, `d6` through `d9`,
+`a1` through `a3`, and `a6` through `a7`. The three RGB LEDs are mounted
+as `led_red`, `led_green`, and `led_blue` in the same directory. They are
+active-low and start off.
 
-# Turn on RGB red LED (P0.24, active-low):
-echo 0 > /devices/gpio/led_red
-# Turn off RGB red LED:
-echo 1 > /devices/gpio/led_red
-```
+Read the pin level with `cat /devices/gpio/d2`. To turn on the red LED,
+run `echo 0 > /devices/gpio/led_red`. To turn it off, write `1`.
 
-A write holds a single `0` or `1` (ASCII or raw byte), optionally surrounded by whitespace; anything else is rejected with `Invalid parameter`.
-Pins can also be dynamically configured via VFS control commands (kind `b'g'`: `CONFIGURE` `0x00`, `RELEASE` `0x01`, `GET_CAPABILITIES` `0x02`).
-Power-enable lines (P0.22 sensor rail, P1.00 I2C pullup, P0.17 PDM power, P1.09 power LED) and internal sensor buses remain reserved.
+A write accepts one `0` or `1` as ASCII or a raw byte, with optional
+surrounding whitespace. To configure a GPIO pin, use the device control
+commands of kind `b'g'`: `CONFIGURE` (`0x00`), `RELEASE` (`0x01`), and
+`GET_CAPABILITIES` (`0x02`). Internal sensor buses and power-enable pins
+are reserved.
 
 ## Restart
 
