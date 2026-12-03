@@ -1,6 +1,10 @@
 //! The board description that a board crate hands to [`crate::run`].
 
-use drivers_espressif::{console::ConsolePort, random::RandomDevice, shared::Gpio};
+#[cfg(feature = "pwm")]
+use drivers_espressif::peripherals::pwm::EspPwm;
+use drivers_espressif::{
+    console::ConsolePort, peripherals::adc::EspAdc, random::RandomDevice, shared::Gpio,
+};
 use esp_storage::FlashStorage;
 use peripherals::real_time_clock::RealTimeClockController;
 use xila::file_system::DirectCharacterDevice;
@@ -46,6 +50,11 @@ pub struct Board {
     /// The CAN controller mounted at `/devices/can/can0`.
     #[cfg(feature = "can")]
     pub can: Option<drivers_espressif::peripherals::can::EspCan>,
+    /// Optional SAR ADC endpoint, mounted at `/devices/adc/main`.
+    pub adc: Option<EspAdc>,
+    #[cfg(feature = "pwm")]
+    /// Optional LEDC endpoint, mounted at `/devices/pwm/main`.
+    pub pwm: Option<&'static EspPwm>,
     /// The real-time clock, mounted at `/devices/time/real_time_clock` through
     /// the upper half and used to seed UTC at start-up and to write UTC back.
     /// On the ESP32 family this is the internal RTC

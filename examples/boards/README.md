@@ -34,6 +34,35 @@ To compile and copy only the ELF, run
 from the Platforms root. Supply the version pins from `mise.toml`. The script
 uses the installed compiler and skips image packaging.
 
+## ADC and PWM
+
+The hardware boards mount these endpoints on their expansion connectors.
+
+| Board | `/devices/adc/main` | `/devices/pwm/main` |
+|---|---|---|
+| WT32-SC01 | Reserved for entropy | IO33 |
+| WT32-SC01 Plus | Reserved for entropy | J5 pin 4, GPIO 11 |
+| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | Unavailable |
+
+The ESP32-P4X ADC node exposes one input as logical channel 0. The board
+sets 12-bit resolution and approximately 11 dB attenuation. The esp-hal basic
+calibration scheme uses factory data in eFuse when available. It measures the
+offset against an internal ground reference otherwise. The node returns ADC
+codes. The current interface reports millivolts only for converters with a
+fixed reference voltage.
+
+Both WT32 boards reserve the SAR ADC for the secure random number generator.
+ADC2 can also conflict with Wi-Fi on the ESP32, ESP32-S2 and ESP32-S3.
+
+The PWM node uses LEDC low-speed timer 1 and channel 1, with 10-bit duty
+resolution. The output starts at 1 kHz and zero duty. The frequency setting
+accepts 200 Hz to 20 kHz. The display backlight uses timer 0 and channel 0.
+The ESP32-P4 build uses esp-hal 1.2.2, which provides neither the LEDC nor
+the MCPWM driver for that chip.
+
+The ESP32-S3 and ESP32-C6 QEMU boards omit these devices because their QEMU
+models lack the peripheral support needed by the drivers.
+
 ## Linked C programs
 
 ESP32-S3 QEMU and ESP32-C6 QEMU build with `native-linked`. On the

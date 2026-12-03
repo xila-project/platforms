@@ -391,9 +391,9 @@ back in … ms`, or the reason for the failure. The firmware removes the file
 
 ## GPIO
 
-The firmware mounts a GPIO device for each pin of the Extended IO connector
-(J5), at `/devices/gpio/pin<number>`, where `<number>` is the GPIO number of
-the ESP32-S3. The pin table is `src/firmware/gpio.rs`. The tracking issue is
+The firmware mounts devices on the pins of the Extended IO connector (J5).
+For GPIO devices, `/devices/gpio/pin<number>` uses the GPIO number of the
+ESP32-S3. The pin table is `src/firmware/gpio.rs`. The tracking issue is
 [platforms#221](https://github.com/xila-project/platforms/issues/221), and the
 control commands are in Core's `devices/src/gpio.rs`
 ([core#384](https://github.com/xila-project/core/issues/384)).
@@ -404,7 +404,7 @@ Interface", and the schematic of the same document.
 | Connector pin | Signal | GPIO | Device |
 |---|---|---|---|
 | 3 | EXT_IO1 | 10 | `/devices/gpio/pin10` |
-| 4 | EXT_IO2 | 11 | `/devices/gpio/pin11` |
+| 4 | EXT_IO2 | 11 | `/devices/pwm/main` |
 | 5 | EXT_IO3 | 12 | `/devices/gpio/pin12` |
 | 6 | EXT_IO4 | 13 | `/devices/gpio/pin13` |
 | 7 | EXT_IO5 | 14 | `/devices/gpio/pin14` |
@@ -452,7 +452,7 @@ the devices with:
 ls /devices/gpio
 ```
 
-The output lists `pin10`, `pin11`, `pin12`, `pin13`, `pin14` and `pin21`.
+The output lists the GPIO devices for the current firmware features.
 Applications use the `CONFIGURE`, `RELEASE` and `GET_CAPABILITIES` control
 commands of kind `b'g'` on `/devices/gpio/pin<number>`, and then read or write
 one byte (`0` or `1`). A read or write fails with `DeviceUnavailable` until

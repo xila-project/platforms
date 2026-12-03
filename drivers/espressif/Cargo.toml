@@ -87,6 +87,7 @@ embassy-usb-synopsys-otg = "=0.4.0"
 default = ["gpio", "i2c", "spi", "uart"]
 
 # Peripheral adapters.
+adc = ["dep:nb", "dep:peripherals", "peripherals/adc"]
 can = ["dep:embedded-can", "dep:nb", "dep:peripherals", "peripherals/can"]
 gpio = [
   "dep:drivers_peripherals",
@@ -99,6 +100,7 @@ gpio = [
 ]
 i2c = ["dep:embedded-hal", "dep:peripherals", "peripherals/i2c"]
 spi = ["dep:embedded-hal", "dep:peripherals", "peripherals/spi"]
+pwm = ["dep:embedded-hal", "dep:peripherals", "peripherals/pwm"]
 uart = ["dep:embedded-io", "dep:peripherals", "peripherals/uart"]
 
 # Shell runtime drivers.

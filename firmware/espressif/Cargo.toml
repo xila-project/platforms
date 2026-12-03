@@ -24,6 +24,7 @@ command_line_shell = { package = "xila-command-line-shell", git = "https://githu
 critical-section = { workspace = true }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_espressif = { package = "xila-drivers-espressif", path = "../../drivers/espressif", default-features = false, features = [
+  "adc",
   "console",
   "executor",
   "gpio",
@@ -32,7 +33,10 @@ drivers_espressif = { package = "xila-drivers-espressif", path = "../../drivers/
   "real-time-clock",
   "time",
 ] }
-drivers_peripherals = { workspace = true, features = ["real-time-clock"] }
+drivers_peripherals = { workspace = true, features = [
+  "adc",
+  "real-time-clock",
+] }
 drivers_shared = { package = "xila-drivers-shared", path = "../../drivers/shared", default-features = false }
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false, optional = true }
 embedded-hal = { workspace = true, optional = true }
@@ -71,6 +75,8 @@ storage_format = { workspace = true, optional = true }
 
 [features]
 can = ["drivers_espressif/can", "drivers_peripherals/can"]
+# LEDC output on chips supported by esp-hal.
+pwm = ["drivers_espressif/pwm", "drivers_peripherals/pwm"]
 # The native format command for registered removable block devices.
 storage-format = ["dep:storage_format", "storage_format/storage-format"]
 # Minimal LVGL display and pointer support.
@@ -79,6 +85,7 @@ display = [
   "dep:mipidsi",
   "drivers_shared/display-mipidsi",
   "drivers_shared/touch-ft6336",
+  "pwm",
   "xila/graphics",
   "xila/graphics_rendering_rgb565",
 ]

@@ -1,5 +1,5 @@
 //! Wireless-Tag WT32-SC01 with the ESP32-WROVER-B module.
-use alloc::boxed::Box;
+extern crate alloc;
 
 mod gpio;
 mod screen;
@@ -9,6 +9,8 @@ use core::{cell::RefCell, mem::MaybeUninit, panic::PanicInfo};
 
 use critical_section::Mutex;
 
+use alloc::boxed::Box;
+use drivers_espressif::peripherals::pwm::{self, EspPwm};
 use drivers_espressif::random::RandomDevice;
 use esp_hal::{
     clock::CpuClock,
@@ -99,20 +101,23 @@ fn main() -> ! {
         }
     });
 
-    let (display, report) = match screen::start(screen::Pins {
-        spi: peripherals.SPI2,
-        dma: peripherals.DMA_SPI2,
-        data: peripherals.GPIO13,
-        clock: peripherals.GPIO14,
-        select: peripherals.GPIO15,
-        command_data: peripherals.GPIO21,
-        reset: peripherals.GPIO22,
-        backlight: peripherals.GPIO23,
-        ledc: peripherals.LEDC,
-        i2c: peripherals.I2C0,
-        touch_data: peripherals.GPIO18,
-        touch_clock: peripherals.GPIO19,
-    }) {
+    let ledc = pwm::initialize(peripherals.LEDC);
+    let (display, report) = match screen::start(
+        screen::Pins {
+            spi: peripherals.SPI2,
+            dma: peripherals.DMA_SPI2,
+            data: peripherals.GPIO13,
+            clock: peripherals.GPIO14,
+            select: peripherals.GPIO15,
+            command_data: peripherals.GPIO21,
+            reset: peripherals.GPIO22,
+            backlight: peripherals.GPIO23,
+            i2c: peripherals.I2C0,
+            touch_data: peripherals.GPIO18,
+            touch_clock: peripherals.GPIO19,
+        },
+        &ledc,
+    ) {
         Ok((display, identifiers)) => (Some(display), Ok(identifiers)),
         Err(error) => (None, Err(error)),
     };
@@ -148,6 +153,10 @@ fn main() -> ! {
             peripherals.GPIO25,
             cfg!(feature = "can-loopback"),
         )),
+        adc: None,
+        pwm: Some(Box::leak(Box::new(
+            EspPwm::new(ledc, peripherals.GPIO33).expect("Failed to configure the PWM output"),
+        ))),
         real_time_clock: Some(real_time_clock),
         sessions: if display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]

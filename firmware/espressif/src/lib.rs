@@ -225,6 +225,9 @@ async fn start(task_manager: &'static task::Manager) {
         gpio,
         #[cfg(feature = "can")]
         can,
+        adc,
+        #[cfg(feature = "pwm")]
+        pwm,
         real_time_clock,
         #[cfg(feature = "usb-human-interface")]
         human_interface,
@@ -487,6 +490,24 @@ async fn start(task_manager: &'static task::Manager) {
         )
         .await
         .expect("Failed to mount the CAN device");
+    }
+
+    if let Some(adc) = adc {
+        drivers_peripherals::adc::mount_adc(virtual_file_system, task, "main", adc)
+            .await
+            .expect("Failed to mount the ADC device");
+    }
+    #[cfg(feature = "pwm")]
+    if let Some(pwm) = pwm {
+        drivers_peripherals::pwm::mount_pwm(
+            virtual_file_system,
+            task,
+            "main",
+            pwm,
+            peripherals::pwm::ChannelId::new(0),
+        )
+        .await
+        .expect("Failed to mount the PWM device");
     }
 
     // - Human interface emulation, on boards that provide a controller (the
