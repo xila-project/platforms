@@ -5372,7 +5372,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.5",
  "windows-sys 0.61.2",
@@ -6780,7 +6780,7 @@ dependencies = [
 [[package]]
 name = "xila-activity"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "embassy-futures",
  "embedded-i18n",
@@ -6907,7 +6907,7 @@ dependencies = [
 [[package]]
 name = "xila-c-demo"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "cc",
  "xila-abi-application",
@@ -6928,7 +6928,7 @@ dependencies = [
 [[package]]
 name = "xila-command-line-shell"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "embassy-futures",
  "embassy-sync 0.8.0",
@@ -6944,7 +6944,7 @@ dependencies = [
 [[package]]
 name = "xila-debug-application"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "portable-atomic",
  "portable-atomic-util",
@@ -6976,7 +6976,7 @@ dependencies = [
 [[package]]
 name = "xila-digits"
 version = "0.3.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "embedded-i18n",
  "xila-device",
@@ -7292,7 +7292,7 @@ dependencies = [
 [[package]]
 name = "xila-file-manager"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "xila",
 ]
@@ -7379,7 +7379,7 @@ dependencies = [
 [[package]]
 name = "xila-format"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "xila",
 ]
@@ -7399,7 +7399,7 @@ dependencies = [
 [[package]]
 name = "xila-graphical-shell"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "embedded-i18n",
  "getargs",
@@ -7450,7 +7450,7 @@ dependencies = [
 [[package]]
 name = "xila-hexdump"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "xila-abi-application",
  "xila-executable",
@@ -7655,7 +7655,7 @@ dependencies = [
 [[package]]
 name = "xila-package-application"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "getargs",
  "getargs-derive",
@@ -7672,8 +7672,8 @@ dependencies = [
 
 [[package]]
 name = "xila-package-bundle"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#f8f1807213a0af395318e46978f30872b7d8b1d3"
 dependencies = [
  "xila-package-manifest",
  "xila-package-verification",
@@ -7681,8 +7681,8 @@ dependencies = [
 
 [[package]]
 name = "xila-package-manager"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#f8f1807213a0af395318e46978f30872b7d8b1d3"
 dependencies = [
  "xila-package-manifest",
  "xila-package-verification",
@@ -7690,16 +7690,16 @@ dependencies = [
 
 [[package]]
 name = "xila-package-manifest"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#f8f1807213a0af395318e46978f30872b7d8b1d3"
 dependencies = [
  "miniserde",
 ]
 
 [[package]]
 name = "xila-package-reader"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#f8f1807213a0af395318e46978f30872b7d8b1d3"
 dependencies = [
  "tar-no-std",
  "xila-package-bundle",
@@ -7710,7 +7710,7 @@ dependencies = [
 [[package]]
 name = "xila-package-verification"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+source = "git+https://github.com/xila-project/package_manager?branch=main#f8f1807213a0af395318e46978f30872b7d8b1d3"
 dependencies = [
  "ed25519-dalek",
  "sha2 0.11.1",
@@ -7719,8 +7719,8 @@ dependencies = [
 
 [[package]]
 name = "xila-package-writer"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#f8f1807213a0af395318e46978f30872b7d8b1d3"
 dependencies = [
  "tar",
  "xila-package-bundle",
@@ -7745,7 +7745,7 @@ dependencies = [
 [[package]]
 name = "xila-pixel-painter"
 version = "0.3.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "embedded-i18n",
  "xila-wasm",
@@ -7769,7 +7769,7 @@ dependencies = [
 [[package]]
 name = "xila-settings"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "embassy-futures",
  "embedded-i18n",
@@ -7854,12 +7854,12 @@ dependencies = [
 [[package]]
 name = "xila-task-metrics"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 
 [[package]]
 name = "xila-terminal"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "embassy-sync 0.8.0",
  "embedded-i18n",
@@ -7985,7 +7985,7 @@ dependencies = [
 [[package]]
 name = "xila-wasm"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "embassy-sync 0.8.0",
  "embassy-time",
@@ -8035,7 +8035,7 @@ dependencies = [
 [[package]]
 name = "xila-wasm-guest-build"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#ee15887657ff593ed4d69d5aa8dd48a55c99184a"
 dependencies = [
  "serde",
  "serde_json",

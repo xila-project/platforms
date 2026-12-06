@@ -514,14 +514,14 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .await
         .expect("Failed to initialize saved accounts");
 
-    // Root and the provisioned administrator group may use the power device,
-    // and therefore request a shutdown through the lifecycle subsystem.
+    // Root and the sudo group may use the power device, and therefore
+    // request a shutdown through the lifecycle subsystem.
     virtual_file_system
         .set_ownership(
             task,
             xila::lifecycle::POWER_DEVICE_PATH,
             None,
-            Some(users::GroupIdentifier::new(1000)),
+            Some(users::names::SUDO_GROUP_IDENTIFIER),
         )
         .await
         .expect("Failed to delegate the power device");

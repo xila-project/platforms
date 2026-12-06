@@ -108,8 +108,8 @@ The default trust anchor is a raw 32-byte Ed25519 key at
 explicitly trusts another signer **for this installation only**. Passing
 `--allow-untrusted` explicitly skips *publisher authentication*, but never
 SHA-256, TAR layout or compatibility validation. System-wide installation
-currently requires a root (UID 0) Xila task; the seeded administrator login
-is UID 1000 and has no implicit privilege escalation. A privileged package
+currently requires a root (UID 0) Xila task; the first account is UID 1000,
+belongs to the `sudo` group and has no implicit privilege escalation. A privileged package
 service is future work. See [the CLI README](https://github.com/xila-project/applications/tree/main/executables/package)
 for limitations and security assumptions.
 
