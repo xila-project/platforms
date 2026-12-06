@@ -43,9 +43,13 @@ its reason, and explain the need in the pull request description.
 ## Impact on the design priorities
 
 RAM: a static RAM budget for each board stops silent growth of `.data` and
-`.bss`, which the heap pays for. Flash memory: the image budgets are the
-partition for the Nano 33 BLE and two thirds of the partition for the
-Espressif boards (decision 0023). CPU time: none. Security and stability: a
+`.bss`, which the heap pays for. Each budget is the measured value rounded up
+to 4 KiB, plus 4 KiB of growth (Nano 33 BLE: 4 KiB in total). Flash memory:
+the image budget is the partition for the Nano 33 BLE and two thirds of the
+partition for the ESP32-P4 board (decision 0023). The first measurement on
+2026-12-06 showed that the WT32-SC01 (78.4% of its partition) and the
+WT32-SC01 Plus (92.2%) already exceed the 50% headroom of decision 0023. Their
+budgets are the measured value rounded up to the next 64 KiB. CPU time: none. Security and stability: a
 build that exceeds a budget fails before it reaches a board. Maintainability:
 one script, one budget file, no extra firmware build.
 

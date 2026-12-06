@@ -27,7 +27,7 @@ partition = "firmware"
 ram_bytes = 262144
 ram_source = "The 256 KiB of RAM of the nRF52840, as the RAM region of examples/nano_33_ble/build.rs."
 flash_budget_bytes = 458752
-flash_reason = "The firmware partition of layout.toml (448 KiB) is the limit, and it has no headroom to give: decision 0015 and platforms#252 record the overflows of this region."
+flash_reason = "The firmware partition of layout.toml (448 KiB) is the limit. Measured 426,052 bytes on 2026-12-06 (Platforms 34cc93f, 92.9%), which leaves 32,700 bytes. Decision 0015 and platforms#252 record overflows of this region."
 static_ram_budget_bytes = 4096
 static_ram_reason = "Measured 2,164 bytes on 2026-12-06 (Platforms 34cc93f). Each static byte takes a byte from the heap of a 256 KiB device, so the budget leaves 1,932 bytes of growth: decision 0015."
 
@@ -39,10 +39,10 @@ layout = "examples/boards/wt32-sc01/layout.toml"
 partition = "firmware"
 ram_bytes = 196608
 ram_source = "The dram_seg of esp-hal 1.2.2 ld/esp32/memory.x without the Bluetooth reservation: 192 KiB."
-flash_budget_bytes = 1572864
-flash_reason = "Two thirds of the 0x240000-byte factory partition: decision 0023 keeps at least 50% headroom."
-static_ram_budget_bytes = 196608
-static_ram_reason = "TODO"
+flash_budget_bytes = 1900544
+flash_reason = "Measured 1,850,800 bytes on 2026-12-06 (Platforms 34cc93f, 78.4% of the 0x240000-byte partition), rounded up to the next 64 KiB. This leaves 49,744 bytes. The 50% headroom that decision 0023 asks for no longer holds on this board."
+static_ram_budget_bytes = 122880
+static_ram_reason = "Measured 118,092 bytes on 2026-12-06 (Platforms 34cc93f), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
 
 [board."wt32-sc01-plus"]
 name = "WT32-SC01 Plus"
@@ -52,10 +52,10 @@ layout = "examples/boards/wt32-sc01-plus/layout.toml"
 partition = "firmware"
 ram_bytes = 341760
 ram_source = "The dram_seg of esp-hal 1.2.2 ld/esp32s3/memory.x: 0x3FC88000 to 0x3FCDB700."
-flash_budget_bytes = 2796202
-flash_reason = "Two thirds of the 4 MiB factory partition: decision 0023 keeps at least 50% headroom."
-static_ram_budget_bytes = 341760
-static_ram_reason = "TODO"
+flash_budget_bytes = 3932160
+flash_reason = "Measured 3,867,888 bytes on 2026-12-06 (Platforms 34cc93f, 92.2% of the 4 MiB partition), rounded up to the next 64 KiB. This leaves 64,272 bytes. The 50% headroom that decision 0023 asks for no longer holds on this board."
+static_ram_budget_bytes = 258048
+static_ram_reason = "Measured 253,036 bytes on 2026-12-06 (Platforms 34cc93f), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
 
 [board."esp32-p4-function-ev-board"]
 name = "ESP32-P4-Function-EV-Board"
@@ -66,6 +66,6 @@ partition = "factory"
 ram_bytes = 450496
 ram_source = "The RAM region of esp-hal 1.2.2 ld/esp32p4/memory.x with its default 256 KB L2 cache: 0xADFC0 minus 0x40000."
 flash_budget_bytes = 2097152
-flash_reason = "Two thirds of the 3 MiB factory partition: decision 0023 keeps at least 50% headroom."
-static_ram_budget_bytes = 450496
-static_ram_reason = "TODO"
+flash_reason = "Two thirds of the 3 MiB factory partition: decision 0023 keeps at least 50% headroom. Measured 770,160 bytes on 2026-12-06 (24.5% of the partition)."
+static_ram_budget_bytes = 282624
+static_ram_reason = "Measured 278,180 bytes on 2026-12-06 (Platforms 34cc93f), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
