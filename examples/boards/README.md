@@ -74,6 +74,10 @@ The QEMU build tasks prepare the native SDK from the Core revision in
 pinned Xtensa GCC tools on `PATH`. For ESP32-C6 and ESP32-P4, install Clang,
 LLVM, LLD, and RISC-V bare-metal GCC with the target's 32-bit libraries.
 
+Continuous integration builds the WT32-SC01 Plus firmware with `native-linked`
+through `mise run check:wt32-sc01-plus-native-linked`. That task prepares the
+SDK itself. The check is advisory, like the other hardware board builds.
+
 For a hardware build, prepare the SDK and pass its directory to the build
 task. For the WT32-SC01 Plus, use `xtensa-esp32s3-elf` as the SDK target.
 
