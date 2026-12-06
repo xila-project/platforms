@@ -492,6 +492,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(tasks, [
             'mise run ci:packages-linker',
             'mise run release:nano-33-ble',
+            'mise run ci:size-base nano-33-ble target/size-base',
+            'mise run ci:size-report nano-33-ble --base target/size-base',
         ])
 
     def test_nano_release_tasks_share_one_rust_toolchain_request(self):

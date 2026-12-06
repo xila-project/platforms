@@ -209,6 +209,14 @@ description = "Build and validate the default WT32-SC01 Plus release files"
 depends = ["build:wt32-sc01-plus-application", "image:wt32-sc01-plus"]
 run = "python3 tools/ci/package_board.py wt32-sc01-plus"
 
+[tasks."ci:size-base"]
+description = "Download the size report of a board from the latest runs on the base branch (arguments: BOARD DIRECTORY); never fails"
+run = "python3 tools/ci/size_report.py fetch-base"
+
+[tasks."ci:size-report"]
+description = "Report the image and static RAM sizes of a board build against its budgets (arguments: BOARD [--base DIRECTORY]); fails when a budget is exceeded"
+run = "python3 tools/ci/size_report.py report"
+
 [tasks."release:browser-revision"]
 description = "Record the Platforms commit used for the browser artifact"
 run = "git rev-parse HEAD > pages/demonstrations/platform-revision.txt"
