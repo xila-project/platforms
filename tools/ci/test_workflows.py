@@ -134,6 +134,17 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertIn('ghcr.io/${{ github.repository_owner }}/xila-runtime', release)
         self.assertNotIn("github.event_name == 'pull_request' ||", release)
 
+    def test_runtime_grants_board_report_permissions_to_primary_validation(self):
+        workflow = yaml.safe_load(read('.github/workflows/runtime.yml'))
+        primary = workflow['jobs']['primary']
+        validation = yaml.safe_load(read(primary['uses']))
+        permissions = primary.get('permissions', workflow['permissions'])
+        for name in ('nano-33-ble', 'espressif-boards'):
+            with self.subTest(job=name):
+                self.assertLessEqual(validation['jobs'][name]['permissions'].items(),
+                                     permissions.items())
+        self.assertNotIn('actions', workflow['permissions'])
+
     def test_runtime_core_deep_validation_matches_the_locked_core(self):
         # The release gate runs Core's deep validation at the Core revision the
         # firmware is locked to; the `uses:` SHA, `core_ref` and the

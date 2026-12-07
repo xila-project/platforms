@@ -5,7 +5,12 @@ edition = "2024"
 rust-version.workspace = true
 
 [features]
-default = []
+default = ["pointer_wheel"]
+pointer_wheel = [
+  "drivers_shared/pointer_wheel",
+  "graphics/pointer_wheel",
+  "web-sys/WheelEvent",
+]
 task_metrics = ["task/metrics"]
 audio = ["dep:audio", "dep:nanoaudio-web"]
 
@@ -102,6 +107,7 @@ features = [
   "KeyboardEventInit",
   "ClipboardEventInit",
   "MouseEventInit",
+  "WheelEventInit",
   "TouchInit",
   "TouchEventInit",
 ]

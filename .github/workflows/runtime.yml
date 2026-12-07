@@ -46,6 +46,10 @@ jobs:
   primary:
     name: Primary validation for release tag
     if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+      # The board jobs download size reports from previous CI runs.
+      actions: read
     uses: ./.github/workflows/ci.yml
 
   deep:

@@ -18,6 +18,8 @@ use mipidsi::{
 };
 use shared::AnyByLayout;
 
+use crate::devices::screen::check_area;
+
 /// Bytes per pixel in the panel's RGB565 wire format.
 const BYTES_PER_PIXEL: usize = 2;
 
@@ -105,23 +107,6 @@ where
     pub fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
-
-    fn check_area(&self, area: &Area) -> Result<()> {
-        let (start, end) = (area.get_point_1(), area.get_point_2());
-        let inside = |point: Point| {
-            (0..self.resolution.get_x()).contains(&point.get_x())
-                && (0..self.resolution.get_y()).contains(&point.get_y())
-        };
-        if inside(start)
-            && inside(end)
-            && start.get_x() <= end.get_x()
-            && start.get_y() <= end.get_y()
-        {
-            Ok(())
-        } else {
-            Err(Kind::InvalidArgument)
-        }
-    }
 }
 
 impl<DisplayInterface, PanelModel, ResetPin> DirectBaseOperations
@@ -179,7 +164,7 @@ where
         file_system::ready(|| match command {
             SET_DRAWING_AREA::IDENTIFIER => {
                 let area = *SET_DRAWING_AREA::cast_input(input)?;
-                self.check_area(&area)?;
+                check_area(&area, &self.resolution)?;
                 self.state.with(|state| {
                     state.area = area;
                     Ok(())
@@ -258,23 +243,6 @@ impl<Bus: super::AsynchronousDisplayBus, ResetPin> AsynchronousScreenDevice<Bus,
         self.failed.load(Ordering::Acquire)
     }
 
-    fn check_area(&self, area: &Area) -> Result<()> {
-        let (start, end) = (area.get_point_1(), area.get_point_2());
-        let inside = |point: Point| {
-            (0..self.resolution.get_x()).contains(&point.get_x())
-                && (0..self.resolution.get_y()).contains(&point.get_y())
-        };
-        if inside(start)
-            && inside(end)
-            && start.get_x() <= end.get_x()
-            && start.get_y() <= end.get_y()
-        {
-            Ok(())
-        } else {
-            Err(Kind::InvalidArgument)
-        }
-    }
-
     /// Starts flushing `buffer` to `area`. Returns `true` when an asynchronous
     /// transfer is in flight and [`wait_for_flush`](Self::wait_for_flush) must
     /// be called before reusing `buffer`.
@@ -284,7 +252,7 @@ impl<Bus: super::AsynchronousDisplayBus, ResetPin> AsynchronousScreenDevice<Bus,
     /// When this returns `true`, `buffer` must stay valid and unmodified until
     /// [`wait_for_flush`](Self::wait_for_flush) returns.
     pub unsafe fn start_flush(&self, area: Area, buffer: &[u8]) -> bool {
-        if self.has_failed() || self.check_area(&area).is_err() {
+        if self.has_failed() || check_area(&area, &self.resolution).is_err() {
             return false;
         }
         let pixels = usize::from(area.get_width()) * usize::from(area.get_height());
@@ -390,7 +358,7 @@ where
         file_system::ready(|| match command {
             SET_DRAWING_AREA::IDENTIFIER => {
                 let area = *SET_DRAWING_AREA::cast_input(input)?;
-                self.check_area(&area)?;
+                check_area(&area, &self.resolution)?;
                 self.state.with(|state| {
                     state.area = area;
                     Ok(())

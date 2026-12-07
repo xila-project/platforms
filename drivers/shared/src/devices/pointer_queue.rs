@@ -2,9 +2,9 @@
 //!
 //! LVGL samples a pointer device on a fixed timer, so a press and its release that both arrive
 //! between two reads must reach it as two successive samples; keeping only the latest state
-//! loses the click. The queue stores complete samples (position and button state). Producers push
-//! the state they observe; the reader pops one sample per call and learns whether more are
-//! pending, which maps to the `continue` flag of the Core input data.
+//! loses the click. Each sample records the pointer position, button state and optional wheel
+//! step. The reader pops one sample per call and learns whether more are pending, which maps to
+//! the `continue` flag of the Core input data.
 //!
 //! The queue is bounded, never drops a button transition for a move and always ends in the
 //! physical button state:
@@ -12,7 +12,8 @@
 //! - consecutive moves coalesce into the newest queued move, so a mouse-move flood never grows it;
 //! - a move that arrives while the queue is full is dropped (the reader falls back to the latest
 //!   position once the queue is drained);
-//! - a press or release evicts the oldest queued move to make room;
+//! - wheel steps use free entries and keep their order relative to button transitions;
+//! - a press or release evicts the oldest queued move or wheel step to make room;
 //! - when the queue holds only transitions (the reader stalled for 16 clicks with the default
 //!   capacity), the newest queued transition is removed and the incoming one takes its place. The
 //!   transitions alternate, so exactly one complete click is lost and the final state is the one
@@ -26,19 +27,42 @@ use critical_section::Mutex;
 /// Default capacity: enough for several clicks within one 33 ms LVGL frame.
 pub const POINTER_QUEUE_CAPACITY: usize = 32;
 
-/// One pointer sample: a position and whether the primary button is held.
+/// One pointer sample with its position, button state and optional wheel step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PointerSample {
     pub x: i16,
     pub y: i16,
     pub pressed: bool,
+    /// Positive for a step toward the top, negative toward the bottom and zero without a step.
+    #[cfg(feature = "pointer_wheel")]
+    pub wheel_delta: i8,
+}
+
+impl PointerSample {
+    const fn new(x: i16, y: i16, pressed: bool) -> Self {
+        Self {
+            x,
+            y,
+            pressed,
+            #[cfg(feature = "pointer_wheel")]
+            wheel_delta: 0,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Entry {
     sample: PointerSample,
-    /// `true` for a position change without a button transition (the only coalescable kind).
-    is_move: bool,
+    kind: EntryKind,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum EntryKind {
+    #[default]
+    Transition,
+    Move,
+    #[cfg(feature = "pointer_wheel")]
+    Wheel,
 }
 
 /// Bounded queue of pointer samples with move coalescing.
@@ -65,20 +89,12 @@ impl<const N: usize> PointerQueue<N> {
         }
         Self {
             entries: [Entry {
-                sample: PointerSample {
-                    x: 0,
-                    y: 0,
-                    pressed: false,
-                },
-                is_move: false,
+                sample: PointerSample::new(0, 0, false),
+                kind: EntryKind::Transition,
             }; N],
             head: 0,
             len: 0,
-            latest: PointerSample {
-                x: 0,
-                y: 0,
-                pressed: false,
-            },
+            latest: PointerSample::new(0, 0, false),
         }
     }
 
@@ -104,13 +120,13 @@ impl<const N: usize> PointerQueue<N> {
     /// A button transition is queued with its position and is never merged or dropped for a move.
     /// A position change on its own is merged into the newest queued move.
     pub fn update(&mut self, x: i16, y: i16, pressed: bool) {
-        let sample = PointerSample { x, y, pressed };
+        let sample = PointerSample::new(x, y, pressed);
         if sample == self.latest {
             return;
         }
 
         if pressed != self.latest.pressed {
-            if self.len == N && !self.evict_oldest_move() {
+            if self.len == N && !self.evict_oldest_non_transition() {
                 // Only alternating transitions are queued, so the newest one has the opposite
                 // state of the incoming one and the entry before it (`N >= 2`) has the same
                 // state. Dropping the newest and refreshing that entry loses one complete click
@@ -124,7 +140,7 @@ impl<const N: usize> PointerQueue<N> {
             self.latest = sample;
             self.push_back(Entry {
                 sample,
-                is_move: false,
+                kind: EntryKind::Transition,
             });
             return;
         }
@@ -132,7 +148,7 @@ impl<const N: usize> PointerQueue<N> {
         self.latest = sample;
         if self.len > 0 {
             let newest = self.slot(self.len - 1);
-            if self.entries[newest].is_move {
+            if self.entries[newest].kind == EntryKind::Move {
                 self.entries[newest].sample = sample;
                 return;
             }
@@ -140,10 +156,10 @@ impl<const N: usize> PointerQueue<N> {
         if self.len < N {
             self.push_back(Entry {
                 sample,
-                is_move: true,
+                kind: EntryKind::Move,
             });
         }
-        // Full of transitions: drop the move. `latest` carries the position once drained.
+        // No free entries: drop the move. `latest` carries the position once drained.
     }
 
     /// Moves the pointer, keeping the button state.
@@ -156,15 +172,32 @@ impl<const N: usize> PointerQueue<N> {
         self.update(self.latest.x, self.latest.y, pressed);
     }
 
+    /// Records vertical wheel steps at the current position and button state.
+    #[cfg(feature = "pointer_wheel")]
+    pub fn scroll(&mut self, steps: i16) {
+        let sample = PointerSample {
+            wheel_delta: steps.signum() as i8,
+            ..self.latest
+        };
+        let count = usize::from(steps.unsigned_abs()).min(N - self.len);
+        for _ in 0..count {
+            self.push_back(Entry {
+                sample,
+                kind: EntryKind::Wheel,
+            });
+        }
+    }
+
     fn push_back(&mut self, entry: Entry) {
         let slot = self.slot(self.len);
         self.entries[slot] = entry;
         self.len += 1;
     }
 
-    /// Removes the oldest queued move, preserving the order of the other entries.
-    fn evict_oldest_move(&mut self) -> bool {
-        let Some(position) = (0..self.len).find(|&offset| self.entries[self.slot(offset)].is_move)
+    /// Removes the oldest queued move or wheel step.
+    fn evict_oldest_non_transition(&mut self) -> bool {
+        let Some(position) = (0..self.len)
+            .find(|&offset| self.entries[self.slot(offset)].kind != EntryKind::Transition)
         else {
             return false;
         };
@@ -225,6 +258,19 @@ impl<const N: usize> SharedPointerQueue<N> {
         self.with(|queue| queue.set_pressed(pressed));
     }
 
+    #[cfg(feature = "pointer_wheel")]
+    pub fn scroll(&self, steps: i16) {
+        self.with(|queue| queue.scroll(steps));
+    }
+
+    #[cfg(feature = "pointer_wheel")]
+    pub fn scroll_at(&self, x: i16, y: i16, pressed: bool, steps: i16) {
+        self.with(|queue| {
+            queue.update(x, y, pressed);
+            queue.scroll(steps);
+        });
+    }
+
     pub fn next_sample(&self) -> (PointerSample, bool) {
         self.with(PointerQueue::next_sample)
     }
@@ -241,7 +287,7 @@ mod tests {
     use super::*;
 
     fn sample(x: i16, y: i16, pressed: bool) -> PointerSample {
-        PointerSample { x, y, pressed }
+        PointerSample::new(x, y, pressed)
     }
 
     #[test]
@@ -459,6 +505,25 @@ mod tests {
             }
             assert_eq!((presses, releases), (1, 1), "round {round}");
         }
+    }
+
+    #[cfg(feature = "pointer_wheel")]
+    #[test]
+    fn wheel_flood_leaves_room_for_the_button_release() {
+        let mut queue = PointerQueue::<4>::new();
+        queue.update(5, 6, true);
+        queue.scroll(i16::MIN);
+        queue.update(7, 8, false);
+
+        let step = PointerSample {
+            wheel_delta: -1,
+            ..sample(5, 6, true)
+        };
+        assert_eq!(
+            drain(&mut queue),
+            [sample(5, 6, true), step, step, sample(7, 8, false)]
+        );
+        assert_eq!(queue.next_sample(), (sample(7, 8, false), false));
     }
 
     #[test]
