@@ -109,7 +109,7 @@ The board crates pass these features to the firmware:
 | Board | Default | Flash used (partition) |
 |---|---|---|
 | `wt32-sc01-plus` | `time-zone-names-all` | 3,801,496 bytes (4 MiB, 9.4 % free) |
-| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 3,154,720 bytes (3.125 MiB, 3.7 % free) |
+| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 2,959,920 bytes (3.125 MiB, 9.7 % free) |
 | `esp32-s3-qemu` | `time-zone-command` | 1,834,352 bytes (2 MiB, 12.5 % free) |
 | `esp32-c6-qemu` | `time-zone-command` | 827,006 bytes (1.5 MiB, 47.4 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` | 698,828 bytes (3 MiB, 77.8 % free) |
@@ -393,9 +393,10 @@ the CPU at 240 MHz. It starts the command-line shell on UART0 at 115200 baud
 through the CP210x bridge and starts the graphical shell when the display
 initializes.
 The 192 KiB runtime heap comprises 96 KiB in primary DRAM and 96 KiB in
-DRAM2 reclaimed after ESP-IDF bootloader handoff. The PSRAM global heap adds
-4,390,912 bytes on the measured board run. The ESP32 can
-directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
+DRAM2 reclaimed after ESP-IDF bootloader handoff. The rest of primary DRAM
+holds static data and the main stack (62,584 bytes in the default build; the
+link fails below 40 KiB, see [main_stack.x](wt32-sc01/main_stack.x)). The ESP32
+can directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
 mapping to the heap as region 2: allocations of 4 KiB or more go there first,
 and smaller ones only when the internal regions are full. See the
 [Wireless-Tag datasheet][classic-board], [Espressif module datasheet][wrover]
@@ -498,7 +499,8 @@ mise run build:wt32-sc01
 
 WT32-SC01 modules carry ESP32 revision v1.0 silicon, older than esp-hal's
 default minimum (v3.0), so the build lowers `ESP_HAL_CONFIG_MIN_CHIP_REVISION`
-to v1.0; the PSRAM cache workaround above covers that revision's erratum.
+to v1.0; the PSRAM cache workaround above covers that revision's erratum. The
+firmware stops at startup on a revision v0.0 chip.
 
 On the 4 MiB flash, the factory application has 3.125 MiB from `0x10000` to
 `0x330000`. LittleFS uses 832 KiB from `0x330000` to `0x400000`.
@@ -514,25 +516,35 @@ mise run flash:wt32-sc01
 ```
 
 The default board profile enables WebAssembly and the neural-network loader.
-Wi-Fi is off because the combined image does not fit the 4 MiB flash budget.
 The signed format 3 seed contains Calculator and Digits. It also contains named
 shortcuts for Activity, File Manager, Settings and Terminal. Set
-`XILA_BUNDLES_DIR` only when testing locally built bundles.
+`XILA_BUNDLES_DIR` only when testing locally built bundles. The second command
+below deletes all stored files.
 
 ```sh
 mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 3,154,720 bytes and leaves 122,080 bytes
+The default application image uses 2,959,920 bytes and leaves 316,880 bytes
 free in the factory partition. The two signed bundles have 278,073 bytes of
 extracted content. The seeded LittleFS image fits the 851,968-byte storage
 partition.
 
-The Wi-Fi-only configuration disables WebAssembly and the neural-network loader.
-Build it with `mise run check:wt32-sc01-wifi`. Its application image uses
-2,959,408 bytes. Wi-Fi stays off in the seeded image because the 4 MiB flash
-cannot hold Wi-Fi, the default runtime and the seeded applications together.
+The on-device `package` installer is off, so the board runs the applications of
+its seed image and cannot install more. The Cargo feature `package-installer`
+adds it for 282,752 bytes and leaves 34,128 bytes free. Pass
+`--features package-installer` to `tools/dev/build_espressif_image.sh`.
+
+**Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
+Wi-Fi does not link together with the default features: the code overflows the
+flash region and the main stack falls below its 40 KiB minimum. The Wi-Fi build
+has no link-time optimization. `mise run check:wt32-sc01-wifi` builds a
+Wi-Fi-only firmware. It turns off all default features: WebAssembly,
+the neural-network loader and the UTC offset form of Settings. Calculator and
+Digits cannot start on it. Its application image uses 3,017,376 bytes and its
+main stack has 50,768 bytes. No release file contains it, and it has not run on
+a board.
 
 On the earlier PSRAM heap build (#203), the board reported a 4,390,912-byte
 global heap and a main stack high-water mark of 23,632 bytes out of 79,348

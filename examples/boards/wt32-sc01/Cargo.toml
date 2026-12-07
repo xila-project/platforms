@@ -33,14 +33,18 @@ can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
 can-loopback = ["can"]
 one_wire = ["firmware/one_wire"]
-# The classic image enables WebAssembly and the neural-network loader. Wi-Fi
-# remains an opt-in build feature because it does not fit the 4 MiB flash
-# layout with the seeded applications. The time zone features of Settings and
+# The classic image enables WebAssembly and the neural-network loader. Wi-Fi is
+# an opt-in build feature: it does not link together with the default features
+# on this chip. The time zone features of Settings and
 # the shell are passed to the firmware. The default is the UTC offset form
 # only: no zone names and no `time_zone` shell command. See
 # examples/boards/README.md for the flash cost of each.
 default = ["wasm", "neural-network", "time-zone-offset-form"]
 wasm = ["firmware/wasm"]
+# The on-device package installer. It is off by default: the seeded
+# applications arrive already extracted, and the installer costs 282,752 bytes
+# of flash, which leaves 34,128 bytes free in the firmware partition.
+package-installer = ["firmware/package-installer"]
 neural-network = ["firmware/neural-network"]
 wifi = ["firmware/wifi", "firmware/network-settings"]
 time-zone-command = ["firmware/time-zone-command"]

@@ -405,7 +405,11 @@ mod tests {
         assert_eq!(profile.applications, ["calculator", "digits"]);
         assert_eq!(profile.shortcuts.len(), 4);
 
-        let root = env::temp_dir().join(format!("xila-fs-image-classic-test-{}", process::id()));
+        // Next to the test executable, in the target directory: `/tmp` can be a
+        // small RAM file system.
+        let root = env::current_exe()
+            .unwrap()
+            .with_file_name(format!("xila-fs-image-classic-test-{}", process::id()));
         let _ = fs::remove_dir_all(&root);
         let bundles = root.join("bundles");
         for application in &profile.applications {
@@ -431,6 +435,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(fs::metadata(image).unwrap().len(), capacity as u64);
+        let _ = fs::remove_dir_all(&root);
     }
 
     fn has_debug_shortcut(name: &str, runtime: NativeRuntime) -> bool {

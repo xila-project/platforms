@@ -31,7 +31,7 @@ const STORAGE: StoragePartition = StoragePartition {
 
 // The primary DRAM linker region is 192 KiB, shared by static data and the
 // stack. Reserving 96 KiB here alongside the 96 KiB reclaimed DRAM2 region
-// gives 192 KiB of DMA-capable internal heap while keeping about 64 KiB of
+// gives 192 KiB of DMA-capable internal heap while keeping about 60 KiB of
 // primary DRAM for the main stack. The linker requires at least 40 KiB.
 const INTERNAL_HEAP_SIZE: usize = 96 * 1024;
 static INTERNAL_HEAP: StaticCell<[MaybeUninit<u8>; INTERNAL_HEAP_SIZE]> = StaticCell::new();
@@ -77,7 +77,10 @@ fn main() -> ! {
         .with_tx(peripherals.GPIO1)
         .with_rx(peripherals.GPIO3);
 
-    // Revision v0.0 has no supported PSRAM mapping. Later revisions need
+    // Revision v0.0 has no supported PSRAM mapping. `esp_hal::init` already
+    // stops on a chip older than `ESP_HAL_CONFIG_MIN_CHIP_REVISION` (v1.0 in
+    // the board build), so this check and the warning about missing PSRAM matter
+    // only to a build that lowers that minimum. Later revisions need
     // three things before ordinary allocations may use PSRAM, as in ESP-IDF:
     // - the cache workaround of erratum CPU-3.9 in all code, Rust (the
     //   target's Rust flags) and C (`CFLAGS` of the board build);
@@ -143,7 +146,6 @@ fn main() -> ! {
         RmtBus::new(rmt.channel0, rmt.channel1, clock, peripherals.GPIO27)
             .expect("Failed to configure the 1-Wire bus")
     };
-
 
     let board = Board {
         name: "WT32-SC01",
