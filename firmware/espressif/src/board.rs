@@ -88,12 +88,22 @@ pub struct WasmRunner(
 #[cfg(feature = "wasm")]
 impl WasmRunner {
     /// Limits for boards with only internal SRAM.
-    pub const INTERNAL: Self = Self::new::<{ 64 * 1024 }, { 96 * 1024 }, { 16 * 1024 }>();
+    pub const INTERNAL: Self = Self::new::<{ 64 * 1024 }, { 96 * 1024 }, { 16 * 1024 }, 1024>();
 
-    /// Sets the source limit, linear memory limit and growth allowance in bytes.
-    pub const fn new<const SOURCE: usize, const MEMORY: usize, const GROWTH: usize>() -> Self {
+    /// Sets the byte limits and the maximum element count in each table.
+    pub const fn new<
+        const SOURCE_LIMIT: usize,
+        const MEMORY_LIMIT: usize,
+        const GROWTH_ALLOWANCE: usize,
+        const TABLE_ELEMENT_LIMIT: usize,
+    >() -> Self {
         Self(|context| {
-            let runner = wasm::WasmExecutable::with_limits::<SOURCE, MEMORY, GROWTH>();
+            let runner = wasm::WasmExecutable::with_limits::<
+                SOURCE_LIMIT,
+                MEMORY_LIMIT,
+                GROWTH_ALLOWANCE,
+                TABLE_ELEMENT_LIMIT,
+            >();
             let wrapper = xila::executable::ExecutableWrapper::new(runner, context);
             xila::virtual_file_system::ItemStatic::CharacterDevice(alloc::boxed::Box::leak(
                 alloc::boxed::Box::new(wrapper),

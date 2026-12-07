@@ -609,7 +609,7 @@ for the frame format and control commands.
 
 ## WebAssembly launch limits
 
-The board selects the source limit, linear memory limit and growth allowance
-when it mounts the runner. See [decision 0042](../../documentation/decisions/0042-bound-webassembly-launch-memory.md)
+The board selects the source limit, linear memory limit, growth allowance
+and table element limit when it mounts the runner. See [decision 0043](../../documentation/decisions/0043-bound-webassembly-launch-memory.md)
 for the values. The WT32-SC01 Plus enables the `wasm` Cargo feature by
 default. Other Espressif boards can enable it explicitly.

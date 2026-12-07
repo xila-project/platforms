@@ -198,7 +198,7 @@ fn main() -> ! {
         },
         #[cfg(feature = "wasm")]
         wasm_runner: if registered {
-            firmware::WasmRunner::new::<{ 512 * 1024 }, { 512 * 1024 }, { 128 * 1024 }>()
+            firmware::WasmRunner::new::<{ 512 * 1024 }, { 1280 * 1024 }, { 128 * 1024 }, 4096>()
         } else {
             firmware::WasmRunner::INTERNAL
         },

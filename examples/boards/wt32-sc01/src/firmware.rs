@@ -155,7 +155,7 @@ fn main() -> ! {
         },
         #[cfg(feature = "wasm")]
         wasm_runner: if external.is_some_and(|memory| memory.registered) {
-            firmware::WasmRunner::new::<{ 512 * 1024 }, { 512 * 1024 }, { 16 * 1024 }>()
+            firmware::WasmRunner::new::<{ 512 * 1024 }, { 512 * 1024 }, { 16 * 1024 }, 4096>()
         } else {
             firmware::WasmRunner::INTERNAL
         },
