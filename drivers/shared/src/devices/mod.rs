@@ -16,6 +16,7 @@ mod pointer_queue;
     target_arch = "wasm32"
 ))]
 mod random;
+pub mod screen;
 mod sector_block_device;
 pub mod terminal;
 #[cfg(feature = "touch-ft6336")]

@@ -257,6 +257,30 @@ async fn changed_viewport_updates_resolution_and_requests_redraw() {
 }
 
 #[wasm_bindgen_test]
+async fn canvas_rejects_invalid_drawing_areas() {
+    let canvas = canvas();
+    canvas.set_width(8);
+    canvas.set_height(6);
+    let device = CanvasScreenDevice::new(canvas.clone()).await.unwrap();
+
+    for mut area in [
+        Area::new(Point::new(3, 0), Point::new(2, 1)),
+        Area::new(Point::new(0, 0), Point::new(8, 5)),
+    ] {
+        assert_eq!(
+            device.control_sync(
+                SET_DRAWING_AREA::IDENTIFIER,
+                AnyByLayout::from_mutable(&mut area),
+                AnyByLayout::NONE,
+            ),
+            Err(io_error::Kind::InvalidArgument),
+        );
+    }
+
+    canvas.remove();
+}
+
+#[wasm_bindgen_test]
 async fn dirty_rectangle_with_unaligned_width_preserves_canvas_color_order() {
     const WIDTH: u32 = 5;
     const HEIGHT: u32 = 3;
