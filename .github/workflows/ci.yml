@@ -86,6 +86,10 @@ jobs:
     name: "Build / Arduino Nano 33 BLE"
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # Read the size report of the base branch from its workflow runs.
+      actions: read
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
@@ -106,6 +110,20 @@ jobs:
           name: xila-board-nano-33-ble
           path: target/board-release/nano-33-ble/
           if-no-files-found: error
+      - name: "Report | Download the base branch size report"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run ci:size-base nano-33-ble target/size-base
+      - name: "Report | Image and static RAM budgets"
+        run: mise run ci:size-report nano-33-ble --base target/size-base
+      - name: "Report | Upload size report"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: size-report-nano-33-ble
+          path: target/size-report/nano-33-ble.json
+          if-no-files-found: ignore
+          retention-days: 30
   browser:
     name: "Build & Test / Browser platform"
     runs-on: ubuntu-latest
@@ -198,6 +216,10 @@ jobs:
     name: "Build / ${{ matrix.name }} firmware"
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: read
+      # Read the size report of the base branch from its workflow runs.
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -207,21 +229,30 @@ jobs:
             xtensa: false
             graphics: false
             task: build:esp32-p4-function-ev-board
+            size-report: true
           - board: wt32-sc01
             name: WT32-SC01
             xtensa: true
             graphics: true
             task: release:wt32-sc01
+            size-report: true
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
             xtensa: true
             graphics: true
             task: release:wt32-sc01-plus
+            size-report: true
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB human interface)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-usb-human-interface
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (linked C programs)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-native-linked
+            sdk-packages: ci:packages-espressif-sdk
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
@@ -231,6 +262,10 @@ jobs:
         uses: jdx/mise-action@v5.2.2
       - name: "Setup | Native build and flasher dependencies"
         run: mise run ci:packages-espressif
+      - name: "Setup | Native SDK packages"
+        # Boards that link C programs build the native SDK, which needs Zstandard.
+        if: matrix.sdk-packages
+        run: mise run ${{ matrix.sdk-packages }}
       - name: "Setup | Espressif Rust and GCC toolchain"
         if: matrix.xtensa
         run: mise run setup:espressif-rust
@@ -247,6 +282,22 @@ jobs:
           name: xila-board-${{ matrix.board }}
           path: target/board-release/${{ matrix.board }}/
           if-no-files-found: error
+      - name: "Report | Download the base branch size report"
+        if: matrix.size-report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run ci:size-base ${{ matrix.board }} target/size-base
+      - name: "Report | Image and static RAM budgets"
+        if: matrix.size-report
+        run: mise run ci:size-report ${{ matrix.board }} --base target/size-base
+      - name: "Report | Upload size report"
+        if: always() && matrix.size-report
+        uses: actions/upload-artifact@v7
+        with:
+          name: size-report-${{ matrix.board }}
+          path: target/size-report/${{ matrix.board }}.json
+          if-no-files-found: ignore
+          retention-days: 30
   board-release:
     name: "Report / Board release files"
     needs: [nano-33-ble, espressif-boards]
