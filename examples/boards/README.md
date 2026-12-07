@@ -108,10 +108,10 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all` | 3,801,496 bytes (4 MiB, 9.4 % free) |
-| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 2,959,920 bytes (3.125 MiB, 9.7 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all` | 3,958,544 bytes (4 MiB, 5.6 % free) |
+| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 3,042,048 bytes (3.125 MiB, 7.2 % free) |
 | `esp32-s3-qemu` | `time-zone-command` | 1,834,352 bytes (2 MiB, 12.5 % free) |
-| `esp32-c6-qemu` | `time-zone-command` | 827,006 bytes (1.5 MiB, 47.4 % free) |
+| `esp32-c6-qemu` | `time-zone-command` | 1,800,560 bytes (2 MiB, 14.1 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` | 698,828 bytes (3 MiB, 77.8 % free) |
 
 The boards with Settings leave the shell command out, because Settings sets
@@ -526,7 +526,7 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,959,920 bytes and leaves 316,880 bytes
+The default application image uses 3,042,048 bytes and leaves 234,752 bytes
 free in the factory partition. The two signed bundles have 278,073 bytes of
 extracted content. The seeded LittleFS image fits the 851,968-byte storage
 partition.
@@ -537,7 +537,11 @@ neural-network loader:
 
 ```sh
 mise run build:wt32-sc01-application -- --no-default-features --features package-installer,time-zone-offset-form
+nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "$FLASH_PORT"
 ```
+
+Flash this image with `nanoflash` directly. `mise run flash:wt32-sc01` builds
+the default image again before it flashes, so the board gets no installer.
 
 This image uses 3,258,400 bytes and leaves 18,400 bytes in the firmware
 partition. It keeps WebAssembly and the UTC offset form. The seed includes a
