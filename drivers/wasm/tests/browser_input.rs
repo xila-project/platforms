@@ -493,6 +493,53 @@ fn read_mouse(device: &MouseDevice) -> InputData {
     data
 }
 
+#[cfg(feature = "pointer_wheel")]
+#[wasm_bindgen_test]
+fn wheel_delivers_vertical_steps_and_keeps_the_button_state() {
+    use web_sys::{WheelEvent, WheelEventInit};
+
+    let canvas = canvas();
+    let device = MouseDevice::new(&canvas).unwrap();
+    let wheel = |mode, vertical| {
+        let options = WheelEventInit::new();
+        options.set_client_x(120);
+        options.set_client_y(45);
+        options.set_buttons(1);
+        options.set_delta_x(100.0);
+        options.set_delta_y(vertical);
+        options.set_delta_mode(mode);
+        options.set_cancelable(true);
+        let event = WheelEvent::new_with_event_init_dict("wheel", &options).unwrap();
+        assert!(!canvas.dispatch_event(&event).unwrap());
+    };
+
+    mouse(&canvas, "mousedown", 120, 45, 1);
+    assert_eq!(read_mouse(&device).state, State::Pressed);
+
+    wheel(WheelEvent::DOM_DELTA_PIXEL, 0.0);
+    wheel(WheelEvent::DOM_DELTA_PIXEL, 20.0);
+    assert_eq!(read_mouse(&device).wheel_delta, 0);
+    wheel(WheelEvent::DOM_DELTA_PIXEL, 22.0);
+    wheel(WheelEvent::DOM_DELTA_LINE, -2.0);
+    wheel(WheelEvent::DOM_DELTA_PAGE, 1.0);
+    mouse(&canvas, "mouseup", 120, 45, 0);
+
+    for delta in [-1, 1, 1, -1] {
+        let data = read_mouse(&device);
+        assert_eq!(data.point, Point::new(120, 45));
+        assert_eq!(data.state, State::Pressed);
+        assert_eq!(data.wheel_delta, delta);
+        assert!(data.get_continue());
+    }
+
+    let release = read_mouse(&device);
+    assert_eq!(release.state, State::Released);
+    assert_eq!(release.wheel_delta, 0);
+    assert!(!release.get_continue());
+    assert_eq!(read_mouse(&device).wheel_delta, 0);
+    canvas.remove();
+}
+
 #[wasm_bindgen_test]
 fn a_click_between_two_reads_delivers_the_press_and_the_release() {
     let canvas = canvas();
