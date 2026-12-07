@@ -143,38 +143,46 @@ pub(super) async fn switch_to_dhcp(
     let mut interface =
         File::open(file_system, task, INTERFACE_PATH, AccessFlags::Write.into()).await?;
     let result = async {
+        // An invalid entry is not an error here, unlike in the shell commands:
+        // skip it and log it once with the reason.
         let gateway = Route::new_default_ipv4(address.gateway.octets());
         for index in 0..interface.control(GET_ROUTE_COUNT, &()).await? {
             let route = interface.control(GET_ROUTE, &index).await?;
-            if let Ok(route) = Route::try_from(route)
-                && route == gateway
-            {
-                interface.control(REMOVE_ROUTE, &index).await?;
-                break;
+            match Route::try_from(route) {
+                Ok(route) if route == gateway => {
+                    interface.control(REMOVE_ROUTE, &index).await?;
+                    break;
+                }
+                Ok(_) => (),
+                Err(error) => log::warning!("Wi-Fi: skipped route ({error})"),
             }
         }
         let name_server = IpAddress::new_ipv4(address.name_server.octets());
         for index in 0..interface.control(GET_DNS_SERVER_COUNT, &()).await? {
             let server = interface.control(GET_DNS_SERVER, &index).await?;
-            if let Ok(server) = IpAddress::try_from(server)
-                && server == name_server
-            {
-                interface.control(REMOVE_DNS_SERVER, &index).await?;
-                break;
+            match IpAddress::try_from(server) {
+                Ok(server) if server == name_server => {
+                    interface.control(REMOVE_DNS_SERVER, &index).await?;
+                    break;
+                }
+                Ok(_) => (),
+                Err(error) => log::warning!("Wi-Fi: skipped DNS server ({error})"),
             }
         }
         let address = IpCidr::new_ipv4(address.address.octets(), address.prefix);
         for index in 0..interface.control(GET_IP_ADDRESS_COUNT, &()).await? {
             let cidr = interface.control(GET_IP_ADDRESS, &index).await?;
-            if let Ok(cidr) = IpCidr::try_from(cidr)
-                && cidr == address
-            {
-                interface.control(REMOVE_IP_ADDRESS, &index).await?;
-                break;
+            match IpCidr::try_from(cidr) {
+                Ok(cidr) if cidr == address => {
+                    interface.control(REMOVE_IP_ADDRESS, &index).await?;
+                    break;
+                }
+                Ok(_) => (),
+                Err(error) => log::warning!("Wi-Fi: skipped address ({error})"),
             }
         }
         let dhcp_state = interface.control(GET_DHCP_STATE, &()).await?;
-        // An unknown flag byte is invalid, as in the shell commands.
+        // An unknown flag byte is an error, as in the shell commands.
         if !bool::try_from(dhcp_state).map_err(|_| io_error::Kind::InvalidArgument)? {
             apply_address(None, &mut interface).await?;
         }
