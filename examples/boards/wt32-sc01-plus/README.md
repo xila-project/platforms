@@ -340,7 +340,7 @@ measured.
 
 The default `storage-format` feature installs the native `format` command.
 To erase a card and mount a new LittleFS file system, run this command as
-root or as a member of the administrator group.
+root.
 
 ```text
 format /devices/storage/sd_card

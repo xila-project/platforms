@@ -488,7 +488,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     }
 
     // System power device, the lifecycle supervisor's final step. Root and
-    // the administrator group may use it, and therefore request a shutdown.
+    // the sudo group may use it, and therefore request a shutdown.
     drivers_peripherals::mount_peripheral(
         virtual_file_system,
         task,
@@ -502,7 +502,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
             task,
             xila::lifecycle::POWER_DEVICE_PATH,
             None,
-            Some(users::GroupIdentifier::new(1000)),
+            Some(users::names::SUDO_GROUP_IDENTIFIER),
         )
         .await
         .expect("Failed to delegate the power device");

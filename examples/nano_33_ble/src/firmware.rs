@@ -396,14 +396,14 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     // `time_zone` command), and the 4,960 bytes that loading it costs are kept
     // for the 448 KiB flash region.
 
-    // Root and the administrator group may use the power device, and
-    // therefore request a restart through the lifecycle subsystem.
+    // Root and the sudo group may use the power device, and therefore
+    // request a restart through the lifecycle subsystem.
     virtual_file_system
         .set_ownership(
             task,
             xila::lifecycle::POWER_DEVICE_PATH,
             None,
-            Some(users::GroupIdentifier::new(1000)),
+            Some(users::names::SUDO_GROUP_IDENTIFIER),
         )
         .await
         .expect("Failed to delegate the power device");
