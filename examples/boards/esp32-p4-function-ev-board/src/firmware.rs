@@ -69,6 +69,12 @@ fn main() -> ! {
                 registered,
             }),
         },
+        #[cfg(feature = "wasm")]
+        wasm_runner: if registered {
+            firmware::WasmRunner::new::<{ 2 * 1024 * 1024 }, { 4 * 1024 * 1024 }, { 256 * 1024 }>()
+        } else {
+            firmware::WasmRunner::INTERNAL
+        },
         memory_check: None,
         system_check: None,
         display: None,

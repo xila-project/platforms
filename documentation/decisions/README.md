@@ -53,7 +53,7 @@ draft waits for platforms#246.
 | 0030 |  Boot directly into one startup application | Accepted | 2026-11-24 |
 | 0031 |  microSD card support on the WT32-SC01 Plus | Accepted | 2026-11-24 |
 | 0032 |  Time sources per platform: build date, time zone, network time, real-time clock | Accepted | 2026-11-26 |
-| 0034 |  Wasm memory growth allowance is set per board | Accepted | 2026-11-27 |
+| 0034 |  Wasm memory growth allowance is set per board | Superseded | 2026-11-27 |
 | 0035 |  mold linker for host Linux builds | Accepted | 2026-11-28 |
 | 0036 |  Board crates declare the exposed and withheld GPIO pins                         | Accepted | 2026-11-24 |
 | 0037 |  Share the startup steps of the two native binaries                              | Accepted | 2026-11-29 |
@@ -61,3 +61,4 @@ draft waits for platforms#246.
 | 0039 | nanoflash owns board layouts and flashing | Accepted | 2026-11-30 |
 | 0040 | Task and executor activity metrics in native and embedded examples | Accepted | 2026-12-02 |
 | 0041 | CI reports and limits the flash and static RAM use of board images | Accepted | 2026-12-06 |
+| [0042](0042-bound-webassembly-launch-memory.md) | Set WebAssembly launch limits per board | Accepted | 2026-12-07 |

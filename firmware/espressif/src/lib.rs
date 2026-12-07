@@ -54,6 +54,8 @@ use xila::{
 
 #[cfg(feature = "display")]
 pub use board::AsynchronousFlush;
+#[cfg(feature = "wasm")]
+pub use board::WasmRunner;
 #[cfg(feature = "can")]
 pub use board::can_controller;
 pub use board::{Board, Display, ExternalMemory, MemoryReport, StoragePartition, parse_decimal};
@@ -218,6 +220,8 @@ async fn start(task_manager: &'static task::Manager) {
         has_entropy_source,
         check_random_device,
         memory,
+        #[cfg(feature = "wasm")]
+        wasm_runner,
         memory_check,
         system_check,
         sd_card,
@@ -744,7 +748,14 @@ async fn start(task_manager: &'static task::Manager) {
         log::error!("Xila: cannot mount the shells: {error}");
     }
     #[cfg(any(feature = "graphics", feature = "wasm", feature = "native-linked"))]
-    applications::mount(executable_context, virtual_file_system, task).await;
+    applications::mount(
+        executable_context,
+        virtual_file_system,
+        task,
+        #[cfg(feature = "wasm")]
+        wasm_runner,
+    )
+    .await;
 
     task_manager
         .set_environment_variable(

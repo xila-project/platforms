@@ -28,6 +28,7 @@ static_cell = "2"
 xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
 
 [features]
+wasm = ["firmware/wasm"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.

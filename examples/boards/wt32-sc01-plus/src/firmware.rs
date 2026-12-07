@@ -196,6 +196,12 @@ fn main() -> ! {
                 registered,
             }),
         },
+        #[cfg(feature = "wasm")]
+        wasm_runner: if registered {
+            firmware::WasmRunner::new::<{ 512 * 1024 }, { 512 * 1024 }, { 128 * 1024 }>()
+        } else {
+            firmware::WasmRunner::INTERNAL
+        },
         memory_check: Some(check_memory),
         system_check: Some(screen::log_report),
         sd_card: Some(sd_card_slot(

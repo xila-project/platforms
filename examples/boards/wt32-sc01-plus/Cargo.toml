@@ -23,7 +23,6 @@ esp-storage = { version = "0.10", features = ["esp32s3"] }
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "graphics",
   "neural-network",
-  "wasm",
   "wifi",
   "network-settings",
 ] }
@@ -35,6 +34,7 @@ xila = { git = "https://github.com/xila-project/core", branch = "main", default-
 ] }
 
 [features]
+wasm = ["firmware/wasm"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
@@ -45,7 +45,7 @@ one_wire = ["firmware/one_wire"]
 # TZ string editor, so the UTC offset form stays opt-in through its own
 # feature. The `time_zone` shell command is off because Settings covers it.
 # See examples/boards/README.md for the flash cost of each.
-default = ["storage-format", "time-zone-names-all"]
+default = ["storage-format", "time-zone-names-all", "wasm"]
 storage-format = ["firmware/storage-format"]
 transport_layer_security = ["firmware/transport_layer_security"]
 time-zone-command = ["firmware/time-zone-command"]

@@ -606,3 +606,10 @@ The bit rate and mode are fixed when the board initializes TWAI. Applications
 can change the acceptance filters at runtime. See
 [the CAN device ABI](https://github.com/xila-project/core/blob/dace53c9fe7f97313815331827278829f9fe32b5/devices/src/can.rs)
 for the frame format and control commands.
+
+## WebAssembly launch limits
+
+The board selects the source limit, linear memory limit and growth allowance
+when it mounts the runner. See [decision 0042](../../documentation/decisions/0042-bound-webassembly-launch-memory.md)
+for the values. The WT32-SC01 Plus enables the `wasm` Cargo feature by
+default. Other Espressif boards can enable it explicitly.
