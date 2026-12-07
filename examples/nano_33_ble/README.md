@@ -18,6 +18,12 @@ the first account when you sign in. The default flash task writes the firmware
 only and keeps the file system. To replace the file system with a blank image, run
 `mise run flash:nano-33-ble-erase-storage`. This deletes all files.
 
+## Watchdog
+
+The default `watchdog` feature enables a 30-second watchdog. Read
+`/devices/watchdog` to check its status. The hardware can only stop the
+watchdog on reset. Use `--no-default-features` to omit the watchdog.
+
 ## Layout
 
 | Region | Flash | Use |
@@ -161,6 +167,7 @@ Design decisions that concern this crate:
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0038. Make the Nano 33 BLE crash report optional](../../documentation/decisions/0038-nano-crash-report-feature.md)
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
+- [0042. Use a hardware watchdog on each embedded board](../../documentation/decisions/0042-watchdogs-on-embedded-boards.md)
 
 ## Flashing with nanoflash
 

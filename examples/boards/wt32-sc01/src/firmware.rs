@@ -171,6 +171,12 @@ fn main() -> ! {
         #[cfg(feature = "one_wire")]
         one_wire: Some(one_wire),
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
+            // Allow for synchronous flash operations on the ESP32 with no radio startup.
+            core::time::Duration::from_secs(30),
+        ),
         sessions: if display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]
         } else {

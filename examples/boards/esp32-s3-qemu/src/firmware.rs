@@ -64,6 +64,12 @@ fn main() -> ! {
         gpio: None,
         adc: None,
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
+            // Allow for the initial LittleFS format and graphical startup on emulated flash.
+            core::time::Duration::from_secs(30),
+        ),
         sessions: &[session::CONSOLE],
     };
     firmware::run_with_wifi(board, drivers_espressif::wifi::Hardware::Unavailable)

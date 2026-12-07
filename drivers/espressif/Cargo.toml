@@ -143,6 +143,13 @@ real-time-clock = [
   "peripherals/real-time-clock",
 ]
 random = ["dep:file_system", "dep:static_cell"]
+# Operating system watchdog on timer group 1.
+watchdog = [
+  "dep:esp-hal",
+  "dep:peripherals",
+  "peripherals/watchdog",
+  "task?/watchdog",
+]
 # microSD card in native SD mode over the SDHOST controller (ESP32-S3), as a
 # sector storage for `drivers_shared::devices::SectorBlockDevice`.
 sd-card = [

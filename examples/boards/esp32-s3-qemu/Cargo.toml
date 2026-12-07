@@ -28,6 +28,10 @@ xila = { git = "https://github.com/xila-project/core", branch = "main", default-
   "graphics_rendering_rgb565",
 ] }
 
+[features]
+default = ["watchdog"]
+watchdog = ["firmware/watchdog"]
+
 [[bin]]
 name = "esp32_s3_qemu"
 path = "src/main.rs"

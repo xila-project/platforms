@@ -222,6 +222,12 @@ fn main() -> ! {
             EspPwm::new(ledc, peripherals.GPIO11).expect("Failed to configure the PWM output"),
         ))),
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
+            // Leave 15 seconds of pass budget beyond the 30-second Wi-Fi startup watchdog.
+            core::time::Duration::from_secs(60),
+        ),
         sessions: if display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]
         } else {

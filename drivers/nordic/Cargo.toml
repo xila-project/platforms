@@ -7,6 +7,7 @@ rust-version.workspace = true
 [features]
 default = ["nrf52840", "usb-console"]
 nrf52840 = ["embassy-nrf/nrf52840"]
+watchdog = ["peripherals/watchdog", "task/watchdog"]
 usb-console = ["dep:embassy-usb"]
 one_wire = ["embassy-nrf/unstable-pac", "peripherals/one_wire"]
 

@@ -28,6 +28,7 @@ static_cell = "2"
 xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
 
 [features]
+watchdog = ["firmware/watchdog"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
@@ -37,7 +38,7 @@ one_wire = ["firmware/one_wire"]
 # default is the UTC offset form only: no zone names and no `time_zone` shell
 # command, to keep the 2.25 MiB application partition for code. See
 # examples/boards/README.md for the flash cost of each.
-default = ["time-zone-offset-form"]
+default = ["watchdog", "time-zone-offset-form"]
 time-zone-command = ["firmware/time-zone-command"]
 time-zone-offset-form = ["firmware/time-zone-offset-form"]
 time-zone-names-africa = ["firmware/time-zone-names-africa"]

@@ -233,6 +233,8 @@ async fn start(task_manager: &'static task::Manager) {
         real_time_clock,
         #[cfg(feature = "usb-human-interface")]
         human_interface,
+        #[cfg(feature = "watchdog")]
+        watchdog,
         sessions,
     } = board;
 
@@ -250,6 +252,19 @@ async fn start(task_manager: &'static task::Manager) {
 
     log::information!("Xila ESP32 startup");
     log::information!("Xila: board {name}");
+    #[cfg(feature = "watchdog")]
+    {
+        log::information!("Xila: reset reason {:?}", esp_hal::system::reset_reason());
+        let (controller, timeout) = watchdog;
+        task_manager
+            .spawn(task, "Watchdog", None, async move |_| {
+                let Err(error) = task::watchdog::supervise(controller, timeout).await;
+                log::error!("Xila: the watchdog did not start: {error}");
+            })
+            .await
+            .expect("Failed to spawn the watchdog supervisor");
+        task::yield_now().await;
+    }
     #[cfg(any(feature = "native-dev", feature = "native-linked"))]
     {
         // SAFETY: called once at start-up before any stackful coroutine is active;
@@ -445,6 +460,16 @@ async fn start(task_manager: &'static task::Manager) {
     )
     .await
     .expect("Failed to mount the power device");
+
+    #[cfg(feature = "watchdog")]
+    drivers_peripherals::mount_peripheral(
+        virtual_file_system,
+        task,
+        device::watchdog::WATCHDOG_PATH,
+        drivers_peripherals::watchdog::WatchdogHandle::new(),
+    )
+    .await
+    .expect("Failed to mount the watchdog device");
 
     // - Real-time clock: the device node, and the write-back task that stores
     // UTC in the clock when it is known to be good (system to hardware clock,
