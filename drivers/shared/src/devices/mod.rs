@@ -16,11 +16,14 @@ mod pointer_queue;
     target_arch = "wasm32"
 ))]
 mod random;
+pub mod screen;
 mod sector_block_device;
 pub mod terminal;
 #[cfg(feature = "touch-ft6336")]
 pub mod touch;
 mod unsynchronized_time;
+#[cfg(feature = "pointer_wheel")]
+mod wheel_steps;
 
 #[cfg(feature = "network")]
 pub use http_client::*;
@@ -39,6 +42,8 @@ pub use random::*;
 pub use sector_block_device::*;
 pub use terminal::*;
 pub use unsynchronized_time::*;
+#[cfg(feature = "pointer_wheel")]
+pub use wheel_steps::WheelSteps;
 
 #[cfg(feature = "network")]
 mod http_exchange;

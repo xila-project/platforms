@@ -24,6 +24,8 @@
 //!   the command-line shell on the console, as two sessions.
 //! - GPIO: free pins of the Extended IO connector, mounted at
 //!   `/devices/gpio/pin<number>`, in [`gpio`].
+//! - Speaker: the NS4168 amplifier on I2S (GPIO 35 to 37), mounted at
+//!   `/devices/audio/playback` with the default `speaker` feature.
 //! - PWM: GPIO 11 of the Extended IO connector, mounted at `/devices/pwm/main`.
 //! - WebAssembly runtime: mounted at `/applications/executables/wasm` with lazy
 //!   function translation by default; large Wasmi buffers (4096 bytes and up,
@@ -35,8 +37,12 @@ use alloc::{boxed::Box, format};
 use core::{fmt::Write, panic::PanicInfo};
 
 use drivers_espressif::peripherals::pwm::{self, EspPwm};
+#[cfg(feature = "speaker")]
+use drivers_espressif::speaker;
 use drivers_espressif::{random::RandomDevice, sd_card::SdCard};
 use drivers_shared::devices::SectorBlockDevice;
+#[cfg(feature = "speaker")]
+use esp_hal::i2s::master::I2s;
 use esp_hal::{
     clock::CpuClock,
     peripherals::{GPIO38, GPIO39, GPIO40, GPIO41, SDHOST, USB_DEVICE},
@@ -179,6 +185,26 @@ fn main() -> ! {
         RmtBus::new(rmt.channel0, rmt.channel4, clock, peripherals.GPIO13)
             .expect("Failed to configure the 1-Wire bus")
     };
+    // Wireless-Tag WT32-SC01 Plus datasheet V1.9, table 7 and AUDIO schematic.
+    // The public ESPBoards pin table agrees. See the board README for both links.
+    // R9 pulls the amplifier CTRL pin high. There is no enable or mute GPIO.
+    #[cfg(feature = "speaker")]
+    let speaker = Box::new(move || {
+        I2s::new(
+            peripherals.I2S0,
+            peripherals.DMA_CH1,
+            speaker::configuration(),
+        )
+        .map(|controller| {
+            controller
+                .into_async()
+                .i2s_tx
+                .with_bclk(peripherals.GPIO36)
+                .with_ws(peripherals.GPIO35)
+                .with_dout(peripherals.GPIO37)
+                .build()
+        })
+    });
 
     let board = Board {
         name: "WT32-SC01 Plus",
@@ -221,6 +247,8 @@ fn main() -> ! {
         )),
         #[cfg(feature = "one_wire")]
         one_wire: Some(one_wire),
+        #[cfg(feature = "speaker")]
+        speaker,
         #[cfg(feature = "usb-human-interface")]
         human_interface: Some(usb_human_interface.controller),
         adc: None,

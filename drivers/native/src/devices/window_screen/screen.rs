@@ -60,7 +60,7 @@ impl<'a> DirectBaseOperations for ScreenDevice<'a> {
                 SET_DRAWING_AREA::IDENTIFIER => {
                     let area: &Area = SET_DRAWING_AREA::cast_input(input)?;
 
-                    task::block_on(self.0.set_drawing_area(*area)).unwrap();
+                    task::block_on(self.0.set_drawing_area(*area))?;
                 }
                 GET_RESOLUTION::IDENTIFIER => {
                     let resolution: &mut device::screen::Point =

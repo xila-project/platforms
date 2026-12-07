@@ -62,3 +62,4 @@ draft waits for platforms#246.
 | 0040 | Task and executor activity metrics in native and embedded examples | Accepted | 2026-12-02 |
 | 0041 | CI reports and limits the flash and static RAM use of board images | Accepted | 2026-12-06 |
 | 0043 | Set WebAssembly launch limits per board | Accepted | 2026-12-07 |
+| 0044 | Normalize mouse wheel input in the pointer drivers | Proposed | 2026-12-07 |

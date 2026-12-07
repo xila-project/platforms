@@ -31,9 +31,8 @@ const STORAGE: StoragePartition = StoragePartition {
 
 // The primary DRAM linker region is 192 KiB, shared by static data and the
 // stack. Reserving 96 KiB here alongside the 96 KiB reclaimed DRAM2 region
-// gives 192 KiB of DMA-capable internal heap while keeping more than 75 KiB of
-// primary DRAM for the main stack (checked at link time against 40 KiB) and
-// headroom for future Wi-Fi static allocations.
+// gives 192 KiB of DMA-capable internal heap while keeping about 60 KiB of
+// primary DRAM for the main stack. The linker requires at least 40 KiB.
 const INTERNAL_HEAP_SIZE: usize = 96 * 1024;
 static INTERNAL_HEAP: StaticCell<[MaybeUninit<u8>; INTERNAL_HEAP_SIZE]> = StaticCell::new();
 
@@ -66,6 +65,10 @@ fn main() -> ! {
         "Could not register reclaimed internal SRAM"
     );
 
+    // The Wi-Fi scheduler and its startup watchdog use timer group 0.
+    #[cfg(feature = "wifi")]
+    let timer_group = TimerGroup::new(peripherals.TIMG1);
+    #[cfg(not(feature = "wifi"))]
     let timer_group = TimerGroup::new(peripherals.TIMG0);
     drivers_espressif::time::initialize(timer_group.timer0);
 
@@ -74,7 +77,10 @@ fn main() -> ! {
         .with_tx(peripherals.GPIO1)
         .with_rx(peripherals.GPIO3);
 
-    // Revision v0.0 has no supported PSRAM mapping. Later revisions need
+    // Revision v0.0 has no supported PSRAM mapping. `esp_hal::init` already
+    // stops on a chip older than `ESP_HAL_CONFIG_MIN_CHIP_REVISION` (v1.0 in
+    // the board build), so this check and the warning about missing PSRAM matter
+    // only to a build that lowers that minimum. Later revisions need
     // three things before ordinary allocations may use PSRAM, as in ESP-IDF:
     // - the cache workaround of erratum CPU-3.9 in all code, Rust (the
     //   target's Rust flags) and C (`CFLAGS` of the board build);
@@ -141,7 +147,7 @@ fn main() -> ! {
             .expect("Failed to configure the 1-Wire bus")
     };
 
-    firmware::run(Board {
+    let board = Board {
         name: "WT32-SC01",
         console: serial.into(),
         flash_storage: FlashStorage::new(peripherals.FLASH),
@@ -183,7 +189,20 @@ fn main() -> ! {
             &[session::CONSOLE]
         },
         display,
-    })
+    };
+    #[cfg(feature = "wifi")]
+    {
+        firmware::run_with_wifi(
+            board,
+            drivers_espressif::wifi::Hardware::Station(drivers_espressif::wifi::Peripherals {
+                radio: peripherals.WIFI,
+                scheduler_timer: peripherals.TIMG0,
+                scheduler_interrupt: peripherals.FROM_CPU_INTR0,
+            }),
+        )
+    }
+    #[cfg(not(feature = "wifi"))]
+    firmware::run(board)
 }
 
 type ScreenReport = Result<(u8, u8), String>;

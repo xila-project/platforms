@@ -60,24 +60,16 @@ source buffer or linear memory block larger than the embedded heap.
 
 ## Consequences
 
-The WT32-SC01 Plus enables the `wasm` feature by default. The classic
-WT32-SC01 limits apply when [#197](https://github.com/xila-project/platforms/pull/197)
-enables `wasm` on that board. Other Espressif boards can opt in. Native and
-browser examples use the Applications defaults. The Arduino Nano 33 BLE
-does not mount a runner.
-
-After [Applications #367](https://github.com/xila-project/applications/pull/367)
-merges, run `cargo update -p xila-wasm` in Platforms and rebuild with
-`--locked` before merging [#356](https://github.com/xila-project/platforms/pull/356).
-Then rebase #197 and configure the classic board's `wasm_runner` field.
+The WT32-SC01 and WT32-SC01 Plus enable the `wasm` feature by default.
+The Plus also enables the `package-installer` feature by default. Other
+Espressif boards can opt in. Native and browser examples use the Applications
+defaults. The Arduino Nano 33 BLE does not mount a runner.
 
 Of the ten published packages, only Synth and Pixel Painter fit the 64 KiB
 source limit. The local release build measured 55,241 bytes for Synth and
 65,179 bytes for Pixel Painter. Digits starts with 149,296 bytes of linear
-memory, above the 96 KiB limit. The classic
-WT32-SC01 seed in [#197](https://github.com/xila-project/platforms/pull/197)
-includes Weather, Digits and Calculator. The runner refuses all three on
-boards without registered PSRAM.
+memory, above the 96 KiB limit. The classic WT32-SC01 seed includes
+Calculator and Digits. These guests require registered PSRAM.
 
 The limits have no hardware measurements yet. Issue #250 tracks startup
 peaks, allocation placement and simultaneous launches.

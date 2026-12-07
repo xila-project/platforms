@@ -1288,6 +1288,11 @@ mod tests {
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    /// Owner that is neither root nor a privileged group. The host file system
+    /// rejects every owner attribute, so the value only has to differ from root.
+    const REGULAR_USER: users::UserIdentifier = users::UserIdentifier::new(1000);
+    const REGULAR_GROUP: users::GroupIdentifier = users::GroupIdentifier::new(1000);
+
     #[cfg(unix)]
     #[test]
     fn maps_host_errno_to_io_error_kind() {
@@ -2439,8 +2444,8 @@ mod tests {
             Attributes::new().set_access(Time::new(3)),
             Attributes::new().set_status(Time::new(4)),
             Attributes::new().set_permissions(Permissions::USER_READ_WRITE),
-            Attributes::new().set_user(users::UserIdentifier::new(1000)),
-            Attributes::new().set_group(users::GroupIdentifier::new(1000)),
+            Attributes::new().set_user(REGULAR_USER),
+            Attributes::new().set_group(REGULAR_GROUP),
             Attributes::new()
                 .set_size(4)
                 .set_permissions(Permissions::USER_READ_WRITE),
@@ -2514,11 +2519,9 @@ mod tests {
             Attributes::new().set_access(Time::new(3)),
             Attributes::new().set_status(Time::new(4)),
             Attributes::new().set_permissions(Permissions::USER_READ_WRITE),
-            Attributes::new().set_user(users::UserIdentifier::new(1000)),
-            Attributes::new().set_group(users::GroupIdentifier::new(1000)),
-            Attributes::new()
-                .set_size(7)
-                .set_user(users::UserIdentifier::new(1000)),
+            Attributes::new().set_user(REGULAR_USER),
+            Attributes::new().set_group(REGULAR_GROUP),
+            Attributes::new().set_size(7).set_user(REGULAR_USER),
         ];
 
         for (index, attributes) in unsupported_attributes.iter().enumerate() {
@@ -2562,8 +2565,8 @@ mod tests {
 
         let vfs_symlink_attributes = Attributes::new()
             .set_kind(Kind::SymbolicLink)
-            .set_user(users::UserIdentifier::new(1000))
-            .set_group(users::GroupIdentifier::new(1000))
+            .set_user(REGULAR_USER)
+            .set_group(REGULAR_GROUP)
             .set_permissions(Permissions::ALL_FULL);
 
         filesystem
