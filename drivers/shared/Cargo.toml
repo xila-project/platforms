@@ -42,6 +42,7 @@ getrandom = { version = "0.4.2" }
 getrandom = { version = "0.4.2", features = ["wasm_js"] }
 
 [features]
+improv = []
 default = ["network"]
 network = [
   "dep:network",

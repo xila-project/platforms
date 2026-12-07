@@ -13,3 +13,34 @@ microSD card.
 ## Design decisions
 
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
+
+## Serial Wi-Fi provisioning
+
+On the WT32-SC01 Plus, build with `mise run build:wt32-sc01-plus-elf -- --features improv`.
+The feature is off by default. To enable it on a build that includes it, create
+an empty `/configuration/system/improv-serial` file owned by root with mode
+`600`, then restart the board. A trusted seed image can install the file
+before the first boot. Remove the file and restart the board to disable the
+service. While the switch is on, a serial client can provision Wi-Fi without
+a shell account.
+
+The service supports network scanning and open or WPA2 Personal networks.
+The station driver saves the network after a successful connection.
+The existing serial terminal remains available on the same port.
+
+### Hardware test procedure
+
+1. Boot a build with `improv` and no switch file. Verify that a serial Improv
+   client finds no service and that the terminal accepts normal commands.
+2. Install the switch file and restart. Connect an Improv serial client to
+   the board at 115200 baud. Check that the client reads device information
+   and lists networks.
+3. Enter an incorrect password for a test network. Verify that provisioning
+   reports a failure. Enter the correct password and verify that the client
+   reports success.
+4. Disconnect the client and log in over the serial terminal. Verify that
+   the board has a network address. Remove the switch file and restart.
+   Verify that the board reconnects and the Improv service is off.
+
+See the [serial provisioning decision](../../documentation/decisions/0042-opt-in-improv-on-the-serial-console.md)
+and the [Improv serial specification](https://www.improv-wifi.com/serial/).

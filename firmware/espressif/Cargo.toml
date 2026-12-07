@@ -112,6 +112,8 @@ wifi = [
   "drivers_shared/network",
   "xila/network",
 ]
+improv = ["wifi", "drivers_espressif/improv"]
+wifi-command = ["wifi", "command_line_shell/wifi-command"]
 transport_layer_security = ["wifi", "drivers_shared/transport_layer_security"]
 # Developer-only handler that runs raw ELF files from the file system as native
 # executables, with their images in `.dram2_uninit` (ESP32-C5, C6, C61, H2, P4,

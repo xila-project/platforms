@@ -161,6 +161,9 @@ time = [
   "dep:embassy-time-queue-utils",
 ]
 
+# Improv provisioning on the serial console. Off by default.
+improv = ["console", "wifi", "drivers_shared/improv"]
+
 # ESP32-S3 station backend and Core network integration.
 wifi = [
   "esp32s3",

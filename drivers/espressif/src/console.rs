@@ -13,6 +13,8 @@
 //! informational messages are left out and warnings and errors are rate limited
 //! (see [`LogGate`]), and a message always starts on its own line.
 
+#[cfg(feature = "improv")]
+pub(crate) mod improv;
 mod main_stack;
 
 use core::{
@@ -383,6 +385,14 @@ impl log::LoggerTrait for Logger {
 
 /// Queues received bytes for the readers. Returns whether some did not fit.
 pub(crate) fn accept_input(bytes: &[u8]) -> bool {
+    #[cfg(feature = "improv")]
+    if improv::enabled() {
+        return improv::accept_input(bytes);
+    }
+    queue_terminal_input(bytes)
+}
+
+fn queue_terminal_input(bytes: &[u8]) -> bool {
     with_input(|input| {
         // Preserve bytes already queued and drop any new bytes that do not fit.
         let accepted = input.queue.push_slice(bytes);
@@ -602,6 +612,16 @@ impl ConsoleRunner {
 
     /// Pumps input and output until the firmware stops.
     pub async fn run(self) -> ! {
+        #[cfg(feature = "improv")]
+        {
+            let (never, _) = join(self.run_transport(), improv::run()).await;
+            never
+        }
+        #[cfg(not(feature = "improv"))]
+        self.run_transport().await
+    }
+
+    async fn run_transport(self) -> ! {
         match self.0 {
             Transport::Uart(serial) => {
                 let (receive, transmit) = serial.split();
