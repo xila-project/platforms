@@ -41,6 +41,12 @@ build of the ten guest modules, Weather had the largest table at 223
 elements. The ESP32-P4 limits use a small part of its 32 MiB external heap.
 These limits are starting values.
 
+The ESP32-C6 QEMU image uses a 2 MiB factory partition within its 4 MiB
+flash. The release image with `wasm` measured 1,800,560 bytes, above the
+old 1.5 MiB partition. This moves the start of LittleFS to `0x210000`.
+Generate a new image before booting the emulator. See
+[#376](https://github.com/xila-project/platforms/issues/376).
+
 ## Impact on the design priorities
 
 - RAM: each launch caps the source buffer, linear memory and each table. These caps
