@@ -156,16 +156,21 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
             log::warning!("The watchdog reset the board");
         }
         let controller = drivers_nordic::watchdog::NordicWatchdog::new(peripherals.WDT);
-        // Allow for consecutive internal flash page erases during storage work.
         let timeout = Duration::from_secs(30);
+        use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+
+        static SUPERVISOR_STARTED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
         task_manager
             .spawn(task, "Watchdog", None, async move |_| {
+                SUPERVISOR_STARTED.signal(());
                 let Err(error) = task::watchdog::supervise(controller, timeout).await;
                 log::error!("The watchdog did not start: {error}");
             })
             .await
             .expect("Failed to spawn the watchdog supervisor");
-        task::yield_now().await;
+        // Both tasks run on this executor. Wait for the supervisor's first poll
+        // to arm the watchdog before storage or device setup can block.
+        SUPERVISOR_STARTED.wait().await;
     }
 
     // Let the console send the lines above before the start goes on: what

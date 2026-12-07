@@ -11,9 +11,16 @@ device that the firmware registers. The WT32-SC01 Plus enables it for its
 microSD card.
 
 `watchdog` enables the executor supervisor and mounts the read-only
-`/devices/watchdog` status node. Each board crate enables `watchdog` by default
-and selects its timeout. Use `--no-default-features` on the board crate and
-select any other features you need to omit the watchdog.
+`/devices/watchdog` status node. Each board crate selects its timeout.
+The ESP32-P4 board leaves the feature off by default. The other Espressif
+boards enable it by default. Use `--no-default-features` on the board crate
+and select any other features you need to omit the watchdog.
+
+The timer group watchdog has no hardware debug-halt pause setting. Espressif
+OpenOCD [disables the timer group watchdogs at breakpoints][debug-watchdog].
+For a debugger that leaves them running, use firmware with `watchdog` off.
+
+[debug-watchdog]: https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/wdts.html#jtag-watchdogs
 
 ## Design decisions
 

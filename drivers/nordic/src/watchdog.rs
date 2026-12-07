@@ -1,4 +1,4 @@
-//! nRF52840 watchdog. Once started, it runs until a reset.
+//! nRF52840 watchdog. A software reset leaves it running.
 
 use core::time::Duration;
 
@@ -30,6 +30,7 @@ impl WatchdogController for NordicWatchdog {
         let peripheral = self.peripheral.take().ok_or(Error::Unsupported)?;
         let mut configuration = wdt::Config::default();
         configuration.timeout_ticks = timeout_ticks;
+        configuration.action_during_debug_halt = wdt::HaltConfig::Pause;
         match wdt::Watchdog::try_new(peripheral, configuration) {
             Ok((mut watchdog, [handle])) => {
                 // The hardware resets directly. No timeout interrupt is needed.

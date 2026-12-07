@@ -17,10 +17,31 @@ pub struct TimerGroupWatchdog {
 impl TimerGroupWatchdog {
     /// Takes timer group 1 after `esp_hal::init` has disabled the watchdog.
     pub fn new(timer_group: TIMG1<'static>) -> Self {
-        Self {
+        let watchdog = Self {
             watchdog: TimerGroup::new(timer_group).wdt,
             running: false,
-        }
+        };
+        #[cfg(feature = "esp32p4")]
+        watchdog.apply_configuration();
+        watchdog
+    }
+
+    #[cfg(feature = "esp32p4")]
+    fn apply_configuration(&self) {
+        // esp-hal 1.2.2 omits the update strobe on ESP32-P4.
+        // Platforms #364 tracks removal after the HAL update.
+        let registers = TIMG1::regs();
+        // SAFETY: this controller owns timer group 1 and uses its write key.
+        registers
+            .wdtwprotect()
+            .write(|writer| unsafe { writer.wdt_wkey().bits(0x50D8_3AA1) });
+        registers
+            .wdtconfig0()
+            .modify(|_, writer| writer.wdt_conf_update_en().set_bit());
+        // SAFETY: a zero write key restores write protection.
+        registers
+            .wdtwprotect()
+            .write(|writer| unsafe { writer.wdt_wkey().bits(0) });
     }
 }
 
@@ -37,8 +58,12 @@ impl WatchdogController for TimerGroupWatchdog {
             MwdtStage::Stage0,
             esp_hal::time::Duration::from_micros(u64::from(microseconds)),
         );
+        #[cfg(feature = "esp32p4")]
+        self.apply_configuration();
         // Enabling selects a system reset at stage 0 and turns off later stages.
         self.watchdog.enable();
+        #[cfg(feature = "esp32p4")]
+        self.apply_configuration();
         self.watchdog.feed();
         self.running = true;
         Ok(())
@@ -51,6 +76,8 @@ impl WatchdogController for TimerGroupWatchdog {
     fn stop(&mut self) -> Result<(), Error> {
         if self.running {
             self.watchdog.disable();
+            #[cfg(feature = "esp32p4")]
+            self.apply_configuration();
             self.running = false;
         }
         Ok(())

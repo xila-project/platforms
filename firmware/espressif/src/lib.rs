@@ -256,14 +256,20 @@ async fn start(task_manager: &'static task::Manager) {
     {
         log::information!("Xila: reset reason {:?}", esp_hal::system::reset_reason());
         let (controller, timeout) = watchdog;
+        use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+
+        static SUPERVISOR_STARTED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
         task_manager
             .spawn(task, "Watchdog", None, async move |_| {
+                SUPERVISOR_STARTED.signal(());
                 let Err(error) = task::watchdog::supervise(controller, timeout).await;
                 log::error!("Xila: the watchdog did not start: {error}");
             })
             .await
             .expect("Failed to spawn the watchdog supervisor");
-        task::yield_now().await;
+        // Both tasks run on this executor. Wait for the supervisor's first poll
+        // to arm the watchdog before storage or device setup can block.
+        SUPERVISOR_STARTED.wait().await;
     }
     #[cfg(any(feature = "native-dev", feature = "native-linked"))]
     {

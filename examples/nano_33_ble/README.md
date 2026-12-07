@@ -20,9 +20,17 @@ only and keeps the file system. To replace the file system with a blank image, r
 
 ## Watchdog
 
-The default `watchdog` feature enables a 30-second watchdog. Read
-`/devices/watchdog` to check its status. The hardware can only stop the
-watchdog on reset. Use `--no-default-features` to omit the watchdog.
+The `watchdog` feature is off by default. Opening and closing the USB serial
+port at 1200 baud uses a software reset to enter the Arduino bootloader.
+The nRF52840 watchdog keeps running across this reset, and the bootloader
+does not feed it. With executor supervision active before the touch, the
+watchdog can reset the board about 22.5 to 30 seconds later, during a
+firmware write.
+
+Build with `--features watchdog` to test the 30-second watchdog. Read
+`/devices/watchdog` to check its status. The watchdog pauses during a debug
+halt. See [Platforms #363](https://github.com/xila-project/platforms/issues/363)
+for bootloader-safe supervision.
 
 ## Layout
 

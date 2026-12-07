@@ -6,8 +6,9 @@ rust-version.workspace = true
 
 [features]
 one_wire = ["drivers_nordic/one_wire", "drivers_peripherals/one_wire"]
-default = ["watchdog"]
+default = []
 watchdog = [
+  "dep:embassy-sync",
   "dep:device",
   "drivers_nordic/watchdog",
   "drivers_peripherals/watchdog",
@@ -47,6 +48,7 @@ drivers_peripherals = { workspace = true, features = [
 ] }
 peripherals = { workspace = true, features = ["i2c", "power", "pwm", "spi"] }
 drivers_nordic = { workspace = true }
+embassy-sync = { workspace = true, optional = true }
 # Use the terminal driver without the network clients.
 drivers_shared = { package = "xila-drivers-shared", path = "../../drivers/shared", default-features = false }
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }

@@ -7550,6 +7550,7 @@ dependencies = [
  "cortex-m",
  "cortex-m-rt",
  "embassy-nrf",
+ "embassy-sync 0.8.0",
  "nanoflash",
  "xila",
  "xila-c-demo",
