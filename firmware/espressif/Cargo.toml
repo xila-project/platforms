@@ -110,6 +110,8 @@ wasm = ["dep:wasm"]
 # `/applications/executables/package`. Without it, a board runs only the
 # applications that its seed image carries already extracted.
 package-installer = ["wasm", "dep:package"]
+# PCM playback over I2S at `/devices/audio/playback` (ESP32-S3).
+speaker = ["drivers_espressif/speaker"]
 neural-network = ["drivers_shared/neural-network-classifier"]
 wifi = [
   "drivers_espressif/wifi",
