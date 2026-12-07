@@ -50,15 +50,26 @@ impl MouseDevice {
             let queue = queue.clone();
             let mut wheel = WheelSteps::default();
             let wheel_closure = Closure::wrap(Box::new(move |event: WheelEvent| {
+                if event.ctrl_key() {
+                    return;
+                }
                 let mode = event.delta_mode();
                 let vertical = -event.delta_y();
+                if !vertical.is_finite() {
+                    return;
+                }
                 let steps = match mode {
-                    WheelEvent::DOM_DELTA_PIXEL => wheel.add_pixels(vertical),
+                    WheelEvent::DOM_DELTA_PIXEL => {
+                        let limit = WheelSteps::PIXELS_PER_STEP;
+                        wheel.add_pixels(vertical.clamp(-limit, limit))
+                    }
                     WheelEvent::DOM_DELTA_LINE | WheelEvent::DOM_DELTA_PAGE => {
-                        wheel.add_steps(vertical)
+                        wheel.add_steps(vertical.clamp(-1.0, 1.0))
                     }
                     _ => return,
                 };
+                // A remainder just below one step can round the sum up to two steps.
+                let steps = steps.clamp(-1, 1);
                 event.prevent_default();
                 if steps != 0 {
                     queue.scroll_at(
@@ -159,10 +170,6 @@ impl DirectBaseOperations for MouseDevice {
             #[cfg(feature = "pointer_wheel")]
             {
                 data.wheel_delta = i16::from(sample.wheel_delta);
-            }
-            #[cfg(not(feature = "pointer_wheel"))]
-            {
-                data.wheel_delta = 0;
             }
             data.set_continue(more);
 

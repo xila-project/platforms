@@ -39,10 +39,6 @@ impl DirectBaseOperations for PointerDevice {
             {
                 data.wheel_delta = i16::from(sample.wheel_delta);
             }
-            #[cfg(not(feature = "pointer_wheel"))]
-            {
-                data.wheel_delta = 0;
-            }
             data.set_continue(more);
 
             Ok(size_of::<InputData>())
