@@ -10,7 +10,9 @@
 
 The source buffer, reserved linear memory and interpreter use board heap at
 different stages of launch. The boards have different amounts of internal SRAM
-and some can add external PSRAM to the heap at boot.
+and some can add external pseudo-static random-access memory (PSRAM) to the
+heap at boot. QEMU is the system emulator used for the ESP32-S3 and ESP32-C6
+examples.
 
 ## Decision
 
@@ -58,9 +60,16 @@ source buffer or linear memory block larger than the embedded heap.
 
 ## Consequences
 
-The WT32-SC01 Plus enables the `wasm` feature by default. The other
-Espressif boards can opt in. Native and browser examples use the Applications
-defaults. The Arduino Nano 33 BLE does not mount a runner.
+The WT32-SC01 Plus enables the `wasm` feature by default. The classic
+WT32-SC01 limits apply when [#197](https://github.com/xila-project/platforms/pull/197)
+enables `wasm` on that board. Other Espressif boards can opt in. Native and
+browser examples use the Applications defaults. The Arduino Nano 33 BLE
+does not mount a runner.
+
+After [Applications #367](https://github.com/xila-project/applications/pull/367)
+merges, run `cargo update -p xila-wasm` in Platforms and rebuild with
+`--locked` before merging [#356](https://github.com/xila-project/platforms/pull/356).
+Then rebase #197 and configure the classic board's `wasm_runner` field.
 
 Of the ten published packages, only Synth and Pixel Painter fit the 64 KiB
 source limit. The local release build measured 55,241 bytes for Synth and
