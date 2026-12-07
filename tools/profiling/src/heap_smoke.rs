@@ -35,6 +35,12 @@ pub(crate) fn run() -> Result<()> {
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
     let target = env::current_dir()?.join(target);
+    // Use the same wrapper as mise to handle read-only cached outputs.
+    let cargo = if env::var("XILA_MBX").as_deref() == Ok("1") {
+        "mbx"
+    } else {
+        "cargo"
+    };
     let scratch_path = env::temp_dir().join(format!("xila-heaptrack-{}", std::process::id()));
     fs::create_dir(&scratch_path)?;
     let scratch = Scratch(scratch_path);
@@ -63,7 +69,7 @@ pub(crate) fn run() -> Result<()> {
         // the firmware is locked to; Cargo only adds the probe package to it.
         fs::copy(root.join("Cargo.lock"), scratch.0.join("Cargo.lock"))?;
         checked(
-            Command::new("cargo")
+            Command::new(cargo)
                 .args(["build", "--manifest-path"])
                 .arg(scratch.0.join("Cargo.toml"))
                 .env("CARGO_TARGET_DIR", &target),
