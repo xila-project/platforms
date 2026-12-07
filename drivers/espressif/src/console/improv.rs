@@ -3,6 +3,7 @@
 use core::{
     cell::RefCell,
     future::poll_fn,
+    mem::MaybeUninit,
     sync::atomic::{AtomicBool, Ordering},
     task::Poll,
 };
@@ -13,8 +14,9 @@ use device::wifi::{
     WifiScanPhase,
 };
 use drivers_shared::improv::{Command, Error, Filter, Packet, State};
-use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
-use embassy_time::{Duration, Timer, with_timeout};
+use embassy_futures::select::select;
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+use embassy_time::{Duration, Instant, Timer, with_timeout};
 use file_system::{AccessFlags, Kind as FileKind};
 use io_error::{Kind, Result};
 use task::TaskIdentifier;
@@ -32,8 +34,49 @@ const WIFI_SETTINGS: u8 = 1;
 const DEVICE_INFORMATION: u8 = 3;
 const WIFI_NETWORKS: u8 = 4;
 static ENABLED: AtomicBool = AtomicBool::new(false);
-static FILTER: Mutex<RefCell<Filter>> = Mutex::new(RefCell::new(Filter::new()));
-static COMMAND: Channel<CriticalSectionRawMutex, Command, 1> = Channel::new();
+const FRAME_TIMEOUT: Duration = Duration::from_secs(1);
+
+struct Input {
+    filter: Filter,
+    deadline: Option<Instant>,
+    command: MaybeUninit<Command>,
+    command_pending: bool,
+}
+
+impl Input {
+    fn expire(&mut self, now: Instant) {
+        if self.deadline.is_some_and(|deadline| now >= deadline) {
+            self.filter.expire(|byte| {
+                queue_terminal_input(&[byte]);
+            });
+            self.deadline = None;
+        }
+    }
+
+    fn take_command(&mut self) -> Option<Command> {
+        if !self.command_pending {
+            return None;
+        }
+        // SAFETY: A pending slot contains an initialized command. The critical
+        // section excludes readers and writers until the moved slot is wiped.
+        let command = unsafe { self.command.assume_init_read() };
+        let bytes = self.command.as_mut_ptr().cast::<u8>();
+        for index in 0..size_of::<Command>() {
+            // SAFETY: The slot is now uninitialized and index is within it.
+            unsafe { bytes.add(index).write_volatile(0) };
+        }
+        self.command_pending = false;
+        Some(command)
+    }
+}
+
+static INPUT: Mutex<RefCell<Input>> = Mutex::new(RefCell::new(Input {
+    filter: Filter::new(),
+    deadline: None,
+    command: MaybeUninit::uninit(),
+    command_pending: false,
+}));
+static INPUT_CHANGED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
 pub(super) fn enabled() -> bool {
     ENABLED.load(Ordering::Acquire)
@@ -54,28 +97,67 @@ pub(crate) async fn initialize(file_system: &VirtualFileSystem, task: TaskIdenti
     ENABLED.store(allowed && closed.is_ok(), Ordering::Release);
 }
 
-pub(super) fn accept_input(bytes: &[u8]) -> bool {
+pub(super) fn accept_input(bytes: &mut [u8]) -> bool {
     critical_section::with(|section| {
-        let mut filter = FILTER.borrow(section).borrow_mut();
+        let mut input = INPUT.borrow(section).borrow_mut();
+        let now = Instant::now();
+        input.expire(now);
+        let was_idle = input.deadline.is_none();
+        let Input {
+            filter,
+            command,
+            command_pending,
+            ..
+        } = &mut *input;
         let mut overflow = false;
-        for &byte in bytes {
+        let mut queued = false;
+        for stored in bytes {
+            let byte = *stored;
+            // SAFETY: Clear the receive buffer before processing the next byte.
+            unsafe { core::ptr::write_volatile(stored, 0) };
             filter.feed(
                 byte,
                 |text| overflow |= queue_terminal_input(&[text]),
-                |command| {
-                    // One command can wait while the service handles the previous command.
-                    // Drop excess commands without passing their bytes to the terminal.
-                    let _ = COMMAND.try_send(command);
+                |incoming| {
+                    if !*command_pending {
+                        command.write(incoming);
+                        *command_pending = true;
+                        queued = true;
+                    }
                 },
             );
+        }
+        input.deadline = input.filter.in_progress().then(|| now + FRAME_TIMEOUT);
+        if queued || (was_idle && input.deadline.is_some()) {
+            INPUT_CHANGED.signal(());
         }
         overflow
     })
 }
 
+async fn next_command() -> Command {
+    loop {
+        let (command, deadline) = critical_section::with(|section| {
+            let mut input = INPUT.borrow(section).borrow_mut();
+            if input.deadline.is_some() {
+                input.expire(Instant::now());
+            }
+            (input.take_command(), input.deadline)
+        });
+        if let Some(command) = command {
+            return command;
+        }
+        if let Some(deadline) = deadline {
+            select(INPUT_CHANGED.wait(), Timer::at(deadline)).await;
+        } else {
+            INPUT_CHANGED.wait().await;
+        }
+    }
+}
+
 pub(super) async fn run() -> ! {
     loop {
-        match COMMAND.receive().await {
+        match next_command().await {
             Command::Invalid => send(Packet::error(Error::Invalid)).await,
             Command::Unknown => send(Packet::error(Error::Unknown)).await,
             command => {
@@ -97,7 +179,7 @@ pub(super) async fn run() -> ! {
                     Command::State => {
                         send(Packet::state(current_state())).await;
                         if StationControl::link_up() {
-                            send_result(WIFI_SETTINGS, &[]).await;
+                            send(Packet::current_state_result()).await;
                         }
                     }
                     Command::Information => {
@@ -249,13 +331,15 @@ async fn send(packet: Packet) {
     poll_fn(|context| {
         with_output(|output| {
             let bytes = packet.as_bytes();
-            if output.queue.available_space() < bytes.len() {
+            let separator: &[u8] = if output.at_line_start { b"" } else { b"\r\n" };
+            if output.queue.available_space() < separator.len() + bytes.len() {
                 output.writers.register(context.waker());
                 return Poll::Pending;
             }
 
             // Write the binary frame as one queue entry, without terminal line
             // translation or interleaved shell and log output.
+            output.push(separator);
             output.push(bytes);
             output.runner.wake();
             Poll::Ready(())

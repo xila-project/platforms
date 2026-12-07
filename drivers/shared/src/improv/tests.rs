@@ -71,3 +71,36 @@ fn packet_encoding_matches_the_wire_format() {
     assert_eq!(&packet.as_bytes()[9..16], &[3, 5, 1, b'A', 2, b'B', b'C']);
     assert!(Packet::result(3, &[&[0; 128]]).is_none());
 }
+
+#[test]
+fn provisioned_state_result_uses_the_state_request_identifier() {
+    assert_eq!(
+        &Packet::current_state_result().as_bytes()[7..11],
+        &[4, 2, 2, 0]
+    );
+}
+
+#[test]
+fn expired_frame_wipes_data_and_passes_the_next_console_line() {
+    let mut filter = Filter::new();
+    for &byte in b"IMPROV\x01\x03\x08\x01\x06" {
+        filter.feed(
+            byte,
+            |_| panic!("unexpected terminal byte"),
+            |_| panic!("unexpected command"),
+        );
+    }
+    assert!(filter.in_progress());
+    filter.expire(|_| panic!("the incomplete frame must stay out of terminal input"));
+    assert!(filter.data.iter().all(|&byte| byte == 0));
+    let mut terminal = std::vec::Vec::new();
+    for &byte in b"echo\r" {
+        filter.feed(
+            byte,
+            |byte| terminal.push(byte),
+            |_| panic!("unexpected command"),
+        );
+    }
+    assert_eq!(terminal, b"echo\r");
+    assert!(!filter.in_progress());
+}

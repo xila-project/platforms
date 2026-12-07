@@ -384,6 +384,16 @@ description = "Check the WT32-SC01 Plus firmware built with the usb-human-interf
 tools.node = "{{ vars.node_version }}"
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features usb-human-interface"
 
+[tasks."check:wt32-sc01-plus-improv"]
+description = "Build the WT32-SC01 Plus firmware with Improv on the USB console"
+tools.node = "{{ vars.node_version }}"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features improv,wifi-command,usb-human-interface"
+
+[tasks."test:serial-provisioning"]
+description = "Test the serial provisioning helper with simulated console prompts"
+env.PYTHONDONTWRITEBYTECODE = "1"
+run = "python3 -m unittest discover -s tools/dev -p test_provision_wifi.py"
+
 [tasks."check:wt32-sc01-plus-native-linked"]
 description = "Check the WT32-SC01 Plus firmware built with the native-linked feature (ELF only, no flash image); needs the native SDK packages from ci:packages-espressif-sdk"
 tools.node = "{{ vars.node_version }}"

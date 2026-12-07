@@ -384,7 +384,7 @@ impl log::LoggerTrait for Logger {
 }
 
 /// Queues received bytes for the readers. Returns whether some did not fit.
-pub(crate) fn accept_input(bytes: &[u8]) -> bool {
+pub(crate) fn accept_input(bytes: &mut [u8]) -> bool {
     #[cfg(feature = "improv")]
     if improv::enabled() {
         return improv::accept_input(bytes);
@@ -475,7 +475,7 @@ mod usb_serial_jtag {
         loop {
             // Reading the controller's FIFO cannot fail.
             let count = receive.read(&mut buffer).await.unwrap_or(0);
-            if accept_input(&buffer[..count]) {
+            if accept_input(&mut buffer[..count]) {
                 report_overflow(&mut last_warning);
             }
         }
@@ -710,7 +710,7 @@ async fn receive_bytes(mut receive: UartRx<'static, Async>) -> ! {
     let mut last_warning = None;
     loop {
         let overflow = match read_received(&mut receive, &mut buffer).await {
-            Ok(count) => accept_input(&buffer[..count]),
+            Ok(count) => accept_input(&mut buffer[..count]),
             Err(RxError::FifoOverflowed) => true,
             Err(_) => false,
         };

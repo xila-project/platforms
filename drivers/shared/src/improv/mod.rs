@@ -66,6 +66,30 @@ impl Filter {
         }
     }
 
+    pub fn in_progress(&self) -> bool {
+        self.received != 0
+    }
+
+    /// Release a partial text prefix. Drop the contents of an incomplete frame.
+    pub fn expire(&mut self, mut terminal: impl FnMut(u8)) {
+        let received = usize::from(self.received);
+        if received <= HEADER.len() {
+            for &byte in &HEADER[..received] {
+                terminal(byte);
+            }
+        } else {
+            self.clear_data(received.saturating_sub(HEADER.len() + 3));
+        }
+        self.received = 0;
+    }
+
+    fn clear_data(&mut self, length: usize) {
+        for stored in &mut self.data[..length.min(MAXIMUM_COMMAND_LENGTH)] {
+            // SAFETY: Each reference identifies a live byte of the credential buffer.
+            unsafe { core::ptr::write_volatile(stored, 0) };
+        }
+    }
+
     pub fn feed(&mut self, byte: u8, mut terminal: impl FnMut(u8), command: impl FnOnce(Command)) {
         if core::mem::take(&mut self.skip_newline) && byte == b'\n' {
             return;
@@ -107,10 +131,7 @@ impl Filter {
                     } else {
                         Command::Invalid
                     };
-                    for stored in &mut self.data[..length.min(MAXIMUM_COMMAND_LENGTH)] {
-                        // SAFETY: Each reference identifies a live byte of the credential buffer.
-                        unsafe { core::ptr::write_volatile(stored, 0) };
-                    }
+                    self.clear_data(length);
                     self.received = 0;
                     self.skip_newline = true;
                     command(parsed);
@@ -195,6 +216,11 @@ impl Packet {
 
     pub fn error(error: Error) -> Self {
         Self::new(2, &[error as u8])
+    }
+
+    /// A provisioned device returns an empty result for a state request.
+    pub fn current_state_result() -> Self {
+        Self::new(RPC_RESULT, &[2, 0])
     }
 
     pub fn result(identifier: u8, entries: &[&[u8]]) -> Option<Self> {

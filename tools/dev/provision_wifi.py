@@ -39,7 +39,10 @@ class ProvisioningError(Exception):
 def read_single_line(path, description):
     """Read one printable line without including its contents in errors."""
     try:
-        value = path.read_text(encoding="utf-8-sig").removesuffix("\n")
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            value = stream.read()
+        if value.endswith("\n"):
+            value = value[:-1].removesuffix("\r")
     except (UnicodeDecodeError, OSError):
         raise ProvisioningError(f"Cannot read the {description} file.") from None
     if value and not value.isprintable():
@@ -86,38 +89,48 @@ def authenticate(descriptor, user, password, require_first):
 
 def provision(port, user, password, require_first, already_root, network_name, passphrase):
     with open_raw_port(port) as descriptor:
-        if not already_root:
-            authenticate(descriptor, user, password, require_first)
-            index = wait_for_prompt(
-                descriptor, send(descriptor, f"sudo {ROOT_SHELL}", 0.25),
-                (SUDO_PASSWORD, SHELL_PROMPT),
-            )
-            if index != 0:
-                raise ProvisioningError("The shell did not ask for sudo authentication.")
-            wait_for_prompt(descriptor, send(descriptor, password, 0.25), (r"root@[^\r\n]+:\S*\$ ",))
+        user_session = False
+        root_session = False
+        try:
+            if not already_root:
+                authenticate(descriptor, user, password, require_first)
+                user_session = True
+                index = wait_for_prompt(
+                    descriptor, send(descriptor, f"sudo {ROOT_SHELL}", 0.25),
+                    (SUDO_PASSWORD, SHELL_PROMPT),
+                )
+                if index != 0:
+                    raise ProvisioningError("The shell did not ask for sudo authentication.")
+                wait_for_prompt(descriptor, send(descriptor, password, 0.25), (r"root@[^\r\n]+:\S*\$ ",))
+                root_session = True
 
-        # Construct one single-quoted Xila argument even when the name contains
-        # a quote. The password only goes to the hidden input prompt.
-        name = "'" + network_name.replace("'", "'\\''") + "'"
-        prompt = wait_for_prompt(
-            descriptor, send(descriptor, f"wifi connect {name}", 0.25),
-            (WIFI_PASSWORD, SHELL_PROMPT), timeout=80,
-        )
-        if prompt == 0:
-            wait_for_prompt(
-                descriptor, send(descriptor, passphrase, 0.25), (SHELL_PROMPT,), timeout=65,
+            # Construct one single-quoted Xila argument even when the name contains
+            # a quote. The password only goes to the hidden input prompt.
+            name = "'" + network_name.replace("'", "'\\''") + "'"
+            prompt = wait_for_prompt(
+                descriptor, send(descriptor, f"wifi -- connect {name}", 0.25),
+                (WIFI_PASSWORD, SHELL_PROMPT), timeout=80,
             )
-        # The previous status is expanded before echo runs. Splitting the
-        # marker keeps command echo from matching the result.
-        response = send(descriptor, "echo $? XILA_WIFI_''CONNECTED", 0.25)
-        result = wait_for_prompt(
-            descriptor, response,
-            (r"(?:^|[\r\n])0 " + CONNECTION_MARKER + r"[\r\n]+" + SHELL_PROMPT, SHELL_PROMPT),
-        )
-        if result != 0:
-            raise ProvisioningError("The Wi-Fi command failed.")
-        if not already_root:
-            send(descriptor, "exit", 0.25)
+            if prompt == 0:
+                wait_for_prompt(
+                    descriptor, send(descriptor, passphrase, 0.25), (SHELL_PROMPT,), timeout=65,
+                )
+            # The previous status is expanded before echo runs. Splitting the
+            # marker keeps command echo from matching the result.
+            response = send(descriptor, "echo $? XILA_WIFI_''CONNECTED", 0.25)
+            result = wait_for_prompt(
+                descriptor, response,
+                (r"(?:^|[\r\n])0 " + CONNECTION_MARKER + r"[\r\n]+" + SHELL_PROMPT, SHELL_PROMPT),
+            )
+            if result != 0:
+                raise ProvisioningError("The Wi-Fi command failed.")
+        finally:
+            try:
+                if root_session:
+                    send(descriptor, "exit", 0.25)
+            finally:
+                if user_session:
+                    send(descriptor, "exit", 0.25)
 
 
 def main():
