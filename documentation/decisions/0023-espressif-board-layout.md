@@ -69,6 +69,9 @@ extracted, so the board does not need the installer to run them. Revisit this
 when the board can download packages, or when the firmware shrinks enough to
 carry the installer with a useful margin.
 
+Static RAM (`.data` and `.bss`) is 134,020 bytes and the main stack has 62,584
+bytes. platforms#359 tracks the constants that esp-hal copies to RAM.
+
 Keep the neural-network loader because Digits uses it for recognition.
 Verified HTTPS and crash reports are already off on this profile. Back up
 and restore storage data when migrating from an earlier partition table.
