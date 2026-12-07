@@ -531,10 +531,18 @@ free in the factory partition. The two signed bundles have 278,073 bytes of
 extracted content. The seeded LittleFS image fits the 851,968-byte storage
 partition.
 
-The on-device `package` installer is off, so the board runs the applications of
-its seed image and cannot install more. The Cargo feature `package-installer`
-adds it for 282,752 bytes and leaves 34,128 bytes free. Pass
-`--features package-installer` to `tools/dev/build_espressif_image.sh`.
+The default image runs the applications from its seed image. To use the
+`package` installer on this board, build the installer profile without the
+neural-network loader:
+
+```sh
+mise run build:wt32-sc01-application -- --no-default-features --features package-installer,time-zone-offset-form
+```
+
+This image uses 3,258,400 bytes and leaves 18,400 bytes in the firmware
+partition. It keeps WebAssembly and the UTC offset form. The seed includes a
+model for Digits, which needs the neural-network loader to run. The installer
+and loader together exceed the partition. See [#375](https://github.com/xila-project/platforms/issues/375).
 
 **Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
 Wi-Fi does not link together with the default features: the code overflows the
