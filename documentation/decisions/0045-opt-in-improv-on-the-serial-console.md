@@ -1,4 +1,4 @@
-# 0042. Require opt-in for Improv on the serial console
+# 0045. Require opt-in for Improv on the serial console
 
 - Status: Accepted
 - Date: 2026-12-07

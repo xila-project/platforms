@@ -1,6 +1,7 @@
 use alloc::{sync::Arc, vec::Vec};
 
 use device::screen::{Area, Point};
+use drivers_shared::devices::screen::check_area;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
 use graphics::color::{ColorRGBA8888, RenderingColor};
 use pixels::Pixels;
@@ -127,16 +128,12 @@ impl InnerWindow {
         Ok(())
     }
 
-    pub async fn set_drawing_area(&self, area: Area) -> Result<(), String> {
+    pub async fn set_drawing_area(&self, area: Area) -> io_error::Result<()> {
         let mut inner = self.0.write().await;
 
-        let inner = inner
-            .as_mut()
-            .ok_or_else(|| "Window is None.".to_string())?;
+        let inner = inner.as_mut().ok_or(io_error::Kind::InputOutput)?;
 
-        inner.drawing_area = area;
-
-        Ok(())
+        update_drawing_area(&mut inner.drawing_area, area, &inner.framebuffer_size)
     }
 
     pub async fn draw(&self, data_buffer: &[RenderingColor]) -> Result<(), String> {
@@ -190,6 +187,12 @@ impl InnerWindow {
     }
 }
 
+fn update_drawing_area(current: &mut Area, area: Area, resolution: &Point) -> io_error::Result<()> {
+    check_area(&area, resolution)?;
+    *current = area;
+    Ok(())
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FramebufferSnapshot {
     pub width: u32,
@@ -219,6 +222,28 @@ fn convert_frame_to_rgba(frame: &[u8]) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drawing_area_update_rejects_invalid_coordinates() {
+        let resolution = Point::new(8, 6);
+        let valid = Area::new(Point::new(0, 0), Point::new(7, 5));
+        let mut current = Area::default();
+        assert_eq!(
+            update_drawing_area(&mut current, valid, &resolution),
+            Ok(())
+        );
+
+        for area in [
+            Area::new(Point::new(3, 0), Point::new(2, 1)),
+            Area::new(Point::new(0, 0), Point::new(8, 5)),
+        ] {
+            assert_eq!(
+                update_drawing_area(&mut current, area, &resolution),
+                Err(io_error::Kind::InvalidArgument),
+            );
+            assert_eq!(current, valid);
+        }
+    }
 
     #[test]
     fn rgba_conversion_preserves_channel_order() {

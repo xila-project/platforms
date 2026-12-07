@@ -86,31 +86,39 @@ build_xtensa() {
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"
 }
 
-# The ESP32 compare-and-set instruction (S32C1I) is not supported on PSRAM.
-# The firmware may use it in one function only, which the atomic operations
-# of xila-drivers-espressif call for internal memory. A use is the instruction
-# within a few instructions of the write to SCOMPARE1 (`wsr` or `xsr`) that it
-# needs: the disassembler also decodes the constants between functions, and
-# some of them look like the instruction alone. A precompiled library with its
-# own sequences needs more than an exception here: without the `s32c1i`
-# feature, the exception handlers no longer save SCOMPARE1 (platforms#208).
+# The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
+# Check for a write to SCOMPARE1 followed by S32C1I. The disassembler can
+# mistake constants between functions for the instruction on its own.
 check_esp32_atomics() {
     local elf=$1 allowed=xila_esp32_hardware_compare_and_set offenders
     offenders=$("$objdump" -d --no-show-raw-insn "$elf" | awk -v allowed="$allowed" '
         /^[0-9a-f]+ <.*>:$/ { name = substr($2, 2, length($2) - 3); armed = 0; next }
+        name == "save_context" && $2 == "rsr.scompare1" { saves = 1 }
+        name == "restore_context" && $2 == "wsr.scompare1" { restores = 1 }
         $2 == "wsr.scompare1" || $2 == "xsr.scompare1" { armed = 8; next }
         $2 == "s32c1i" && armed > 0 { count[name]++ }
         armed > 0 { armed-- }
         END {
             if (!(allowed in count)) print "(no use in " allowed ")"
-            for (name in count) if (name != allowed) print name
+            for (name in count) {
+                if (name == allowed) continue
+                # These functions in libwpa_supplicant use static data or
+                # allocations from the internal Wi-Fi heap (platforms#208).
+                if (name ~ /^eloop_(destroy|lifecycle_lock|register_timeout_blocking|run|timeout_put)$/) {
+                    radio = 1
+                } else {
+                    print name
+                }
+            }
+            if (radio && !(saves && restores))
+                print "(interrupt context does not save and restore SCOMPARE1)"
         }')
     if [[ -n "$offenders" ]]; then
-        echo "S32C1I must only be used in $allowed, which keeps it off PSRAM; found:" >&2
+        echo "Unexpected ESP32 compare-and-set use or context handling:" >&2
         echo "$offenders" >&2
         exit 1
     fi
-    echo "Atomics: S32C1I is only used in $allowed"
+    echo "Atomics: checked the ESP32 compare-and-set instruction and interrupt context"
 }
 
 # Extra C compiler flags of an Xtensa board.
@@ -135,6 +143,20 @@ case "$board" in
         # esp-hal's default minimum (v3.0). The PSRAM cache workaround in
         # .cargo/config.toml covers the revision v1 erratum.
         export ESP_HAL_CONFIG_MIN_CHIP_REVISION=100
+        if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
+            # Apply -s32c1i through the profile so xtensa-lx-rt can preserve
+            # SCOMPARE1 for the precompiled radio code (platforms#208). Link
+            # the runtime as machine code so the final compiler does not
+            # assemble it again with the board's disabled instruction set.
+            export CARGO_ENCODED_RUSTFLAGS=$'-C\x1fllvm-args=-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw'
+            build_args+=(
+                -Zprofile-rustflags
+                --config 'profile.release-embedded.lto="off"'
+                --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
+                --config 'profile.release-embedded.build-override.rustflags=[]'
+                --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
+            )
+        fi
         # The same workaround for the C code (LittleFS, LVGL): it may be given
         # PSRAM memory, as the heap uses PSRAM for large allocations. Its
         # atomic operations, if it ever has any, call the functions of

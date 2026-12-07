@@ -37,6 +37,15 @@ class PrepareSeedTests(unittest.TestCase):
     def write_lock(self, **fields):
         self.lockfile.write_text(json.dumps({"applications": self.applications, **fields}))
 
+    def test_classic_profile_uses_signed_format_three_bundles(self):
+        profile = (ROOT / "tools/fs_image/profiles/wt32-sc01.txt").read_text().split()
+        lock = json.loads((ROOT / "tools/fs_image/profiles/bundles.lock.json").read_text())
+        self.assertEqual(profile, ["calculator", "digits"])
+        for name in profile:
+            item = lock["applications"][name]
+            self.assertEqual(item["name"], f"dev.xila.{name}")
+            self.assertEqual(len(base64.b64decode(item["publisher_key"], validate=True)), 32)
+
     @patch("prepare_seed.fetch")
     @patch("prepare_seed.subprocess.run")
     def test_verifies_each_archive_with_its_own_pinned_key(self, run, fetch):

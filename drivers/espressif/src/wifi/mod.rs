@@ -1,4 +1,4 @@
-//! ESP32-S3 station device and system-owned connection profile.
+//! Espressif station device and system-owned connection profile.
 
 extern crate alloc;
 
@@ -26,7 +26,7 @@ use crate::memory::MemoryManager;
 const MINIMUM_FREE_INTERNAL_HEAP: usize = 96 * 1024;
 static INTERNAL_HEAP: OnceLock<&'static MemoryManager> = OnceLock::new();
 
-/// Peripherals reserved by the ESP32-S3 board for Wi-Fi.
+/// Peripherals reserved by the board for Wi-Fi.
 pub struct Peripherals {
     pub radio: WIFI<'static>,
     pub scheduler_timer: TIMG0<'static>,

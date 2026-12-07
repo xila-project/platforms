@@ -39,10 +39,10 @@ layout = "examples/boards/wt32-sc01/layout.toml"
 partition = "firmware"
 ram_bytes = 196608
 ram_source = "The dram_seg of esp-hal 1.2.2 ld/esp32/memory.x without the Bluetooth reservation: 192 KiB."
-flash_budget_bytes = 1900544
-flash_reason = "Measured 1,850,800 bytes on 2026-12-06 (Platforms 34cc93f, 78.4% of the 0x240000-byte partition), rounded up to the next 64 KiB. This leaves 49,744 bytes. The 50% headroom that decision 0023 asks for no longer holds on this board."
-static_ram_budget_bytes = 122880
-static_ram_reason = "Measured 118,092 bytes on 2026-12-06 (Platforms 34cc93f), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
+flash_budget_bytes = 3014656
+flash_reason = "Measured 2,959,904 bytes on 2026-12-07 with WebAssembly and the neural network loader (platforms#197, 90.3% of the 0x320000-byte partition), rounded up to the next 64 KiB. This leaves 54,752 bytes. The 50% headroom that decision 0023 asks for no longer holds on this board."
+static_ram_budget_bytes = 139264
+static_ram_reason = "Measured 134,020 bytes on 2026-12-07 (platforms#197), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the main stack, and RAM is the first design priority. platforms#359 tracks 25,912 bytes of constants that esp-hal copies to RAM."
 
 [board."wt32-sc01-plus"]
 name = "WT32-SC01 Plus"

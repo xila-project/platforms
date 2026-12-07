@@ -65,8 +65,12 @@ pub use sd_card::{OpenedSdCard, SdCardSlot};
 pub const HEAP_SIZE: usize = 256 * 1024;
 // The radio and scheduler add internal code and data. Leave room for the
 // executor's main stack in the shared instruction/data SRAM bank.
-#[cfg(feature = "wifi")]
+#[cfg(all(feature = "wifi", not(feature = "speaker")))]
 pub const HEAP_SIZE: usize = 188 * 1024;
+// Reserve the speaker DMA storage from the internal heap budget to preserve
+// the board's main stack space.
+#[cfg(all(feature = "wifi", feature = "speaker"))]
+pub const HEAP_SIZE: usize = 188 * 1024 - drivers_espressif::speaker::DMA_STORAGE_BYTES;
 static mut HEAP: [MaybeUninit<u8>; HEAP_SIZE] = [MaybeUninit::uninit(); HEAP_SIZE];
 
 /// LittleFS cache: a divisor of the 4096-byte flash page.
@@ -180,7 +184,7 @@ unsafe fn deallocate_stack(ptr: *mut u8, layout: core::alloc::Layout) {
 static WIFI: Mutex<RefCell<Option<drivers_espressif::wifi::Hardware>>> =
     Mutex::new(RefCell::new(None));
 
-/// Starts Xila and makes the board's optional ESP32-S3 radio available after mounting storage.
+/// Starts Xila and makes the board's optional Espressif radio available after mounting storage.
 #[cfg(feature = "wifi")]
 pub fn run_with_wifi(board: Board, radio: drivers_espressif::wifi::Hardware) -> ! {
     critical_section::with(|section| WIFI.borrow(section).replace(Some(radio)));
@@ -221,6 +225,8 @@ async fn start(task_manager: &'static task::Manager) {
         memory_check,
         system_check,
         sd_card,
+        #[cfg(feature = "speaker")]
+        speaker,
         display,
         gpio,
         #[cfg(feature = "can")]
@@ -746,6 +752,15 @@ async fn start(task_manager: &'static task::Manager) {
     #[cfg(any(feature = "graphics", feature = "wasm", feature = "native-linked"))]
     applications::mount(executable_context, virtual_file_system, task).await;
 
+    // Start DMA after storage and graphics setup, which can delay the refill task.
+    #[cfg(feature = "speaker")]
+    match drivers_espressif::speaker::mount(speaker(), virtual_file_system, task_manager, task)
+        .await
+    {
+        Ok(()) => log::information!("Xila: speaker mounted at /devices/audio/playback"),
+        Err(error) => log::error!("Xila: speaker setup failed: {error:?}"),
+    }
+
     task_manager
         .set_environment_variable(
             task,
@@ -764,14 +779,14 @@ async fn start(task_manager: &'static task::Manager) {
     // A missing or invalid setting gives UTC with one warning.
     xila::local_time::initialize(task_manager, virtual_file_system, task).await;
 
-    // Root and the administrator group may use the power device, and
-    // therefore request a restart through the lifecycle subsystem.
+    // Root and the sudo group may use the power device, and therefore
+    // request a restart through the lifecycle subsystem.
     virtual_file_system
         .set_ownership(
             task,
             xila::lifecycle::POWER_DEVICE_PATH,
             None,
-            Some(users::GroupIdentifier::new(1000)),
+            Some(users::names::SUDO_GROUP_IDENTIFIER),
         )
         .await
         .expect("Failed to delegate the power device");

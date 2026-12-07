@@ -55,6 +55,7 @@ network = [
 ]
 transport_layer_security = ["network", "network/transport_layer_security"]
 input-queue = ["dep:log"]
+pointer_wheel = []
 neural-network-core = [
   "dep:neural_network",
   "dep:drivers_neural_network",

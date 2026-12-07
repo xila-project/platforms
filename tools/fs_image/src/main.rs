@@ -202,7 +202,7 @@ fn profile(name: &str, native_runtime: NativeRuntime) -> Result<Profile, Box<dyn
             include_str!("../profiles/browser-shortcuts.txt"),
         ),
         "nano-33-ble" => ("", ""),
-        "wt32-sc01" => ("", wt32_shortcuts),
+        "wt32-sc01" => (include_str!("../profiles/wt32-sc01.txt"), wt32_shortcuts),
         "wt32-sc01-plus" => (
             include_str!("../profiles/wt32-sc01-plus.txt"),
             wt32_shortcuts,
@@ -368,7 +368,7 @@ mod tests {
     #[test]
     fn wt32_sc01_profile_seeds_the_native_application_shortcuts() {
         let profile = profile("wt32-sc01", NativeRuntime::host()).unwrap();
-        assert!(profile.applications.is_empty());
+        assert_eq!(profile.applications, ["calculator", "digits"]);
         let shortcut_names: Vec<&str> = profile
             .shortcuts
             .iter()
@@ -384,6 +384,58 @@ mod tests {
             ]
         );
         assert_eq!(profile.repositories[0].name, "xila.json");
+    }
+
+    #[test]
+    fn wt32_sc01_profile_fits_the_storage_partition() {
+        use std::fs;
+
+        let profile = profile("wt32-sc01", NativeRuntime::host()).unwrap();
+        let storage = include_str!("../../../examples/boards/wt32-sc01/layout.toml")
+            .split("[[partition]]")
+            .find(|partition| partition.contains("name = \"storage\""))
+            .unwrap();
+        let capacity = storage
+            .lines()
+            .find_map(|line| line.strip_prefix("size = \"0x"))
+            .and_then(|value| value.strip_suffix('"'))
+            .and_then(|value| usize::from_str_radix(value, 16).ok())
+            .unwrap();
+        assert_eq!(capacity, 0xD0000);
+        assert_eq!(profile.applications, ["calculator", "digits"]);
+        assert_eq!(profile.shortcuts.len(), 4);
+
+        // Next to the test executable, in the target directory: `/tmp` can be a
+        // small RAM file system.
+        let root = env::current_exe()
+            .unwrap()
+            .with_file_name(format!("xila-fs-image-classic-test-{}", process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let bundles = root.join("bundles");
+        for application in &profile.applications {
+            let bundle = bundles.join(format!("dev.xila.{application}"));
+            fs::create_dir_all(bundle.join(".xila")).unwrap();
+            fs::create_dir_all(bundle.join("executables")).unwrap();
+            fs::write(bundle.join(".xila/manifest.json"), b"{}").unwrap();
+            fs::create_dir(bundle.join("shortcuts")).unwrap();
+            fs::write(bundle.join("shortcuts/main.json"), b"{}").unwrap();
+            fs::write(
+                bundle.join(format!("executables/{application}.wasm")),
+                b"\0asm",
+            )
+            .unwrap();
+        }
+        let staging = tools_image::stage(&profile, &bundles).unwrap();
+        let image = root.join("storage.img");
+        tools_image::build_with(
+            &image,
+            capacity as u64,
+            Some(staging.path()),
+            Geometry::raw(4096),
+        )
+        .unwrap();
+        assert_eq!(fs::metadata(image).unwrap().len(), capacity as u64);
+        let _ = fs::remove_dir_all(&root);
     }
 
     fn has_debug_shortcut(name: &str, runtime: NativeRuntime) -> bool {
@@ -641,6 +693,15 @@ mod tests {
         fs::write(bundle.join("shortcuts/main.json"), b"{}").unwrap();
         fs::write(bundle.join("executables/clock.wasm"), b"\0asm").unwrap();
         let standard_profile = profile("wt32-sc01", NativeRuntime::Unix).unwrap();
+        for name in &standard_profile.applications {
+            let bundle = root.join(format!("bundles/dev.xila.{name}"));
+            fs::create_dir_all(bundle.join(".xila")).unwrap();
+            fs::create_dir_all(bundle.join("executables")).unwrap();
+            fs::write(bundle.join(".xila/manifest.json"), b"{}").unwrap();
+            fs::create_dir(bundle.join("shortcuts")).unwrap();
+            fs::write(bundle.join("shortcuts/main.json"), b"{}").unwrap();
+            fs::write(bundle.join(format!("executables/{name}.wasm")), b"\0asm").unwrap();
+        }
         let standard = tools_image::stage(&standard_profile, &root.join("bundles")).unwrap();
         seed_configuration(standard.path(), "wt32-sc01").unwrap();
         for path in [

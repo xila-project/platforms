@@ -28,8 +28,9 @@ A mount error requires inspecting or restoring that disk; to start another
 installation, choose a different disk path. Do not delete a disk that contains
 data you want to keep.
 
-A new installation creates **administrator** without a password. Its first
-login asks for a new password and its confirmation before the session starts.
+A new installation has no account. The first login asks for a user name, a
+password and its confirmation, then creates that account in the `sudo` group
+and starts its session.
 Existing accounts and passwords load on subsequent starts. Explicit pending installation
 state permits completion after interruption without resetting saved credentials.
 Applications and shortcuts are already in the image; startup performs no guest
@@ -369,9 +370,9 @@ Leaving the shell (`exit`, end of input), the `poweroff` command and SIGINT or
 SIGTERM all run Core's lifecycle pipeline and end this Xila process; the host
 is never powered off or rebooted. `poweroff` and `reboot` call the lifecycle
 API, which accepts a request only from users allowed to use the power device
-`/devices/power` (root and the provisioned administrator group 1000, mode
-0660). Its native implementation exits the process; `reboot` reports that
-restart is unsupported.
+`/devices/power` (root and the sudo group, mode 0660). Its native
+implementation exits the process; `reboot` reports that restart is
+unsupported.
 
 The pipeline signals the shell and every application task it launched, waits
 up to 5 seconds for them to finish, refuses to continue while files are still

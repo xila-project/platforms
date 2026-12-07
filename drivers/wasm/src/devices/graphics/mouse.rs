@@ -1,10 +1,14 @@
 use alloc::{boxed::Box, format, string::String};
 use device::screen::Point;
 use drivers_shared::devices::SharedPointerQueue;
+#[cfg(feature = "pointer_wheel")]
+use drivers_shared::devices::WheelSteps;
 use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
 use graphics::input::{InputData, State};
 use portable_atomic_util::Arc;
 use wasm_bindgen::{JsCast, prelude::Closure};
+#[cfg(feature = "pointer_wheel")]
+use web_sys::WheelEvent;
 use web_sys::{HtmlCanvasElement, MouseEvent, TouchEvent};
 
 /// Pointer events queue up between LVGL reads, so a press and its release that arrive within one
@@ -40,6 +44,47 @@ impl MouseDevice {
             .add_event_listener_with_callback("mouseup", closure.as_ref().unchecked_ref())
             .map_err(|_| "Failed to add mouseup event listener")?;
         closure.forget(); // Prevent memory leak by keeping the closure alive
+
+        #[cfg(feature = "pointer_wheel")]
+        {
+            let queue = queue.clone();
+            let mut wheel = WheelSteps::default();
+            let wheel_closure = Closure::wrap(Box::new(move |event: WheelEvent| {
+                if event.ctrl_key() {
+                    return;
+                }
+                let mode = event.delta_mode();
+                let vertical = -event.delta_y();
+                if !vertical.is_finite() {
+                    return;
+                }
+                let steps = match mode {
+                    WheelEvent::DOM_DELTA_PIXEL => {
+                        let limit = WheelSteps::PIXELS_PER_STEP;
+                        wheel.add_pixels(vertical.clamp(-limit, limit))
+                    }
+                    WheelEvent::DOM_DELTA_LINE | WheelEvent::DOM_DELTA_PAGE => {
+                        wheel.add_steps(vertical.clamp(-1.0, 1.0))
+                    }
+                    _ => return,
+                };
+                // A remainder just below one step can round the sum up to two steps.
+                let steps = steps.clamp(-1, 1);
+                event.prevent_default();
+                if steps != 0 {
+                    queue.scroll_at(
+                        clamp_coordinate(event.client_x()),
+                        clamp_coordinate(event.client_y()),
+                        event.buttons() != 0,
+                        steps,
+                    );
+                }
+            }) as Box<dyn FnMut(WheelEvent)>);
+            canvas
+                .add_event_listener_with_callback("wheel", wheel_closure.as_ref().unchecked_ref())
+                .map_err(|_| "Failed to add wheel event listener")?;
+            wheel_closure.forget();
+        }
 
         // Add touch event support. Only the first finger drives the pointer: other fingers are
         // ignored, and lifting one of them must not release the pointer.
@@ -122,6 +167,10 @@ impl DirectBaseOperations for MouseDevice {
                     State::Released
                 },
             );
+            #[cfg(feature = "pointer_wheel")]
+            {
+                data.wheel_delta = i16::from(sample.wheel_delta);
+            }
             data.set_continue(more);
 
             Ok(buffer.len())
