@@ -238,6 +238,11 @@ jobs:
             graphics: true
             task: release:wt32-sc01
             size-report: true
+          - board: wt32-sc01
+            name: WT32-SC01 (Wi-Fi only)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-wifi
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
             xtensa: true

@@ -24,6 +24,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
   "graphics",
   "neural-network",
   "wasm",
+  "package-installer",
   "wifi",
   "network-settings",
 ] }
