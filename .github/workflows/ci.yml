@@ -222,6 +222,12 @@ jobs:
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-usb-human-interface
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (linked C programs)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-native-linked
+            sdk-packages: ci:packages-espressif-sdk
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
@@ -231,6 +237,10 @@ jobs:
         uses: jdx/mise-action@v5.2.2
       - name: "Setup | Native build and flasher dependencies"
         run: mise run ci:packages-espressif
+      - name: "Setup | Native SDK packages"
+        # Boards that link C programs build the native SDK, which needs Zstandard.
+        if: matrix.sdk-packages
+        run: mise run ${{ matrix.sdk-packages }}
       - name: "Setup | Espressif Rust and GCC toolchain"
         if: matrix.xtensa
         run: mise run setup:espressif-rust

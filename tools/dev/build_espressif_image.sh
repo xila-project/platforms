@@ -31,6 +31,7 @@ if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application ]]; then
 else
     shift 4
 fi
+cargo_arguments="$* "
 directory="examples/boards/$board"
 test -f "$directory/Cargo.toml" || { echo "Unknown Espressif board: $board" >&2; exit 2; }
 package="xila-board-$board"
@@ -76,7 +77,9 @@ build_xtensa() {
     local host
     host=$(rustup run esp rustc -vV | sed -n 's/^host: //p')
     export "BINDGEN_EXTRA_CLANG_ARGS_${host//-/_}=--target=$host"
-    if [[ "$board" == esp32-s3-qemu ]]; then
+    # The QEMU board always links C programs. A hardware board links them
+    # when the caller enables the `native-linked` feature.
+    if [[ "$board" == esp32-s3-qemu || ( "$chip" == esp32s3 && " $cargo_arguments" == *[' /']native-linked' '* ) ]]; then
         prepare_native_sdk xtensa-esp32s3-elf
     fi
     rustup run esp cargo "${build_args[@]}" --target "$target" -Zbuild-std=core,alloc
