@@ -68,6 +68,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
       - name: "Setup | Resolve locked Xila revisions"
         id: locked
         run: mise run ci:locked-revisions
@@ -190,6 +192,8 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       - uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
       - name: "Setup | Resolve locked Xila revisions"
         id: locked
         run: mise run ci:locked-revisions
