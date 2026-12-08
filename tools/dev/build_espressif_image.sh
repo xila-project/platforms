@@ -43,6 +43,23 @@ if [[ -f "$directory/layout.toml" ]]; then
 fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 
+# C compiler output also contains source and build paths. Cargo's profile
+# setting only remaps paths that rustc writes.
+target_directory=$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())' "$CARGO_TARGET_DIR")
+path_mappings=(
+    "$(pwd -P)=."
+    "${CARGO_HOME:-$HOME/.cargo}=/cargo"
+    "$target_directory=/cargo/build-dir"
+)
+
+c_path_flags() {
+    local arguments=() mapping
+    for mapping in "$@"; do
+        arguments+=("-ffile-prefix-map=$mapping")
+    done
+    printf ' %q' "${arguments[@]}"
+}
+
 prepare_native_sdk() {
     if [[ -z ${XILA_SDK_DIRECTORY:-} ]]; then
         XILA_SDK_DIRECTORY=$(mise run --quiet setup:native-sdk "$1")
@@ -51,7 +68,7 @@ prepare_native_sdk() {
 }
 
 build_xtensa() {
-    local compiler esp_root gcc_bin target_environment
+    local compiler esp_root gcc_bin target_environment source_path_flags
     compiler=$(rustup which --toolchain esp rustc)
     case "$("$compiler" --version)" in
         *"($rust_version.0)") ;;
@@ -69,7 +86,8 @@ build_xtensa() {
     # Use Espressif's libclang and keep bindgen off the host's C library headers.
     export LIBCLANG_PATH="${clang_libraries[0]}"
     export "CC_$target_environment=xtensa-$chip-elf-gcc"
-    export "CFLAGS_$target_environment=$c_flags"
+    source_path_flags=$(c_path_flags "${path_mappings[@]}" "$esp_root=/toolchain/esp")
+    export "CFLAGS_$target_environment=$c_flags$source_path_flags"
     export "BINDGEN_EXTRA_CLANG_ARGS_$target_environment=-ffreestanding"
     # bindgen passes no `--target` for host builds, such as the LVGL bindings
     # that the WebAssembly runtime's build script reads, and Espressif's
@@ -82,8 +100,29 @@ build_xtensa() {
     if [[ "$board" == esp32-s3-qemu || ( "$chip" == esp32s3 && " $cargo_arguments" == *[' /']native-linked' '* ) ]]; then
         prepare_native_sdk xtensa-esp32s3-elf
     fi
-    rustup run esp cargo "${build_args[@]}" --target "$target" -Zbuild-std=core,alloc
+    # Stable Cargo needs to parse the workspace manifest for other targets.
+    CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
+        -Ztrim-paths --config 'profile.release-embedded.trim-paths="all"' \
+        -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"
+}
+
+build_riscv() {
+    local target_environment=${target//-/_} rustflags sysroot
+    local c_flags_variable=CFLAGS_$target_environment
+    # Stable Cargo uses the prebuilt core. Pass its path mappings to rustc
+    # through the target configuration so Cargo keeps the other target flags.
+    # Rustc resolves paths from the prebuilt library against the local sysroot.
+    sysroot=$(rustup run "$rust_version" rustc --print sysroot)
+    rustflags=$(python3 -c '
+import json
+import sys
+print(json.dumps(["--remap-path-prefix=" + mapping for mapping in sys.argv[1:]], ensure_ascii=False))
+' "${path_mappings[@]}" "$sysroot=/toolchain/rust")
+    export "CC_$target_environment=clang"
+    export "$c_flags_variable=${!c_flags_variable-}$(c_path_flags "${path_mappings[@]}")"
+    CC_SHELL_ESCAPED_FLAGS=1 rustup run "$rust_version" cargo "${build_args[@]}" --target "$target" \
+        --config "target.$target.rustflags=$rustflags"
 }
 
 # The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
@@ -186,8 +225,7 @@ case "$board" in
         flash_mode=qio
         flash_size=4mb
         prepare_native_sdk "$target"
-        CC_riscv32imac_unknown_none_elf=clang \
-            rustup run "$rust_version" cargo "${build_args[@]}" --target "$target"
+        build_riscv
         ;;
     esp32-p4-function-ev-board)
         chip=esp32p4
@@ -196,8 +234,7 @@ case "$board" in
         flash_size=16mb
         # LittleFS (littlefs2-sys) takes its compiler flags from Core
         # (core#801, core#808), which exports the single-float ABI of the target.
-        CC_riscv32imafc_unknown_none_elf=clang \
-            rustup run "$rust_version" cargo "${build_args[@]}" --target "$target"
+        build_riscv
         ;;
     *) echo "No image settings for the Espressif board $board." >&2; exit 2 ;;
 esac
