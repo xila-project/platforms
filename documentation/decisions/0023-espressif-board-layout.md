@@ -54,8 +54,9 @@ factory partition has 3,276,800 bytes and LittleFS has 851,968 bytes. The
 signed Calculator and Digits bundles contain 278,073 bytes of extracted files,
 and the release build verifies that the complete seeded image fits.
 
-The on-device package installer is behind the `package-installer` feature and
-is off on this board. Measured on 7 December 2026:
+On 7 December 2026, the factory partition could not hold both the on-device
+package installer and the neural-network loader. The measurements were as
+follows.
 
 | Layout and features | Free in the factory partition | LittleFS |
 |---|---:|---:|
@@ -64,29 +65,29 @@ is off on this board. Measured on 7 December 2026:
 | `0x330000`, installer on, neural-network loader off | 18,400 bytes | 851,968 bytes |
 | `0x340000`, installer on | 24,768 bytes (computed: 64 KiB more) | 786,432 bytes |
 
-Moving the storage start keeps the installer, but leaves about a tenth of the
-margin and takes 64 KiB from user files. The installer profile without the
-neural-network loader fits, but Digits then cannot run its model
-([#375](https://github.com/xila-project/platforms/issues/375)). The seeded applications arrive
-extracted, so the board does not need the installer to run them. Revisit this
-when the board can download packages, or when the firmware shrinks enough to
-carry the installer with a useful margin.
+Moving the storage start would have kept the installer at the cost of 64 KiB
+of user storage. The installer also fit with the neural-network loader off.
+That build could not run the Digits model. The installer stayed off because the
+board could run the seeded applications from the extracted bundles.
+See [#375](https://github.com/xila-project/platforms/issues/375).
 
-Measured again on 8 December 2026, after the Core and Applications relock
-(platforms#381, platforms#362, platforms#366). The partitions did not change:
+The Core and Applications relock and the LVGL changes reduced the firmware
+size (platforms#385). On 8 December 2026, the installer and the neural-network
+loader fit together in the existing factory partition.
 
-| Features at `0x330000` | Free in the factory partition |
-|---|---:|
-| Default (installer off) | 560,688 bytes |
-| Default and `package-installer` | 313,264 bytes |
+| Features at `0x330000` | Image size | Free in the factory partition |
+|---|---:|---:|
+| Previous default (installer off) | 2,716,112 bytes | 560,688 bytes |
+| Default with `package-installer` | 2,963,536 bytes | 313,264 bytes |
 
-The installer and the neural-network loader now fit together. The reason to
-leave the installer off by default no longer comes from the partition size, so
-[#375](https://github.com/xila-project/platforms/issues/375) holds the decision
-to turn it on. The installer image has not run on a board.
+The board enables `package-installer` by default so users can install packages
+on the board. The factory partition has room for the installer and the
+neural-network loader. Hardware validation is pending.
+See [#375](https://github.com/xila-project/platforms/issues/375).
 
-Static RAM (`.data` and `.bss`) is 134,304 bytes and the main stack has 62,304
-bytes. platforms#359 tracks the constants that esp-hal copies to RAM.
+The default build uses 135,212 bytes of static RAM (`.data` and `.bss`).
+The linker reserves 61,392 bytes for the main stack. Issue platforms#359 tracks
+the constants that esp-hal copies to RAM.
 
 Keep the neural-network loader because Digits uses it for recognition.
 Verified HTTPS and crash reports are already off on this profile. Back up
