@@ -67,7 +67,7 @@ source buffer or linear memory block larger than the embedded heap.
 ## Consequences
 
 The WT32-SC01 and WT32-SC01 Plus enable the `wasm` feature by default.
-The Plus also enables the `package-installer` feature by default. Other
+Both boards also enable the `package-installer` feature by default. Other
 Espressif boards can opt in. Native and browser examples use the Applications
 defaults. The Arduino Nano 33 BLE does not mount a runner.
 
