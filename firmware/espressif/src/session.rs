@@ -85,7 +85,7 @@ pub(super) async fn spawn_application(
                 return;
             };
             // The shell logs a user in itself, from the root identity.
-            if let Err(error) = startup_application::leave(executable_context, task).await {
+            if let Err(error) = startup_application::leave(executable_context, task) {
                 log::error!("Application session: {error}");
                 return;
             }

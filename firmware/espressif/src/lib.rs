@@ -778,11 +778,9 @@ async fn start(task_manager: &'static task::Manager) {
             "PATH",
             "/system/executables:/applications/executables",
         )
-        .await
         .expect("Failed to set the environment");
     task_manager
         .set_environment_variable(task, "Host", "xila")
-        .await
         .expect("Failed to set the environment");
 
     // - - Time zone: the stored setting becomes `TZ` in this task and in the
@@ -879,7 +877,7 @@ async fn start(task_manager: &'static task::Manager) {
 
     // - Sessions. Everything already running is a runtime service; the
     // sessions and what they launch are stopped by the lifecycle pipeline.
-    let services = task_manager.get_children(task).await.unwrap_or_default();
+    let services = task_manager.get_children(task).unwrap_or_default();
     // Let the boot report reach the console before the login prompt, unless
     // nobody reads the port yet (a USB host that has not opened it).
     for _ in 0..BOOT_REPORT_DRAIN_ATTEMPTS {

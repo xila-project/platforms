@@ -33,7 +33,7 @@ Regenerate `Cargo.lock` without that local configuration before committing. All 
 
 The **Cross-repository integration** Actions workflow accepts explicit Core and Applications commits and runs the platform assembly plus the application integration-test compile against those checkouts. Select the Platforms branch when dispatching it.
 
-For CJK builds, set `XILA_FONT_CATALOG_ROOTS` to the Applications checkout (or a path-list of catalog roots) so Core includes those translated characters in its generated font subset. The root must contain the application `executables/` and `libraries/` directories.
+Core builds the fonts for the glyph set of the build: printable ASCII and common punctuation, the alphabet of the locale (`EMBEDDED_I18N_LOCALE`) and of its fallbacks, and the alphabet of each enabled `graphics_glyphs_*` Cargo feature of `xila`. It also adds every character of the translation catalogs of the locale. Set `XILA_FONT_CATALOG_ROOTS` to the Applications checkout (or a path list of catalog roots) to include the characters of the application catalogs. Chinese and Japanese builds need this, because they have no alphabet: their glyphs come only from the catalogs and date names. Each root must contain the application `executables/` and `libraries/` directories. A character outside the glyph set draws a placeholder rectangle.
 
 The ESP32 sources and Wokwi board files are retained from Core, but the current Espressif driver is gated out on host targets and still contains legacy API references. The Wokwi files have not been built or run.
 

@@ -534,9 +534,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .await
         .expect("Failed to restrict the power device");
 
-    startup::set_default_environment(task_manager, task)
-        .await
-        .unwrap();
+    startup::set_default_environment(task_manager, task).unwrap();
 
     // - - Time zone: the stored setting becomes `TZ` in this task and in the
     // services already started, so every task started from here inherits it.
@@ -579,7 +577,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // Everything already running is a runtime service; the shell (or the
     // startup application) and what it launches are stopped by the lifecycle
     // pipeline.
-    let services = task_manager.get_children(task).await.unwrap();
+    let services = task_manager.get_children(task).unwrap();
 
     // - - A startup application (`/configuration/system/startup.json`)
     // replaces the graphical shell. If it is invalid or cannot start, the

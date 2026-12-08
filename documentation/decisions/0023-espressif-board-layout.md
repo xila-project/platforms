@@ -72,7 +72,20 @@ extracted, so the board does not need the installer to run them. Revisit this
 when the board can download packages, or when the firmware shrinks enough to
 carry the installer with a useful margin.
 
-Static RAM (`.data` and `.bss`) is 134,020 bytes and the main stack has 62,584
+Measured again on 8 December 2026, after the Core and Applications relock
+(platforms#381, platforms#362, platforms#366). The partitions did not change:
+
+| Features at `0x330000` | Free in the factory partition |
+|---|---:|
+| Default (installer off) | 560,688 bytes |
+| Default and `package-installer` | 313,264 bytes |
+
+The installer and the neural-network loader now fit together. The reason to
+leave the installer off by default no longer comes from the partition size, so
+[#375](https://github.com/xila-project/platforms/issues/375) holds the decision
+to turn it on. The installer image has not run on a board.
+
+Static RAM (`.data` and `.bss`) is 134,304 bytes and the main stack has 62,304
 bytes. platforms#359 tracks the constants that esp-hal copies to RAM.
 
 Keep the neural-network loader because Digits uses it for recognition.

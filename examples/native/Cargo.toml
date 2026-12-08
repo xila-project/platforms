@@ -12,6 +12,14 @@ xila = { workspace = true, features = [
   "graphics",
   "graphics_rendering_xrgb8888",
   "bootsplash",
+  # No flash limit: file names in every glyph set draw.
+  "graphics_glyphs_french",
+  "graphics_glyphs_german",
+  "graphics_glyphs_spanish",
+  "graphics_glyphs_italian",
+  "graphics_glyphs_portuguese",
+  "graphics_glyphs_polish",
+  "graphics_glyphs_cyrillic",
 ] }
 c_demo = { workspace = true }
 file_manager = { workspace = true }

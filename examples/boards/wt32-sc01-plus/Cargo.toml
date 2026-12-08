@@ -46,10 +46,22 @@ one_wire = ["firmware/one_wire"]
 # feature. The `time_zone` shell command is off because Settings covers it.
 # See examples/boards/README.md for the flash cost of each.
 default = [
+  "latin-glyphs",
   "package-installer",
   "speaker",
   "storage-format",
   "time-zone-names-all",
+]
+# Font glyphs for French, German, Spanish, Italian, Portuguese and Polish text,
+# such as file and network names. A build of one locale has its alphabet
+# without this feature.
+latin-glyphs = [
+  "xila/graphics_glyphs_french",
+  "xila/graphics_glyphs_german",
+  "xila/graphics_glyphs_spanish",
+  "xila/graphics_glyphs_italian",
+  "xila/graphics_glyphs_portuguese",
+  "xila/graphics_glyphs_polish",
 ]
 # Install WebAssembly applications from packages.
 package-installer = ["wasm", "firmware/package-installer"]

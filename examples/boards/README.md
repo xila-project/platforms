@@ -108,11 +108,11 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all` | 3,958,544 bytes (4 MiB, 5.6 % free) |
-| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 3,042,048 bytes (3.125 MiB, 7.2 % free) |
-| `esp32-s3-qemu` | `time-zone-command` | 1,834,352 bytes (2 MiB, 12.5 % free) |
-| `esp32-c6-qemu` | `time-zone-command` | 1,800,560 bytes (2 MiB, 14.1 % free) |
-| `esp32-p4-function-ev-board` | `time-zone-command` | 698,828 bytes (3 MiB, 77.8 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all` | 3,625,664 bytes (4 MiB, 13.6 % free) |
+| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 2,716,112 bytes (3.125 MiB, 17.1 % free) |
+| `esp32-s3-qemu` | `time-zone-command` | 2,059,744 bytes (3.3125 MiB, 40.7 % free) |
+| `esp32-c6-qemu` | `time-zone-command` | 811,888 bytes (2 MiB, 61.3 % free) |
+| `esp32-p4-function-ev-board` | `time-zone-command` | 709,776 bytes (3 MiB, 77.4 % free) |
 
 System changes such as the time zone need root. Settings shows the time zone
 read-only to a user that is not root. The boards with Settings leave the
@@ -231,6 +231,14 @@ screen and the command-line shell on the USB console. The firmware mounts the
 WebAssembly runtime at `/applications/executables/wasm` with lazy function
 translation by default. The pins come from Wireless-Tag's datasheet and are
 listed in `src/firmware/screen.rs`.
+
+**Font glyphs.** The default `latin-glyphs` feature adds the French, German,
+Spanish, Italian, Portuguese and Polish alphabets to the fonts, so that file
+and network names in these languages draw. It costs 29,840 bytes of flash.
+Build with `--no-default-features` and the other features that you need to
+leave it out. A build of one locale (`EMBEDDED_I18N_LOCALE`) has the alphabet
+of that language without the feature. The other boards have no glyph feature
+(decision [0046](../../documentation/decisions/0046-board-font-glyph-sets.md)).
 
 From the repository root, after `mise run setup:espressif-rust`, install the
 locked npm packages once: Xila's graphics converts its fonts at build time
@@ -537,27 +545,25 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 3,042,048 bytes and leaves 234,752 bytes
+The default application image uses 2,716,112 bytes and leaves 560,688 bytes
 free in the factory partition. The two signed bundles have 278,073 bytes of
 extracted content. The seeded LittleFS image fits the 851,968-byte storage
 partition.
 
 The default image runs the applications from its seed image. To use the
-`package` installer on this board, build the installer profile without the
-neural-network loader:
+`package` installer on this board, add the `package-installer` feature:
 
 ```sh
-mise run build:wt32-sc01-application -- --no-default-features --features package-installer,time-zone-offset-form
+mise run build:wt32-sc01-application -- --features package-installer
 nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "$FLASH_PORT"
 ```
 
 Flash this image with `nanoflash` directly. `mise run flash:wt32-sc01` builds
 the default image again before it flashes, so the board gets no installer.
 
-This image uses 3,258,400 bytes and leaves 18,400 bytes in the firmware
-partition. It keeps WebAssembly and the UTC offset form. The seed includes a
-model for Digits, which needs the neural-network loader to run. The installer
-and loader together exceed the partition. See [#375](https://github.com/xila-project/platforms/issues/375).
+This image uses 2,963,536 bytes and leaves 313,264 bytes in the firmware
+partition. It has not run on a board. The default profile leaves the installer
+off. See [#375](https://github.com/xila-project/platforms/issues/375).
 
 **Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
 Wi-Fi does not link together with the default features: the code overflows the
@@ -565,8 +571,8 @@ flash region and the main stack falls below its 40 KiB minimum. The Wi-Fi build
 has no link-time optimization. `mise run check:wt32-sc01-wifi` builds a
 Wi-Fi-only firmware. It turns off all default features: WebAssembly,
 the neural-network loader and the UTC offset form of Settings. Calculator and
-Digits cannot start on it. Its application image uses 3,017,376 bytes and its
-main stack has 50,768 bytes. No release file contains it, and it has not run on
+Digits cannot start on it. Its application image uses 2,684,400 bytes and its
+main stack has 50,688 bytes. No release file contains it, and it has not run on
 a board.
 
 On the earlier PSRAM heap build (#203), the board reported a 4,390,912-byte
