@@ -77,7 +77,7 @@ build_xtensa() {
     # Use Espressif's libclang and keep bindgen off the host's C library headers.
     export LIBCLANG_PATH="${clang_libraries[0]}"
     export "CC_$target_environment=xtensa-$chip-elf-gcc"
-    # Stack information only adds files and sections: the code does not change.
+    # Stack information for the report (decision 0047).
     if [[ "$output" == stack-report ]]; then
         c_flags+=" -fstack-usage"
         build_args+=(--config "target.$target.rustflags=[\"-Zemit-stack-sizes\"]")

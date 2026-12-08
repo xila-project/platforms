@@ -79,9 +79,14 @@ scan are one module of `xila-drivers-shared`. The report is one script.
 
 ## Consequences
 
-The report build is not byte-identical to the firmware. On the Nano 33 BLE, its
-`.text` section was 32 bytes smaller, and 1 of 1942 functions had another stack
-prologue (2026-12-08). The cause is not established.
+The report build is not byte-identical to the firmware (2026-12-08). On the Nano
+33 BLE, its `.text` section was 32 bytes smaller, and 1 of 1942 functions had
+another stack prologue. On the WT32-SC01 Plus, `.text` had the same size and
+`.rodata` was 16 bytes larger. The cause is not established.
+
+The first report found a 43,456-byte frame in the startup task of the
+WT32-SC01 Plus, on a 44,232-byte main stack
+(https://github.com/xila-project/platforms/issues/403).
 
 The ESP32-P4 and ESP32-C6 compilers also accept `-Z emit-stack-sizes`, but the
 script reads Arm and Xtensa disassembly only. Those boards have no report.
