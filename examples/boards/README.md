@@ -109,7 +109,7 @@ The board crates pass these features to the firmware:
 | Board | Default | Flash used (partition) |
 |---|---|---|
 | `wt32-sc01-plus` | `time-zone-names-all` | 3,625,664 bytes (4 MiB, 13.6 % free) |
-| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 2,716,112 bytes (3.125 MiB, 17.1 % free) |
+| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form`, `package-installer` | 2,963,536 bytes (3.125 MiB, 9.6 % free) |
 | `esp32-s3-qemu` | `time-zone-command` | 2,059,744 bytes (3.3125 MiB, 40.7 % free) |
 | `esp32-c6-qemu` | `time-zone-command` | 811,888 bytes (2 MiB, 61.3 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` | 709,776 bytes (3 MiB, 77.4 % free) |
@@ -540,7 +540,8 @@ export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:wt32-sc01
 ```
 
-The default board profile enables WebAssembly and the neural-network loader.
+The default board profile enables WebAssembly, the neural-network loader and
+the `package` installer.
 The signed format 3 seed contains Calculator and Digits. It also contains named
 shortcuts for Activity, File Manager, Settings and Terminal. Set
 `XILA_BUNDLES_DIR` only when testing locally built bundles. The second command
@@ -551,32 +552,18 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,716,112 bytes and leaves 560,688 bytes
+The default application image uses 2,963,536 bytes and leaves 313,264 bytes
 free in the factory partition. The two signed bundles have 278,073 bytes of
 extracted content. The seeded LittleFS image fits the 851,968-byte storage
-partition.
-
-The default image runs the applications from its seed image. To use the
-`package` installer on this board, add the `package-installer` feature:
-
-```sh
-mise run build:wt32-sc01-application -- --features package-installer
-nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "$FLASH_PORT"
-```
-
-Flash this image with `nanoflash` directly. `mise run flash:wt32-sc01` builds
-the default image again before it flashes, so the board gets no installer.
-
-This image uses 2,963,536 bytes and leaves 313,264 bytes in the firmware
-partition. It has not run on a board. The default profile leaves the installer
-off. See [#375](https://github.com/xila-project/platforms/issues/375).
+partition. The installer lets users install packages on the board. Hardware
+validation is pending. See [#375](https://github.com/xila-project/platforms/issues/375).
 
 **Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
 Wi-Fi does not link together with the default features: the code overflows the
 flash region and the main stack falls below its 40 KiB minimum. The Wi-Fi build
 has no link-time optimization. `mise run check:wt32-sc01-wifi` builds a
-Wi-Fi-only firmware. It turns off all default features: WebAssembly,
-the neural-network loader and the UTC offset form of Settings. Calculator and
+Wi-Fi-only firmware. It disables all default features, including WebAssembly,
+the neural-network loader, the UTC offset form of Settings and the installer. Calculator and
 Digits cannot start on it. Its application image uses 2,684,400 bytes and its
 main stack has 50,688 bytes. No release file contains it, and it has not run on
 a board.
