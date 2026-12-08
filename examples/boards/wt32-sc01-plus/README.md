@@ -77,7 +77,7 @@ the device report `DeviceUnavailable` until reboot.
    using the [WT32-SC01 Plus build and flash steps](../README.md#build-and-flash-the-wt32-sc01-plus-firmware).
 2. Boot with the full Plus storage image, which includes Synth. Sign in on
    the console. On an existing installation with the Xila package repository
-   and a network connection, install Synth with `package install xila.synth`.
+   and a network connection, install Synth with `sudo package install xila.synth`.
 3. Run these commands in the Xila shell.
 
    ```text

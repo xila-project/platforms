@@ -114,14 +114,25 @@ The board crates pass these features to the firmware:
 | `esp32-c6-qemu` | `time-zone-command` | 1,800,560 bytes (2 MiB, 14.1 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` | 698,828 bytes (3 MiB, 77.8 % free) |
 
-The boards with Settings leave the shell command out, because Settings sets
-the time zone; the boards without Settings use the command. The WT32-SC01 Plus
-defaults to the zone names only: it ships the whole IANA table and the raw TZ
-string editor, so the UTC offset form is opt-in through `time-zone-offset-form`
-(the WT32-SC01, with no IANA table, keeps it as its default). Cost on the
-WT32-SC01 Plus, measured on the firmware ELF as the bytes stored in flash
-(code, read-only data and initial RAM contents), against the same firmware
-built with `--no-default-features` (3,788,352 bytes):
+System changes such as the time zone need root. Settings shows the time zone
+read-only to a user that is not root. The boards with Settings leave the
+`time_zone` shell command out, because Settings was meant to cover it. The
+boards without Settings use the command, with `sudo`.
+
+On the WT32-SC01 and WT32-SC01 Plus, a user therefore cannot change the time
+zone yet. It stays as the image seeds it, UTC by default. The planned fix is the
+graphical elevation prompt of
+[xila-project/applications#302](https://github.com/xila-project/applications/issues/302),
+which lets Settings change it on every board. Enabling `time-zone-command` on
+these boards was rejected: it costs flash, and the classic WT32-SC01 has little
+left (platforms#377).
+
+The WT32-SC01 Plus defaults to the zone names only: it ships the whole IANA
+table and the raw TZ string editor, so the UTC offset form is opt-in through
+`time-zone-offset-form` (the WT32-SC01, with no IANA table, keeps it as its
+default). Cost on the WT32-SC01 Plus, measured on the firmware ELF as the bytes
+stored in flash (code, read-only data and initial RAM contents), against the
+same firmware built with `--no-default-features` (3,788,352 bytes):
 
 | Features | Flash | Added |
 |---|---:|---:|
