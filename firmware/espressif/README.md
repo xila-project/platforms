@@ -25,6 +25,7 @@ To build a board with it, add `--features firmware/package-slh-dsa-sha2-128s`.
 
 ## Design decisions
 
+- [0047. Use reclaimed bootloader SRAM for the Espressif heap](../../documentation/decisions/0047-reclaim-bootloader-ram.md)
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
 
 ## Serial Wi-Fi provisioning

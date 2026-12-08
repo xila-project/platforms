@@ -65,6 +65,7 @@ draft waits for platforms#246.
 | 0044 | Normalize mouse wheel input in the pointer drivers | Proposed | 2026-12-07 |
 | [0045](0045-opt-in-improv-on-the-serial-console.md) | Require opt-in for Improv on the serial console | Accepted | 2026-12-07 |
 | [0046](0046-board-font-glyph-sets.md) | Each board chooses its font glyph sets | Accepted | 2026-12-08 |
+| [0047](0047-reclaim-bootloader-ram.md) | Use reclaimed bootloader SRAM for the Espressif heap | Accepted | 2026-12-08 |
 | [0048](0048-compact-sha2-on-espressif.md) | Use compact software SHA-2 on Espressif targets | Accepted | 2026-12-08 |
 | [0049](0049-xtensa-runtime-from-the-esp-hal-release-tag.md) | Take xtensa-lx-rt from the esp-hal 1.2.3 release tag | Accepted | 2026-12-10 |
 | [0050](0050-stable-source-path-remapping.md) | Remap source paths with stable compiler flags | Accepted | 2026-12-10 |

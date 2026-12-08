@@ -36,13 +36,6 @@ const STORAGE: StoragePartition = StoragePartition {
 const INTERNAL_HEAP_SIZE: usize = 96 * 1024;
 static INTERNAL_HEAP: StaticCell<[MaybeUninit<u8>; INTERNAL_HEAP_SIZE]> = StaticCell::new();
 
-// esp-hal's ESP32 DRAM2 region excludes the ROM data and stacks. The ESP-IDF
-// bootloader releases the region when it transfers control to the application.
-const RECLAIMED_HEAP_SIZE: usize = 96 * 1024;
-#[esp_hal::ram(reclaimed)]
-static mut RECLAIMED_HEAP: [MaybeUninit<u8>; RECLAIMED_HEAP_SIZE] =
-    [MaybeUninit::uninit(); RECLAIMED_HEAP_SIZE];
-
 /// esp-hal starts the ESP32 at 80 MHz by default; run it at its 240 MHz
 /// maximum. The display bus and UART take their clocks from the 80 MHz APB
 /// clock, so their rates do not change.
@@ -54,16 +47,6 @@ fn main() -> ! {
     let reservation = INTERNAL_HEAP.init_with(|| [MaybeUninit::uninit(); INTERNAL_HEAP_SIZE]);
     // SAFETY: the reservation is exclusive and linked into internal data SRAM.
     let heap = unsafe { firmware::initialize_heap_from_slice(reservation) };
-    // SAFETY: the bootloader has handed over to the application; this
-    // separate, DMA-capable reservation is passed to the heap only once.
-    let reclaimed = unsafe {
-        core::slice::from_raw_parts_mut((&raw mut RECLAIMED_HEAP).cast(), RECLAIMED_HEAP_SIZE)
-    };
-    assert!(
-        // SAFETY: the reclaimed reservation is registered with the heap once.
-        unsafe { heap.init_reclaimed_internal(reclaimed) },
-        "Could not register reclaimed internal SRAM"
-    );
 
     // The Wi-Fi scheduler and its startup watchdog use timer group 0.
     #[cfg(feature = "wifi")]
