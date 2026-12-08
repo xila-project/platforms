@@ -415,7 +415,7 @@ async fn pump_console(
         loop {
             match receiver.read_packet(&mut packet).await {
                 Ok(count) if count > 0 => {
-                    if crate::console::accept_input(&packet[..count]) {
+                    if crate::console::accept_input(&mut packet[..count]) {
                         crate::console::report_overflow(&mut last_warning);
                     }
                 }

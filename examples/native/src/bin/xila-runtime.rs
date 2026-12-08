@@ -460,12 +460,10 @@ async fn run_runtime(
     wasm::clear_shutdown_request();
 
     startup::set_default_environment(task_manager, task)
-        .await
         .map_err(|error| format!("cannot set Xila environment: {error:?}"))?;
     for (name, value) in &config.environment {
         task_manager
             .set_environment_variable(task, name, value)
-            .await
             .map_err(|error| format!("cannot set environment variable {name}: {error:?}"))?;
     }
 

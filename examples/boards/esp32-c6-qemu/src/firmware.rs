@@ -58,6 +58,8 @@ fn main() -> ! {
             internal_sram_size: 512 * 1024,
             external: None,
         },
+        #[cfg(feature = "wasm")]
+        wasm_runner: firmware::WasmRunner::INTERNAL,
         memory_check: Some(firmware::native::log_self_test),
         system_check: None,
         display: None,

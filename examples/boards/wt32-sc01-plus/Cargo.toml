@@ -23,7 +23,6 @@ esp-storage = { version = "0.10", features = ["esp32s3"] }
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "graphics",
   "neural-network",
-  "wasm",
   "wifi",
   "network-settings",
 ] }
@@ -36,6 +35,7 @@ xila = { git = "https://github.com/xila-project/core", branch = "main", default-
 
 [features]
 watchdog = ["firmware/watchdog"]
+wasm = ["firmware/wasm"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
@@ -46,9 +46,33 @@ one_wire = ["firmware/one_wire"]
 # TZ string editor, so the UTC offset form stays opt-in through its own
 # feature. The `time_zone` shell command is off because Settings covers it.
 # See examples/boards/README.md for the flash cost of each.
-default = ["watchdog", "storage-format", "time-zone-names-all"]
+default = [
+  "latin-glyphs",
+  "package-installer",
+  "speaker",
+  "storage-format",
+  "time-zone-names-all",
+  "watchdog",
+]
+# Font glyphs for French, German, Spanish, Italian, Portuguese and Polish text,
+# such as file and network names. A build of one locale has its alphabet
+# without this feature.
+latin-glyphs = [
+  "xila/graphics_glyphs_french",
+  "xila/graphics_glyphs_german",
+  "xila/graphics_glyphs_spanish",
+  "xila/graphics_glyphs_italian",
+  "xila/graphics_glyphs_portuguese",
+  "xila/graphics_glyphs_polish",
+]
+# Install WebAssembly applications from packages.
+package-installer = ["wasm", "firmware/package-installer"]
+# PCM playback through the NS4168 amplifier at `/devices/audio/playback`.
+speaker = ["firmware/speaker"]
 storage-format = ["firmware/storage-format"]
 transport_layer_security = ["firmware/transport_layer_security"]
+improv = ["firmware/improv"]
+wifi-command = ["firmware/wifi-command"]
 time-zone-command = ["firmware/time-zone-command"]
 time-zone-offset-form = ["firmware/time-zone-offset-form"]
 time-zone-names-africa = ["firmware/time-zone-names-africa"]

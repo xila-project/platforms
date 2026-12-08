@@ -22,6 +22,9 @@ use super::{
 static MAIN_TASK: AtomicPtr<()> = AtomicPtr::new(ptr::null_mut());
 static INTERNAL_SCOPE: AtomicBool = AtomicBool::new(false);
 
+const RADIO_MEMORY_CAPABILITIES: CapabilityFlags =
+    CapabilityFlags::DirectMemoryAccess.union(CapabilityFlags::AlwaysAccessible);
+
 pub(crate) fn internal_allocation_required() -> bool {
     if INTERNAL_SCOPE.load(Ordering::Relaxed) {
         return true;
@@ -61,9 +64,8 @@ fn heap() -> Option<&'static MemoryManager> {
 }
 
 pub(super) fn free_bytes(heap: &MemoryManager) -> usize {
-    heap.get_statistics().region_stats[0]
-        .as_ref()
-        .map_or(0, |region| region.free)
+    // The classic ESP32 has two internal regions that can serve the radio.
+    heap.get_free_for_capabilities(RADIO_MEMORY_CAPABILITIES)
 }
 
 #[unsafe(export_name = "malloc_internal")]
@@ -71,10 +73,9 @@ extern "C" fn allocate(size: usize) -> *mut u8 {
     let (Some(heap), Some(layout)) = (heap(), layout(size)) else {
         return ptr::null_mut();
     };
-    let capabilities = CapabilityFlags::DirectMemoryAccess | CapabilityFlags::AlwaysAccessible;
     // SAFETY: the allocation holds an aligned size header and the C caller's payload.
     unsafe {
-        let Some(pointer) = heap.allocate(capabilities, layout) else {
+        let Some(pointer) = heap.allocate(RADIO_MEMORY_CAPABILITIES, layout) else {
             return ptr::null_mut();
         };
         pointer.as_ptr().cast::<usize>().write(size);
@@ -120,7 +121,6 @@ unsafe extern "C" fn reallocate(pointer: *mut u8, size: usize) -> *mut u8 {
     let (Some(heap), Some(new_layout)) = (heap(), layout(size)) else {
         return ptr::null_mut();
     };
-    let capabilities = CapabilityFlags::DirectMemoryAccess | CapabilityFlags::AlwaysAccessible;
     // SAFETY: the C caller supplied a live pointer from our allocation hooks. The allocator
     // preserves the original block on failure and takes ownership of it on success.
     unsafe {
@@ -129,7 +129,9 @@ unsafe extern "C" fn reallocate(pointer: *mut u8, size: usize) -> *mut u8 {
         let Some(old_layout) = layout(old_size) else {
             return ptr::null_mut();
         };
-        let Some(header) = heap.reallocate(capabilities, header, old_layout, new_layout) else {
+        let Some(header) =
+            heap.reallocate(RADIO_MEMORY_CAPABILITIES, header, old_layout, new_layout)
+        else {
             return ptr::null_mut();
         };
         header.as_ptr().cast::<usize>().write(size);

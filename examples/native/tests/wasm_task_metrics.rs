@@ -59,6 +59,7 @@ async fn guest_receives_executor_metrics() {
     let mut store = Store::new(
         &engine,
         GlobalStore {
+            resource_limits: Default::default(),
             control: Default::default(),
             context,
             pending: None,

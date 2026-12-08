@@ -138,7 +138,7 @@ are reserved.
 
 ## Restart
 
-`reboot` (administrator or root) stops the shell, commits and unmounts the
+`reboot` (root or a member of the `sudo` group) stops the shell, commits and unmounts the
 LittleFS partition, then resets the board through the power device
 `/devices/power`. The board cannot power itself off or sleep yet: `poweroff`
 reports that the action is unsupported.

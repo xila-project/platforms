@@ -136,15 +136,17 @@ impl BaseOperations for HttpsClientDevice {
             let request = buffer.to_vec();
             let exchange = client.exchange.clone();
             let service = self.service;
-            if task::block_on(self.task_manager.spawn_send(
-                task::Manager::ROOT_TASK_IDENTIFIER,
-                "HTTP request worker",
-                None,
-                move |_| async move {
-                    run_request(service, exchange, request, generation).await;
-                },
-            ))
-            .is_err()
+            if self
+                .task_manager
+                .spawn_send(
+                    task::Manager::ROOT_TASK_IDENTIFIER,
+                    "HTTP request worker",
+                    None,
+                    move |_| async move {
+                        run_request(service, exchange, request, generation).await;
+                    },
+                )
+                .is_err()
             {
                 task::block_on(
                     client

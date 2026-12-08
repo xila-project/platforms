@@ -76,16 +76,13 @@ async fn check_saved_accounts(completion: &'static Completion) {
     // SAFETY: called from an Embassy task polled by the executor it returns.
     let local = unsafe { embassy_executor::Spawner::for_current_executor() }.await;
     let result = match task_manager.register_spawner(local) {
-        Ok(spawner) => match task_manager
-            .spawn_on(
-                local,
-                xila::task::Manager::ROOT_TASK_IDENTIFIER,
-                "Saved accounts fixture",
-                Some(spawner),
-                move |_| saved_accounts_fixture(task_manager),
-            )
-            .await
-        {
+        Ok(spawner) => match task_manager.spawn_on(
+            local,
+            xila::task::Manager::ROOT_TASK_IDENTIFIER,
+            "Saved accounts fixture",
+            Some(spawner),
+            move |_| saved_accounts_fixture(task_manager),
+        ) {
             Ok((join, _)) => join.join().await,
             Err(error) => Err(format!("{error:?}")),
         },

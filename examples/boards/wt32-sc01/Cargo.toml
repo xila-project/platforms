@@ -34,11 +34,19 @@ can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
 can-loopback = ["can"]
 one_wire = ["firmware/one_wire"]
-# Time zone features of Settings and the shell, passed to the firmware. The
-# default is the UTC offset form only: no zone names and no `time_zone` shell
-# command, to keep the 2.25 MiB application partition for code. See
+# The classic image enables WebAssembly and the neural-network loader. Wi-Fi is
+# an opt-in build feature: it does not link together with the default features
+# on this chip. The time zone features of Settings and
+# the shell are passed to the firmware. The default is the UTC offset form
+# only: no zone names and no `time_zone` shell command. See
 # examples/boards/README.md for the flash cost of each.
-default = ["watchdog", "time-zone-offset-form"]
+default = ["wasm", "neural-network", "time-zone-offset-form", "watchdog"]
+wasm = ["firmware/wasm"]
+# The on-device package installer. The seed contains extracted applications.
+# Off by default. See examples/boards/README.md and platforms#375.
+package-installer = ["wasm", "firmware/package-installer"]
+neural-network = ["firmware/neural-network"]
+wifi = ["firmware/wifi", "firmware/network-settings"]
 time-zone-command = ["firmware/time-zone-command"]
 time-zone-offset-form = ["firmware/time-zone-offset-form"]
 time-zone-names-africa = ["firmware/time-zone-names-africa"]

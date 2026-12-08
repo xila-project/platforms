@@ -42,6 +42,7 @@ getrandom = { version = "0.4.2" }
 getrandom = { version = "0.4.2", features = ["wasm_js"] }
 
 [features]
+improv = []
 default = ["network"]
 network = [
   "dep:network",
@@ -54,6 +55,7 @@ network = [
 ]
 transport_layer_security = ["network", "network/transport_layer_security"]
 input-queue = ["dep:log"]
+pointer_wheel = []
 neural-network-core = [
   "dep:neural_network",
   "dep:drivers_neural_network",

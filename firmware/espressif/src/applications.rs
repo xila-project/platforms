@@ -1,6 +1,7 @@
-//! The native applications (`graphics` feature), the WebAssembly runtime and
-//! the package installer (`wasm` feature), and statically linked C executables
-//! (`native-linked` feature) mounted under `/applications/executables/`.
+//! The native applications (`graphics` feature), the WebAssembly runtime
+//! (`wasm` feature), the package installer (`package-installer` feature) and
+//! statically linked C executables (`native-linked` feature) mounted under
+//! `/applications/executables/`.
 //!
 //! They are mounted at `/applications/executables/<name>`, where the seed
 //! image's shortcuts (`tools/fs_image/shortcuts`) and application bundles
@@ -27,6 +28,7 @@ pub(crate) async fn mount(
     context: &'static ExecutableContext,
     virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,
+    #[cfg(feature = "wasm")] wasm_runner: crate::WasmRunner,
 ) {
     #[cfg(feature = "graphics")]
     {
@@ -73,23 +75,22 @@ pub(crate) async fn mount(
     }
     #[cfg(feature = "wasm")]
     {
-        mount_one(
-            context,
-            virtual_file_system,
-            task,
-            crate::WASM_PATH,
-            wasm::WasmExecutable,
-        )
-        .await;
-        mount_one(
-            context,
-            virtual_file_system,
-            task,
-            "/applications/executables/package",
-            package::PackageExecutable,
-        )
+        mount_application(virtual_file_system, task, crate::WASM_PATH, async || {
+            virtual_file_system
+                .mount_static(task, crate::WASM_PATH, wasm_runner.device(context))
+                .await
+        })
         .await;
     }
+    #[cfg(feature = "package-installer")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/package",
+        package::PackageExecutable,
+    )
+    .await;
     #[cfg(feature = "storage-format")]
     mount_one(
         context,
@@ -127,6 +128,21 @@ async fn mount_one(
     path: &'static str,
     executable: impl ExecutableTrait + 'static,
 ) {
+    mount_application(virtual_file_system, task, path, async || {
+        let wrapper = ExecutableWrapper::new(executable, context);
+        virtual_file_system
+            .mount_character_device(task, path, wrapper)
+            .await
+    })
+    .await;
+}
+
+async fn mount_application(
+    virtual_file_system: &'static VirtualFileSystem,
+    task: task::TaskIdentifier,
+    path: &'static str,
+    mount: impl AsyncFnOnce() -> xila::io_error::Result<()>,
+) {
     match virtual_file_system
         .get_statistics_for_task(task, &path)
         .await
@@ -151,11 +167,7 @@ async fn mount_one(
             return;
         }
     }
-    let wrapper = ExecutableWrapper::new(executable, context);
-    if let Err(error) = virtual_file_system
-        .mount_character_device(task, path, wrapper)
-        .await
-    {
+    if let Err(error) = mount().await {
         log::warning!("Xila: {path} is not mounted: {error}");
         return;
     }

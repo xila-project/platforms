@@ -108,20 +108,31 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all` | 3,801,496 bytes (4 MiB, 9.4 % free) |
-| `wt32-sc01` | `time-zone-offset-form` | 1,740,783 bytes (2.25 MiB, 26.2 % free) |
-| `esp32-s3-qemu` | `time-zone-command` | 1,834,352 bytes (2 MiB, 12.5 % free) |
-| `esp32-c6-qemu` | `time-zone-command` | 827,006 bytes (1.5 MiB, 47.4 % free) |
-| `esp32-p4-function-ev-board` | `time-zone-command` | 698,828 bytes (3 MiB, 77.8 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all` | 3,625,664 bytes (4 MiB, 13.6 % free) |
+| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 2,716,112 bytes (3.125 MiB, 17.1 % free) |
+| `esp32-s3-qemu` | `time-zone-command` | 2,059,744 bytes (3.3125 MiB, 40.7 % free) |
+| `esp32-c6-qemu` | `time-zone-command` | 811,888 bytes (2 MiB, 61.3 % free) |
+| `esp32-p4-function-ev-board` | `time-zone-command` | 709,776 bytes (3 MiB, 77.4 % free) |
 
-The boards with Settings leave the shell command out, because Settings sets
-the time zone; the boards without Settings use the command. The WT32-SC01 Plus
-defaults to the zone names only: it ships the whole IANA table and the raw TZ
-string editor, so the UTC offset form is opt-in through `time-zone-offset-form`
-(the WT32-SC01, with no IANA table, keeps it as its default). Cost on the
-WT32-SC01 Plus, measured on the firmware ELF as the bytes stored in flash
-(code, read-only data and initial RAM contents), against the same firmware
-built with `--no-default-features` (3,788,352 bytes):
+System changes such as the time zone need root. Settings shows the time zone
+read-only to a user that is not root. The boards with Settings leave the
+`time_zone` shell command out, because Settings was meant to cover it. The
+boards without Settings use the command, with `sudo`.
+
+On the WT32-SC01 and WT32-SC01 Plus, a user therefore cannot change the time
+zone yet. It stays as the image seeds it, UTC by default. The planned fix is the
+graphical elevation prompt of
+[xila-project/applications#302](https://github.com/xila-project/applications/issues/302),
+which lets Settings change it on every board. Enabling `time-zone-command` on
+these boards was rejected: it costs flash, and the classic WT32-SC01 has little
+left (platforms#377).
+
+The WT32-SC01 Plus defaults to the zone names only: it ships the whole IANA
+table and the raw TZ string editor, so the UTC offset form is opt-in through
+`time-zone-offset-form` (the WT32-SC01, with no IANA table, keeps it as its
+default). Cost on the WT32-SC01 Plus, measured on the firmware ELF as the bytes
+stored in flash (code, read-only data and initial RAM contents), against the
+same firmware built with `--no-default-features` (3,788,352 bytes):
 
 | Features | Flash | Added |
 |---|---:|---:|
@@ -226,6 +237,14 @@ screen and the command-line shell on the USB console. The firmware mounts the
 WebAssembly runtime at `/applications/executables/wasm` with lazy function
 translation by default. The pins come from Wireless-Tag's datasheet and are
 listed in `src/firmware/screen.rs`.
+
+**Font glyphs.** The default `latin-glyphs` feature adds the French, German,
+Spanish, Italian, Portuguese and Polish alphabets to the fonts, so that file
+and network names in these languages draw. It costs 29,840 bytes of flash.
+Build with `--no-default-features` and the other features that you need to
+leave it out. A build of one locale (`EMBEDDED_I18N_LOCALE`) has the alphabet
+of that language without the feature. The other boards have no glyph feature
+(decision [0046](../../documentation/decisions/0046-board-font-glyph-sets.md)).
 
 From the repository root, after `mise run setup:espressif-rust`, install the
 locked npm packages once: Xila's graphics converts its fonts at build time
@@ -400,9 +419,9 @@ through the CP210x bridge and starts the graphical shell when the display
 initializes.
 The 192 KiB runtime heap comprises 96 KiB in primary DRAM and 96 KiB in
 DRAM2 reclaimed after ESP-IDF bootloader handoff. The rest of primary DRAM
-holds static data and the main stack (about 77 KiB; the link fails below
-40 KiB, see [main_stack.x](wt32-sc01/main_stack.x)). The ESP32 can
-directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
+holds static data and the main stack (62,584 bytes in the default build; the
+link fails below 40 KiB, see [main_stack.x](wt32-sc01/main_stack.x)). The ESP32
+can directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
 mapping to the heap as region 2: allocations of 4 KiB or more go there first,
 and smaller ones only when the internal regions are full. See the
 [Wireless-Tag datasheet][classic-board], [Espressif module datasheet][wrover]
@@ -505,34 +524,66 @@ mise run build:wt32-sc01
 
 WT32-SC01 modules carry ESP32 revision v1.0 silicon, older than esp-hal's
 default minimum (v3.0), so the build lowers `ESP_HAL_CONFIG_MIN_CHIP_REVISION`
-to v1.0; the PSRAM cache workaround above covers that revision's erratum.
+to v1.0; the PSRAM cache workaround above covers that revision's erratum. The
+firmware stops at startup on a revision v0.0 chip.
 
-On the 4 MiB flash, the factory application occupies 2.25 MiB at `0x10000`.
-LittleFS uses the remaining 1.6875 MiB at `0x250000`.
+On the 4 MiB flash, the factory application has 3.125 MiB from `0x10000` to
+`0x330000`. LittleFS uses 832 KiB from `0x330000` to `0x400000`.
 
-**Migration from the 1.5 MiB factory layout.** Back up your storage data before
-upgrading. Flash the firmware with the new partition table, then reflash the
-storage image at the new offset. Without a storage image, the firmware cannot
-mount the moved partition and formats it on first boot. Restore any saved files
-after the upgrade.
+**Migration from an earlier factory layout.** Back up your storage data
+before upgrading. Flash the firmware with the new partition table, then
+reflash the storage image at `0x330000`. The old storage partition overlaps the
+new factory partition. Restore saved files after the upgrade.
 
 ```sh
 export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:wt32-sc01
 ```
 
-Build and write the raw LittleFS image to populate the application menu with
-Activity, File Manager, Settings and Terminal. The task reads the image size
-from the `storage` row in [layout.toml](wt32-sc01/layout.toml).
-The classic firmware does not enable the WebAssembly runtime (the firmware's
-`wasm` feature), so its seed image contains only native application shortcuts
-and no WebAssembly bundles. Writing the storage image replaces the partition contents.
+The default board profile enables WebAssembly and the neural-network loader.
+The signed format 3 seed contains Calculator and Digits. It also contains named
+shortcuts for Activity, File Manager, Settings and Terminal. Set
+`XILA_BUNDLES_DIR` only when testing locally built bundles. The second command
+below deletes all stored files.
 
 ```sh
 mise run image:wt32-sc01
-mise run run:espflash -- write-bin --chip esp32 --port /dev/ttyUSB0 \
-  --flash-size 4mb --flash-mode dio 0x250000 target/seed/wt32-sc01/storage.img
+mise run flash:wt32-sc01-erase-storage
 ```
+
+The default application image uses 2,716,112 bytes and leaves 560,688 bytes
+free in the factory partition. The two signed bundles have 278,073 bytes of
+extracted content. The seeded LittleFS image fits the 851,968-byte storage
+partition.
+
+The default image runs the applications from its seed image. To use the
+`package` installer on this board, add the `package-installer` feature:
+
+```sh
+mise run build:wt32-sc01-application -- --features package-installer
+nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "$FLASH_PORT"
+```
+
+Flash this image with `nanoflash` directly. `mise run flash:wt32-sc01` builds
+the default image again before it flashes, so the board gets no installer.
+
+This image uses 2,963,536 bytes and leaves 313,264 bytes in the firmware
+partition. It has not run on a board. The default profile leaves the installer
+off. See [#375](https://github.com/xila-project/platforms/issues/375).
+
+**Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
+Wi-Fi does not link together with the default features: the code overflows the
+flash region and the main stack falls below its 40 KiB minimum. The Wi-Fi build
+has no link-time optimization. `mise run check:wt32-sc01-wifi` builds a
+Wi-Fi-only firmware. It turns off all default features: WebAssembly,
+the neural-network loader and the UTC offset form of Settings. Calculator and
+Digits cannot start on it. Its application image uses 2,684,400 bytes and its
+main stack has 50,688 bytes. No release file contains it, and it has not run on
+a board.
+
+On the earlier PSRAM heap build (#203), the board reported a 4,390,912-byte
+global heap and a main stack high-water mark of 23,632 bytes out of 79,348
+bytes.
 
 Look for `Xila: board WT32-SC01`, `Xila: PSRAM 4194304 bytes (registered: true)`,
 `Xila: PSRAM self-test passed`, `Xila: PSRAM atomics self-test passed`,
@@ -612,3 +663,11 @@ The bit rate and mode are fixed when the board initializes TWAI. Applications
 can change the acceptance filters at runtime. See
 [the CAN device ABI](https://github.com/xila-project/core/blob/dace53c9fe7f97313815331827278829f9fe32b5/devices/src/can.rs)
 for the frame format and control commands.
+
+## WebAssembly launch limits
+
+The board selects the source limit, linear memory limit, growth allowance
+and table element limit when it mounts the runner. See [decision 0043](../../documentation/decisions/0043-bound-webassembly-launch-memory.md)
+for the values. The WT32-SC01 and WT32-SC01 Plus enable the `wasm` Cargo
+feature by default. Calculator and Digits on the WT32-SC01 require registered
+PSRAM. Other Espressif boards can enable the runner explicitly.

@@ -488,7 +488,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     }
 
     // System power device, the lifecycle supervisor's final step. Root and
-    // the administrator group may use it, and therefore request a shutdown.
+    // the sudo group may use it, and therefore request a shutdown.
     drivers_peripherals::mount_peripheral(
         virtual_file_system,
         task,
@@ -502,7 +502,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
             task,
             xila::lifecycle::POWER_DEVICE_PATH,
             None,
-            Some(users::GroupIdentifier::new(1000)),
+            Some(users::names::SUDO_GROUP_IDENTIFIER),
         )
         .await
         .expect("Failed to delegate the power device");
@@ -590,12 +590,10 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // - - Set the environment variables
     task_manager
         .set_environment_variable(task, "PATH", "/applications/executables")
-        .await
         .unwrap();
 
     task_manager
         .set_environment_variable(task, "Host", "xila")
-        .await
         .unwrap();
 
     // - - Time zone: the stored setting becomes `TZ` in this task and in the
@@ -612,7 +610,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
 
     // Everything already running is a runtime service; the shell (or the
     // startup application) and what it launches are stopped by the lifecycle.
-    let services = task_manager.get_children(task).await.unwrap();
+    let services = task_manager.get_children(task).unwrap();
 
     // - - A startup application (`/configuration/system/startup.json`)
     // replaces the graphical shell. If it is invalid or cannot start, the

@@ -44,8 +44,9 @@ that it works. The local driver applies the watchdog configuration update
 strobe that esp-hal 1.2.2 omits for this chip. Platforms #364 tracks the
 hardware tests and removal of the workaround.
 
-The 30 s timeout is an initial recovery target. LittleFS format writes
-only the superblock pair. The WT32-SC01 Plus uses 60 s so its separate 30 s
+The 30 s timeout is an initial recovery target. LittleFS format writes the initial root directory metadata and superblock
+entry to blocks 0 and 1. The firmware then mounts the file system and
+initializes the system directories. The WT32-SC01 Plus uses 60 s so its separate 30 s
 Wi-Fi startup watchdog can fire first. The resulting 45 s executor pass
 budget gives Wi-Fi startup 15 s of margin. This margin is calculated from
 the configured timeouts and awaits hardware measurements.
@@ -75,15 +76,16 @@ leaves too little time on the WT32-SC01 Plus for the Wi-Fi startup timeout.
 With `watchdog` on, boot diagnostics report the hardware reset reason on
 Espressif and the watchdog reset flag on the Nano 33 BLE.
 
-Large file operations need the cooperative yields tracked in Core #1134
-before the watchdog is safe for long copies. A copy that exceeds the timeout
-in one executor pass can reset the board and leave a partial destination.
+The locked Core revision includes cooperative yields for long file operations
+(Core #1134). A copy that stalls past the watchdog timeout can reset the board
+and leave a partial destination.
 
 A timer group clock mismatch in the pinned ESP32-C6 QEMU model makes the
 30 s timeout about 15 s in CI. The pinned ESP32-S3 QEMU machine connects
 the watchdog interrupt but does not route its reset output. Use physical
 ESP32-S3 hardware to verify the reset. On Espressif hardware, Espressif
-OpenOCD disables the timer group watchdogs at breakpoints.
+OpenOCD disables the timer group watchdogs at breakpoints and leaves them
+disabled when execution resumes. Reset the board to restore supervision.
 
 ## References
 

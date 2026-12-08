@@ -25,7 +25,7 @@ xila = { git = "https://github.com/xila-project/core", branch = "main", default-
 
 [features]
 watchdog = ["firmware/watchdog"]
-default = []
+wasm = ["firmware/wasm"]
 # Developer-only handler that runs raw ELF files from the file system as native
 # executables. It does not sandbox them.
 native-dev = ["firmware/native-dev"]

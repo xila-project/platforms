@@ -68,6 +68,7 @@
     feature = "adc",
     feature = "pwm",
     feature = "sd-card",
+    feature = "speaker",
     feature = "usb-human-interface",
 ))]
 extern crate alloc;
@@ -129,6 +130,8 @@ pub mod real_time_clock;
 pub mod rom_memory;
 #[cfg(all(feature = "sd-card", feature = "esp32s3"))]
 pub mod sd_card;
+#[cfg(feature = "speaker")]
+pub mod speaker;
 #[cfg(all(feature = "spi-display", feature = "esp32"))]
 pub mod spi_display;
 #[cfg(feature = "time")]

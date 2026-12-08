@@ -58,6 +58,8 @@ jobs:
         run: mise run clippy:drivers
       - name: "Test | Platform drivers"
         run: mise run test:drivers
+      - name: "Test | Serial Wi-Fi provisioning helper"
+        run: mise run test:serial-provisioning
       - name: "Test | Filesystem seed"
         run: mise run test:seed
       - name: "Test | Native firmware"
@@ -69,6 +71,8 @@ jobs:
       - name: "Test | Native profiling"
         run: mise run ci:profiling-native-tests
       - name: "Test | Heaptrack allocation probe"
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: mise run ci:profiling-heap-smoke
       - name: "Build | Native platform"
         run: mise run build:native
@@ -124,6 +128,8 @@ jobs:
           path: target/size-report/nano-33-ble.json
           if-no-files-found: ignore
           retention-days: 30
+      - name: "Build | Arduino Nano 33 BLE with watchdog"
+        run: mise run build:nano-33-ble -- --features watchdog
   browser:
     name: "Build & Test / Browser platform"
     runs-on: ubuntu-latest
@@ -232,12 +238,22 @@ jobs:
             graphics: false
             task: build:esp32-p4-function-ev-board
             size-report: true
+          - board: esp32-p4-function-ev-board
+            name: ESP32-P4-Function-EV-Board (watchdog)
+            xtensa: false
+            graphics: false
+            task: check:esp32-p4-function-ev-board-watchdog
           - board: wt32-sc01
             name: WT32-SC01
             xtensa: true
             graphics: true
             task: release:wt32-sc01
             size-report: true
+          - board: wt32-sc01
+            name: WT32-SC01 (Wi-Fi only)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-wifi
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
             xtensa: true
@@ -249,6 +265,11 @@ jobs:
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-usb-human-interface
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (Improv provisioning)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-improv
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (linked C programs)
             xtensa: true

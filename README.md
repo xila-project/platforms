@@ -33,7 +33,7 @@ Regenerate `Cargo.lock` without that local configuration before committing. All 
 
 The **Cross-repository integration** Actions workflow accepts explicit Core and Applications commits and runs the platform assembly plus the application integration-test compile against those checkouts. Select the Platforms branch when dispatching it.
 
-For CJK builds, set `XILA_FONT_CATALOG_ROOTS` to the Applications checkout (or a path-list of catalog roots) so Core includes those translated characters in its generated font subset. The root must contain the application `executables/` and `libraries/` directories.
+Core builds the fonts for the glyph set of the build: printable ASCII and common punctuation, the alphabet of the locale (`EMBEDDED_I18N_LOCALE`) and of its fallbacks, and the alphabet of each enabled `graphics_glyphs_*` Cargo feature of `xila`. It also adds every character of the translation catalogs of the locale. Set `XILA_FONT_CATALOG_ROOTS` to the Applications checkout (or a path list of catalog roots) to include the characters of the application catalogs. Chinese and Japanese builds need this, because they have no alphabet: their glyphs come only from the catalogs and date names. Each root must contain the application `executables/` and `libraries/` directories. A character outside the glyph set draws a placeholder rectangle.
 
 The ESP32 sources and Wokwi board files are retained from Core, but the current Espressif driver is gated out on host targets and still contains legacy API references. The Wokwi files have not been built or run.
 
@@ -97,9 +97,9 @@ the graphical shell when it opens the desk. Upgrades and package downloading are
 not implemented yet.
 
 ```text
-package install /temporary/example.xpk
-package install /temporary/example.xpk --public-key /temporary/developer.pub
-package install /temporary/example.xpk --allow-untrusted
+sudo package install /temporary/example.xpk
+sudo package install /temporary/example.xpk --public-key /temporary/developer.pub
+sudo package install /temporary/example.xpk --allow-untrusted
 package list
 ```
 
@@ -108,8 +108,8 @@ The default trust anchor is a raw 32-byte Ed25519 key at
 explicitly trusts another signer **for this installation only**. Passing
 `--allow-untrusted` explicitly skips *publisher authentication*, but never
 SHA-256, TAR layout or compatibility validation. System-wide installation
-currently requires a root (UID 0) Xila task; the seeded administrator login
-is UID 1000 and has no implicit privilege escalation. A privileged package
+currently requires a root (UID 0) Xila task; the first account is UID 1000,
+belongs to the `sudo` group and has no implicit privilege escalation. A privileged package
 service is future work. See [the CLI README](https://github.com/xila-project/applications/tree/main/executables/package)
 for limitations and security assumptions.
 

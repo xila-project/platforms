@@ -47,6 +47,51 @@ WT32-SC01 Plus 2,418,128 bytes (57.65% of its 4 MiB partition) (platforms#187).
 RAM, CPU time: none. Stability: the firmware and the table cannot disagree on
 the storage offset.
 
+## WebAssembly on the classic WT32-SC01
+
+The LittleFS start moves from `0x250000` to `0x330000` (platforms#197). The
+factory partition has 3,276,800 bytes and LittleFS has 851,968 bytes. The
+signed Calculator and Digits bundles contain 278,073 bytes of extracted files,
+and the release build verifies that the complete seeded image fits.
+
+The on-device package installer is behind the `package-installer` feature and
+is off on this board. Measured on 7 December 2026:
+
+| Layout and features | Free in the factory partition | LittleFS |
+|---|---:|---:|
+| `0x330000`, installer off (chosen) | 234,752 bytes | 851,968 bytes |
+| `0x330000`, installer on | 40,768 bytes too large | 851,968 bytes |
+| `0x330000`, installer on, neural-network loader off | 18,400 bytes | 851,968 bytes |
+| `0x340000`, installer on | 24,768 bytes (computed: 64 KiB more) | 786,432 bytes |
+
+Moving the storage start keeps the installer, but leaves about a tenth of the
+margin and takes 64 KiB from user files. The installer profile without the
+neural-network loader fits, but Digits then cannot run its model
+([#375](https://github.com/xila-project/platforms/issues/375)). The seeded applications arrive
+extracted, so the board does not need the installer to run them. Revisit this
+when the board can download packages, or when the firmware shrinks enough to
+carry the installer with a useful margin.
+
+Measured again on 8 December 2026, after the Core and Applications relock
+(platforms#381, platforms#362, platforms#366). The partitions did not change:
+
+| Features at `0x330000` | Free in the factory partition |
+|---|---:|
+| Default (installer off) | 560,688 bytes |
+| Default and `package-installer` | 313,264 bytes |
+
+The installer and the neural-network loader now fit together. The reason to
+leave the installer off by default no longer comes from the partition size, so
+[#375](https://github.com/xila-project/platforms/issues/375) holds the decision
+to turn it on. The installer image has not run on a board.
+
+Static RAM (`.data` and `.bss`) is 134,304 bytes and the main stack has 62,304
+bytes. platforms#359 tracks the constants that esp-hal copies to RAM.
+
+Keep the neural-network loader because Digits uses it for recognition.
+Verified HTTPS and crash reports are already off on this profile. Back up
+and restore storage data when migrating from an earlier partition table.
+
 ## Verified HTTPS on the WT32-SC01 Plus
 
 Keep the 4 MiB factory partition and the existing LittleFS offset.

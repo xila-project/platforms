@@ -26,37 +26,37 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "aead"
-version = "0.5.2"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d122413f284cf2d62fb1b7db97e02edb8cda96d769b16e443a4f6195e35662b0"
+checksum = "1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99"
 dependencies = [
- "crypto-common 0.1.7",
- "generic-array",
+ "crypto-common 0.2.2",
+ "inout",
 ]
 
 [[package]]
 name = "aes"
-version = "0.8.4"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0"
+checksum = "fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1"
 dependencies = [
- "cfg-if",
  "cipher",
- "cpufeatures 0.2.17",
+ "cpubits",
+ "cpufeatures",
 ]
 
 [[package]]
 name = "aes-gcm"
-version = "0.10.3"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "831010a0f742e1209b3bcea8fab6a8e149051ba6099432c8cb2cc117dec3ead1"
+checksum = "7f2b8006a0c83f52b62ba44a97b58bf76fe2f70a329e588f67f89691d93d498f"
 dependencies = [
  "aead",
  "aes",
  "cipher",
  "ctr",
+ "ctutils",
  "ghash",
- "subtle",
 ]
 
 [[package]]
@@ -356,9 +356,9 @@ dependencies = [
 
 [[package]]
 name = "base16ct"
-version = "0.2.0"
+version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c7f02d4ea65f2c1853089ffd8d2787bdbc63de2f0d29dedbcf8ccdfa0ccd4cf"
+checksum = "fd307490d624467aa6f74b0eabb77633d1f758a7b25f12bceb0b22e08d9726f6"
 
 [[package]]
 name = "base64"
@@ -482,6 +482,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -671,11 +672,12 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "cipher"
-version = "0.4.4"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
+checksum = "e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c"
 dependencies = [
- "crypto-common 0.1.7",
+ "block-buffer 0.12.1",
+ "crypto-common 0.2.2",
  "inout",
 ]
 
@@ -725,6 +727,12 @@ checksum = "bde03770d3df201d4fb868f2c9c59e66a3e4e2bd06692a0fe701e7103c7e84d4"
 dependencies = [
  "error-code",
 ]
+
+[[package]]
+name = "cmov"
+version = "0.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
 name = "codespan-reporting"
@@ -777,12 +785,6 @@ name = "const-default"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b396d1f76d455557e1218ec8066ae14bba60b4b36ecd55577ba979f5db7ecaa"
-
-[[package]]
-name = "const-oid"
-version = "0.9.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8"
 
 [[package]]
 name = "const-oid"
@@ -941,13 +943,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "cpufeatures"
-version = "0.2.17"
+name = "cpubits"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280"
-dependencies = [
- "libc",
-]
+checksum = "15b85f9c39137c3a891689859392b1bd49812121d0d61c9caf00d46ed5ce06ae"
 
 [[package]]
 name = "cpufeatures"
@@ -987,12 +986,16 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "crypto-bigint"
-version = "0.5.5"
+version = "0.7.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0dc92fb57ca44df6db8059111ab3af99a63d5d0f8375d9972e319a379c6bab76"
+checksum = "c20ddcb723ddbfd26159cd407e040dcfd3b07b1021a0d9548a8a63d3bdd47ddd"
 dependencies = [
- "generic-array",
- "rand_core 0.6.4",
+ "cpubits",
+ "ctutils",
+ "hybrid-array",
+ "num-traits",
+ "rand_core 0.10.1",
+ "serdect",
  "subtle",
  "zeroize",
 ]
@@ -1014,15 +1017,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
 dependencies = [
  "hybrid-array",
+ "rand_core 0.10.1",
+]
+
+[[package]]
+name = "crypto-primes"
+version = "0.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3633a51a39c69ebbaa4feaa694bd83d241e4093901c84a0963b19d9bb3f0cf8f"
+dependencies = [
+ "crypto-bigint",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
 name = "ctr"
-version = "0.9.2"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0369ee1ad671834580515889b80f2ea915f23b8be8d0daa4bbaf2ac5c7590835"
+checksum = "baaca1c4b237092596f64d571e9db6ce4109c4ef9742e27590f1709594461f21"
 dependencies = [
  "cipher",
+]
+
+[[package]]
+name = "ctutils"
+version = "0.4.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13"
+dependencies = [
+ "cmov",
+ "subtle",
 ]
 
 [[package]]
@@ -1038,7 +1062,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
 dependencies = [
  "cfg-if",
- "cpufeatures 0.3.1",
+ "cpufeatures",
  "curve25519-dalek-derive",
  "digest 0.11.3",
  "fiat-crypto",
@@ -1216,11 +1240,12 @@ dependencies = [
 
 [[package]]
 name = "der"
-version = "0.7.10"
+version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7c1832837b905bbfb5101e07cc24c8deddf52f93225eee6ead5f4d63d53ddcb"
+checksum = "6a996a108feb8b427a6e12fcf6af4aa83409b79d72c15337d7741368131ee004"
 dependencies = [
- "const-oid 0.9.6",
+ "const-oid",
+ "pem-rfc7468",
  "zeroize",
 ]
 
@@ -1251,9 +1276,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
 dependencies = [
  "block-buffer 0.10.4",
- "const-oid 0.9.6",
  "crypto-common 0.1.7",
- "subtle",
 ]
 
 [[package]]
@@ -1263,8 +1286,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
 dependencies = [
  "block-buffer 0.12.1",
- "const-oid 0.10.2",
+ "const-oid",
  "crypto-common 0.2.2",
+ "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -1346,15 +1371,16 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "ecdsa"
-version = "0.16.9"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee27f32b5c5292967d2d4a9d7f1e0b0aed2c15daded5a60300e4abb9d8020bca"
+checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
 dependencies = [
  "der",
- "digest 0.10.7",
+ "digest 0.11.3",
  "elliptic-curve",
  "rfc6979",
- "signature 2.2.0",
+ "signature",
+ "zeroize",
 ]
 
 [[package]]
@@ -1363,7 +1389,7 @@ version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29fcf32e6c73d1079f83ab4d782de2d81620346a5f38c6237a86a22f8368980a"
 dependencies = [
- "signature 3.0.0",
+ "signature",
 ]
 
 [[package]]
@@ -1374,7 +1400,7 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
- "sha2 0.11.1",
+ "sha2",
  "subtle",
 ]
 
@@ -1386,18 +1412,19 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "elliptic-curve"
-version = "0.13.8"
+version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5e6043086bf7973472e0c7dff2142ea0b680d30e18d9cc40f267efbf222bd47"
+checksum = "900f37e7e18d74a2347389af6cd69e3a30d5cc9e697f40004865679aa75e9c7c"
 dependencies = [
  "base16ct",
  "crypto-bigint",
- "digest 0.10.7",
+ "crypto-common 0.2.2",
+ "digest 0.11.3",
  "ff",
- "generic-array",
  "group",
  "hkdf",
- "rand_core 0.6.4",
+ "hybrid-array",
+ "rand_core 0.10.1",
  "sec1",
  "subtle",
  "zeroize",
@@ -1695,19 +1722,33 @@ dependencies = [
 
 [[package]]
 name = "embedded-i18n"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30c90c5b8a460af9d8a68cfff15b3484168b8388a554cee70149a6b8c0129a2a"
+checksum = "23bdf19300ebca5fdc6da97fa28728c486d71b42a9f0804594392083f66356e5"
 dependencies = [
  "embedded-i18n-macros",
 ]
 
 [[package]]
-name = "embedded-i18n-macros"
-version = "0.2.0"
+name = "embedded-i18n-catalog"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae212aec7f06c29974cfbe11a6785bd684fac19f08519dfca7ad38c9eb8c996d"
+checksum = "6037f36eb747758209f0e59c59362711a9212e06bd556a47bf1dbb529a68641c"
 dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_json",
+ "syn 3.0.9",
+ "toml 1.1.8+spec-1.1.0",
+]
+
+[[package]]
+name = "embedded-i18n-macros"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "544c0bff1c4179a169cfc7f90b7b7d66ce09b5ae226688f1a298f89649051789"
+dependencies = [
+ "embedded-i18n-catalog",
  "proc-macro2",
  "quote",
  "serde_json",
@@ -1832,7 +1873,7 @@ dependencies = [
  "esp-rom-sys",
  "esp-storage",
  "jiff",
- "sha2 0.11.1",
+ "sha2",
  "strum",
 ]
 
@@ -1882,7 +1923,7 @@ dependencies = [
  "esp-riscv-rt",
  "esp-rom-sys",
  "esp-sync",
- "esp32",
+ "esp32 0.41.0",
  "esp32c2",
  "esp32c3",
  "esp32c5",
@@ -1904,7 +1945,7 @@ dependencies = [
  "riscv",
  "sdio",
  "sha1",
- "sha2 0.11.1",
+ "sha2",
  "somni-template",
  "static_cell",
  "strum",
@@ -1946,7 +1987,9 @@ dependencies = [
  "esp-hal",
  "esp-metadata-generated",
  "esp-sync",
+ "esp-wifi-sys-esp32",
  "esp-wifi-sys-esp32s3",
+ "esp32 0.42.0",
  "esp32s3 0.37.0",
 ]
 
@@ -1987,7 +2030,9 @@ dependencies = [
  "esp-radio-rtos-driver",
  "esp-rom-sys",
  "esp-sync",
+ "esp-wifi-sys-esp32",
  "esp-wifi-sys-esp32s3",
+ "esp32 0.42.0",
  "esp32s3 0.37.0",
  "heapless 0.9.3",
  "instability",
@@ -2028,7 +2073,7 @@ checksum = "e933ff78374b763b65998b64ad671b4890ed4ba13a80deff9f53afe95ede289d"
 dependencies = [
  "document-features",
  "esp-metadata-generated",
- "esp32",
+ "esp32 0.41.0",
  "esp32c2",
  "esp32c3",
  "esp32c5",
@@ -2077,7 +2122,7 @@ dependencies = [
  "esp-metadata-generated",
  "esp-rom-sys",
  "esp-sync",
- "esp32",
+ "esp32 0.41.0",
  "esp32c6",
  "esp32p4",
  "esp32s3 0.36.0",
@@ -2099,6 +2144,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "esp-wifi-sys-esp32"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4644d49bde1bdeb3cd20fcc8c08be09f8f67af4b80123e54f665fdebd9a3358"
+
+[[package]]
 name = "esp-wifi-sys-esp32s3"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2109,6 +2160,15 @@ name = "esp32"
 version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2f9714c79477940e5c7848b3832af89cd3bcd79abf4067e6938ae90de187a45"
+dependencies = [
+ "vcell",
+]
+
+[[package]]
+name = "esp32"
+version = "0.42.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8e31e10b4c4f5fc2445896b46a7dabd689572d1e52dada21703659d97a373aa4"
 dependencies = [
  "vcell",
 ]
@@ -2247,11 +2307,11 @@ dependencies = [
 
 [[package]]
 name = "ff"
-version = "0.13.1"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0b50bfb653653f9ca9095b427bed08ab8d75a137839d9ad64eb11810d5b6393"
+checksum = "a1f686ab92a9fb0eaf188f6c6c87b89490baa6fdb0db4544ba4dc47f7942489f"
 dependencies = [
- "rand_core 0.6.4",
+ "rand_core 0.10.1",
  "subtle",
 ]
 
@@ -2488,7 +2548,6 @@ checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
 dependencies = [
  "typenum",
  "version_check",
- "zeroize",
 ]
 
 [[package]]
@@ -2564,11 +2623,10 @@ dependencies = [
 
 [[package]]
 name = "ghash"
-version = "0.5.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0d8a4362ccb29cb0b265253fb0a2728f592895ee6854fd9bc13f2ffda266ff1"
+checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
 dependencies = [
- "opaque-debug",
  "polyval",
 ]
 
@@ -2646,12 +2704,12 @@ dependencies = [
 
 [[package]]
 name = "group"
-version = "0.13.0"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0f9ef7462f7c099f518d754361858f86d8a07af53ba9af0fe635bbccb151a63"
+checksum = "7fd1a1c7a5206c5b7a3f5a0d7ccd3ff85d0c8f5133d62a02680255b0004af5f4"
 dependencies = [
  "ff",
- "rand_core 0.6.4",
+ "rand_core 0.10.1",
  "subtle",
 ]
 
@@ -2743,20 +2801,20 @@ checksum = "dfa686283ad6dd069f105e5ab091b04c62850d3e4cf5d67debad1933f55023df"
 
 [[package]]
 name = "hkdf"
-version = "0.12.4"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7"
+checksum = "4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018"
 dependencies = [
  "hmac",
 ]
 
 [[package]]
 name = "hmac"
-version = "0.12.1"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
+checksum = "6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f"
 dependencies = [
- "digest 0.10.7",
+ "digest 0.11.3",
 ]
 
 [[package]]
@@ -2771,7 +2829,9 @@ version = "0.4.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17"
 dependencies = [
+ "subtle",
  "typenum",
+ "zeroize",
 ]
 
 [[package]]
@@ -2817,11 +2877,11 @@ dependencies = [
 
 [[package]]
 name = "inout"
-version = "0.1.4"
+version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
+checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
 dependencies = [
- "generic-array",
+ "hybrid-array",
 ]
 
 [[package]]
@@ -3031,9 +3091,6 @@ name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
-dependencies = [
- "spin",
-]
 
 [[package]]
 name = "leb128fmt"
@@ -3102,7 +3159,7 @@ checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
 [[package]]
 name = "littlefs2-sys"
 version = "0.4.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "bindgen 0.70.1",
  "cc",
@@ -3563,22 +3620,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "num-bigint-dig"
-version = "0.8.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e661dda6640fad38e827a6d4a310ff4763082116fe217f279885c97f511bb0b7"
-dependencies = [
- "lazy_static",
- "libm",
- "num-integer",
- "num-iter",
- "num-traits",
- "rand",
- "smallvec",
- "zeroize",
-]
-
-[[package]]
 name = "num-conv"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3601,16 +3642,6 @@ version = "0.1.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
 dependencies = [
- "num-traits",
-]
-
-[[package]]
-name = "num-iter"
-version = "0.1.46"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c92800bd69a1eac91786bcfe9da64a897eb72911b8dc3095decbd07429e8048b"
-dependencies = [
- "num-integer",
  "num-traits",
 ]
 
@@ -4040,12 +4071,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e"
 
 [[package]]
-name = "opaque-debug"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
-
-[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4085,26 +4110,29 @@ dependencies = [
 
 [[package]]
 name = "p256"
-version = "0.13.2"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c9863ad85fa8f4460f9c48cb909d38a0d689dba1f6f6988a5e3e0d31071bcd4b"
+checksum = "d2c9239b2dbc807adbbe147e8cf72ea7450c3a0aabe62cb8e75ff4ec22e1f72a"
 dependencies = [
  "ecdsa",
  "elliptic-curve",
+ "primefield",
  "primeorder",
- "sha2 0.10.9",
+ "sha2",
 ]
 
 [[package]]
 name = "p384"
-version = "0.13.1"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe42f1670a52a47d448f14b6a5c61dd78fce51856e68edaa38f7ae3a46b8d6b6"
+checksum = "d17b851e6b3e378ab4ecb07fa2ed23f4d15f075735f8fec9fa1e7bdce5f8301f"
 dependencies = [
  "ecdsa",
  "elliptic-curve",
+ "fiat-crypto",
+ "primefield",
  "primeorder",
- "sha2 0.10.9",
+ "sha2",
 ]
 
 [[package]]
@@ -4172,6 +4200,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pem-rfc7468"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6305423e0e7738146434843d1694d621cce767262b2a86910beab705e4493d9"
+dependencies = [
+ "base64ct",
+]
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4236,20 +4273,19 @@ dependencies = [
 
 [[package]]
 name = "pkcs1"
-version = "0.7.5"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c8ffb9f10fa047879315e6625af03c164b16962a5368d724ed16323b68ace47f"
+checksum = "6250dd7321adbe93d12b750aee0ced159fd13e77f625edcdf1cb6f83cd99f650"
 dependencies = [
  "der",
- "pkcs8",
  "spki",
 ]
 
 [[package]]
 name = "pkcs8"
-version = "0.10.2"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f950b2377845cebe5cf8b5165cb3cc1a5e0fa5cfa3e1f7f55707d8fd82e0a7b7"
+checksum = "451913da69c775a56034ea8d9003d27ee8948e12443eae7c038ba100a4f21cb7"
 dependencies = [
  "der",
  "spki",
@@ -4302,13 +4338,12 @@ checksum = "2f3a9f18d041e6d0e102a0a46750538147e5e8992d3b4873aaafee2520b00ce3"
 
 [[package]]
 name = "polyval"
-version = "0.6.2"
+version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d1fe60d06143b2430aa532c94cfe9e29783047f06c0d7fd359a9a51b729fa25"
+checksum = "f0fa31d631f2b2cb2a544d0aa321ce847a94764d701ca2becc411138b93d49cd"
 dependencies = [
- "cfg-if",
- "cpufeatures 0.2.17",
- "opaque-debug",
+ "cpubits",
+ "cpufeatures",
  "universal-hash",
 ]
 
@@ -4355,15 +4390,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
 
 [[package]]
-name = "ppv-lite86"
-version = "0.2.21"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85eae3c4ed2f50dcfe72643da4befc30deadb458a9b590d720cde2f2b1e97da9"
-dependencies = [
- "zerocopy",
-]
-
-[[package]]
 name = "presser"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4390,12 +4416,28 @@ dependencies = [
 ]
 
 [[package]]
-name = "primeorder"
-version = "0.13.6"
+name = "primefield"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "353e1ca18966c16d9deb1c69278edbc5f194139612772bd9537af60ac231e1e6"
+checksum = "c555a6e4eb7d4e158fcb028c835c3b8642206ddc279b5c6b202ef9a8bdb592f4"
+dependencies = [
+ "crypto-bigint",
+ "crypto-common 0.2.2",
+ "ff",
+ "rand_core 0.10.1",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "primeorder"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
 dependencies = [
  "elliptic-curve",
+ "primefield",
+ "wnaf",
 ]
 
 [[package]]
@@ -4463,26 +4505,6 @@ name = "r-efi"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
-
-[[package]]
-name = "rand"
-version = "0.8.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e058c7de0b26af77780c769414d6257830bb240f3c38477dbc2c16e5f54d6d4c"
-dependencies = [
- "rand_chacha",
- "rand_core 0.6.4",
-]
-
-[[package]]
-name = "rand_chacha"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6c10a63a0fa32252be49d21e7709d4d4baf8d231c2dbce1eaa8141b9b127d88"
-dependencies = [
- "ppv-lite86",
- "rand_core 0.6.4",
-]
 
 [[package]]
 name = "rand_core"
@@ -4619,12 +4641,12 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
 name = "rfc6979"
-version = "0.4.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8dd2a808d456c4a54e300a23e9f5a67e122c3024119acbfd73e3bf664491cb2"
+checksum = "b4a459cddafb3fe76b31fd8f1108007566c40301feb64dc7b54656eb7388172b"
 dependencies = [
+ "crypto-bigint",
  "hmac",
- "subtle",
 ]
 
 [[package]]
@@ -4714,22 +4736,22 @@ dependencies = [
 
 [[package]]
 name = "rsa"
-version = "0.9.10"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8573f03f5883dcaebdfcf4725caa1ecb9c15b2ef50c43a07b816e06799bb12d"
+checksum = "23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699"
 dependencies = [
- "const-oid 0.9.6",
- "digest 0.10.7",
- "num-bigint-dig",
- "num-integer",
- "num-traits",
+ "const-oid",
+ "crypto-bigint",
+ "crypto-common 0.2.2",
+ "crypto-primes",
+ "digest 0.11.3",
+ "hmac",
  "pkcs1",
  "pkcs8",
- "rand_core 0.6.4",
- "sha2 0.10.9",
- "signature 2.2.0",
+ "rand_core 0.10.1",
+ "sha2",
+ "signature",
  "spki",
- "subtle",
  "zeroize",
 ]
 
@@ -4920,13 +4942,14 @@ dependencies = [
 
 [[package]]
 name = "sec1"
-version = "0.7.3"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3e97a565f76233a6003f9f5c54be1d9c5bdfa3eccfb189469f11ec4901c47dc"
+checksum = "d56d437c2f19203ce5f7122e507831de96f3d2d4d3be5af44a0b0a09d8a80e4d"
 dependencies = [
  "base16ct",
+ "ctutils",
  "der",
- "generic-array",
+ "hybrid-array",
  "subtle",
  "zeroize",
 ]
@@ -5027,25 +5050,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "serdect"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e"
+dependencies = [
+ "base16ct",
+ "serde",
+]
+
+[[package]]
 name = "sha1"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214"
 dependencies = [
  "cfg-if",
- "cpufeatures 0.3.1",
+ "cpufeatures",
  "digest 0.11.3",
-]
-
-[[package]]
-name = "sha2"
-version = "0.10.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
-dependencies = [
- "cfg-if",
- "cpufeatures 0.2.17",
- "digest 0.10.7",
 ]
 
 [[package]]
@@ -5055,7 +5077,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
 dependencies = [
  "cfg-if",
- "cpufeatures 0.3.1",
+ "cpufeatures",
  "digest 0.11.3",
 ]
 
@@ -5082,19 +5104,13 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "signature"
-version = "2.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de"
-dependencies = [
- "digest 0.10.7",
- "rand_core 0.6.4",
-]
-
-[[package]]
-name = "signature"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28d567dcbaf0049cb8ac2608a76cd95ff9e4412e1899d389ee400918ca7537f5"
+dependencies = [
+ "digest 0.11.3",
+ "rand_core 0.10.1",
+]
 
 [[package]]
 name = "simd-adler32"
@@ -5242,9 +5258,9 @@ dependencies = [
 
 [[package]]
 name = "spki"
-version = "0.7.3"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d91ed6c858b01f942cd56b37a94b3e0a1798290327d1236e4d9cf4eaca44d29d"
+checksum = "7ef958a98b9d5da290cfc78946e9f3e61e1e62a18db0d92cac0b83cc161491a9"
 dependencies = [
  "base64ct",
  "der",
@@ -5372,7 +5388,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.5",
  "windows-sys 0.61.2",
@@ -5751,12 +5767,12 @@ checksum = "b4ac048d71ede7ee76d585517add45da530660ef4390e49b098733c6e897f254"
 
 [[package]]
 name = "universal-hash"
-version = "0.5.1"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc1de2c688dc15305988b563c3854064043356019f97a4b46276fe734c4f07ea"
+checksum = "f4987bdc12753382e0bec4a65c50738ffaabc998b9cdd1f952fb5f39b0048a96"
 dependencies = [
- "crypto-common 0.1.7",
- "subtle",
+ "crypto-common 0.2.2",
+ "ctutils",
 ]
 
 [[package]]
@@ -6647,6 +6663,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "wnaf"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "795ca18b3fdb5e62bf982199278341ddcf7ebf7d32e25e212ad05d496e95f6fa"
+dependencies = [
+ "ff",
+ "group",
+ "hybrid-array",
+ "primefield",
+]
+
+[[package]]
 name = "x11-dl"
 version = "2.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6725,7 +6753,7 @@ checksum = "163b33ed8786455e2fa5d72f554057ce3f3182425434f756cd39c99839d88e23"
 [[package]]
 name = "xila"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embedded-i18n",
  "xila-authentication",
@@ -6753,7 +6781,7 @@ dependencies = [
 [[package]]
 name = "xila-abi-application"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "cbindgen",
  "embassy-futures",
@@ -6780,7 +6808,7 @@ dependencies = [
 [[package]]
 name = "xila-activity"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "embassy-futures",
  "embedded-i18n",
@@ -6791,7 +6819,7 @@ dependencies = [
 [[package]]
 name = "xila-audio"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "nanoaudio",
@@ -6805,7 +6833,7 @@ dependencies = [
 [[package]]
 name = "xila-authentication"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "embedded-i18n",
@@ -6898,7 +6926,7 @@ dependencies = [
 [[package]]
 name = "xila-bootsplash"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "xila-graphics",
  "xila-io-error",
@@ -6907,7 +6935,7 @@ dependencies = [
 [[package]]
 name = "xila-c-demo"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "cc",
  "xila-abi-application",
@@ -6917,7 +6945,7 @@ dependencies = [
 [[package]]
 name = "xila-c-support"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "xila-log",
@@ -6928,7 +6956,7 @@ dependencies = [
 [[package]]
 name = "xila-command-line-shell"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "embassy-futures",
  "embassy-sync 0.8.0",
@@ -6944,7 +6972,7 @@ dependencies = [
 [[package]]
 name = "xila-debug-application"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "portable-atomic",
  "portable-atomic-util",
@@ -6958,7 +6986,7 @@ dependencies = [
 [[package]]
 name = "xila-debug-protocol"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "serde",
 ]
@@ -6966,7 +6994,7 @@ dependencies = [
 [[package]]
 name = "xila-device"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "xila-file-system",
  "xila-io-error",
@@ -6975,8 +7003,8 @@ dependencies = [
 
 [[package]]
 name = "xila-digits"
-version = "0.3.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+version = "0.4.0"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "embedded-i18n",
  "xila-device",
@@ -6989,12 +7017,12 @@ dependencies = [
 [[package]]
 name = "xila-drivers-core"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-futures",
  "embassy-sync 0.8.0",
  "portable-atomic-util",
- "sha2 0.11.1",
+ "sha2",
  "xila-device",
  "xila-file-system",
  "xila-io-error",
@@ -7032,6 +7060,7 @@ dependencies = [
  "sdio",
  "smoltcp",
  "static_cell",
+ "xila-audio",
  "xila-device",
  "xila-drivers-peripherals",
  "xila-drivers-shared",
@@ -7103,7 +7132,7 @@ dependencies = [
 [[package]]
 name = "xila-drivers-neural-network"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "xila-device",
  "xila-file-system",
@@ -7146,7 +7175,7 @@ dependencies = [
 [[package]]
 name = "xila-drivers-peripherals"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "embedded-hal 1.0.0",
@@ -7181,7 +7210,7 @@ dependencies = [
  "portable-atomic-util",
  "rcgen",
  "rustls-webpki 0.103.17",
- "sha2 0.11.1",
+ "sha2",
  "xila-device",
  "xila-digits",
  "xila-drivers-neural-network",
@@ -7268,7 +7297,7 @@ dependencies = [
 [[package]]
 name = "xila-executable"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embedded-i18n",
  "portable-atomic",
@@ -7292,7 +7321,7 @@ dependencies = [
 [[package]]
 name = "xila-file-manager"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "xila",
 ]
@@ -7300,7 +7329,7 @@ dependencies = [
 [[package]]
 name = "xila-file-system"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "bitflags 2.13.2",
  "embassy-sync 0.8.0",
@@ -7367,7 +7396,7 @@ dependencies = [
 [[package]]
 name = "xila-firmware-update"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "xila-device",
@@ -7379,7 +7408,7 @@ dependencies = [
 [[package]]
 name = "xila-format"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "xila",
 ]
@@ -7399,7 +7428,7 @@ dependencies = [
 [[package]]
 name = "xila-graphical-shell"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "embedded-i18n",
  "getargs",
@@ -7412,7 +7441,7 @@ dependencies = [
 [[package]]
 name = "xila-graphics"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "cc",
  "embassy-sync 0.8.0",
@@ -7422,7 +7451,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_json",
- "sha2 0.11.1",
+ "sha2",
  "toml 1.1.8+spec-1.1.0",
  "xila-c-support",
  "xila-device",
@@ -7440,7 +7469,7 @@ dependencies = [
 [[package]]
 name = "xila-graphics-bindgen"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7450,7 +7479,7 @@ dependencies = [
 [[package]]
 name = "xila-hexdump"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "xila-abi-application",
  "xila-executable",
@@ -7459,7 +7488,7 @@ dependencies = [
 [[package]]
 name = "xila-io-error"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embedded-i18n",
  "embedded-io 0.7.1",
@@ -7468,7 +7497,7 @@ dependencies = [
 [[package]]
 name = "xila-lifecycle"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "portable-atomic",
  "xila-device",
@@ -7482,7 +7511,7 @@ dependencies = [
 [[package]]
 name = "xila-little-fs"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "littlefs2-sys",
@@ -7499,7 +7528,7 @@ dependencies = [
 [[package]]
 name = "xila-local-time"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "miniserde",
@@ -7515,7 +7544,7 @@ dependencies = [
 [[package]]
 name = "xila-log"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "critical-section",
  "embassy-sync 0.8.0",
@@ -7525,7 +7554,7 @@ dependencies = [
 [[package]]
 name = "xila-memory"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "bitflags 2.13.2",
  "critical-section",
@@ -7534,7 +7563,7 @@ dependencies = [
 [[package]]
 name = "xila-memory-file-system"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "portable-atomic-util",
@@ -7600,7 +7629,7 @@ dependencies = [
 [[package]]
 name = "xila-native-loader"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "xila-abi-application",
  "xila-stackful",
@@ -7611,7 +7640,7 @@ dependencies = [
 [[package]]
 name = "xila-network"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "aes-gcm",
  "bitflags 2.13.2",
@@ -7630,7 +7659,7 @@ dependencies = [
  "rsa",
  "rustls",
  "rustls-webpki 0.104.0-alpha.9",
- "sha2 0.10.9",
+ "sha2",
  "smoltcp",
  "sntpc",
  "xila-device",
@@ -7647,7 +7676,7 @@ dependencies = [
 [[package]]
 name = "xila-neural-network"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "xila-device",
  "xila-file-system",
@@ -7657,8 +7686,9 @@ dependencies = [
 [[package]]
 name = "xila-package-application"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
+ "embedded-i18n",
  "getargs",
  "getargs-derive",
  "portable-atomic",
@@ -7674,8 +7704,8 @@ dependencies = [
 
 [[package]]
 name = "xila-package-bundle"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#bef63e99878e16645f37acfb29797f22b9714279"
 dependencies = [
  "xila-package-manifest",
  "xila-package-verification",
@@ -7683,8 +7713,8 @@ dependencies = [
 
 [[package]]
 name = "xila-package-manager"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#bef63e99878e16645f37acfb29797f22b9714279"
 dependencies = [
  "xila-package-manifest",
  "xila-package-verification",
@@ -7692,16 +7722,16 @@ dependencies = [
 
 [[package]]
 name = "xila-package-manifest"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#bef63e99878e16645f37acfb29797f22b9714279"
 dependencies = [
  "miniserde",
 ]
 
 [[package]]
 name = "xila-package-reader"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#bef63e99878e16645f37acfb29797f22b9714279"
 dependencies = [
  "tar-no-std",
  "xila-package-bundle",
@@ -7712,17 +7742,18 @@ dependencies = [
 [[package]]
 name = "xila-package-verification"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+source = "git+https://github.com/xila-project/package_manager?branch=main#bef63e99878e16645f37acfb29797f22b9714279"
 dependencies = [
+ "curve25519-dalek",
  "ed25519-dalek",
- "sha2 0.11.1",
+ "sha2",
  "subtle",
 ]
 
 [[package]]
 name = "xila-package-writer"
-version = "0.5.0"
-source = "git+https://github.com/xila-project/package_manager?branch=main#0d479c21e319ed5f76649d399127fec71111df9e"
+version = "0.5.1"
+source = "git+https://github.com/xila-project/package_manager?branch=main#bef63e99878e16645f37acfb29797f22b9714279"
 dependencies = [
  "tar",
  "xila-package-bundle",
@@ -7732,7 +7763,7 @@ dependencies = [
 [[package]]
 name = "xila-peripherals"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "critical-section",
  "embedded-can",
@@ -7746,8 +7777,8 @@ dependencies = [
 
 [[package]]
 name = "xila-pixel-painter"
-version = "0.3.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+version = "0.4.0"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "embedded-i18n",
  "xila-wasm",
@@ -7771,7 +7802,7 @@ dependencies = [
 [[package]]
 name = "xila-settings"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "embassy-futures",
  "embedded-i18n",
@@ -7784,7 +7815,7 @@ dependencies = [
 [[package]]
 name = "xila-shared"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "xila-log",
 ]
@@ -7792,7 +7823,7 @@ dependencies = [
 [[package]]
 name = "xila-stackful"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "corosensei",
  "critical-section",
@@ -7821,7 +7852,7 @@ dependencies = [
 [[package]]
 name = "xila-task"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "critical-section",
  "embassy-executor",
@@ -7846,7 +7877,7 @@ dependencies = [
 [[package]]
 name = "xila-task-macros"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "darling 0.24.1",
  "proc-macro2",
@@ -7857,12 +7888,12 @@ dependencies = [
 [[package]]
 name = "xila-task-metrics"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 
 [[package]]
 name = "xila-terminal"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "embassy-sync 0.8.0",
  "embedded-i18n",
@@ -7873,7 +7904,7 @@ dependencies = [
 [[package]]
 name = "xila-testing"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "xila-authentication",
  "xila-drivers-core",
@@ -7893,7 +7924,7 @@ dependencies = [
 [[package]]
 name = "xila-testing-support"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "getrandom 0.4.3",
  "xila-file-system",
@@ -7907,7 +7938,7 @@ dependencies = [
 [[package]]
 name = "xila-time"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-futures",
  "embassy-sync 0.8.0",
@@ -7923,7 +7954,7 @@ dependencies = [
 [[package]]
 name = "xila-time-zone"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 
 [[package]]
 name = "xila-tools-host-block-device"
@@ -7954,7 +7985,7 @@ dependencies = [
 [[package]]
 name = "xila-users"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "embedded-i18n",
@@ -7964,12 +7995,12 @@ dependencies = [
 [[package]]
 name = "xila-version"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 
 [[package]]
 name = "xila-virtual-file-system"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "embassy-sync 0.8.0",
  "embedded-io-async 0.7.0",
@@ -7988,7 +8019,7 @@ dependencies = [
 [[package]]
 name = "xila-wasm"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "embassy-sync 0.8.0",
  "embassy-time",
@@ -8038,7 +8069,7 @@ dependencies = [
 [[package]]
 name = "xila-wasm-guest-build"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#8751770dd17c6aaddb8fd3a34e1f214be01f9e69"
+source = "git+https://github.com/xila-project/applications?branch=main#c9fdd3c30ce1e3585f74c96c07d0c0fd461056ee"
 dependencies = [
  "serde",
  "serde_json",
@@ -8047,7 +8078,7 @@ dependencies = [
 [[package]]
 name = "xila_http"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#e83adb2c72edabab0fa5f4ab1510001a1f44ba08"
+source = "git+https://github.com/xila-project/core?branch=main#8745b18eff9204949e42314621062eb77f6e94a6"
 dependencies = [
  "httparse",
 ]

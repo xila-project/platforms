@@ -210,7 +210,6 @@ async fn https_device_with_real_tls_server() {
                     .await
             },
         )
-        .await
         .unwrap()
         .0
         .join()
