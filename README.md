@@ -97,9 +97,9 @@ the graphical shell when it opens the desk. Upgrades and package downloading are
 not implemented yet.
 
 ```text
-package install /temporary/example.xpk
-package install /temporary/example.xpk --public-key /temporary/developer.pub
-package install /temporary/example.xpk --allow-untrusted
+sudo package install /temporary/example.xpk
+sudo package install /temporary/example.xpk --public-key /temporary/developer.pub
+sudo package install /temporary/example.xpk --allow-untrusted
 package list
 ```
 
