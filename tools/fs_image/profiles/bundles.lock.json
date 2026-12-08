@@ -3,51 +3,51 @@
   "applications": {
     "calculator": {
       "name": "dev.xila.calculator",
-      "version": "0.3.0",
-      "url": "https://github.com/xila-project/applications/releases/download/xila.calculator-v0.3.0/dev.xila.calculator-0.3.0-wasm32-wasip1.xpk",
-      "sha256": "1ca3d965deab186465a03391e11c2792d52be84da4066da6309e9f7d65f2ba74",
+      "version": "0.4.0",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.calculator-v0.4.0/dev.xila.calculator-0.4.0-wasm32-wasip1.xpk",
+      "sha256": "25fa2eb640b39b2bfb5adedf2bb52e81c0b09e5859912560643b45a43ef977dc",
       "publisher_key": "tCksw4lfGA6GtjUyeMYcLdj0fM9rDxpnUKXUjQBbGh8="
     },
     "clock": {
       "name": "dev.xila.clock",
-      "version": "0.3.0",
-      "url": "https://github.com/xila-project/applications/releases/download/xila.clock-v0.3.0/dev.xila.clock-0.3.0-wasm32-wasip1.xpk",
-      "sha256": "91a0584858d229809f9642821bfa8d0014e9a807acbf6faace7e1bded50653fa",
+      "version": "0.4.0",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.clock-v0.4.0/dev.xila.clock-0.4.0-wasm32-wasip1.xpk",
+      "sha256": "d623afa2551ff08214ce6387e2e187b7d67540385bfafa0853e84c327cbe5ddd",
       "publisher_key": "DZSjm5Yua+eSQ4t7nQWr5IVnmoIZY9SAa19aYW8z0fA="
     },
     "digits": {
       "name": "dev.xila.digits",
-      "version": "0.3.0",
-      "url": "https://github.com/xila-project/applications/releases/download/xila.digits-v0.3.0/dev.xila.digits-0.3.0-wasm32-wasip1.xpk",
-      "sha256": "2b973675d913a2768c3d74cbcd211a4dec47a1a7928517ac43c40e19901f4586",
+      "version": "0.4.0",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.digits-v0.4.0/dev.xila.digits-0.4.0-wasm32-wasip1.xpk",
+      "sha256": "aaff81be9fdaa50fc87fed812ce031cd32de185938026096de4923da4d400bff",
       "publisher_key": "fUbLh9aj4lTyD0v1EY6p2ZmYJ6pc+yZkg1e1d/E1A3E="
     },
     "pixel_painter": {
       "name": "dev.xila.pixel-painter",
-      "version": "0.3.0",
-      "url": "https://github.com/xila-project/applications/releases/download/xila.pixel-painter-v0.3.0/dev.xila.pixel-painter-0.3.0-wasm32-wasip1.xpk",
-      "sha256": "a4f2bc8f180b94fd90732d1ecd188efc967b293b194eab5a56cdd7eff1aaceaa",
+      "version": "0.4.0",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.pixel-painter-v0.4.0/dev.xila.pixel-painter-0.4.0-wasm32-wasip1.xpk",
+      "sha256": "bedf055bdb0c44d172772b69ca512211798b9eceaf31b01cbcc69dba02669461",
       "publisher_key": "6+D+aAmBmE1/cVZZq4j/zknnVb+hMBSF8gmfiPo8Dp4="
     },
     "synth": {
       "name": "dev.xila.synth",
-      "version": "0.3.0",
-      "url": "https://github.com/xila-project/applications/releases/download/xila.synth-v0.3.0/dev.xila.synth-0.3.0-wasm32-wasip1.xpk",
-      "sha256": "8028fd1e07a0dd8df3bccc6c82d3748a177c93823fa485491787e02834dabf35",
+      "version": "0.4.0",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.synth-v0.4.0/dev.xila.synth-0.4.0-wasm32-wasip1.xpk",
+      "sha256": "fb256f612141131ebd7d10ec3f1d1e09022349d1c14d9923b6f6334dbcc21277",
       "publisher_key": "K70+kA9qcE5mhB78jUb1yOxjylZTEe8TrVp/oTPb+OE="
     },
     "text_editor": {
       "name": "dev.xila.text-editor",
-      "version": "0.3.0",
-      "url": "https://github.com/xila-project/applications/releases/download/xila.text-editor-v0.3.0/dev.xila.text-editor-0.3.0-wasm32-wasip1.xpk",
-      "sha256": "53c8e5738df4df022c214311f581be9644b72e1563dffa95a41579d7dedaa039",
+      "version": "0.4.0",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.text-editor-v0.4.0/dev.xila.text-editor-0.4.0-wasm32-wasip1.xpk",
+      "sha256": "0733e39d1bad40f48861ed8dcc7fe4581e3025355c08d4dfede8925b7336e9ae",
       "publisher_key": "omyNLUnQVA7IPIqQUXBUvecdG8kzJd9WaCkQvgXFAx4="
     },
     "weather": {
       "name": "dev.xila.weather",
-      "version": "0.3.0",
-      "url": "https://github.com/xila-project/applications/releases/download/xila.weather-v0.3.0/dev.xila.weather-0.3.0-wasm32-wasip1.xpk",
-      "sha256": "b0dcf1aa26434ce5fe30f4778b6295c99e0c98601436804e1f231d8b8f5959a4",
+      "version": "0.4.0",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.weather-v0.4.0/dev.xila.weather-0.4.0-wasm32-wasip1.xpk",
+      "sha256": "ef9f4552fc5d35318d9566fddbfb614eaa4f1d9d525130a619e282bc0c2cde40",
       "publisher_key": "ZuIryLmSRVAlJXzPevx9yfxPH64Nek8dJicexRN05ws="
     }
   }
