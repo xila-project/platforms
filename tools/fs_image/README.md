@@ -38,7 +38,7 @@ The official package registry is seeded as the `xila` repository
 ([`repositories/xila.json`](repositories/xila.json), in
 `/configuration/system/packages/repositories/`), pinned to its root key
 `AJEDFQ2MPtUO0vu/BnC7xX5Ag8sBuq6DF5+ShKfCQgU=` (fingerprint
-`f0df 8609 b382 1414 7e39 51c0 b40b c2ea`), so `package install <name>` needs no
+`f0df 8609 b382 1414 7e39 51c0 b40b c2ea`), so `sudo package install <name>` needs no
 trust prompt.
 
 Each application is seeded as a self-contained bundle at
