@@ -142,6 +142,10 @@ async fn run(
             .copied()
             .map(String::from)
             .collect();
+        // The mark of a new console shell covers everything that ran before.
+        if session.output == CONSOLE.output {
+            drivers_espressif::console::request_main_stack_report();
+        }
         let shell =
             match executable::execute(executable_context, session.shell, arguments, standard, None)
                 .await

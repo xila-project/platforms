@@ -4,7 +4,10 @@
 # target/espressif-emulator/BOARD-flash.bin, next to a copy of the firmware,
 # target/espressif-emulator/BOARD.elf, for `espflash flash`.
 #
-#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|application] [CARGO_ARGUMENTS...]
+#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|application|stack-report] [CARGO_ARGUMENTS...]
+#
+# `stack-report` (Xtensa boards) builds the same firmware with stack information
+# in its own target directory and runs tools/ci/stack_report.py on it.
 #
 # BOARD is a folder of examples/boards: esp32-s3-qemu, esp32-c6-qemu,
 # esp32-p4-function-ev-board, wt32-sc01 or wt32-sc01-plus.
@@ -14,7 +17,7 @@
 set -euo pipefail
 
 if (( $# < 4 )); then
-    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image|application] [CARGO_ARGUMENTS...]" >&2
+    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image|application|stack-report] [CARGO_ARGUMENTS...]" >&2
     exit 2
 fi
 
@@ -25,7 +28,7 @@ board=$4
 # An optional fifth argument `elf` stops after the firmware ELF, without the
 # flash image; every argument after it (or after BOARD) goes to Cargo.
 output=image
-if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application ]]; then
+if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application || ${5:-} == stack-report ]]; then
     output=$5
     shift 5
 else
@@ -42,6 +45,11 @@ if [[ -f "$directory/layout.toml" ]]; then
     partition_table="$root/$board-partition-table.bin"
 fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
+# The report build has other compiler flags. Its own directory keeps it from
+# replacing the firmware.
+if [[ "$output" == stack-report ]]; then
+    export CARGO_TARGET_DIR="$CARGO_TARGET_DIR/stack-build"
+fi
 
 prepare_native_sdk() {
     if [[ -z ${XILA_SDK_DIRECTORY:-} ]]; then
@@ -69,6 +77,11 @@ build_xtensa() {
     # Use Espressif's libclang and keep bindgen off the host's C library headers.
     export LIBCLANG_PATH="${clang_libraries[0]}"
     export "CC_$target_environment=xtensa-$chip-elf-gcc"
+    # Stack information for the report (decision 0047).
+    if [[ "$output" == stack-report ]]; then
+        c_flags+=" -fstack-usage"
+        build_args+=(--config "target.$target.rustflags=[\"-Zemit-stack-sizes\"]")
+    fi
     export "CFLAGS_$target_environment=$c_flags"
     export "BINDGEN_EXTRA_CLANG_ARGS_$target_environment=-ffreestanding"
     # bindgen passes no `--target` for host builds, such as the LVGL bindings
@@ -84,6 +97,7 @@ build_xtensa() {
     fi
     rustup run esp cargo "${build_args[@]}" --target "$target" -Zbuild-std=core,alloc
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"
+    nm="$gcc_bin/xtensa-$chip-elf-nm"
 }
 
 # The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
@@ -201,6 +215,14 @@ case "$board" in
         ;;
     *) echo "No image settings for the Espressif board $board." >&2; exit 2 ;;
 esac
+
+if [[ "$output" == stack-report ]]; then
+    test -n "${nm:-}" || { echo "No stack report for the Espressif board $board." >&2; exit 2; }
+    build="$CARGO_TARGET_DIR/$target/release-embedded"
+    python3 tools/ci/stack_report.py "$board" --architecture xtensa --elf "$build/$binary" \
+        --objdump "$objdump" --nm "$nm" --usage-directory "$build/build"
+    exit 0
+fi
 
 mkdir -p "$root"
 # nanoflash owns board layouts for physical boards (#145). Keep espflash for QEMU image builds.

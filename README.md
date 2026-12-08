@@ -67,6 +67,21 @@ because the image with TLS exceeds the 4 MiB firmware partition.
 The ESP32-P4X-Function-EV-Board is a build-only target. See the
 [board portfolio decision](documentation/decisions/0005-board-portfolio.md).
 
+## Stack report
+
+`mise run stack-report:BOARD` (`nano-33-ble`, `wt32-sc01` or `wt32-sc01-plus`)
+builds the firmware with stack information and writes
+`target/stack-report/BOARD.md` and `BOARD.json`. The report lists the largest
+stack frames of the Rust and C functions and the deepest chains of direct calls.
+CI publishes it for each pull request, with no threshold. The WT32 boards need
+the toolchain of `mise run setup:espressif-rust` and `npm ci`.
+
+The report is not a safe maximum stack use. Read a chain as a lower bound of the
+worst case: it does not follow function pointers or `dyn` traits, counts a
+recursion once, adds no interrupt frames and does not follow a callback from C
+into Rust. Measure the stack on the board to size it. See
+[decision 0047](documentation/decisions/0047-main-stack-measurement.md).
+
 ## ESP32-S3 and ESP32-C6 in Espressif's QEMU
 
 The Espressif boards in [`examples/boards`](examples/boards) share the firmware in `firmware/espressif`, which boots Xila's task manager, virtual file system, serial console and command-line shell on the `drivers/espressif` runtime drivers (executor, time, serial console, memory, random and power), backed by LittleFS on a flash partition. The `esp32-s3-qemu` and `esp32-c6-qemu` boards are Espressif's emulated machines. The ESP32-S3 emulator board also verifies `/devices/random/source` and renders one LVGL frame. It runs headless in [Espressif's QEMU fork](https://github.com/espressif/qemu), so no board is needed. On Linux (x86_64 or aarch64), after `MISE_ENV=ci mise run ci:packages-espressif` (apt-based systems; it installs the native packages) and `npm ci`:

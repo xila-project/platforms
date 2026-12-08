@@ -316,6 +316,63 @@ jobs:
           path: target/size-report/${{ matrix.board }}.json
           if-no-files-found: ignore
           retention-days: 30
+  stack-report:
+    # A report with no threshold, not in the `required` gate (decision 0047).
+    name: "Report / ${{ matrix.name }} stack use"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      # Read the stack report of the base branch from its workflow runs.
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: nano-33-ble
+            name: Arduino Nano 33 BLE
+            xtensa: false
+          - board: wt32-sc01
+            name: WT32-SC01
+            xtensa: true
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus
+            xtensa: true
+    steps:
+      - name: "Setup | Checkout sources"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Setup | Activate mise"
+        uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
+      - name: "Setup | Clang and linker dependencies"
+        if: ${{ !matrix.xtensa }}
+        run: mise run ci:packages-linker
+      - name: "Setup | Native build dependencies"
+        if: matrix.xtensa
+        run: mise run ci:packages-espressif
+      - name: "Setup | Espressif Rust and GCC toolchain"
+        if: matrix.xtensa
+        run: mise run setup:espressif-rust
+      - name: "Setup | Locked npm dependencies"
+        # Xila's graphics converts its fonts with the locked `lv_font_conv`.
+        if: matrix.xtensa
+        run: mise run ci:deps-npm
+      - name: "Report | Download the base branch stack report"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run ci:stack-base ${{ matrix.board }} target/stack-base
+      - name: "Report | Stack frames and static call chains"
+        run: mise run stack-report:${{ matrix.board }}
+      - name: "Report | Upload stack report"
+        uses: actions/upload-artifact@v7
+        with:
+          name: stack-report-${{ matrix.board }}
+          path: target/stack-report/${{ matrix.board }}.*
+          if-no-files-found: error
+          retention-days: 30
   board-release:
     name: "Report / Board release files"
     needs: [nano-33-ble, espressif-boards]

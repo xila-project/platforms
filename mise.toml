@@ -69,6 +69,36 @@ mkdir -p target/release-artifacts
   target/release-artifacts/nano-33-ble.bin
 """
 
+[tasks."stack-report:nano-33-ble"]
+description = "Report the stack frames and static call chains of the Arduino Nano 33 BLE firmware"
+extends = "nano-33-ble-rust"
+# The pinned stable compiler of the firmware, with `RUSTC_BOOTSTRAP` for the
+# unstable `-Z emit-stack-sizes` flag (decision 0047). rustup runs Cargo, so
+# that no build cache skips the C compiler that writes the `.su` files.
+run = '''
+set -eu
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}/stack-build"
+build="$CARGO_TARGET_DIR/thumbv7em-none-eabihf/release-embedded"
+RUSTC_BOOTSTRAP=1 CFLAGS_thumbv7em_none_eabihf=-fstack-usage \
+  rustup run '{{ vars.rust_version }}' cargo build --locked -p xila-nano-33-ble-example \
+  --target thumbv7em-none-eabihf --profile release-embedded \
+  --config 'target.thumbv7em-none-eabihf.rustflags=["-Zemit-stack-sizes"]'
+tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+python3 tools/ci/stack_report.py nano-33-ble --architecture arm \
+  --elf "$build/nano_33_ble_example" --objdump "$tools/llvm-objdump" --nm "$tools/llvm-nm" \
+  --usage-directory "$build/build"
+'''
+
+[tasks."stack-report:wt32-sc01"]
+tools.node = "{{ vars.node_version }}"
+description = "Report the stack frames and static call chains of the WT32-SC01 firmware"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 stack-report"
+
+[tasks."stack-report:wt32-sc01-plus"]
+tools.node = "{{ vars.node_version }}"
+description = "Report the stack frames and static call chains of the WT32-SC01 Plus firmware"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus stack-report"
+
 [tasks."image:nano-33-ble"]
 description = "Create an erased LittleFS storage image for the Nano 33 BLE"
 run = '''

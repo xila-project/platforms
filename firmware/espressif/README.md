@@ -17,6 +17,7 @@ feature.
 ## Design decisions
 
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
+- [0047. Measure the main stack at run time and report stack frames at build time](../../documentation/decisions/0047-main-stack-measurement.md)
 
 ## Serial Wi-Fi provisioning
 

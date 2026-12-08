@@ -8,6 +8,7 @@ tools. It exits with status 1 only when a budget is exceeded.
 
 `fetch-base BOARD DIRECTORY` downloads the JSON file of the latest run on the
 base branch, so that `report` can print the change. It never fails the job.
+`--artifact stack-report` downloads the file of `stack_report.py` instead.
 """
 
 import argparse
@@ -56,8 +57,8 @@ def parse_size(value):
     return int(match[1], 0) * UNITS.get(match[2], 1)
 
 
-def elf_section_sizes(path):
-    """Return the bytes of the text, rodata, data and bss sections of a little-endian ELF."""
+def elf_sections(path):
+    """Return the (name, content) of each section of a little-endian ELF."""
     data = Path(path).read_bytes()
     if data[:4] != b"\x7fELF" or len(data) < 64 or data[5] != 1:
         raise BudgetError(f"{path}: not a little-endian ELF file")
@@ -77,10 +78,18 @@ def elf_section_sizes(path):
         for index in range(count)
     ]
     names_offset = sections[names_index][4]
-    sizes = dict.fromkeys(SECTIONS, 0)
-    for name_index, _kind, _flags, _address, _offset, size in sections:
+    for name_index, kind, _flags, _address, offset, size in sections:
         start = names_offset + name_index
         name = data[start:data.index(b"\0", start)].decode("ascii", "replace")
+        # A section of type 8 (`SHT_NOBITS`) has a size but no content.
+        content = memoryview(b"" if kind == 8 else data)[offset:offset + size]
+        yield name, content, size
+
+
+def elf_section_sizes(path):
+    """Return the bytes of the text, rodata, data and bss sections of a little-endian ELF."""
+    sizes = dict.fromkeys(SECTIONS, 0)
+    for name, _content, size in elf_sections(path):
         for prefix, section_class in SECTION_PREFIXES:
             if name.startswith(prefix):
                 sizes[section_class] += size
@@ -263,13 +272,13 @@ def run_fetch_base(arguments):
     for run in listing.stdout.split():
         subprocess.run(
             ["gh", "run", "download", run, "--repo", repository,
-             "--name", f"size-report-{arguments.board}", "--dir", str(directory)],
+             "--name", f"{arguments.artifact}-{arguments.board}", "--dir", str(directory)],
             capture_output=True, text=True,
         )
         if (directory / f"{arguments.board}.json").is_file():
             print(f"Base branch report: run {run} on {branch}.")
             return 0
-    print(f"No size report found in the last runs on {branch}.")
+    print(f"No {arguments.artifact} found in the last runs on {branch}.")
     return 0
 
 
@@ -284,6 +293,7 @@ def main():
     fetch = commands.add_parser("fetch-base", help="download the base branch report")
     fetch.add_argument("board")
     fetch.add_argument("directory")
+    fetch.add_argument("--artifact", default="size-report", help="artifact name without the board")
     arguments = parser.parse_args()
     try:
         if arguments.command == "report":
