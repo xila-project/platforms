@@ -217,6 +217,10 @@ run = "python3 tools/ci/size_report.py fetch-base"
 description = "Report the image and static RAM sizes of a board build against its budgets (arguments: BOARD [--base DIRECTORY]); fails when a budget is exceeded"
 run = "python3 tools/ci/size_report.py report"
 
+[tasks."ci:stack-base"]
+description = "Download the stack report of a board from the latest runs on the base branch (arguments: BOARD DIRECTORY); never fails"
+run = "python3 tools/ci/size_report.py fetch-base --artifact stack-report"
+
 [tasks."release:browser-revision"]
 description = "Record the Platforms commit used for the browser artifact"
 run = "git rev-parse HEAD > pages/demonstrations/platform-revision.txt"

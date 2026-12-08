@@ -572,8 +572,7 @@ Look for `Xila: board WT32-SC01`, `Xila: PSRAM 4194304 bytes (registered: true)`
 `Xila: PSRAM shared allocation self-test passed`, `Xila: LittleFS mounted`,
 `Random generator works`, the two internal heap regions and the PSRAM
 region, and `Xila: main stack high-water … bytes (estimate)` before the `User name:`
-prompt. The estimate covers execution from early application startup through
-the shell's first console output. On first boot, the seeded or freshly formatted
+prompt. See [Main stack](#main-stack). On first boot, the seeded or freshly formatted
 file system creates the default `administrator` account without a password. Its
 first login asks for a new password and its confirmation.
 The display and touch bring-up is tracked in [issue #177][classic-issue].
@@ -583,6 +582,18 @@ The display and touch bring-up is tracked in [issue #177][classic-issue].
 [external-ram]: https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/external-ram.html
 [esp32-errata]: https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32/03-errata-description/index.html
 [classic-issue]: https://github.com/xila-project/platforms/issues/177
+
+## Main stack
+
+The Espressif firmware prints
+`Xila: main stack high-water N of M bytes (estimate)` ahead of the first output
+of each console shell. The value is the deepest use of the main stack since the
+start, with every task and application that ran until then. To see the current
+value, log in on the serial console and type `exit`.
+
+`mise run stack-report:wt32-sc01` and `mise run stack-report:wt32-sc01-plus`
+list the largest stack frames and the deepest static call chains of the
+firmware. See [Stack report](../../README.md#stack-report).
 
 ## 1-Wire on the WT32-SC01 boards
 

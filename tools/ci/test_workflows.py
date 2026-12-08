@@ -139,7 +139,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         primary = workflow['jobs']['primary']
         validation = yaml.safe_load(read(primary['uses']))
         permissions = primary.get('permissions', workflow['permissions'])
-        for name in ('nano-33-ble', 'espressif-boards'):
+        for name in ('nano-33-ble', 'espressif-boards', 'stack-report'):
             with self.subTest(job=name):
                 self.assertLessEqual(validation['jobs'][name]['permissions'].items(),
                                      permissions.items())

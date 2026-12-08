@@ -30,6 +30,19 @@ The `layout.toml` file holds these addresses. The build script generates the lin
 It holds static data, the heap, and a 32 KiB stack. When `crash-report` is
 enabled, the last 256 bytes hold the crash record and the stack starts below it.
 
+## Main stack
+
+The firmware logs `Xila: main stack high-water N of 32768 bytes (estimate)`
+before each shell starts. The value is the deepest use of the main stack since
+the start. Run your commands, then type `exit` to see the current value. A value
+equal to the size of the stack means that the stack reached the heap.
+
+The `main-stack-report` feature gates this measurement. It is on by default.
+Build with `--no-default-features` to leave it out.
+
+`mise run stack-report:nano-33-ble` lists the largest stack frames and the
+deepest static call chains of the firmware. See [Stack report](../../README.md#stack-report).
+
 ## Linked C programs
 
 Build with `native-linked` to mount `c_demo` and `hexdump` under
@@ -161,6 +174,7 @@ Design decisions that concern this crate:
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0038. Make the Nano 33 BLE crash report optional](../../documentation/decisions/0038-nano-crash-report-feature.md)
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
+- [0047. Measure the main stack at run time and report stack frames at build time](../../documentation/decisions/0047-main-stack-measurement.md)
 
 ## Flashing with nanoflash
 

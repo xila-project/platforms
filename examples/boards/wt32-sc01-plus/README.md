@@ -542,6 +542,7 @@ Hardware validation is open: see the status in platforms#221.
 - [0036.  Board crates declare the exposed and withheld GPIO pins](../../../documentation/decisions/0036-board-gpio-exposed-and-withheld-pins.md)
 Design decisions that concern this crate:
 
+- [0047. Measure the main stack at run time and report stack frames at build time](../../../documentation/decisions/0047-main-stack-measurement.md)
 - [0005.  Board portfolio: a small, deeply qualified reference set](../../../documentation/decisions/0005-board-portfolio.md)
 - [0006.  Repository layout: one driver crate per backend family](../../../documentation/decisions/0006-repository-layout.md)
 - [0010.  CI installs native packages through mise; host tests use nextest](../../../documentation/decisions/0010-ci-packages-and-nextest.md)
