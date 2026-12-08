@@ -58,6 +58,8 @@ jobs:
         run: mise run clippy:drivers
       - name: "Test | Platform drivers"
         run: mise run test:drivers
+      - name: "Test | Serial Wi-Fi provisioning helper"
+        run: mise run test:serial-provisioning
       - name: "Test | Filesystem seed"
         run: mise run test:seed
       - name: "Test | Native firmware"
@@ -256,6 +258,11 @@ jobs:
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-usb-human-interface
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (Improv provisioning)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-improv
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (linked C programs)
             xtensa: true

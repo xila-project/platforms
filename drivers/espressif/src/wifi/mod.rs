@@ -4,7 +4,7 @@ extern crate alloc;
 
 mod allocation;
 mod configuration;
-mod controller;
+pub(crate) mod controller;
 mod device;
 mod layout;
 mod profile;
@@ -106,6 +106,8 @@ pub async fn initialize(
     )
     .await
     .map_err(|_| Kind::InputOutput)?;
+    #[cfg(feature = "improv")]
+    crate::console::improv::initialize(file_system, task).await;
     log::information!("Wi-Fi: wlan0 registered");
     Ok(manager)
 }

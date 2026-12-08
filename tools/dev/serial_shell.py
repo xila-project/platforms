@@ -12,9 +12,10 @@ is written to standard output with ANSI escape sequences stripped.
     whoami
     COMMANDS
 
-The first login of a seeded image asks for a new password: the seeded
-`administrator` account has none. Send `<empty>` for the password prompt,
-then the new password twice.
+On a fresh image, send a user name, the new password and its confirmation.
+On a device with an existing account, send the user name and its password.
+For Wi-Fi provisioning, use provision_wifi.py to keep the serial transcript
+out of the tool output.
 
 Standard library only, Python 3. The serial device has no default: pass the
 board's console port explicitly.
