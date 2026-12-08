@@ -91,14 +91,15 @@ fn entry() -> ! {
 
     drivers_nordic::executor::instantiate_static_executor!().start(move |spawner| {
         let identifier = TASK_MANAGER.register_spawner(spawner).unwrap();
-        task::block_on(TASK_MANAGER.spawn_on(
-            spawner,
-            task::Manager::ROOT_TASK_IDENTIFIER,
-            "run",
-            Some(identifier),
-            move |_| run(&TASK_MANAGER, peripherals),
-        ))
-        .expect("Failed to spawn startup task");
+        TASK_MANAGER
+            .spawn_on(
+                spawner,
+                task::Manager::ROOT_TASK_IDENTIFIER,
+                "run",
+                Some(identifier),
+                move |_| run(&TASK_MANAGER, peripherals),
+            )
+            .expect("Failed to spawn startup task");
     })
 }
 
@@ -385,11 +386,9 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     const PATHS: &str = "/system/executables";
     task_manager
         .set_environment_variable(task, "PATH", PATHS)
-        .await
         .expect("Failed to set the environment");
     task_manager
         .set_environment_variable(task, "Host", "xila")
-        .await
         .expect("Failed to set the environment");
 
     // No time zone: nothing on this board reads `TZ` (no Settings and no
@@ -426,7 +425,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     board::mark_stable();
 
     // - The shell, again whenever a session ends, until a lifecycle request.
-    let services = task_manager.get_children(task).await.unwrap_or_default();
+    let services = task_manager.get_children(task).unwrap_or_default();
     while xila::lifecycle::SYSTEM.is_running() {
         let standard = Standard::open(
             &"/devices/standard_io/input",

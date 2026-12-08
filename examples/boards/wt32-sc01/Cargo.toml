@@ -42,8 +42,7 @@ one_wire = ["firmware/one_wire"]
 default = ["wasm", "neural-network", "time-zone-offset-form"]
 wasm = ["firmware/wasm"]
 # The on-device package installer. The seed contains extracted applications.
-# The installer and neural-network loader together exceed the firmware
-# partition. See examples/boards/README.md and platforms#375.
+# Off by default. See examples/boards/README.md and platforms#375.
 package-installer = ["wasm", "firmware/package-installer"]
 neural-network = ["firmware/neural-network"]
 wifi = ["firmware/wifi", "firmware/network-settings"]

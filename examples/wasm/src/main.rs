@@ -590,12 +590,10 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // - - Set the environment variables
     task_manager
         .set_environment_variable(task, "PATH", "/applications/executables")
-        .await
         .unwrap();
 
     task_manager
         .set_environment_variable(task, "Host", "xila")
-        .await
         .unwrap();
 
     // - - Time zone: the stored setting becomes `TZ` in this task and in the
@@ -612,7 +610,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
 
     // Everything already running is a runtime service; the shell (or the
     // startup application) and what it launches are stopped by the lifecycle.
-    let services = task_manager.get_children(task).await.unwrap();
+    let services = task_manager.get_children(task).unwrap();
 
     // - - A startup application (`/configuration/system/startup.json`)
     // replaces the graphical shell. If it is invalid or cannot start, the

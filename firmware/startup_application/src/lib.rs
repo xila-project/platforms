@@ -196,7 +196,6 @@ pub async fn load(
         .map_err(|_| Error::UnknownUser)?;
     let group = users_manager
         .get_user_primary_group(user)
-        .await
         .map_err(|_| Error::UnknownUser)?;
 
     let statistics = match virtual_file_system.get_statistics(&command.as_str()).await {
@@ -321,37 +320,31 @@ pub async fn enter(
     let task_manager = context.task_manager;
     task_manager
         .set_environment_variable(task, "HOME", home.as_str())
-        .await
         .map_err(Error::Identity)?;
     task_manager
         .set_environment_variable(task, "User", &application.user_name)
-        .await
         .map_err(Error::Identity)?;
     task_manager
         .set_group(task, application.group)
-        .await
         .map_err(Error::Identity)?;
     task_manager
         .set_user(task, application.user)
-        .await
         .map_err(Error::Identity)
 }
 
 /// Gives `task` back the root identity that [`enter`] replaced, so that the
 /// graphical shell can start in its place and log a user in.
-pub async fn leave(context: &ExecutableContext, task: task::TaskIdentifier) -> Result<(), Error> {
+pub fn leave(context: &ExecutableContext, task: task::TaskIdentifier) -> Result<(), Error> {
     let task_manager = context.task_manager;
     task_manager
         .set_user(task, UserIdentifier::ROOT)
-        .await
         .map_err(Error::Identity)?;
     task_manager
         .set_group(task, GroupIdentifier::ROOT)
-        .await
         .map_err(Error::Identity)?;
     for name in ["HOME", "User"] {
         // The variable may not exist if `enter` stopped early.
-        let _ = task_manager.remove_environment_variable(task, name).await;
+        let _ = task_manager.remove_environment_variable(task, name);
     }
     Ok(())
 }
