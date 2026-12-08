@@ -73,6 +73,8 @@ fn entry() -> ! {
     // The state a reset leaves, whatever the bootloader left.
     board::quiesce();
     board::stop_clocks();
+    #[cfg(feature = "main-stack-report")]
+    board::paint_main_stack();
 
     let (start, size) = board::heap_region();
     // SAFETY: the linker reserves this RAM for the heap, and nothing has
@@ -427,6 +429,8 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     // - The shell, again whenever a session ends, until a lifecycle request.
     let services = task_manager.get_children(task).unwrap_or_default();
     while xila::lifecycle::SYSTEM.is_running() {
+        #[cfg(feature = "main-stack-report")]
+        board::log_main_stack_high_water();
         let standard = Standard::open(
             &"/devices/standard_io/input",
             &"/devices/standard_io/output",
