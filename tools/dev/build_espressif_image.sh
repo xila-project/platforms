@@ -148,7 +148,7 @@ case "$board" in
             # SCOMPARE1 for the precompiled radio code (platforms#208). Link
             # the runtime as machine code so the final compiler does not
             # assemble it again with the board's disabled instruction set.
-            export CARGO_ENCODED_RUSTFLAGS=$'-C\x1fllvm-args=-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw'
+            export CARGO_ENCODED_RUSTFLAGS=$'-C\x1fllvm-args=-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw\x1f--cfg\x1fsha2_backend_soft="compact"'
             build_args+=(
                 -Zprofile-rustflags
                 --config 'profile.release-embedded.lto="off"'

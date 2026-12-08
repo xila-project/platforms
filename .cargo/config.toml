@@ -17,7 +17,25 @@ rustflags = [
   "llvm-args=-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw",
   "-C",
   "target-feature=-s32c1i",
+  "--cfg",
+  'sha2_backend_soft="compact"',
 ]
+
+# Compact SHA-2 reduces the firmware size. See decision 0048.
+[target.xtensa-esp32s2-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
+
+[target.xtensa-esp32s3-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
+
+[target.riscv32imc-unknown-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
+
+[target.riscv32imac-unknown-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
+
+[target.riscv32imafc-unknown-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
 
 [target.xtensa-esp32s3-espidf]
 linker = "ldproxy"
@@ -25,6 +43,8 @@ runner = "nanoflash run --board examples/boards/wt32-sc01-plus/manifest.toml"
 rustflags = [
   "--cfg",
   "espidf_time64",
+  "--cfg",
+  'sha2_backend_soft="compact"',
 ] # Extending time_t for ESP IDF 5: https://github.com/esp-rs/rust/issues/110
 
 [target.xtensa-esp32-espidf]
@@ -33,6 +53,8 @@ runner = "nanoflash run --board examples/boards/wt32-sc01/manifest.toml"
 rustflags = [
   "--cfg",
   "espidf_time64",
+  "--cfg",
+  'sha2_backend_soft="compact"',
 ] # Extending time_t for ESP IDF 5: https://github.com/esp-rs/rust/issues/110
 
 [target.thumbv7em-none-eabihf]
