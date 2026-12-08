@@ -59,12 +59,15 @@ is off on this board. Measured on 7 December 2026:
 
 | Layout and features | Free in the factory partition | LittleFS |
 |---|---:|---:|
-| `0x330000`, installer off (chosen) | 316,880 bytes | 851,968 bytes |
-| `0x330000`, installer on | 34,128 bytes | 851,968 bytes |
-| `0x340000`, installer on | 99,664 bytes | 786,432 bytes |
+| `0x330000`, installer off (chosen) | 234,752 bytes | 851,968 bytes |
+| `0x330000`, installer on | 40,768 bytes too large | 851,968 bytes |
+| `0x330000`, installer on, neural-network loader off | 18,400 bytes | 851,968 bytes |
+| `0x340000`, installer on | 24,768 bytes (computed: 64 KiB more) | 786,432 bytes |
 
-Moving the storage start keeps the installer, but leaves less than a third of
-the margin and takes 64 KiB from user files. The seeded applications arrive
+Moving the storage start keeps the installer, but leaves about a tenth of the
+margin and takes 64 KiB from user files. The installer profile without the
+neural-network loader fits, but Digits then cannot run its model
+([#375](https://github.com/xila-project/platforms/issues/375)). The seeded applications arrive
 extracted, so the board does not need the installer to run them. Revisit this
 when the board can download packages, or when the firmware shrinks enough to
 carry the installer with a useful margin.

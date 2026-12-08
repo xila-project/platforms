@@ -25,6 +25,9 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 ] }
 xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
 
+[features]
+wasm = ["firmware/wasm"]
+
 [[bin]]
 name = "esp32_c6_qemu"
 path = "src/main.rs"

@@ -33,6 +33,9 @@ pub struct Board {
     pub check_random_device: bool,
     /// The memory the board gave the heap, for the boot report.
     pub memory: MemoryReport,
+    /// The WebAssembly runner with this board's limits.
+    #[cfg(feature = "wasm")]
+    pub wasm_runner: WasmRunner,
     /// A board check that runs after the memory report, for example a PSRAM
     /// or executable memory self-test.
     pub memory_check: Option<fn(&MemoryReport)>,
@@ -78,6 +81,47 @@ pub struct Board {
     pub human_interface: Option<drivers_espressif::human_interface::UsbHumanInterfaceController>,
     /// The sessions to start, each on its own terminal.
     pub sessions: &'static [Session],
+}
+
+/// Builds the mounted WebAssembly runner for a board.
+#[cfg(feature = "wasm")]
+#[derive(Clone, Copy)]
+pub struct WasmRunner(
+    fn(&'static xila::executable::ExecutableContext) -> xila::virtual_file_system::ItemStatic,
+);
+
+#[cfg(feature = "wasm")]
+impl WasmRunner {
+    /// Limits for boards with only internal SRAM.
+    pub const INTERNAL: Self = Self::new::<{ 64 * 1024 }, { 96 * 1024 }, { 16 * 1024 }, 1024>();
+
+    /// Sets the byte limits and the maximum element count in each table.
+    pub const fn new<
+        const SOURCE_LIMIT: usize,
+        const MEMORY_LIMIT: usize,
+        const GROWTH_ALLOWANCE: usize,
+        const TABLE_ELEMENT_LIMIT: usize,
+    >() -> Self {
+        Self(|context| {
+            let runner = wasm::WasmExecutable::with_limits::<
+                SOURCE_LIMIT,
+                MEMORY_LIMIT,
+                GROWTH_ALLOWANCE,
+                TABLE_ELEMENT_LIMIT,
+            >();
+            let wrapper = xila::executable::ExecutableWrapper::new(runner, context);
+            xila::virtual_file_system::ItemStatic::CharacterDevice(alloc::boxed::Box::leak(
+                alloc::boxed::Box::new(wrapper),
+            ))
+        })
+    }
+
+    pub(crate) fn device(
+        self,
+        context: &'static xila::executable::ExecutableContext,
+    ) -> xila::virtual_file_system::ItemStatic {
+        (self.0)(context)
+    }
 }
 
 /// Constructs a board CAN controller at 500 kbit/s.
