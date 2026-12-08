@@ -843,8 +843,9 @@ Look for `Xila: board WT32-SC01`, `Xila: PSRAM 4194304 bytes (registered: true)`
 `Xila: PSRAM shared allocation self-test passed`, `Xila: LittleFS mounted`,
 `Random generator works`, the two internal heap regions and the PSRAM
 region, and `Xila: main stack high-water … bytes (estimate)` before the `User name:`
-prompt. The estimate covers execution from early application startup through
-the shell's first console output. On first boot, the seeded or freshly formatted
+prompt. The estimate is the deepest use of the main stack since the start. Each
+console shell prints it again, so type `exit` after a workload to see the
+current value. On first boot, the seeded or freshly formatted
 file system has no account. The console prints `No account exists. Create an
 account.` and asks for a user name, a new password and its confirmation. It
 creates the first account with membership in the `sudo` group; the account's

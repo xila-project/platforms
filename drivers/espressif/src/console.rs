@@ -261,17 +261,21 @@ pub fn paint_main_stack() {
     main_stack::paint();
 }
 
+/// Reports the main stack high-water mark ahead of the next console output.
+/// Call it before each console shell starts: ending a shell then shows the
+/// current mark.
+pub fn request_main_stack_report() {
+    OUTPUT.with(|output| *output.port_state() = true);
+}
+
 /// Tells the logger whether an interactive session uses the console. See the
 /// module documentation.
 pub fn set_interactive(interactive: bool) {
     let now = monotonic_now();
-    OUTPUT.with(|output| {
-        output.set_interactive(interactive, now);
-        *output.port_state() = interactive;
-    });
+    OUTPUT.with(|output| output.set_interactive(interactive, now));
 }
 
-// Emit the measurement with the first shell output, ahead of the prompt and
+// Emit the measurement with the next shell output, ahead of the prompt and
 // before any input can be echoed. It shares the prompt's output backpressure.
 fn push_main_stack_report(output: &mut Output) -> bool {
     if let Some((used, total)) = main_stack::high_water() {

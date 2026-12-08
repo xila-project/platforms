@@ -91,6 +91,49 @@ pub fn device_identifier() -> u64 {
     (u64::from(pac::FICR.deviceid(1).read()) << 32) | u64::from(pac::FICR.deviceid(0).read())
 }
 
+/// The main stack: the RAM above the heap, as `build.rs` reserves it. The
+/// `_stack_end` symbol of `cortex-m-rt` is the end of the static data, which is
+/// the start of the heap, so it is not the bottom of the stack.
+#[cfg(feature = "main-stack-report")]
+fn main_stack_region() -> (usize, usize) {
+    unsafe extern "C" {
+        static _heap_end: u8;
+        static _stack_start: u8;
+    }
+    (
+        (&raw const _heap_end).addr(),
+        (&raw const _stack_start).addr(),
+    )
+}
+
+/// Paints the unused part of the main stack. Call it once, from the entry
+/// point, before the executor starts.
+#[cfg(feature = "main-stack-report")]
+pub fn paint_main_stack() {
+    // Room for the frame of the painting itself and for an exception.
+    const MARGIN: usize = 256;
+
+    let (bottom, _) = main_stack_region();
+    let end = (cortex_m::register::msp::read() as usize - MARGIN) & !3;
+    // SAFETY: the words below the stack pointer, less the margin, are unused
+    // stack space.
+    unsafe { drivers_shared::stack::paint(bottom, end, None) };
+}
+
+/// Logs the deepest use of the main stack since the start. A value equal to the
+/// size of the stack means that the stack reached the heap.
+#[cfg(feature = "main-stack-report")]
+pub fn log_main_stack_high_water() {
+    let (bottom, top) = main_stack_region();
+    // SAFETY: the main stack is always readable.
+    let changed = unsafe { drivers_shared::stack::lowest_changed_word(bottom, top, None) };
+    xila::log::information!(
+        "Xila: main stack high-water {} of {} bytes (estimate)",
+        top - changed,
+        top - bottom
+    );
+}
+
 /// The RAM between the static data and the stack.
 pub fn heap_region() -> (*mut u8, usize) {
     unsafe extern "C" {
