@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-08
 - Source: Recorded (https://github.com/xila-project/platforms/issues/366)
-- Crates: `xila-board-wt32-sc01-plus, xila-native-example, xila-wasm-example`
+- Crates: `xila-board-wt32-sc01-plus`, `xila-native-example`, `xila-wasm-example`
 - Review trigger: a board with graphics gets short of flash memory, or users report placeholder rectangles in names
 
 ## Context
@@ -42,8 +42,13 @@ WT32-SC01 image. RAM, CPU time: none measured.
 - All seven features on the WT32-SC01 Plus. Cyrillic about doubles the cost:
   Core measured 32,984 bytes for the six Latin sets and 71,892 bytes with
   Cyrillic (platforms#366).
-- The Latin features on the classic WT32-SC01. Its 4 MiB flash is the smallest
-  of the boards with graphics.
+- The Latin features on the classic WT32-SC01. After this change the board has
+  560,688 bytes free in its firmware partition, but its flash budget leaves
+  36,400 bytes, and the six Latin sets cost about 30 KB. That margin is kept for
+  the package installer (platforms#375) and the watchdog (platforms#361, 3,324 to
+  4,624 bytes). The seeded applications are English only, so the board loses no
+  shipped text. Revisit when a seeded application ships a language with
+  accented letters.
 
 ## Consequences
 
