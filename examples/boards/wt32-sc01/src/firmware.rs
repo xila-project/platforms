@@ -159,6 +159,12 @@ fn main() -> ! {
             internal_sram_size: 520 * 1024,
             external,
         },
+        #[cfg(feature = "wasm")]
+        wasm_runner: if external.is_some_and(|memory| memory.registered) {
+            firmware::WasmRunner::new::<{ 512 * 1024 }, { 512 * 1024 }, { 16 * 1024 }, 4096>()
+        } else {
+            firmware::WasmRunner::INTERNAL
+        },
         memory_check: Some(check_external_memory),
         system_check: Some(log_screen_report),
         sd_card: None,

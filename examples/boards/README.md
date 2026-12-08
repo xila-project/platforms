@@ -108,10 +108,10 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all` | 3,801,496 bytes (4 MiB, 9.4 % free) |
-| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 2,959,920 bytes (3.125 MiB, 9.7 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all` | 3,958,544 bytes (4 MiB, 5.6 % free) |
+| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form` | 3,042,048 bytes (3.125 MiB, 7.2 % free) |
 | `esp32-s3-qemu` | `time-zone-command` | 1,834,352 bytes (2 MiB, 12.5 % free) |
-| `esp32-c6-qemu` | `time-zone-command` | 827,006 bytes (1.5 MiB, 47.4 % free) |
+| `esp32-c6-qemu` | `time-zone-command` | 1,800,560 bytes (2 MiB, 14.1 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` | 698,828 bytes (3 MiB, 77.8 % free) |
 
 The boards with Settings leave the shell command out, because Settings sets
@@ -526,15 +526,27 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,959,920 bytes and leaves 316,880 bytes
+The default application image uses 3,042,048 bytes and leaves 234,752 bytes
 free in the factory partition. The two signed bundles have 278,073 bytes of
 extracted content. The seeded LittleFS image fits the 851,968-byte storage
 partition.
 
-The on-device `package` installer is off, so the board runs the applications of
-its seed image and cannot install more. The Cargo feature `package-installer`
-adds it for 282,752 bytes and leaves 34,128 bytes free. Pass
-`--features package-installer` to `tools/dev/build_espressif_image.sh`.
+The default image runs the applications from its seed image. To use the
+`package` installer on this board, build the installer profile without the
+neural-network loader:
+
+```sh
+mise run build:wt32-sc01-application -- --no-default-features --features package-installer,time-zone-offset-form
+nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "$FLASH_PORT"
+```
+
+Flash this image with `nanoflash` directly. `mise run flash:wt32-sc01` builds
+the default image again before it flashes, so the board gets no installer.
+
+This image uses 3,258,400 bytes and leaves 18,400 bytes in the firmware
+partition. It keeps WebAssembly and the UTC offset form. The seed includes a
+model for Digits, which needs the neural-network loader to run. The installer
+and loader together exceed the partition. See [#375](https://github.com/xila-project/platforms/issues/375).
 
 **Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
 Wi-Fi does not link together with the default features: the code overflows the
@@ -628,3 +640,11 @@ The bit rate and mode are fixed when the board initializes TWAI. Applications
 can change the acceptance filters at runtime. See
 [the CAN device ABI](https://github.com/xila-project/core/blob/dace53c9fe7f97313815331827278829f9fe32b5/devices/src/can.rs)
 for the frame format and control commands.
+
+## WebAssembly launch limits
+
+The board selects the source limit, linear memory limit, growth allowance
+and table element limit when it mounts the runner. See [decision 0043](../../documentation/decisions/0043-bound-webassembly-launch-memory.md)
+for the values. The WT32-SC01 and WT32-SC01 Plus enable the `wasm` Cargo
+feature by default. Calculator and Digits on the WT32-SC01 require registered
+PSRAM. Other Espressif boards can enable the runner explicitly.

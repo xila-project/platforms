@@ -71,6 +71,8 @@ jobs:
       - name: "Test | Native profiling"
         run: mise run ci:profiling-native-tests
       - name: "Test | Heaptrack allocation probe"
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: mise run ci:profiling-heap-smoke
       - name: "Build | Native platform"
         run: mise run build:native
