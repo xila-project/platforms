@@ -9,6 +9,24 @@ The default firmware leaves the `network-settings` feature off. The Settings
 application omits the Network tab. The Wi-Fi-only check enables it together
 with the firmware Wi-Fi feature.
 
+## WAMR interpreter in instruction RAM
+
+The WT32-SC01 firmware build places WAMR's classic bytecode interpreter
+function (`wasm_interp_call_func_bytecode`) and its Xtensa literal pool in
+instruction RAM (IRAM). This keeps the interpreter's instruction fetches off
+the flash cache that PSRAM accesses share. The default Wasmi build has no
+matching function or literal pool.
+
+On the WT32-SC01, warm Calculator evaluations took 31% fewer CPU cycles with
+GCC and 39% fewer with Clang. Placement used 18,048 additional bytes of IRAM
+with GCC and 21,400 with Clang. The GCC build had 95,792 bytes left in the
+linker IRAM region. The flash application image grew by 704 bytes with GCC and
+128 bytes with Clang. The heap cost was zero. ESP32-S3 boards omit this
+placement because their instruction and data regions share internal SRAM.
+
+See [Applications issue 425](https://github.com/xila-project/applications/issues/425)
+for the board comparison.
+
 ## GPIO
 
 The firmware mounts devices on the free pins of the expansion

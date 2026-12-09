@@ -93,6 +93,14 @@ Keep the neural-network loader because Digits uses it for recognition.
 Verified HTTPS and crash reports are already off on this profile. Back up
 and restore storage data when migrating from an earlier partition table.
 
+## WAMR instruction RAM on the classic WT32-SC01
+
+The classic WT32-SC01 build enables the esp-hal linker hook for the WAMR
+bytecode interpreter. The classic ESP32 has a separate instruction RAM region
+for this code, so placement reduces flash cache contention without using the
+data RAM that the heap needs. The other board builds leave the hook disabled.
+See the [WT32-SC01 measurements](../../examples/boards/wt32-sc01/README.md#wamr-interpreter-in-instruction-ram).
+
 ## Verified HTTPS on the WT32-SC01 Plus
 
 Keep the 4 MiB factory partition and the existing LittleFS offset.

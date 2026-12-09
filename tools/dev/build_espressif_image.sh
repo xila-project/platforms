@@ -182,6 +182,8 @@ case "$board" in
         # esp-hal's default minimum (v3.0). The PSRAM cache workaround in
         # .cargo/config.toml covers the revision v1 erratum.
         export ESP_HAL_CONFIG_MIN_CHIP_REVISION=100
+        # Include the board's instruction RAM placement for WAMR.
+        export ESP_HAL_CONFIG_USE_RWTEXT_LD_HOOK=true
         if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
             # Apply -s32c1i through the profile so xtensa-lx-rt can preserve
             # SCOMPARE1 for the precompiled radio code (platforms#208). Link
