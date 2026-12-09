@@ -54,13 +54,15 @@ use xila::{
 
 #[cfg(feature = "display")]
 pub use board::AsynchronousFlush;
-#[cfg(feature = "wasm")]
+#[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
 pub use board::WasmRunner;
 #[cfg(feature = "can")]
 pub use board::can_controller;
 pub use board::{Board, Display, ExternalMemory, MemoryReport, StoragePartition, parse_decimal};
 pub use drivers_espressif;
 pub use sd_card::{OpenedSdCard, SdCardSlot};
+#[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+pub use wasm;
 
 /// The static internal heap reservation.
 #[cfg(not(feature = "wifi"))]
@@ -224,7 +226,7 @@ async fn start(task_manager: &'static task::Manager) {
         has_entropy_source,
         check_random_device,
         memory,
-        #[cfg(feature = "wasm")]
+        #[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
         wasm_runner,
         memory_check,
         system_check,
@@ -758,7 +760,7 @@ async fn start(task_manager: &'static task::Manager) {
         executable_context,
         virtual_file_system,
         task,
-        #[cfg(feature = "wasm")]
+        #[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
         wasm_runner,
     )
     .await;

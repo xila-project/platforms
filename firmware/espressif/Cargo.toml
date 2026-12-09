@@ -60,13 +60,12 @@ terminal = { package = "xila-terminal", git = "https://github.com/xila-project/a
 # so function bodies are translated at their first call rather than all at once
 # during load, lowering peak heap usage (`--translation eager` still overrides it).
 wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applications", branch = "main", default-features = false, features = [
-  "host",
   "memory_32",
   "lazy_translation",
   "task_metrics",
 ], optional = true }
 # Package installer (`package-installer` feature). It installs packages that
-# contain WebAssembly applications, so it needs the WebAssembly runtime.
+# contain WebAssembly applications. Each board selects the runtime.
 package = { workspace = true, optional = true }
 # Statically linked C programs (`native-linked` feature).
 c_demo = { workspace = true, optional = true }
@@ -105,11 +104,12 @@ graphics = [
 # with `graphics`, guests also receive the LVGL graphics host import. At each
 # launch, the runtime checks the size and SHA-256 of the executable against the
 # manifest in its bundle. It does not need the installer.
-wasm = ["dep:wasm"]
+wasm = ["dep:wasm", "wasm/engine_wasmi"]
+wasm-engine-wamr = ["dep:wasm", "wasm/engine_wamr"]
 # The on-device package installer, mounted at
 # `/applications/executables/package`. Without it, a board runs only the
 # applications that its seed image carries already extracted.
-package-installer = ["wasm", "dep:package"]
+package-installer = ["dep:package"]
 # Ed25519 plus SLH-DSA-SHA2-128s hybrid package signatures in the installer
 # (xila-project/package_manager#123). Off on every board until the installer
 # stack margin is approved for that board.

@@ -28,7 +28,7 @@ pub(crate) async fn mount(
     context: &'static ExecutableContext,
     virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,
-    #[cfg(feature = "wasm")] wasm_runner: crate::WasmRunner,
+    #[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))] wasm_runner: crate::WasmRunner,
 ) {
     #[cfg(feature = "graphics")]
     {
@@ -73,11 +73,11 @@ pub(crate) async fn mount(
         )
         .await;
     }
-    #[cfg(feature = "wasm")]
+    #[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
     {
         mount_application(virtual_file_system, task, crate::WASM_PATH, async || {
             virtual_file_system
-                .mount_static(task, crate::WASM_PATH, wasm_runner.device(context))
+                .mount_static(task, crate::WASM_PATH, wasm_runner.device())
                 .await
         })
         .await;

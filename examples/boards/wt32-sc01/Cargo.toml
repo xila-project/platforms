@@ -46,6 +46,8 @@ default = [
   "package-installer",
 ]
 wasm = ["firmware/wasm"]
+# Select WAMR with default features disabled.
+wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 # The on-device package installer. The seed contains extracted applications.
 # See examples/boards/README.md and platforms#375.
 package-installer = ["wasm", "firmware/package-installer"]

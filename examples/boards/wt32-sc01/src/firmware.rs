@@ -159,12 +159,21 @@ fn main() -> ! {
             internal_sram_size: 520 * 1024,
             external,
         },
-        #[cfg(feature = "wasm")]
-        wasm_runner: if external.is_some_and(|memory| memory.registered) {
-            firmware::WasmRunner::new::<{ 512 * 1024 }, { 512 * 1024 }, { 16 * 1024 }, 4096>()
-        } else {
-            firmware::WasmRunner::INTERNAL
-        },
+        #[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new({
+                #[cfg(feature = "wasm")]
+                let engine = firmware::wasm::WasmiEngine::DEFAULT;
+                #[cfg(not(feature = "wasm"))]
+                let engine = firmware::wasm::WamrEngine::DEFAULT;
+                engine
+            })
+            .with_options(if external.is_some_and(|memory| memory.registered) {
+                firmware::wasm::LaunchOptions::with_limits(512 * 1024, 512 * 1024, 16 * 1024, 4096)
+            } else {
+                firmware::WasmRunner::INTERNAL_LIMITS
+            }),
+        ),
         memory_check: Some(check_external_memory),
         system_check: Some(log_screen_report),
         sd_card: None,

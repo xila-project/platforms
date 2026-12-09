@@ -109,7 +109,7 @@ digits = { package = "xila-digits", git = "https://github.com/xila-project/appli
 file_manager = { package = "xila-file-manager", git = "https://github.com/xila-project/applications", branch = "main" }
 command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main" }
 graphical_shell = { package = "xila-graphical-shell", git = "https://github.com/xila-project/applications", branch = "main" }
-wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applications", branch = "main" }
+wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applications", branch = "main", default-features = false }
 terminal = { package = "xila-terminal", git = "https://github.com/xila-project/applications", branch = "main" }
 settings = { package = "xila-settings", git = "https://github.com/xila-project/applications", branch = "main" }
 debug_application = { package = "xila-debug-application", git = "https://github.com/xila-project/applications", branch = "main" }

@@ -535,8 +535,14 @@ export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:wt32-sc01
 ```
 
-The default board profile enables WebAssembly, the neural-network loader and
-the `package` installer.
+The default board profile uses Wasmi for WebAssembly. It also enables the
+neural-network loader and the `package` installer.
+
+The WAMR-only prototype requires CMake and the full Espressif Clang
+toolchain. Set `WAMR_ESP_CLANG` to the path of its `clang` executable, then
+build with `mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wamr`.
+This profile omits the package installer. The default profile still uses
+Wasmi when both engine features are enabled.
 The signed format 3 seed contains Calculator and Digits. It also contains named
 shortcuts for Activity, File Manager, Settings and Terminal. Set
 `XILA_BUNDLES_DIR` only when testing locally built bundles. The second command

@@ -59,7 +59,10 @@ fn main() -> ! {
             external: None,
         },
         #[cfg(feature = "wasm")]
-        wasm_runner: firmware::WasmRunner::INTERNAL,
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT)
+                .with_options(firmware::WasmRunner::INTERNAL_LIMITS),
+        ),
         memory_check: Some(firmware::native::log_self_test),
         system_check: None,
         display: None,

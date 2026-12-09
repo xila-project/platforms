@@ -70,16 +70,20 @@ fn main() -> ! {
             }),
         },
         #[cfg(feature = "wasm")]
-        wasm_runner: if registered {
-            firmware::WasmRunner::new::<
-                { 2 * 1024 * 1024 },
-                { 4 * 1024 * 1024 },
-                { 256 * 1024 },
-                16384,
-            >()
-        } else {
-            firmware::WasmRunner::INTERNAL
-        },
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT).with_options(
+                if registered {
+                    firmware::wasm::LaunchOptions::with_limits(
+                        2 * 1024 * 1024,
+                        4 * 1024 * 1024,
+                        256 * 1024,
+                        16384,
+                    )
+                } else {
+                    firmware::WasmRunner::INTERNAL_LIMITS
+                },
+            ),
+        ),
         memory_check: None,
         system_check: None,
         display: None,

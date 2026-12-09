@@ -418,12 +418,15 @@ async fn main(task_manager: &'static xila::task::Manager) {
             time_manager,
         }));
 
+    wasm::WasmExecutable::new(wasm::WasmiEngine::DEFAULT)
+        .mount(executable_context, task, "/applications/executables/wasm")
+        .await
+        .unwrap();
     mount_executables!(
         executable_context,
         virtual_file_system,
         task,
         &[
-            (&"/applications/executables/wasm", wasm::WasmExecutable),
             (
                 &"/applications/executables/package",
                 package::PackageExecutable
