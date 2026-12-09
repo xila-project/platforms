@@ -110,6 +110,7 @@ fn browser_and_native_bundles_contain_their_declared_apps() {
         "pixel_painter",
         "synth",
         "text_editor",
+        "tile_merge",
     ] {
         write_bundle(&bundles, app);
     }
@@ -141,7 +142,8 @@ fn browser_and_native_bundles_contain_their_declared_apps() {
         assert!(text.contains("calculator,clock,digits,pixel_painter,synth,text_editor"));
         let image = fs::read(f.0.join(format!("{image_name}.img"))).unwrap();
         let contains = |content: &[u8]| image.windows(content.len()).any(|bytes| bytes == content);
-        for app in ["digits", "synth", "text_editor"] {
+        assert!(text.contains(",tile_merge,"), "{image_name}");
+        for app in ["digits", "synth", "text_editor", "tile_merge"] {
             for content in [
                 format!("guest fixture for {app}"),
                 format!("shortcut for {app}"),
@@ -301,6 +303,7 @@ fn both_profiles_require_the_digits_bundle() {
         "pixel_painter",
         "synth",
         "text_editor",
+        "tile_merge",
         "weather",
     ] {
         write_bundle(&bundles, app);

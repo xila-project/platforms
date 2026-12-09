@@ -4,4 +4,5 @@ digits
 pixel_painter
 synth
 text_editor
+tile_merge
 weather

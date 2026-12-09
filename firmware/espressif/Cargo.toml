@@ -110,6 +110,10 @@ wasm = ["dep:wasm"]
 # `/applications/executables/package`. Without it, a board runs only the
 # applications that its seed image carries already extracted.
 package-installer = ["wasm", "dep:package"]
+# Ed25519 plus SLH-DSA-SHA2-128s hybrid package signatures in the installer
+# (xila-project/package_manager#123). Off on every board until the installer
+# stack margin is approved for that board.
+package-slh-dsa-sha2-128s = ["package-installer", "package/slh-dsa-sha2-128s"]
 # PCM playback over I2S at `/devices/audio/playback` (ESP32-S3).
 speaker = ["drivers_espressif/speaker"]
 neural-network = ["drivers_shared/neural-network-classifier"]

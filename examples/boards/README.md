@@ -345,8 +345,8 @@ the log, a few per second at most, so that they do not bury the session.
 
 To seed the `storage` partition with the native application shortcuts
 (Activity, File manager, Settings and Terminal), the official package registry,
-and the Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor and Weather
-WebAssembly application bundles, build the raw
+and the Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor, Tile Merge
+and Weather WebAssembly application bundles, build the raw
 4096-byte-block LittleFS image. The task reads the image size from the
 `storage` row of [layout.toml](wt32-sc01-plus/layout.toml).
 
@@ -549,8 +549,10 @@ mise run flash:wt32-sc01-erase-storage
 The default application image uses 2,963,536 bytes and leaves 313,264 bytes
 free in the factory partition. The two signed bundles have 278,073 bytes of
 extracted content. The seeded LittleFS image fits the 851,968-byte storage
-partition. The installer lets users install packages on the board. Hardware
-validation is pending. See [#375](https://github.com/xila-project/platforms/issues/375).
+partition with 37 free blocks of 4096 bytes, or 33 when both bundles carry
+hybrid signatures. Tile Merge would use 21 of them, so the seed leaves the
+games out ([#411](https://github.com/xila-project/platforms/issues/411)). The installer lets users
+install packages on the board. Hardware validation is pending. See [#375](https://github.com/xila-project/platforms/issues/375).
 
 **Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
 Wi-Fi does not link together with the default features: the code overflows the

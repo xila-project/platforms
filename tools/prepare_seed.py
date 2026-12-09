@@ -3,13 +3,14 @@
 
 The JSON lockfile pins each application by identity, version and SHA-256, and
 either an HTTPS `url` or a local `archive` path (relative to the lockfile).
-Each entry for a released archive pins its own `publisher_key`. The tool
-verifies the digest, identity, Xila version compatibility and signature,
+Each entry for a released archive pins its own `publisher_key` in the
+canonical `<suite>:<base64>` text form of the package registry, for example
+`ed25519+slh-dsa-sha2-128s:...`. The tool verifies the digest, identity, Xila
+version compatibility and signature,
 then extracts the complete bundle to <output>/<package-id>/ for
 `fs_image --bundles-dir`. Local test archives can omit the publisher key.
 """
 import argparse
-import base64
 import json
 from pathlib import Path
 import re
@@ -22,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PROFILES = ("native", "browser", "wt32-sc01", "wt32-sc01-plus", "wt32-sc01-plus-clock")
 SAFE = re.compile(r"^[a-z][a-z0-9_]*$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+# Only the shape: xila-prepare-applications decodes the suite and exact length.
+PUBLIC_KEY = re.compile(r"^[a-z0-9+-]+:[A-Za-z0-9+/]+={0,2}$")
 
 
 def fetch(item: dict, lockfile: Path, destination: Path) -> Path:
@@ -57,12 +60,10 @@ def prepare(profile: str, lockfile: Path, output: Path, tool: Path) -> None:
                 raise ValueError(f"invalid pinned checksum for {name}")
             public_key = []
             if "publisher_key" in item:
-                key = base64.b64decode(item["publisher_key"], validate=True)
-                if len(key) != 32:
-                    raise ValueError(f"publisher_key must encode 32 bytes for {name}")
-                key_path = stage / f"{identifier}.pub"
-                key_path.write_bytes(key)
-                public_key = [str(key_path)]
+                key = item["publisher_key"]
+                if not isinstance(key, str) or not PUBLIC_KEY.fullmatch(key):
+                    raise ValueError(f"publisher_key must be <suite>:<base64> for {name}")
+                public_key = [key]
             elif "archive" not in item or "url" in item:
                 raise ValueError(f"missing publisher_key for {name}")
             archive = fetch(item, lockfile, stage / f"{identifier}.xpk")

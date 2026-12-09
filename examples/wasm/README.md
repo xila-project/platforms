@@ -45,7 +45,7 @@ open; browser background-tab throttling can delay them.
 
 On a fresh disk, choose a user name and enter and confirm a password. On a
 disk with an existing account, use your saved credentials. Select an application on the desk, such as
-**Calculator**, **Clock**, **Pixel Painter**, **Text Editor** or **Synth**. Text Editor uses a temporary on-disk working copy and edits UTF-8-safe 4 KiB pages. They can also be launched from Xila's terminal:
+**Calculator**, **Clock**, **Pixel Painter**, **Text Editor**, **Synth** or **Tile Merge**. Text Editor uses a temporary on-disk working copy and edits UTF-8-safe 4 KiB pages. They can also be launched from Xila's terminal:
 
 ```text
 /applications/executables/wasm /applications/executables/calculator
