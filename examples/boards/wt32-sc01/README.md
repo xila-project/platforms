@@ -17,12 +17,19 @@ instruction RAM (IRAM). This keeps the interpreter's instruction fetches off
 the flash cache that PSRAM accesses share. The default Wasmi build has no
 matching function or literal pool.
 
-On the WT32-SC01, warm Calculator evaluations took 31% fewer CPU cycles with
-GCC and 39% fewer with Clang. Placement used 18,048 additional bytes of IRAM
-with GCC and 21,400 with Clang. The GCC build had 95,792 bytes left in the
-linker IRAM region. The flash application image grew by 704 bytes with GCC and
-128 bytes with Clang. The heap cost was zero. ESP32-S3 boards omit this
-placement because their instruction and data regions share internal SRAM.
+The firmware build compiles WAMR with Espressif Clang. In this build, the
+placement uses 21,400 additional bytes of IRAM and leaves 92,440 bytes in the
+linker IRAM region. The flash application image grows by 144 bytes. The heap
+cost is zero. The build script checks after the link that the function is in
+IRAM.
+
+Measurement images with the same placement (issue 425): warm Calculator
+evaluations took 31% fewer CPU cycles with GCC and 39% fewer with Clang. The
+GCC image used 18,048 additional bytes of IRAM.
+
+ESP32-S3 boards omit this placement because their instruction and data regions
+share internal SRAM, so it would take heap. Measure it on an ESP32-S3 before
+enabling it there.
 
 See [Applications issue 425](https://github.com/xila-project/applications/issues/425)
 for the board comparison.

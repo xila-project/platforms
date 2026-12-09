@@ -160,6 +160,23 @@ check_esp32_atomics() {
     echo "Atomics: checked the ESP32 compare-and-set instruction and interrupt context"
 }
 
+# The rwtext_hook.x patterns name the WAMR interpreter function exactly. A
+# renamed function or a changed section name would put it back in flash
+# without an error, so check its address after the link.
+check_wamr_instruction_ram() {
+    local elf=$1 symbol=wasm_interp_call_func_bytecode address
+    address=$("$gcc_bin/xtensa-$chip-elf-nm" "$elf" | awk -v symbol="$symbol" '$3 == symbol { print $1; exit }')
+    if [[ -z "$address" ]]; then
+        echo "WAMR: no classic interpreter in this build"
+        return
+    fi
+    if (( 16#$address < 16#40080000 || 16#$address >= 16#400a0000 )); then
+        echo "$symbol is at 0x$address, outside instruction RAM. Check rwtext_hook.x." >&2
+        exit 1
+    fi
+    echo "WAMR: $symbol is in instruction RAM at 0x$address"
+}
+
 # Extra C compiler flags of an Xtensa board.
 c_flags=
 # rustup runs the esp toolchain directly: the mise Cargo wrapper is host-only.
@@ -207,6 +224,7 @@ case "$board" in
         flash_size=4mb
         build_xtensa
         check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        check_wamr_instruction_ram "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
         ;;
     wt32-sc01-plus)
         chip=esp32s3

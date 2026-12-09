@@ -21,6 +21,7 @@ extern crate alloc;
 #[cfg(any(
     feature = "graphics",
     feature = "wasm-engine-wasmi",
+    feature = "wasm-engine-wamr",
     feature = "native-linked"
 ))]
 mod applications;
@@ -763,6 +764,7 @@ async fn start(task_manager: &'static task::Manager) {
     #[cfg(any(
         feature = "graphics",
         feature = "wasm-engine-wasmi",
+        feature = "wasm-engine-wamr",
         feature = "native-linked"
     ))]
     applications::mount(

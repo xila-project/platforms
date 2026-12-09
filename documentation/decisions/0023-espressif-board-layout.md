@@ -99,6 +99,9 @@ The classic WT32-SC01 build enables the esp-hal linker hook for the WAMR
 bytecode interpreter. The classic ESP32 has a separate instruction RAM region
 for this code, so placement reduces flash cache contention without using the
 data RAM that the heap needs. The other board builds leave the hook disabled.
+Revisit for the ESP32-S3 boards after a measurement of the heap cost and the
+gain there, and if the fast interpreter replaces the classic one (it defines a
+function with the same name).
 See the [WT32-SC01 measurements](../../examples/boards/wt32-sc01/README.md#wamr-interpreter-in-instruction-ram).
 
 ## Verified HTTPS on the WT32-SC01 Plus
