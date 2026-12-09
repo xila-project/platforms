@@ -560,7 +560,7 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,863,600 bytes and leaves 413,200 bytes
+The default application image uses 2,874,672 bytes and leaves 402,128 bytes
 free in the factory partition. The two signed bundles have 244,122 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
 fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
