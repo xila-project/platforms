@@ -64,14 +64,15 @@ impl EspAdc {
         // samples in ADC codes. Line and curve fitting return millivolts.
         #[cfg(not(any(feature = "esp32", feature = "esp32s31")))]
         let mut pin = configuration
-            .enable_pin_with_cal::<_, esp_hal::analog::adc::AdcCalBasic<_>>(pin, attenuation);
+            .enable_pin_with_cal::<_, esp_hal::analog::adc::AdcCalBasic<_>>(pin, attenuation)
+            .map_err(|_| Error::Other)?;
 
         #[cfg(any(feature = "esp32", feature = "esp32s31"))]
         let mut pin = configuration.enable_pin(pin, attenuation);
 
-        let mut adc = Adc::new(adc, configuration);
+        let mut adc = Adc::new(adc, configuration).map_err(|_| Error::Other)?;
         let sample =
-            Box::new(move || nb::block!(adc.read_oneshot(&mut pin)).map_err(|()| Error::Other));
+            Box::new(move || nb::block!(adc.read_oneshot(&mut pin)).map_err(|_| Error::Other));
         Ok(Self { sample })
     }
 }

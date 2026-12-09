@@ -14,7 +14,7 @@ pub(crate) use allocation::internal_allocation_required;
 use alloc::boxed::Box;
 
 use embassy_sync::once_lock::OnceLock;
-use esp_hal::peripherals::{FROM_CPU_INTR0, TIMG0, WIFI};
+use esp_hal::peripherals::{TIMG0, WIFI};
 use esp_radio::wifi::Interface;
 use file_system::{AccessFlags, DirectCharacterDevice};
 use io_error::{Kind, Result};
@@ -30,7 +30,6 @@ static INTERNAL_HEAP: OnceLock<&'static MemoryManager> = OnceLock::new();
 pub struct Peripherals {
     pub radio: WIFI<'static>,
     pub scheduler_timer: TIMG0<'static>,
-    pub scheduler_interrupt: FROM_CPU_INTR0<'static>,
 }
 
 /// A board's radio attachment. Emulator boards can exercise the profile and

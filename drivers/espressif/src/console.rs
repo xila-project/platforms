@@ -458,7 +458,7 @@ pub(crate) fn finish_transmission() {
     feature = "esp32s31",
 ))]
 mod usb_serial_jtag {
-    use embedded_io_async::{Read, Write};
+    use embedded_io_async::Write;
     use esp_hal::{
         Async,
         usb::usb_serial_jtag::{UsbSerialJtagRx, UsbSerialJtagTx},
@@ -474,7 +474,7 @@ mod usb_serial_jtag {
         let mut last_warning = None;
         loop {
             // Reading the controller's FIFO cannot fail.
-            let count = receive.read(&mut buffer).await.unwrap_or(0);
+            let count = receive.read_async(&mut buffer).await.unwrap_or(0);
             if accept_input(&mut buffer[..count]) {
                 report_overflow(&mut last_warning);
             }
@@ -493,7 +493,7 @@ mod usb_serial_jtag {
                 continue;
             }
             // Send the packet now rather than when the FIFO fills.
-            let _ = transmit.flush().await;
+            let _ = transmit.flush_async().await;
             finish_transmission();
         }
     }

@@ -49,8 +49,10 @@ impl Field {
     /// `size`, as every atomic type is.
     #[inline(always)]
     pub const fn locate(address: usize, size: usize) -> Self {
-        assert!(size == 1 || size == 2 || size == 4);
-        assert!(address.is_multiple_of(size));
+        // Debug assertions only: a panic is code in flash, and the callers
+        // are in `.rwtext.checked`. Atomic types are always aligned.
+        debug_assert!(size == 1 || size == 2 || size == 4);
+        debug_assert!(address.is_multiple_of(size));
         Self {
             word: address & !3,
             shift: (address & 3) as u32 * 8,
