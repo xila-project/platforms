@@ -14,6 +14,15 @@ microSD card.
 an ESP32-S3. The WT32-SC01 Plus enables it through its default `speaker`
 feature.
 
+`package-slh-dsa-sha2-128s` lets the package installer verify packages signed
+with the Ed25519 plus SLH-DSA-SHA2-128s hybrid suite. It enables
+`package-installer`. Without it, the installer accepts only Ed25519 package
+signatures. No board enables it by default: the hybrid check adds about 18 KiB
+of flash memory and about 17.6 KiB of main stack on the classic WT32-SC01, and
+the WT32-SC01 Plus main stack has probably no room for it (see
+[package_manager#123](https://github.com/xila-project/package_manager/issues/123)).
+To build a board with it, add `--features firmware/package-slh-dsa-sha2-128s`.
+
 `watchdog` enables the executor supervisor and mounts the read-only
 `/devices/watchdog` status node. Each board crate selects its timeout.
 The ESP32-P4 board leaves the feature off by default. The other Espressif

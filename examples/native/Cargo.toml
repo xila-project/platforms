@@ -25,13 +25,18 @@ c_demo = { workspace = true }
 file_manager = { workspace = true }
 command_line_shell = { workspace = true }
 graphical_shell = { workspace = true }
-wasm = { workspace = true, features = ["host", "graphics", "task_metrics"] }
+wasm = { workspace = true, default-features = false, features = [
+  "engine_wasmi",
+  "graphics",
+  "task_metrics",
+] }
 terminal = { workspace = true }
 # All IANA zone names: the host has the room.
 settings = { workspace = true, features = ["time-zone-names-all"] }
 debug_application = { workspace = true }
 activity = { workspace = true }
-package = { workspace = true }
+# Verify Ed25519 plus SLH-DSA-SHA2-128s hybrid package signatures.
+package = { workspace = true, features = ["slh-dsa-sha2-128s"] }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_peripherals = { workspace = true }
 drivers_std = { workspace = true }

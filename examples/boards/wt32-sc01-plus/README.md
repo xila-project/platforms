@@ -28,7 +28,7 @@ build without speaker playback, disable the default features and name the
 other ones:
 
 ```sh
-mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,package-installer,storage-format,time-zone-names-all
+mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,package-installer,storage-format,time-zone-names-all,wasm-engine-wasmi
 ```
 
 The NS4168 mono amplifier drives the two-pin speaker connector. Connect a
@@ -552,6 +552,7 @@ Design decisions that concern this crate:
 - [0031.  microSD card support on the WT32-SC01 Plus](../../../documentation/decisions/0031-microsd-wt32-sc01-plus.md)
 - [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
+- [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
 
 ## Flashing with nanoflash
 

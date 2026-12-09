@@ -57,8 +57,11 @@ fn main() -> ! {
             internal_sram_size: 512 * 1024,
             external: None,
         },
-        #[cfg(feature = "wasm")]
-        wasm_runner: firmware::WasmRunner::new::<{ 64 * 1024 }, { 128 * 1024 }, { 64 * 1024 }, 1024>(
+        #[cfg(feature = "wasm-engine-wasmi")]
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT).with_options(
+                firmware::wasm::LaunchOptions::with_limits(64 * 1024, 128 * 1024, 64 * 1024, 1024),
+            ),
         ),
         memory_check: Some(firmware::native::log_self_test),
         system_check: Some(display::render),

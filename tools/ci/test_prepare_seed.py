@@ -11,7 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from prepare_seed import prepare
+from prepare_seed import PROFILES, prepare
 
 
 class PrepareSeedTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class PrepareSeedTests(unittest.TestCase):
                 "version": "0.3.0",
                 "url": f"https://example.org/{name}.xpk",
                 "sha256": hashlib.sha256(name.encode()).hexdigest(),
-                "publisher_key": base64.b64encode(bytes([index]) * 32).decode(),
+                "publisher_key": "ed25519:" + base64.b64encode(bytes([index]) * 32).decode(),
             }
             for index, name in enumerate(
                 (ROOT / "tools/fs_image/profiles/native.txt").read_text().split(), start=1
@@ -37,14 +37,15 @@ class PrepareSeedTests(unittest.TestCase):
     def write_lock(self, **fields):
         self.lockfile.write_text(json.dumps({"applications": self.applications, **fields}))
 
-    def test_classic_profile_uses_signed_format_three_bundles(self):
-        profile = (ROOT / "tools/fs_image/profiles/wt32-sc01.txt").read_text().split()
+    def test_every_seeded_application_pins_a_tagged_publisher_key(self):
         lock = json.loads((ROOT / "tools/fs_image/profiles/bundles.lock.json").read_text())
-        self.assertEqual(profile, ["calculator", "digits"])
-        for name in profile:
-            item = lock["applications"][name]
-            self.assertEqual(item["name"], f"dev.xila.{name}")
-            self.assertEqual(len(base64.b64decode(item["publisher_key"], validate=True)), 32)
+        sizes = {"ed25519": 32, "ed25519+slh-dsa-sha2-128s": 64}
+        for profile in PROFILES:
+            for name in (ROOT / f"tools/fs_image/profiles/{profile}.txt").read_text().split():
+                item = lock["applications"][name]
+                self.assertEqual(item["name"], f"dev.xila.{name.replace('_', '-')}")
+                suite, key = item["publisher_key"].split(":")
+                self.assertEqual(len(base64.b64decode(key, validate=True)), sizes[suite], name)
 
     @patch("prepare_seed.fetch")
     @patch("prepare_seed.subprocess.run")
@@ -56,7 +57,7 @@ class PrepareSeedTests(unittest.TestCase):
             self.assertTrue(check)
             identifier = arguments[3]
             item = next(item for item in self.applications.values() if item["name"] == identifier)
-            self.assertEqual(Path(arguments[6]).read_bytes(), base64.b64decode(item["publisher_key"]))
+            self.assertEqual(arguments[6], item["publisher_key"])
             Path(arguments[5]).mkdir()
 
         run.side_effect = verify
@@ -70,6 +71,16 @@ class PrepareSeedTests(unittest.TestCase):
         key = self.applications["calculator"].pop("publisher_key")
         self.write_lock(publisher_key=key)
         with self.assertRaisesRegex(ValueError, "missing publisher_key for calculator"):
+            prepare("native", self.lockfile, self.output, Path(sys.executable))
+        fetch.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    @patch("prepare_seed.fetch")
+    def test_rejects_an_untagged_publisher_key(self, fetch):
+        item = self.applications["calculator"]
+        item["publisher_key"] = item["publisher_key"].removeprefix("ed25519:")
+        self.write_lock()
+        with self.assertRaisesRegex(ValueError, "publisher_key must be <suite>:<base64> for calculator"):
             prepare("native", self.lockfile, self.output, Path(sys.executable))
         fetch.assert_not_called()
         self.assertFalse(self.output.exists())

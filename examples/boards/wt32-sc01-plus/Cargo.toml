@@ -35,7 +35,7 @@ xila = { git = "https://github.com/xila-project/core", branch = "main", default-
 
 [features]
 watchdog = ["firmware/watchdog"]
-wasm = ["firmware/wasm"]
+wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
@@ -53,6 +53,7 @@ default = [
   "storage-format",
   "time-zone-names-all",
   "watchdog",
+  "wasm-engine-wasmi",
 ]
 # Font glyphs for French, German, Spanish, Italian, Portuguese and Polish text,
 # such as file and network names. A build of one locale has its alphabet
@@ -66,7 +67,7 @@ latin-glyphs = [
   "xila/graphics_glyphs_polish",
 ]
 # Install WebAssembly applications from packages.
-package-installer = ["wasm", "firmware/package-installer"]
+package-installer = ["firmware/package-installer"]
 # PCM playback through the NS4168 amplifier at `/devices/audio/playback`.
 speaker = ["firmware/speaker"]
 storage-format = ["firmware/storage-format"]

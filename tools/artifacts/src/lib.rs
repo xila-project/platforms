@@ -1,6 +1,7 @@
 use tar_no_std::TarArchiveRef;
+use xila_package_manifest::SuitePublicKey;
 use xila_package_manifest::{MANIFEST_PATH, SIGNATURE_PATH, XilaVersion};
-use xila_package_verification::{ContentVerifier, PublicKey};
+use xila_package_verification::ContentVerifier;
 
 /// The Xila version of the Core revision compiled into this tool.
 pub const RUNNING_XILA_VERSION: XilaVersion =
@@ -22,7 +23,7 @@ pub fn prepare(
     name: &str,
     version: &str,
     digest: [u8; 32],
-    publisher: Option<&PublicKey>,
+    publisher: Option<&SuitePublicKey>,
 ) -> Result<Vec<BundleFile>, &'static str> {
     let mut verifier =
         ContentVerifier::new(bytes.len() as u64, digest).map_err(|_| "invalid size")?;
@@ -95,8 +96,10 @@ pub fn prepare(
 mod tests {
     use super::{RUNNING_XILA_VERSION, prepare};
     use ed25519_dalek::{Signer, SigningKey};
-    use xila_package_manifest::{FORMAT_VERSION, Manifest, ManifestFile, SCHEMA_URL, XilaVersion};
-    use xila_package_verification::PublicKey;
+    use xila_package_manifest::{
+        FORMAT_VERSION, Manifest, ManifestFile, SCHEMA_URL, SIGNED_DOMAIN, Suite, SuitePublicKey,
+        XilaVersion,
+    };
     use xila_package_writer::{SourceFile, write_package};
 
     const PACKAGE: &str = "dev.xila.clock";
@@ -151,12 +154,14 @@ mod tests {
         signer: Option<&SigningKey>,
     ) -> Vec<u8> {
         let manifest = manifest(target, xila_version, payload);
-        let signature = signer.map(|key| {
+        let signature = signer.map(|signer| {
             let raw = xila_package_manifest::encode(&manifest).unwrap();
-            let mut buffer = vec![0; raw.len() + 64];
             let message =
-                xila_package_manifest::signed_message_into(raw.as_bytes(), &mut buffer).unwrap();
-            key.sign(message).to_bytes()
+                xila_package_manifest::signed_message(SIGNED_DOMAIN, &key(signer), raw.as_bytes())
+                    .unwrap();
+            let mut signature = vec![Suite::Ed25519 as u8];
+            signature.extend_from_slice(&signer.sign(&message).to_bytes());
+            signature
         });
         let mut archive = Vec::new();
         write_package(
@@ -176,10 +181,14 @@ mod tests {
                     bytes: SHORTCUT,
                 },
             ],
-            signature.as_ref(),
+            signature.as_deref(),
         )
         .unwrap();
         archive
+    }
+
+    fn key(signer: &SigningKey) -> SuitePublicKey {
+        SuitePublicKey::from_ed25519(&signer.verifying_key().to_bytes())
     }
 
     fn package(target: &str, payload: &[u8], signer: Option<&SigningKey>) -> Vec<u8> {
@@ -242,9 +251,6 @@ mod tests {
     fn verifies_the_publisher_signature_when_requested() {
         let signer = SigningKey::from_bytes(&[7; 32]);
         let other = SigningKey::from_bytes(&[8; 32]);
-        let key = |signer: &SigningKey| {
-            PublicKey::from_bytes(&signer.verifying_key().to_bytes()).unwrap()
-        };
         let signed = package("wasm32-wasip1", WASM, Some(&signer));
         let digest = sha256(&signed);
         let files = prepare(&signed, PACKAGE, "1.0.0", digest, Some(&key(&signer))).unwrap();
@@ -261,6 +267,19 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn rejects_a_signature_from_another_suite() {
+        // A hybrid key never accepts an Ed25519-only signature, even when the
+        // Ed25519 component matches (xila-project/package_manager#123).
+        let signer = SigningKey::from_bytes(&[7; 32]);
+        let mut payload = [0; 64];
+        payload[..32].copy_from_slice(&signer.verifying_key().to_bytes());
+        payload[32..].fill(9);
+        let hybrid = SuitePublicKey::from_payload(Suite::Ed25519SlhDsaSha2_128s, &payload).unwrap();
+        let signed = package("wasm32-wasip1", WASM, Some(&signer));
+        assert!(prepare(&signed, PACKAGE, "1.0.0", sha256(&signed), Some(&hybrid)).is_err());
     }
 
     #[test]

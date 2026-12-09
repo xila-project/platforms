@@ -9,6 +9,31 @@ The default firmware leaves the `network-settings` feature off. The Settings
 application omits the Network tab. The Wi-Fi-only check enables it together
 with the firmware Wi-Fi feature.
 
+## WAMR interpreter in instruction RAM
+
+The WT32-SC01 firmware build places WAMR's classic bytecode interpreter
+function (`wasm_interp_call_func_bytecode`) and its Xtensa literal pool in
+instruction RAM (IRAM). This keeps the interpreter's instruction fetches off
+the flash cache that PSRAM accesses share. The default Wasmi build has no
+matching function or literal pool.
+
+The firmware build compiles WAMR with Espressif Clang. In this build, the
+placement uses 21,400 additional bytes of IRAM and leaves 92,440 bytes in the
+linker IRAM region. The flash application image grows by 144 bytes. The heap
+cost is zero. The build script checks after the link that the function is in
+IRAM.
+
+Measurement images with the same placement (issue 425): warm Calculator
+evaluations took 31% fewer CPU cycles with GCC and 39% fewer with Clang. The
+GCC image used 18,048 additional bytes of IRAM.
+
+ESP32-S3 boards omit this placement because their instruction and data regions
+share internal SRAM, so it would take heap. Measure it on an ESP32-S3 before
+enabling it there.
+
+See [Applications issue 425](https://github.com/xila-project/applications/issues/425)
+for the board comparison.
+
 ## GPIO
 
 The firmware mounts devices on the free pins of the expansion
@@ -106,6 +131,7 @@ Design decisions that concern this crate:
 - [0029.  No compare-and-set on PSRAM on Xtensa; cache erratum flags on ESP32](../../../documentation/decisions/0029-xtensa-psram-atomics.md)
 - [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
+- [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
 
 ## Flashing with nanoflash
 

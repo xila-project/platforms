@@ -222,12 +222,21 @@ fn main() -> ! {
                 registered,
             }),
         },
-        #[cfg(feature = "wasm")]
-        wasm_runner: if registered {
-            firmware::WasmRunner::new::<{ 512 * 1024 }, { 1280 * 1024 }, { 128 * 1024 }, 4096>()
-        } else {
-            firmware::WasmRunner::INTERNAL
-        },
+        #[cfg(feature = "wasm-engine-wasmi")]
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT).with_options(
+                if registered {
+                    firmware::wasm::LaunchOptions::with_limits(
+                        512 * 1024,
+                        1280 * 1024,
+                        128 * 1024,
+                        4096,
+                    )
+                } else {
+                    firmware::WasmRunner::INTERNAL_LIMITS
+                },
+            ),
+        ),
         memory_check: Some(check_memory),
         system_check: Some(screen::log_report),
         sd_card: Some(sd_card_slot(

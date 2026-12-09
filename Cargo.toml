@@ -61,9 +61,9 @@ host_block_device = { package = "xila-tools-host-block-device", git = "https://g
 # Image engine of the `xila` developer tools (`xila image build`).
 tools_image = { package = "xila-tools-image", git = "https://github.com/xila-project/tools", branch = "main" }
 audio = { package = "xila-audio", git = "https://github.com/xila-project/core", branch = "main" }
-nanoaudio = { git = "https://github.com/AlixANNERAUD/nanoaudio.git", rev = "596076c64827fd8bf9e8319addc2f215e0cde8be", default-features = false }
-nanoaudio-cpal = { git = "https://github.com/AlixANNERAUD/nanoaudio.git", rev = "596076c64827fd8bf9e8319addc2f215e0cde8be", default-features = false }
-nanoaudio-web = { git = "https://github.com/AlixANNERAUD/nanoaudio.git", rev = "596076c64827fd8bf9e8319addc2f215e0cde8be", default-features = false }
+nanoaudio = { version = "0.2.2", default-features = false }
+nanoaudio-cpal = { version = "0.1.1", default-features = false }
+nanoaudio-web = { version = "0.1.1", default-features = false }
 xila_version = { package = "xila-version", git = "https://github.com/xila-project/core", branch = "main" }
 native_loader = { package = "xila-native-loader", git = "https://github.com/xila-project/core", branch = "main" }
 stackful = { package = "xila-stackful", git = "https://github.com/xila-project/core", branch = "main" }
@@ -109,7 +109,7 @@ digits = { package = "xila-digits", git = "https://github.com/xila-project/appli
 file_manager = { package = "xila-file-manager", git = "https://github.com/xila-project/applications", branch = "main" }
 command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main" }
 graphical_shell = { package = "xila-graphical-shell", git = "https://github.com/xila-project/applications", branch = "main" }
-wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applications", branch = "main" }
+wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applications", branch = "main", default-features = false }
 terminal = { package = "xila-terminal", git = "https://github.com/xila-project/applications", branch = "main" }
 settings = { package = "xila-settings", git = "https://github.com/xila-project/applications", branch = "main" }
 debug_application = { package = "xila-debug-application", git = "https://github.com/xila-project/applications", branch = "main" }
@@ -135,7 +135,7 @@ linked_list_allocator = { version = "0.10", default-features = false, features =
 embedded-io-async = { version = "0.7", features = ["alloc"] }
 embedded-io = { version = "0.7", features = ["alloc"] }
 embedded-hal = { version = "1.0" }
-getargs-derive = { git = "https://github.com/AlixANNERAUD/getargs-derive.git", rev = "65b20961504ad5ba387ea13f0e9501036941ab17" } # v0.1.0
+getargs-derive = "=0.1.0"
 
 [workspace]
 resolver = "3"

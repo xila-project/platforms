@@ -662,7 +662,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         profiles = ROOT / 'tools/fs_image/profiles'
         native = (profiles / 'native.txt').read_text().splitlines()
         browser = (profiles / 'browser.txt').read_text().splitlines()
-        self.assertEqual(native, ['calculator', 'clock', 'digits', 'pixel_painter', 'synth', 'text_editor', 'weather'])
+        self.assertEqual(native, ['calculator', 'clock', 'digits', 'pixel_painter', 'serpent', 'synth', 'text_editor', 'tile_merge', 'weather'])
         self.assertEqual(browser, native)
 
 

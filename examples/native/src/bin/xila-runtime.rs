@@ -433,17 +433,18 @@ async fn run_runtime(
         formats: native_executables::FORMATS,
         time_manager,
     }));
+    wasm::WasmExecutable::new(wasm::WasmiEngine::DEFAULT)
+        .mount(context, task, "/applications/executables/wasm")
+        .await
+        .map_err(|error| format!("cannot mount WASM executable: {error:?}"))?;
     xila::executable::mount_executables!(
         context,
         vfs,
         task,
-        &[
-            (&"/applications/executables/wasm", wasm::WasmExecutable),
-            (&SHELL_EXECUTABLE, command_line_shell::ShellExecutable),
-        ]
+        &[(&SHELL_EXECUTABLE, command_line_shell::ShellExecutable),]
     )
     .await
-    .map_err(|error| format!("cannot mount WASM executable: {error:?}"))?;
+    .map_err(|error| format!("cannot mount shell executable: {error:?}"))?;
 
     if config.shell {
         let authentication_context = xila::authentication::Context {

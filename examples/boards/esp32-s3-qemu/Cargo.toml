@@ -31,7 +31,7 @@ xila = { git = "https://github.com/xila-project/core", branch = "main", default-
 [features]
 default = ["watchdog"]
 watchdog = ["firmware/watchdog"]
-wasm = ["firmware/wasm"]
+wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 
 [[bin]]
 name = "esp32_s3_qemu"
