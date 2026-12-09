@@ -31,11 +31,16 @@ data you want to keep.
 A new installation has no account. The first login asks for a user name, a
 password and its confirmation, then creates that account in the `sudo` group
 and starts its session.
-Existing accounts and passwords load on subsequent starts. Explicit pending installation
+Existing accounts and passwords load on subsequent starts, except on disks made
+before Core derived passwords with PBKDF2
+([core#1166](https://github.com/xila-project/core/pull/1166)). Accounts on such a
+disk keep SHA-512 credentials and cannot log in. Choose a new disk path, or move
+the old disk away, to start again from the seed image. Explicit pending installation
 state permits completion after interruption without resetting saved credentials.
 Applications and shortcuts are already in the image; startup performs no guest
 compilation or bundled application installation. The native bundle includes
-Calculator, Clock, Pixel Painter, Synth and Weather. Updating the reference image does
+Calculator, Clock, Digits, Pixel Painter, Serpent, Synth, Text Editor, Tile
+Merge and Weather. Updating the reference image does
 not replace applications on existing disks.
 
 See the [profiling guide](../../tools/profiling/README.md) to prepare and select
@@ -329,7 +334,8 @@ python3 repositories/platforms/tools/dev/local_overrides.py \
 cd repositories/applications
 cargo build --config /tmp/xila-local.toml --target wasm32-wasip1 \
   --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather \
-  -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits
+  -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits \
+  -p xila-tile-merge -p xila-serpent
 cd ../platforms
 tools/bundle_applications.sh ../applications \
   ../applications/target/wasm32-wasip1/release-wasm target/digits-bundles

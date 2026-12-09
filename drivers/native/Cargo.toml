@@ -26,7 +26,7 @@ file_system = { workspace = true }
 network = { workspace = true }
 embassy-futures = { workspace = true }
 audio = { workspace = true, optional = true }
-nanoaudio = { workspace = true, optional = true }
+nanoaudio = { workspace = true, optional = true, features = ["buffer"] }
 nanoaudio-cpal = { workspace = true, optional = true }
 
 graphics = { workspace = true, features = ["rendering_xrgb8888"] }

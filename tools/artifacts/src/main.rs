@@ -3,7 +3,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
 };
-use xila_package_verification::PublicKey;
+use xila_package_manifest::SuitePublicKey;
 
 const USAGE: &str =
     "usage: xila-prepare-applications ARCHIVE SHA256 NAME VERSION OUTPUT_DIR [PUBLIC_KEY]";
@@ -30,11 +30,14 @@ fn digest(hex: &str) -> Result<[u8; 32], &'static str> {
     Ok(result)
 }
 
-fn public_key(path: &str) -> Result<PublicKey, Box<dyn std::error::Error>> {
-    let raw: [u8; 32] = fs::read(path)?
-        .try_into()
-        .map_err(|_| "public key must be exactly 32 raw bytes")?;
-    Ok(PublicKey::from_bytes(&raw).map_err(|_| "invalid Ed25519 public key")?)
+/// Decode the canonical `<suite>:<base64>` text form, as in the Applications
+/// `packaging/public-keys.json` and the package registry.
+fn public_key(text: &str) -> Result<SuitePublicKey, &'static str> {
+    let key = xila_package_manifest::decode_public_key(text)
+        .ok_or("public key must be <suite>:<base64> with a supported suite and exact length")?;
+    key.validate()
+        .map_err(|_| "invalid or unsupported public key")?;
+    Ok(key)
 }
 
 fn write_bundle(
@@ -65,7 +68,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Err(USAGE.into());
     }
     let archive = fs::read(&args[0])?;
-    let key = args.get(5).map(|path| public_key(path)).transpose()?;
+    let key = args.get(5).map(|text| public_key(text)).transpose()?;
     let files = xila_prepare_applications::prepare(
         &archive,
         &args[2],
@@ -87,5 +90,38 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("{error}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::public_key;
+    use xila_package_manifest::Suite;
+
+    // The released `dev.xila.tile-merge` 0.1.0 publisher key.
+    const HYBRID: &str = "ed25519+slh-dsa-sha2-128s:vBkm7V1r79dJ3v0vviHcevtGsACVtYbuS5bWOLvd/kHUlVRBrET4wZVczHQUMq52dho/TnS5Mw349RWw/rjDPw==";
+    const ED25519: &str = "ed25519:tCksw4lfGA6GtjUyeMYcLdj0fM9rDxpnUKXUjQBbGh8=";
+
+    #[test]
+    fn decodes_tagged_public_keys() {
+        assert_eq!(
+            public_key(HYBRID).unwrap().suite(),
+            Suite::Ed25519SlhDsaSha2_128s
+        );
+        assert_eq!(public_key(ED25519).unwrap().suite(), Suite::Ed25519);
+    }
+
+    #[test]
+    fn rejects_untagged_and_malformed_public_keys() {
+        for text in [
+            // The untagged Base64 form that the lockfile used before suites.
+            "tCksw4lfGA6GtjUyeMYcLdj0fM9rDxpnUKXUjQBbGh8=",
+            "ed25519+slh-dsa-sha2-128s:tCksw4lfGA6GtjUyeMYcLdj0fM9rDxpnUKXUjQBbGh8=",
+            "ml-dsa-44:tCksw4lfGA6GtjUyeMYcLdj0fM9rDxpnUKXUjQBbGh8=",
+            "ed25519:tCksw4lfGA6GtjUyeMYcLdj0fM9rDxpnUKXUjQBbGh8",
+            "",
+        ] {
+            assert!(public_key(text).is_err(), "{text}");
+        }
     }
 }
