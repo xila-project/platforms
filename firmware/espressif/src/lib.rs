@@ -99,7 +99,8 @@ pub const SHELL_PATH: &str = "/system/executables/command_line_shell";
 /// The graphical shell, mounted when the firmware has the `graphics` feature.
 pub const GRAPHICAL_SHELL_PATH: &str = "/system/executables/graphical_shell";
 
-/// The WebAssembly runtime, mounted when the firmware has the `wasm` feature.
+/// The WebAssembly runtime, mounted when the firmware has the `wasm-engine-wasmi` or
+/// `wasm-engine-wamr` feature.
 pub const WASM_PATH: &str = "/applications/executables/wasm";
 
 /// How long the startup task waits for the boot report to reach the console

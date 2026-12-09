@@ -1,5 +1,5 @@
 //! The native applications (`graphics` feature), the WebAssembly runtime
-//! (`wasm` feature), the package installer (`package-installer` feature) and
+//! (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package installer (`package-installer` feature) and
 //! statically linked C executables (`native-linked` feature) mounted under
 //! `/applications/executables/`.
 //!
