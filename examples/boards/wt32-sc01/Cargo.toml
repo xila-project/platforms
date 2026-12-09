@@ -40,15 +40,17 @@ one_wire = ["firmware/one_wire"]
 # only: no zone names and no `time_zone` shell command. See
 # examples/boards/README.md for the flash cost of each.
 default = [
-  "wasm",
+  "wasm-engine-wasmi",
   "neural-network",
   "time-zone-offset-form",
   "package-installer",
 ]
-wasm = ["firmware/wasm"]
+wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
+# Select WAMR with default features disabled.
+wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 # The on-device package installer. The seed contains extracted applications.
 # See examples/boards/README.md and platforms#375.
-package-installer = ["wasm", "firmware/package-installer"]
+package-installer = ["firmware/package-installer"]
 neural-network = ["firmware/neural-network"]
 wifi = ["firmware/wifi", "firmware/network-settings"]
 time-zone-command = ["firmware/time-zone-command"]

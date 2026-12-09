@@ -109,7 +109,7 @@ The board crates pass these features to the firmware:
 | Board | Default | Flash used (partition) |
 |---|---|---|
 | `wt32-sc01-plus` | `time-zone-names-all` | 3,625,664 bytes (4 MiB, 13.6 % free) |
-| `wt32-sc01` | `wasm`, `neural-network`, `time-zone-offset-form`, `package-installer` | 2,963,536 bytes (3.125 MiB, 9.6 % free) |
+| `wt32-sc01` | `wasm-engine-wasmi`, `neural-network`, `time-zone-offset-form`, `package-installer` | 2,963,536 bytes (3.125 MiB, 9.6 % free) |
 | `esp32-s3-qemu` | `time-zone-command` | 2,059,744 bytes (3.3125 MiB, 40.7 % free) |
 | `esp32-c6-qemu` | `time-zone-command` | 811,888 bytes (2 MiB, 61.3 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` | 709,776 bytes (3 MiB, 77.4 % free) |
@@ -535,8 +535,15 @@ export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:wt32-sc01
 ```
 
-The default board profile enables WebAssembly, the neural-network loader and
-the `package` installer.
+The default board profile uses Wasmi for WebAssembly. It also enables the
+neural-network loader and the `package` installer.
+
+The WAMR-only prototype requires CMake and the full Espressif Clang
+toolchain. Set `WAMR_ESP_CLANG` to the path of its `clang` executable, then
+build with `mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wamr`.
+This profile omits the package installer. To include it without Wasmi, use
+`--features wasm-engine-wamr,package-installer`. The default profile still
+uses Wasmi when both engine features are enabled.
 The signed format 3 seed contains Calculator and Digits. It also contains named
 shortcuts for Activity, File Manager, Settings and Terminal. Set
 `XILA_BUNDLES_DIR` only when testing locally built bundles. The second command
@@ -547,7 +554,7 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,855,504 bytes and leaves 421,296 bytes
+The default application image uses 2,863,600 bytes and leaves 413,200 bytes
 free in the factory partition. The two signed bundles have 244,122 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
 fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
@@ -659,6 +666,6 @@ for the frame format and control commands.
 
 The board selects the source limit, linear memory limit, growth allowance
 and table element limit when it mounts the runner. See [decision 0043](../../documentation/decisions/0043-bound-webassembly-launch-memory.md)
-for the values. The WT32-SC01 and WT32-SC01 Plus enable the `wasm` Cargo
+for the values. The WT32-SC01 and WT32-SC01 Plus enable the `wasm-engine-wasmi` Cargo
 feature by default. Calculator and Digits on the WT32-SC01 require registered
 PSRAM. Other Espressif boards can enable the runner explicitly.

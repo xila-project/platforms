@@ -28,7 +28,7 @@ build without speaker playback, disable the default features and name the
 other ones:
 
 ```sh
-mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,package-installer,storage-format,time-zone-names-all
+mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,package-installer,storage-format,time-zone-names-all,wasm-engine-wasmi
 ```
 
 The NS4168 mono amplifier drives the two-pin speaker connector. Connect a

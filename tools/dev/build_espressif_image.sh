@@ -160,6 +160,25 @@ check_esp32_atomics() {
     echo "Atomics: checked the ESP32 compare-and-set instruction and interrupt context"
 }
 
+# The rwtext_hook.x patterns name the WAMR interpreter function exactly. A
+# renamed function or a changed section name would put it back in flash
+# without an error, so check its address after the link.
+check_wamr_instruction_ram() {
+    local elf=$1 symbol=wasm_interp_call_func_bytecode address
+    # Derive nm from the global objdump path: gcc_bin is local to build_xtensa.
+    # awk reads all input, so nm never gets SIGPIPE under pipefail.
+    address=$("${objdump%objdump}nm" "$elf" | awk -v symbol="$symbol" '$3 == symbol && !found { print $1; found = 1 }')
+    if [[ -z "$address" ]]; then
+        echo "WAMR: no classic interpreter in this build"
+        return
+    fi
+    if (( 16#$address < 16#40080000 || 16#$address >= 16#400a0000 )); then
+        echo "$symbol is at 0x$address, outside instruction RAM. Check rwtext_hook.x." >&2
+        exit 1
+    fi
+    echo "WAMR: $symbol is in instruction RAM at 0x$address"
+}
+
 # Extra C compiler flags of an Xtensa board.
 c_flags=
 # rustup runs the esp toolchain directly: the mise Cargo wrapper is host-only.
@@ -182,6 +201,8 @@ case "$board" in
         # esp-hal's default minimum (v3.0). The PSRAM cache workaround in
         # .cargo/config.toml covers the revision v1 erratum.
         export ESP_HAL_CONFIG_MIN_CHIP_REVISION=100
+        # Include the board's instruction RAM placement for WAMR.
+        export ESP_HAL_CONFIG_USE_RWTEXT_LD_HOOK=true
         if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
             # Apply -s32c1i through the profile so xtensa-lx-rt can preserve
             # SCOMPARE1 for the precompiled radio code (platforms#208). Link
@@ -205,6 +226,7 @@ case "$board" in
         flash_size=4mb
         build_xtensa
         check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        check_wamr_instruction_ram "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
         ;;
     wt32-sc01-plus)
         chip=esp32s3

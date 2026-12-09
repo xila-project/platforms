@@ -18,7 +18,12 @@
 
 extern crate alloc;
 
-#[cfg(any(feature = "graphics", feature = "wasm", feature = "native-linked"))]
+#[cfg(any(
+    feature = "graphics",
+    feature = "wasm-engine-wasmi",
+    feature = "wasm-engine-wamr",
+    feature = "native-linked"
+))]
 mod applications;
 #[cfg(feature = "display")]
 pub mod backlight;
@@ -54,13 +59,15 @@ use xila::{
 
 #[cfg(feature = "display")]
 pub use board::AsynchronousFlush;
-#[cfg(feature = "wasm")]
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
 pub use board::WasmRunner;
 #[cfg(feature = "can")]
 pub use board::can_controller;
 pub use board::{Board, Display, ExternalMemory, MemoryReport, StoragePartition, parse_decimal};
 pub use drivers_espressif;
 pub use sd_card::{OpenedSdCard, SdCardSlot};
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+pub use wasm;
 
 /// The static internal heap reservation.
 #[cfg(not(feature = "wifi"))]
@@ -97,7 +104,8 @@ pub const SHELL_PATH: &str = "/system/executables/command_line_shell";
 /// The graphical shell, mounted when the firmware has the `graphics` feature.
 pub const GRAPHICAL_SHELL_PATH: &str = "/system/executables/graphical_shell";
 
-/// The WebAssembly runtime, mounted when the firmware has the `wasm` feature.
+/// The WebAssembly runtime, mounted when the firmware has the `wasm-engine-wasmi` or
+/// `wasm-engine-wamr` feature.
 pub const WASM_PATH: &str = "/applications/executables/wasm";
 
 /// How long the startup task waits for the boot report to reach the console
@@ -224,7 +232,7 @@ async fn start(task_manager: &'static task::Manager) {
         has_entropy_source,
         check_random_device,
         memory,
-        #[cfg(feature = "wasm")]
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner,
         memory_check,
         system_check,
@@ -753,12 +761,17 @@ async fn start(task_manager: &'static task::Manager) {
     if let Err(error) = mounted {
         log::error!("Xila: cannot mount the shells: {error}");
     }
-    #[cfg(any(feature = "graphics", feature = "wasm", feature = "native-linked"))]
+    #[cfg(any(
+        feature = "graphics",
+        feature = "wasm-engine-wasmi",
+        feature = "wasm-engine-wamr",
+        feature = "native-linked"
+    ))]
     applications::mount(
         executable_context,
         virtual_file_system,
         task,
-        #[cfg(feature = "wasm")]
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner,
     )
     .await;

@@ -1,7 +1,7 @@
 //! The native applications (`graphics` feature), the WebAssembly runtime
-//! (`wasm` feature), the package installer (`package-installer` feature) and
-//! statically linked C executables (`native-linked` feature) mounted under
-//! `/applications/executables/`.
+//! (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package installer
+//! (`package-installer` feature) and statically linked C executables
+//! (`native-linked` feature) mounted under `/applications/executables/`.
 //!
 //! They are mounted at `/applications/executables/<name>`, where the seed
 //! image's shortcuts (`tools/fs_image/shortcuts`) and application bundles
@@ -28,7 +28,8 @@ pub(crate) async fn mount(
     context: &'static ExecutableContext,
     virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,
-    #[cfg(feature = "wasm")] wasm_runner: crate::WasmRunner,
+    #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+    wasm_runner: crate::WasmRunner,
 ) {
     #[cfg(feature = "graphics")]
     {
@@ -73,11 +74,11 @@ pub(crate) async fn mount(
         )
         .await;
     }
-    #[cfg(feature = "wasm")]
+    #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
     {
         mount_application(virtual_file_system, task, crate::WASM_PATH, async || {
             virtual_file_system
-                .mount_static(task, crate::WASM_PATH, wasm_runner.device(context))
+                .mount_static(task, crate::WASM_PATH, wasm_runner.device())
                 .await
         })
         .await;
