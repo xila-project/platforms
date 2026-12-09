@@ -18,7 +18,11 @@
 
 extern crate alloc;
 
-#[cfg(any(feature = "graphics", feature = "wasm-engine-wasmi", feature = "native-linked"))]
+#[cfg(any(
+    feature = "graphics",
+    feature = "wasm-engine-wasmi",
+    feature = "native-linked"
+))]
 mod applications;
 #[cfg(feature = "display")]
 pub mod backlight;
@@ -756,7 +760,11 @@ async fn start(task_manager: &'static task::Manager) {
     if let Err(error) = mounted {
         log::error!("Xila: cannot mount the shells: {error}");
     }
-    #[cfg(any(feature = "graphics", feature = "wasm-engine-wasmi", feature = "native-linked"))]
+    #[cfg(any(
+        feature = "graphics",
+        feature = "wasm-engine-wasmi",
+        feature = "native-linked"
+    ))]
     applications::mount(
         executable_context,
         virtual_file_system,

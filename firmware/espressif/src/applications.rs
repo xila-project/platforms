@@ -1,7 +1,7 @@
 //! The native applications (`graphics` feature), the WebAssembly runtime
-//! (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package installer (`package-installer` feature) and
-//! statically linked C executables (`native-linked` feature) mounted under
-//! `/applications/executables/`.
+//! (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package installer
+//! (`package-installer` feature) and statically linked C executables
+//! (`native-linked` feature) mounted under `/applications/executables/`.
 //!
 //! They are mounted at `/applications/executables/<name>`, where the seed
 //! image's shortcuts (`tools/fs_image/shortcuts`) and application bundles
@@ -28,7 +28,8 @@ pub(crate) async fn mount(
     context: &'static ExecutableContext,
     virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,
-    #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))] wasm_runner: crate::WasmRunner,
+    #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+    wasm_runner: crate::WasmRunner,
 ) {
     #[cfg(feature = "graphics")]
     {
