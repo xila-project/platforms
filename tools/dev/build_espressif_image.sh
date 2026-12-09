@@ -165,7 +165,9 @@ check_esp32_atomics() {
 # without an error, so check its address after the link.
 check_wamr_instruction_ram() {
     local elf=$1 symbol=wasm_interp_call_func_bytecode address
-    address=$("$gcc_bin/xtensa-$chip-elf-nm" "$elf" | awk -v symbol="$symbol" '$3 == symbol { print $1; exit }')
+    # Derive nm from the global objdump path: gcc_bin is local to build_xtensa.
+    # awk reads all input, so nm never gets SIGPIPE under pipefail.
+    address=$("${objdump%objdump}nm" "$elf" | awk -v symbol="$symbol" '$3 == symbol && !found { print $1; found = 1 }')
     if [[ -z "$address" ]]; then
         echo "WAMR: no classic interpreter in this build"
         return
