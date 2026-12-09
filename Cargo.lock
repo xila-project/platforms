@@ -3408,6 +3408,7 @@ version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a51c4e8ffd28f6cfaa4e4a79a4d26df448fdc17f651d39760029e44b8a4ab74e"
 dependencies = [
+ "nanoaudio-buffer 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "nanoaudio-core 0.1.1 (registry+https://github.com/rust-lang/crates.io-index)",
 ]
 
