@@ -1,6 +1,6 @@
 # 0049. Take xtensa-lx-rt from the esp-hal 1.2.3 release tag
 
-- Status: Accepted
+- Status: Superseded by 0052
 - Date: 2026-12-10
 - Source: Recorded (https://github.com/xila-project/platforms/pull/414, https://github.com/xila-project/workspace/issues/56)
 - Crates: `xila-drivers-espressif`, `xila-firmware-espressif`, `xila-board-wt32-sc01`, `xila-board-wt32-sc01-plus`, `xila-board-esp32-s3-qemu`, `xila-board-esp32-c6-qemu`, `xila-board-esp32-p4-function-ev-board`

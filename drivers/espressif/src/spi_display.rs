@@ -16,7 +16,7 @@
 use drivers_shared::devices::display::AsynchronousDisplayBus;
 use esp_hal::{
     Blocking,
-    dma::{BurstConfig, DmaDescriptor, DmaTxBuffer, Preparation},
+    dma::{DmaDescriptor, DmaTxBuffer, Preparation},
     gpio::Output,
     spi::{
         Error as SpiError,
@@ -125,7 +125,7 @@ unsafe impl DmaTxBuffer for StaticTransmitBuffer {
         }
         Preparation {
             start: self.descriptors.as_mut_ptr(),
-            burst_transfer: BurstConfig::default(),
+            burst_align: None,
             check_owner: None,
             auto_write_back: false,
         }

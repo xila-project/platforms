@@ -28,12 +28,14 @@ The firmware never starts the second CPU. On the ESP32-S3 and ESP32-P4, the
 top 8 KiB of the reclaimed SRAM is the stack that the ROM gives the second
 CPU when it starts, so it is free only while the second CPU stays off.
 esp-bootloader-esp-idf 0.7.0 leaves these 8 KiB out of
-`RECLAIMED_MEMORY_SIZE`; the upgrade to esp-hal 1.3 (platforms#413) must use
-that constant instead of the sizes in this record.
+`RECLAIMED_MEMORY_SIZE`. The firmware takes the size of the reclaimed
+reservation from `esp_bootloader_esp_idf::RECLAIMED_MEMORY_SIZE` since the
+upgrade to esp-hal 1.3 (platforms#413). The sizes are 98,768 bytes on the ESP32,
+65,536 on the ESP32-C6, 65,552 on the ESP32-S3 and 61,440 on the ESP32-P4.
 
 ## Impact on the design priorities
 
-The WT32-SC01 Plus gains 73,744 bytes of internal heap in its default build.
+The WT32-SC01 Plus gains 65,552 bytes of internal heap in its default build (73,744 bytes before the upgrade to esp-hal 1.3, which keeps the top 8 KiB for the second CPU).
 The allocator needs state for one additional heap region. The linker places
 the reclaimed reservation in SRAM that the firmware image does not load.
 

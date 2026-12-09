@@ -36,7 +36,7 @@ use core::marker::PhantomData;
 use drivers_shared::devices::display::{ParallelBus, continuation_command};
 use esp_hal::{
     Blocking,
-    dma::{BurstConfig, DmaDescriptor, DmaError, DmaTxBuffer, Preparation, aligned::DmaAlignedRef},
+    dma::{DmaDescriptor, DmaError, DmaTxBuffer, Preparation, aligned::DmaAlignedRef},
     lcd_cam::lcd::i8080::{Command, I8080},
 };
 
@@ -156,7 +156,7 @@ unsafe impl DmaTxBuffer for BorrowedTransmitBuffer<'_> {
         Preparation {
             start: self.descriptors.as_mut_ptr(),
             accesses_psram: self.psram,
-            burst_transfer: BurstConfig::default(),
+            burst_align: None,
             check_owner: None,
             auto_write_back: false,
         }

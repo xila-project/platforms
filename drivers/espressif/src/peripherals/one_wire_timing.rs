@@ -24,14 +24,6 @@ impl Slot {
     }
 }
 
-pub(super) fn clock_divider(clock_hz: u32) -> Option<u8> {
-    const TICK_HZ: u32 = 1_000_000;
-    if clock_hz == 0 || !clock_hz.is_multiple_of(TICK_HZ) {
-        return None;
-    }
-    u8::try_from(clock_hz / TICK_HZ).ok()
-}
-
 // The capture can start in the idle high state. Measure from the first falling
 // edge, and stop at the HAL's zero-length end marker.
 fn bus_pulses(pulses: impl IntoIterator<Item = (bool, u16)>) -> impl Iterator<Item = (bool, u16)> {
@@ -85,15 +77,6 @@ mod tests {
         assert_eq!(Slot::Read.pulse(), (6, 64));
         assert_eq!(Slot::Write(true).pulse(), (6, 64));
         assert_eq!(Slot::Write(false).pulse(), (60, 10));
-    }
-
-    #[test]
-    fn uses_exact_one_megahertz_tick() {
-        assert_eq!(clock_divider(80_000_000), Some(80));
-        assert_eq!(clock_divider(1_000_000), Some(1));
-        for frequency in [0, 999_999, 19_200_000, 256_000_000] {
-            assert_eq!(clock_divider(frequency), None);
-        }
     }
 
     #[test]
