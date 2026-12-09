@@ -28,8 +28,8 @@ and the time the browser executor waits between polls.
 
 ## Running guest WebAssembly applications
 
-Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor, Tile Merge and
-Weather are provisioned in
+Calculator, Clock, Digits, Pixel Painter, Serpent, Synth, Text Editor, Tile Merge
+and Weather are provisioned in
 `seed.img` at build time, along with their shortcuts. Memory starts with that
 image on every page load. A new saved disk starts with the same image and
 commits it after mounting LittleFS and initializing accounts.
@@ -49,7 +49,7 @@ open; browser background-tab throttling can delay them.
 
 On a fresh disk, choose a user name and enter and confirm a password. On a
 disk with an existing account, use your saved credentials. Select an application on the desk, such as
-**Calculator**, **Clock**, **Pixel Painter**, **Text Editor**, **Synth** or **Tile Merge**. Text Editor uses a temporary on-disk working copy and edits UTF-8-safe 4 KiB pages. They can also be launched from Xila's terminal:
+**Calculator**, **Clock**, **Pixel Painter**, **Text Editor**, **Synth**, **Tile Merge** or **Serpent**. Text Editor uses a temporary on-disk working copy and edits UTF-8-safe 4 KiB pages. They can also be launched from Xila's terminal:
 
 ```text
 /applications/executables/wasm /applications/executables/calculator

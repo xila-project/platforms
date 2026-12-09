@@ -111,6 +111,7 @@ fn browser_and_native_bundles_contain_their_declared_apps() {
         "synth",
         "text_editor",
         "tile_merge",
+        "serpent",
     ] {
         write_bundle(&bundles, app);
     }
@@ -139,11 +140,11 @@ fn browser_and_native_bundles_contain_their_declared_apps() {
             String::from_utf8_lossy(&output.stderr)
         );
         let text = String::from_utf8_lossy(&output.stdout);
-        assert!(text.contains("calculator,clock,digits,pixel_painter,synth,text_editor"));
+        assert!(text.contains("calculator,clock,digits,pixel_painter,serpent,synth,text_editor"));
         let image = fs::read(f.0.join(format!("{image_name}.img"))).unwrap();
         let contains = |content: &[u8]| image.windows(content.len()).any(|bytes| bytes == content);
         assert!(text.contains(",tile_merge,"), "{image_name}");
-        for app in ["digits", "synth", "text_editor", "tile_merge"] {
+        for app in ["digits", "serpent", "synth", "text_editor", "tile_merge"] {
             for content in [
                 format!("guest fixture for {app}"),
                 format!("shortcut for {app}"),
@@ -221,7 +222,14 @@ fn native_runtime_is_rejected_outside_the_native_bundle() {
 fn missing_bundle_is_an_error_without_output() {
     let f = Fixture::new();
     let bundles = f.0.join("bundles");
-    for app in ["calculator", "clock", "digits", "pixel_painter", "synth"] {
+    for app in [
+        "calculator",
+        "clock",
+        "digits",
+        "pixel_painter",
+        "serpent",
+        "synth",
+    ] {
         write_bundle(&bundles, app);
     }
     let output = Command::new(env!("CARGO_BIN_EXE_fs_image"))
@@ -304,6 +312,7 @@ fn both_profiles_require_the_digits_bundle() {
         "synth",
         "text_editor",
         "tile_merge",
+        "serpent",
         "weather",
     ] {
         write_bundle(&bundles, app);

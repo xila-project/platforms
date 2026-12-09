@@ -345,15 +345,16 @@ the log, a few per second at most, so that they do not bury the session.
 
 To seed the `storage` partition with the native application shortcuts
 (Activity, File manager, Settings and Terminal), the official package registry,
-and the Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor, Tile Merge
-and Weather WebAssembly application bundles, build the raw
+and the Calculator, Clock, Digits, Pixel Painter, Serpent, Synth, Text Editor,
+Tile Merge and Weather WebAssembly application bundles, build the raw
 4096-byte-block LittleFS image. The task reads the image size from the
 `storage` row of [layout.toml](wt32-sc01-plus/layout.toml).
 
-Until format-v2 releases are pinned, build the WebAssembly guests from the
-locked Applications revision, package them with `tools/bundle_applications.sh`,
-and set `XILA_BUNDLES_DIR` to the resulting bundle directory. See the
-[seed image documentation](../../tools/fs_image/README.md) for the bundle inputs.
+The task downloads the signed bundles that
+[bundles.lock.json](../../tools/fs_image/profiles/bundles.lock.json) pins and
+verifies them. Set `XILA_BUNDLES_DIR` only when testing locally built bundles.
+See the [seed image documentation](../../tools/fs_image/README.md) for the
+bundle inputs.
 Writing the image at the partition offset replaces its existing contents.
 
 Digits uses the neural network loader at `/devices/nn/cpu`. Nanoglia's portable
@@ -546,17 +547,18 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,963,536 bytes and leaves 313,264 bytes
-free in the factory partition. The two signed bundles have 278,073 bytes of
-extracted content. The seeded LittleFS image fits the 851,968-byte storage
-partition with 37 free blocks of 4096 bytes, or 33 when both bundles carry
-hybrid signatures. Tile Merge would use 21 of them, so the seed leaves the
-games out ([#411](https://github.com/xila-project/platforms/issues/411)). The installer lets users
+The default application image uses 2,855,504 bytes and leaves 421,296 bytes
+free in the factory partition. The two signed bundles have 244,122 bytes of
+extracted content, including their hybrid signatures. The seeded LittleFS image
+fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
+Merge would use 21 of them and Serpent 24. Both games together do not fit, so
+the seed leaves them out
+([#411](https://github.com/xila-project/platforms/issues/411)). The installer lets users
 install packages on the board. With the default features, it verifies only
 Ed25519 package signatures. Every Applications publisher key is now an Ed25519
-plus SLH-DSA-SHA2-128s hybrid key, so `package install` of Tile Merge and of
-the 0.5.1 application updates fails on the board until the firmware enables
-`package-slh-dsa-sha2-128s`
+plus SLH-DSA-SHA2-128s hybrid key, so `package install` of Tile Merge, Serpent
+and of the 0.5.1 and 0.6.0 application updates fails on the board until the
+firmware enables `package-slh-dsa-sha2-128s`
 ([package_manager#123](https://github.com/xila-project/package_manager/issues/123)).
 The same applies to the WT32-SC01 Plus. Hardware validation is pending. See [#375](https://github.com/xila-project/platforms/issues/375).
 

@@ -2,6 +2,7 @@ calculator
 clock
 digits
 pixel_painter
+serpent
 synth
 text_editor
 tile_merge

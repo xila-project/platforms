@@ -57,7 +57,7 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", compone
 tools."aqua:WebAssembly/binaryen" = "{{ vars.binaryen_version }}"
 run = '''
 set -eu
-cargo build --locked --manifest-path .application-src/Cargo.toml --target wasm32-wasip1 --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits -p xila-tile-merge
+cargo build --locked --manifest-path .application-src/Cargo.toml --target wasm32-wasip1 --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits -p xila-tile-merge -p xila-serpent
 bash tools/optimize_wasm.sh "${CARGO_TARGET_DIR:-.application-src/target}/wasm32-wasip1/release-wasm"
 '''
 
@@ -356,7 +356,7 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets
 tools."aqua:WebAssembly/binaryen" = "{{ vars.binaryen_version }}"
 run = '''
 set -eu
-cargo build --manifest-path ../applications/Cargo.toml --config "$RUNNER_TEMP/xila-local.toml" --target wasm32-wasip1 --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits -p xila-tile-merge
+cargo build --manifest-path ../applications/Cargo.toml --config "$RUNNER_TEMP/xila-local.toml" --target wasm32-wasip1 --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits -p xila-tile-merge -p xila-serpent
 bash tools/optimize_wasm.sh "${CARGO_TARGET_DIR:-../applications/target}/wasm32-wasip1/release-wasm"
 '''
 
