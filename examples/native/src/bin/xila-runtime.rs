@@ -444,7 +444,7 @@ async fn run_runtime(
         &[(&SHELL_EXECUTABLE, command_line_shell::ShellExecutable),]
     )
     .await
-    .map_err(|error| format!("cannot mount WASM executable: {error:?}"))?;
+    .map_err(|error| format!("cannot mount shell executable: {error:?}"))?;
 
     if config.shell {
         let authentication_context = xila::authentication::Context {

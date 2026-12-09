@@ -69,7 +69,7 @@ fn main() -> ! {
                 registered,
             }),
         },
-        #[cfg(feature = "wasm")]
+        #[cfg(feature = "wasm-engine-wasmi")]
         wasm_runner: firmware::WasmRunner::new(
             firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT).with_options(
                 if registered {

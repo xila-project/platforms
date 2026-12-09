@@ -104,7 +104,7 @@ graphics = [
 # with `graphics`, guests also receive the LVGL graphics host import. At each
 # launch, the runtime checks the size and SHA-256 of the executable against the
 # manifest in its bundle. It does not need the installer.
-wasm = ["dep:wasm", "wasm/engine_wasmi"]
+wasm-engine-wasmi = ["dep:wasm", "wasm/engine_wasmi"]
 wasm-engine-wamr = ["dep:wasm", "wasm/engine_wamr"]
 # The on-device package installer, mounted at
 # `/applications/executables/package`. Without it, a board runs only the

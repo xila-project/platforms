@@ -58,7 +58,7 @@ fn main() -> ! {
             internal_sram_size: 512 * 1024,
             external: None,
         },
-        #[cfg(feature = "wasm")]
+        #[cfg(feature = "wasm-engine-wasmi")]
         wasm_runner: firmware::WasmRunner::new(
             firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT)
                 .with_options(firmware::WasmRunner::INTERNAL_LIMITS),

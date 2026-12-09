@@ -34,7 +34,7 @@ pub struct Board {
     /// The memory the board gave the heap, for the boot report.
     pub memory: MemoryReport,
     /// The WebAssembly runner with this board's limits.
-    #[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+    #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
     pub wasm_runner: WasmRunner,
     /// A board check that runs after the memory report, for example a PSRAM
     /// or executable memory self-test.
@@ -84,10 +84,10 @@ pub struct Board {
 }
 
 /// The executable device selected by a board for WebAssembly guests.
-#[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
 pub struct WasmRunner(xila::virtual_file_system::ItemStatic);
 
-#[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
 impl WasmRunner {
     /// Limits for boards with only internal SRAM.
     pub const INTERNAL_LIMITS: wasm::LaunchOptions =

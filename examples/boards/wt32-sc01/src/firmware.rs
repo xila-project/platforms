@@ -159,12 +159,12 @@ fn main() -> ! {
             internal_sram_size: 520 * 1024,
             external,
         },
-        #[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner: firmware::WasmRunner::new(
             firmware::wasm::WasmExecutable::new({
-                #[cfg(feature = "wasm")]
+                #[cfg(feature = "wasm-engine-wasmi")]
                 let engine = firmware::wasm::WasmiEngine::DEFAULT;
-                #[cfg(not(feature = "wasm"))]
+                #[cfg(not(feature = "wasm-engine-wasmi"))]
                 let engine = firmware::wasm::WamrEngine::DEFAULT;
                 engine
             })

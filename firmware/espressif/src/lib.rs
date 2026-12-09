@@ -18,7 +18,7 @@
 
 extern crate alloc;
 
-#[cfg(any(feature = "graphics", feature = "wasm", feature = "native-linked"))]
+#[cfg(any(feature = "graphics", feature = "wasm-engine-wasmi", feature = "native-linked"))]
 mod applications;
 #[cfg(feature = "display")]
 pub mod backlight;
@@ -54,14 +54,14 @@ use xila::{
 
 #[cfg(feature = "display")]
 pub use board::AsynchronousFlush;
-#[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
 pub use board::WasmRunner;
 #[cfg(feature = "can")]
 pub use board::can_controller;
 pub use board::{Board, Display, ExternalMemory, MemoryReport, StoragePartition, parse_decimal};
 pub use drivers_espressif;
 pub use sd_card::{OpenedSdCard, SdCardSlot};
-#[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
 pub use wasm;
 
 /// The static internal heap reservation.
@@ -226,7 +226,7 @@ async fn start(task_manager: &'static task::Manager) {
         has_entropy_source,
         check_random_device,
         memory,
-        #[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner,
         memory_check,
         system_check,
@@ -755,12 +755,12 @@ async fn start(task_manager: &'static task::Manager) {
     if let Err(error) = mounted {
         log::error!("Xila: cannot mount the shells: {error}");
     }
-    #[cfg(any(feature = "graphics", feature = "wasm", feature = "native-linked"))]
+    #[cfg(any(feature = "graphics", feature = "wasm-engine-wasmi", feature = "native-linked"))]
     applications::mount(
         executable_context,
         virtual_file_system,
         task,
-        #[cfg(any(feature = "wasm", feature = "wasm-engine-wamr"))]
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner,
     )
     .await;
