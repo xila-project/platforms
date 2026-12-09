@@ -28,7 +28,8 @@ and the time the browser executor waits between polls.
 
 ## Running guest WebAssembly applications
 
-Calculator, Clock, Pixel Painter, Text Editor and Synth are provisioned in
+Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor, Tile Merge and
+Weather are provisioned in
 `seed.img` at build time, along with their shortcuts. Memory starts with that
 image on every page load. A new saved disk starts with the same image and
 commits it after mounting LittleFS and initializing accounts.
@@ -40,7 +41,10 @@ alarm follow the persistence limits of the selected disk. Accounts saved
 before homes were recorded keep their numeric home: on such a saved disk the
 administrator's home stays `/users/1000`, so Clock and other application
 settings remain there. Loading accounts never rewrites the saved records; use
-a new saved disk to get the named home. Clock alerts require the application to stay
+a new saved disk to get the named home. A saved disk made before Core derived
+passwords with PBKDF2 ([core#1166](https://github.com/xila-project/core/pull/1166))
+keeps SHA-512 credentials, and its accounts cannot log in. Create a new saved
+disk for them. Clock alerts require the application to stay
 open; browser background-tab throttling can delay them.
 
 On a fresh disk, choose a user name and enter and confirm a password. On a

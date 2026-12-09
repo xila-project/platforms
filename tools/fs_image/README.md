@@ -76,15 +76,15 @@ applications keep their data per user. Repeating a build with identical
 inputs and tool versions produces identical bytes; host file permissions and
 modification times do not enter the image.
 
-The native and browser profiles both contain Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor and
-Weather. In the browser, Weather and `web_request` reach the network through the `fetch`-backed
+The native and browser profiles both contain Calculator, Clock, Digits, Pixel
+Painter, Synth, Text Editor, Tile Merge and Weather. In the browser, Weather and `web_request` reach the network through the `fetch`-backed
 `https_client` device, so they only work against servers that allow cross-origin requests.
 Both include native application shortcuts. The `nano-33-ble` profile seeds
 the file system, the account initialization marker and the UTC time zone.
 The `wt32-sc01` and `wt32-sc01-plus`
 profiles share the Activity, File Manager, Settings and Terminal shortcuts and
-seed the official registry. The Plus profile also includes the same seven Wasm
-applications. Each board task writes a raw 4096-byte-block LittleFS image to
+seed the official registry. The Plus profile also includes the same eight Wasm
+applications. The classic `wt32-sc01` profile includes Calculator and Digits. Each board task writes a raw 4096-byte-block LittleFS image to
 `target/seed/<board>/storage.img` (`seed.img` for the Nano 33 BLE), sized to
 the `storage` partition in the board's nanoflash layout
 ([`nano-33-ble`](../../examples/nano_33_ble/layout.toml), [`wt32-sc01`](../../examples/boards/wt32-sc01/layout.toml),

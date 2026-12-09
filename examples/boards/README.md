@@ -552,7 +552,13 @@ extracted content. The seeded LittleFS image fits the 851,968-byte storage
 partition with 37 free blocks of 4096 bytes, or 33 when both bundles carry
 hybrid signatures. Tile Merge would use 21 of them, so the seed leaves the
 games out ([#411](https://github.com/xila-project/platforms/issues/411)). The installer lets users
-install packages on the board. Hardware validation is pending. See [#375](https://github.com/xila-project/platforms/issues/375).
+install packages on the board. With the default features, it verifies only
+Ed25519 package signatures. Every Applications publisher key is now an Ed25519
+plus SLH-DSA-SHA2-128s hybrid key, so `package install` of Tile Merge and of
+the 0.5.1 application updates fails on the board until the firmware enables
+`package-slh-dsa-sha2-128s`
+([package_manager#123](https://github.com/xila-project/package_manager/issues/123)).
+The same applies to the WT32-SC01 Plus. Hardware validation is pending. See [#375](https://github.com/xila-project/platforms/issues/375).
 
 **Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
 Wi-Fi does not link together with the default features: the code overflows the

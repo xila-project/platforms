@@ -31,7 +31,11 @@ data you want to keep.
 A new installation has no account. The first login asks for a user name, a
 password and its confirmation, then creates that account in the `sudo` group
 and starts its session.
-Existing accounts and passwords load on subsequent starts. Explicit pending installation
+Existing accounts and passwords load on subsequent starts, except on disks made
+before Core derived passwords with PBKDF2
+([core#1166](https://github.com/xila-project/core/pull/1166)). Accounts on such a
+disk keep SHA-512 credentials and cannot log in. Choose a new disk path, or move
+the old disk away, to start again from the seed image. Explicit pending installation
 state permits completion after interruption without resetting saved credentials.
 Applications and shortcuts are already in the image; startup performs no guest
 compilation or bundled application installation. The native bundle includes
