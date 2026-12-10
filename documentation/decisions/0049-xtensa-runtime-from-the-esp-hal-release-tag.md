@@ -3,15 +3,16 @@
 - Status: Accepted
 - Date: 2026-12-10
 - Source: Recorded (https://github.com/xila-project/platforms/pull/414, https://github.com/xila-project/workspace/issues/56)
-- Crates: `xila-drivers-espressif`, `xila-firmware-espressif`, `xila-board-wt32-sc01`, `xila-board-wt32-sc01-plus`, `xila-board-esp32-s3-qemu`
+- Crates: `xila-drivers-espressif`, `xila-firmware-espressif`, `xila-board-wt32-sc01`, `xila-board-wt32-sc01-plus`, `xila-board-esp32-s3-qemu`, `xila-board-esp32-c6-qemu`, `xila-board-esp32-p4-function-ev-board`
 - Review trigger: the upgrade to esp-hal 1.3 (platforms#398), or a crates.io release of xtensa-lx-rt 0.23.x that contains the fix
 
 ## Context
 
 Decision 0019 builds the Espressif drivers on esp-hal and pins
-`esp-hal = "=1.2.2"`. All Xila repositories move to Rust 1.100 (workspace
-decision 0022). The Xtensa compiler 1.100.0.0 causes two problems with the
-esp-hal 1.2 release line:
+`esp-hal = "=1.2.2"`. Every Xila repository uses one Rust version (workspace
+decision 0007). All Xila repositories now move from Rust 1.97 to Rust 1.100
+(xila-project/workspace#56). The Xtensa compiler 1.100.0.0 causes two problems
+with the esp-hal 1.2 release line:
 
 - esp-hal 1.2.2 puts the literals of `__pre_init` in the wrong section on the
   ESP32-S3, and the link fails.
@@ -34,23 +35,26 @@ Take `xtensa-lx` and `xtensa-lx-rt` from the git tag `esp-hal-v1.2.3`
 esp-hal crates come from crates.io. Patch both `xtensa-lx` and `xtensa-lx-rt`,
 so that the dependency graph keeps one copy of `xtensa-lx`.
 
-Compared with the crates.io releases, the tagged sources change only the
-`Reset` handler in `xtensa-lx-rt` (the fix) and documentation and
-`rust-version` fields in the other two crates.
+Compared with the crates.io releases, the tagged sources of `xtensa-lx-rt`
+change the `Reset` handler (the fix). The other differences in the three crates
+are comments, documentation attributes and `rust-version` fields.
 
 ## Impact on the design priorities
 
-RAM and flash memory: the patch adds no code. The move to Rust 1.100 makes the
-WT32-SC01 firmware 23,616 bytes smaller in flash memory and 6,968 bytes smaller
-in static RAM. Most of the RAM comes from smaller switch tables in `.rodata`,
-which the linker script places in RAM. Stability: without the patch, no Xtensa
+RAM and flash memory: the patch adds no code. With all changes of
+xila-project/platforms#414 (Rust 1.100, the Core update and esp-hal 1.2.3), the
+WT32-SC01 firmware is 23,616 bytes smaller in flash memory and 6,968 bytes
+smaller in static RAM. In a linked build with a linker map, the
+`.rodata..Lswitch.table.*` sections, which the linker script places in RAM,
+went from 19,755 to 12,734 bytes. Stability: without the patch, no Xtensa
 firmware starts. Maintainability: one git source in the lockfile until the
 esp-hal 1.3 upgrade.
 
 ## Alternatives that were rejected
 
 - Stay on Rust 1.97 until esp-hal 1.3. Rejected because every Xila repository
-  uses one Rust version (workspace decision 0022).
+  uses one Rust version (workspace decision 0007), and the other repositories
+  move to Rust 1.100.
 - Move to esp-hal 1.3 together with Rust 1.100. Rejected for now because esp-hal
   1.3 needs esp-radio and esp-phy releases that are not on crates.io yet
   (platforms#413).
