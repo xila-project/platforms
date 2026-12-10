@@ -85,7 +85,9 @@ impl HttpsClientDevice {
         {
             return Err(Kind::InvalidArgument);
         }
-        for (destination, pair) in key.iter_mut().zip(publisher_key.as_bytes().chunks_exact(2)) {
+        // The length check above leaves no remainder.
+        let (pairs, _) = publisher_key.as_bytes().as_chunks::<2>();
+        for (destination, pair) in key.iter_mut().zip(pairs) {
             let pair = core::str::from_utf8(pair).map_err(|_| Kind::InvalidArgument)?;
             *destination = u8::from_str_radix(pair, 16).map_err(|_| Kind::InvalidArgument)?;
         }

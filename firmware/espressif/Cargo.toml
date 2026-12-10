@@ -42,7 +42,7 @@ mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9
 embedded-hal = { workspace = true, optional = true }
 peripherals = { workspace = true, features = ["real-time-clock"] }
 embedded-storage = "0.3"
-esp-hal = { version = "=1.2.2", features = ["unstable"] }
+esp-hal = { version = "=1.2.3", features = ["unstable"] }
 esp-storage = { version = "0.10", features = ["embedded-storage"] }
 startup_application = { package = "xila-startup-application", path = "../startup_application" }
 xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false, features = [

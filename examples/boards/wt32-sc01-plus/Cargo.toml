@@ -18,7 +18,7 @@ drivers_shared = { package = "xila-drivers-shared", path = "../../../drivers/sha
   "display-mipidsi",
 ] }
 esp-bootloader-esp-idf = { version = "0.6", features = ["esp32s3"] }
-esp-hal = { version = "=1.2.2", features = ["esp32s3", "unstable"] }
+esp-hal = { version = "=1.2.3", features = ["esp32s3", "unstable"] }
 esp-storage = { version = "0.10", features = ["esp32s3"] }
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "graphics",

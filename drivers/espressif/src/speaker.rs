@@ -81,7 +81,7 @@ impl State {
     /// returns the new value.
     fn count_underrun(&self) -> u32 {
         self.underruns
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
                 count.checked_add(1)
             })
             .map(|count| count + 1)

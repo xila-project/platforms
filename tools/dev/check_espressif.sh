@@ -5,7 +5,7 @@
 #   tools/dev/check_espressif.sh esp32s3 …  # selected chips
 #
 # Every chip is checked with the `esp` rustup toolchain (`espup install`). It is
-# based on Rust 1.97, the version Xila declares as its MSRV, so the matrix does
+# based on Rust 1.100, the version Xila declares as its MSRV, so the matrix does
 # not compile with a newer compiler. Xtensa chips take rustc/clippy-driver from
 # ESP_TOOLCHAIN and Cargo from RISCV_TOOLCHAIN; both default to `esp`.
 # Environment: ESP_TOOLCHAIN (default `esp`), RISCV_TOOLCHAIN (default
