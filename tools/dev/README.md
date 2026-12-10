@@ -19,6 +19,10 @@ time of HEAD, unless the caller set it) for every task, so that builds carry
 the build date and commit that Core's `about` module and the Settings
 application show.
 
+`path_remapping.py` is not run by hand: the firmware builds call it for the
+compiler flags that keep local source paths out of the image
+([decision 0050](../../documentation/decisions/0050-stable-source-path-remapping.md)).
+
 ## Board serial helpers
 
 All three helpers talk to the board's UART console (115200 baud, 8N1, raw)
