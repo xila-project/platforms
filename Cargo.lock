@@ -8207,7 +8207,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 [[package]]
 name = "xtensa-lx"
 version = "0.13.0"
-source = "git+https://github.com/esp-rs/esp-hal?rev=8a70d09fe0065d5387dac82e4fbe937e95e496e1#8a70d09fe0065d5387dac82e4fbe937e95e496e1"
+source = "git+https://github.com/esp-rs/esp-hal?rev=68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2#68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2"
 dependencies = [
  "critical-section",
 ]
@@ -8215,7 +8215,7 @@ dependencies = [
 [[package]]
 name = "xtensa-lx-rt"
 version = "0.23.0"
-source = "git+https://github.com/esp-rs/esp-hal?rev=8a70d09fe0065d5387dac82e4fbe937e95e496e1#8a70d09fe0065d5387dac82e4fbe937e95e496e1"
+source = "git+https://github.com/esp-rs/esp-hal?rev=68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2#68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2"
 dependencies = [
  "document-features",
  "xtensa-lx",
@@ -8225,7 +8225,7 @@ dependencies = [
 [[package]]
 name = "xtensa-lx-rt-proc-macros"
 version = "0.5.0"
-source = "git+https://github.com/esp-rs/esp-hal?rev=8a70d09fe0065d5387dac82e4fbe937e95e496e1#8a70d09fe0065d5387dac82e4fbe937e95e496e1"
+source = "git+https://github.com/esp-rs/esp-hal?rev=68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2#68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2"
 dependencies = [
  "proc-macro2",
  "quote",

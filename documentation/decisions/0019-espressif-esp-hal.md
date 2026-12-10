@@ -30,18 +30,6 @@ also survives as legacy in this repository: the `xtensa-esp32*-espidf` sections
 in `.cargo/config.toml` and the `wokwi/` files that point at
 xtensa-esp32-espidf builds.
 
-Update 2026-12-10: the pin is `esp-hal = "=1.2.3"`. With the Xtensa 1.100
-compiler, esp-hal 1.2.2 puts the literals of `__pre_init` in the wrong section
-on the ESP32-S3, and the link fails. The patch release 1.2.3 fixes this.
-
-The same compiler does not keep the order of `global_asm!` blocks. The `Reset`
-handler of xtensa-lx-rt 0.23.0 then does not reach `main`, and every Xtensa
-firmware faults at boot, although it links. `[patch.crates-io]` pins the
-upstream fix (esp-rs/esp-hal#6497), which keeps version 0.23.0. The first
-release with the fix, 0.24.0, needs esp-hal 1.3. Remove the pin with that
-upgrade (platforms#398). A successful build does not prove that Xtensa firmware
-starts: boot it after each toolchain change.
-
 ## Impact on the design priorities
 Maintainability: one Rust HAL for the family instead of per-chip C builds. RAM,
 flash memory: not measured here. Stability: the esp-hal chip features also
