@@ -4,6 +4,9 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 [features]
 default = ["pointer_wheel"]
 pointer_wheel = [

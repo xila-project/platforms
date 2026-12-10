@@ -4,6 +4,9 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 # The firmware shared by the Espressif board crates in `examples/boards`. It
 # selects no chip: the board crate enables exactly one chip feature of esp-hal,
 # esp-storage and `xila-drivers-espressif`, which then apply here too. On host

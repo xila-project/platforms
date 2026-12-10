@@ -45,6 +45,11 @@ opt-level = 3
 version = "0.1.0"
 rust-version = "1.100"
 
+# Fail every build on a dependency that no target uses (xila-project/workspace#60).
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+unused_workspace_dependencies = "deny"
+
 [workspace.dependencies]
 firmware_update = { package = "xila-firmware-update", git = "https://github.com/xila-project/core", branch = "main" }
 neural_network = { package = "xila-neural-network", git = "https://github.com/xila-project/core", branch = "main" }
