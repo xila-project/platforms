@@ -87,25 +87,34 @@ Versions and SHA-256 digests of QEMU and espflash are pinned in `mise.toml` and 
 ## Package installation (native runtime)
 
 The native runtime mounts the CLI-only `package` command at
-`/applications/executables/package`. It installs v1 `.xpk` bundles
-from paths in Xila's VFS, using 512-byte TAR streaming and a full Ed25519
-publisher-signature / SHA-256 inventory check **only at installation time**.
-Normal execution of the installed Wasm never repeats the package signature
-check. The installed package is stored at
+`/applications/executables/package`. It installs `.xpk` bundles from paths
+in Xila's VFS or by name from the configured repositories, using 512-byte
+TAR streaming and a full signature and SHA-256 inventory check **only at
+installation time**. Normal execution of the installed Wasm never repeats
+the package signature check. The installed package is stored at
 `/applications/bundles/<package-id>/`; application-owned shortcuts in the bundle are discovered automatically by
-the graphical shell when it opens the desk. Upgrades and package downloading are
-not implemented yet.
+the graphical shell when it opens the desk. The commands `install`, `upgrade`, `remove`, `recover`, `list`,
+`info` and `search` manage packages, and the `repository` commands add, list and remove configured repositories.
 
 ```text
+sudo package install dev.xila.clock
 sudo package install /temporary/example.xpk
 sudo package install /temporary/example.xpk --public-key /temporary/developer.pub
 sudo package install /temporary/example.xpk --allow-untrusted
 package list
 ```
 
-The default trust anchor is a raw 32-byte Ed25519 key at
-`/configuration/system/packages/trusted.pub`. Passing `--public-key`
-explicitly trusts another signer **for this installation only**. Passing
+The trust anchor is the root key pinned in each repository configuration at
+`/configuration/system/packages/repositories/<name>.json`. The seed image
+pins the official registry's root key, which the registry publishes as
+`root.pub`. Installation verifies, in order, the root key, the repository
+key, the registry entry, the package key, the package signature and then
+every file hash. A local archive goes through the registry entry that pins
+it: the installer looks up the archive's name and version in the configured
+repositories, and that entry must match the archive's SHA-256 and size.
+Passing `--public-key`
+explicitly trusts another signer **for this installation only**, for offline
+sideloading. Passing
 `--allow-untrusted` explicitly skips *publisher authentication*, but never
 SHA-256, TAR layout or compatibility validation. System-wide installation
 currently requires a root (UID 0) Xila task; the first account is UID 1000,
