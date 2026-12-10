@@ -553,6 +553,7 @@ Design decisions that concern this crate:
 - [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
 - [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
+- [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
 
 ## Flashing with nanoflash
 

@@ -51,7 +51,13 @@ rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = 
 
 [tasks."build:nano-33-ble"]
 description = "Build the Arduino Nano 33 BLE firmware"
-run = "cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf --profile release-embedded"
+run = """
+set -eu
+# Keep local source paths out of the image (workspace#59).
+path_config=$(python3 tools/dev/path_remapping.py config thumbv7em-none-eabihf)
+cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf --profile release-embedded \\
+  --config "$path_config"
+"""
 extends = "nano-33-ble-rust"
 
 [tasks."release:nano-33-ble-image"]

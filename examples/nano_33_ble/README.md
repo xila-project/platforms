@@ -161,6 +161,7 @@ Design decisions that concern this crate:
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0038. Make the Nano 33 BLE crash report optional](../../documentation/decisions/0038-nano-crash-report-feature.md)
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
+- [0050.  Remap source paths with stable compiler flags](../../documentation/decisions/0050-stable-source-path-remapping.md)
 
 ## Flashing with nanoflash
 
