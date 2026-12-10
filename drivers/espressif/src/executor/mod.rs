@@ -4,7 +4,6 @@ use embassy_executor::{Spawner, raw};
 use signal::WorkSignal;
 use static_cell::StaticCell;
 use task::metrics::ExecutorActivity;
-#[cfg(feature = "watchdog")]
 use task::watchdog::ExecutorHeartbeat;
 
 static WORK: WorkSignal = WorkSignal::new();
@@ -36,18 +35,13 @@ impl Executor {
     pub fn start(&'static mut self, initialize: impl FnOnce(Spawner)) -> ! {
         let spawner = self.inner.spawner();
         let activity = ExecutorActivity::new(spawner);
-        #[cfg(feature = "watchdog")]
         let heartbeat = ExecutorHeartbeat::new(spawner);
         initialize(spawner);
 
         loop {
             WORK.begin_poll();
             // SAFETY: this loop owns the executor and never polls it reentrantly.
-            let poll = || unsafe { self.inner.poll() };
-            #[cfg(feature = "watchdog")]
-            heartbeat.poll(poll);
-            #[cfg(not(feature = "watchdog"))]
-            poll();
+            heartbeat.poll(|| unsafe { self.inner.poll() });
             sleep_unless_pending(&WORK, &activity);
         }
     }

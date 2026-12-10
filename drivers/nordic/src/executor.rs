@@ -1,8 +1,6 @@
 use core::sync::atomic::{AtomicBool, Ordering};
 use embassy_executor::{Spawner, raw};
-use task::metrics::ExecutorActivity;
-#[cfg(feature = "watchdog")]
-use task::watchdog::ExecutorHeartbeat;
+use task::{metrics::ExecutorActivity, watchdog::ExecutorHeartbeat};
 
 /// Single-threaded Cortex-M executor using WFE/SEV for power-efficient idle waiting.
 pub struct Executor {
@@ -43,18 +41,11 @@ impl Executor {
     pub fn run(&'static self, init: impl FnOnce(Spawner, &'static Self)) {
         let spawner = self.spawner();
         let activity = ExecutorActivity::new(spawner);
-        #[cfg(feature = "watchdog")]
         let heartbeat = ExecutorHeartbeat::new(spawner);
         drivers_shared::executor::run_until_stopped(
             &self.stop,
             || init(spawner, self),
-            || {
-                self.poll_and_wait(
-                    &activity,
-                    #[cfg(feature = "watchdog")]
-                    &heartbeat,
-                )
-            },
+            || self.poll_and_wait(&activity, &heartbeat),
         );
     }
 
@@ -65,34 +56,19 @@ impl Executor {
         let executor: &'static Self = self;
         let spawner = executor.spawner();
         let activity = ExecutorActivity::new(spawner);
-        #[cfg(feature = "watchdog")]
         let heartbeat = ExecutorHeartbeat::new(spawner);
 
         drivers_shared::executor::run_forever(
             || init(spawner),
-            || {
-                executor.poll_and_wait(
-                    &activity,
-                    #[cfg(feature = "watchdog")]
-                    &heartbeat,
-                )
-            },
+            || executor.poll_and_wait(&activity, &heartbeat),
         )
     }
 
     /// Poll the executor, then sleep until an event (`sev` from a wake-up or
     /// from [`Executor::stop`], or an interrupt) arrives.
-    fn poll_and_wait(
-        &'static self,
-        activity: &ExecutorActivity,
-        #[cfg(feature = "watchdog")] heartbeat: &ExecutorHeartbeat,
-    ) {
+    fn poll_and_wait(&'static self, activity: &ExecutorActivity, heartbeat: &ExecutorHeartbeat) {
         // SAFETY: this loop owns the executor and never polls it reentrantly.
-        let poll = || unsafe { self.inner.poll() };
-        #[cfg(feature = "watchdog")]
-        heartbeat.poll(poll);
-        #[cfg(not(feature = "watchdog"))]
-        poll();
+        heartbeat.poll(|| unsafe { self.inner.poll() });
         activity.measure_idle(cortex_m::asm::wfe);
     }
 }
