@@ -24,7 +24,7 @@ peripherals = { workspace = true, features = [
 embedded-hal.workspace = true
 embedded-io.workspace = true
 embassy-embedded-hal = "0.6"
-drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false }
+drivers_shared = { workspace = true, default-features = false }
 file_system = { workspace = true }
 memory = { workspace = true }
 native_loader = { workspace = true }
@@ -63,7 +63,7 @@ peripherals = { workspace = true, features = [
 ] }
 embedded-hal.workspace = true
 # The byte ring is host-testable, so the host tests link the shared crate too.
-drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false }
+drivers_shared = { workspace = true, default-features = false }
 device = { workspace = true }
 file_system = { workspace = true }
 log = { workspace = true }

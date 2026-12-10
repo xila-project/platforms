@@ -14,7 +14,7 @@ drivers_espressif = { package = "xila-drivers-espressif", path = "../../../drive
   "lcd-i8080",
   "sd-card",
 ] }
-drivers_shared = { package = "xila-drivers-shared", path = "../../../drivers/shared", default-features = false, features = [
+drivers_shared = { workspace = true, default-features = false, features = [
   "display-mipidsi",
 ] }
 esp-bootloader-esp-idf = { version = "0.6", features = ["esp32s3"] }
@@ -29,7 +29,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 # `Display::set_pixels_raw` (almindor/mipidsi#205) is not released yet: switch
 # to the next crates.io release once it is out.
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false, features = [
+xila = { workspace = true, default-features = false, features = [
   "graphics_rendering_rgb565",
 ] }
 

@@ -23,7 +23,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
   "native-linked",
   "time-zone-command",
 ] }
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
+xila = { workspace = true, default-features = false }
 
 [features]
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]

@@ -25,7 +25,7 @@ esp-println = { version = "0.18", default-features = false, features = [
 ] }
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
 static_cell = "2"
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
+xila = { workspace = true, default-features = false }
 
 [features]
 # Reserve two expansion pins for a CAN transceiver.
