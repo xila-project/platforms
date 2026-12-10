@@ -24,7 +24,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
   "time-zone-command",
   "wifi",
 ] }
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false, features = [
+xila = { workspace = true, default-features = false, features = [
   "graphics_rendering_rgb565",
 ] }
 

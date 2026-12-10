@@ -23,14 +23,13 @@ native-dev = ["xila/native-dev"]
 native-linked = ["dep:c_demo", "dep:hexdump", "xila/native-linked"]
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
-# Not the workspace entries: this board has no network, and a workspace member
-# cannot turn off default features the workspace entry leaves on.
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false, features = [
+# This board has no network: turn off the default features of Core and the shell.
+xila = { workspace = true, default-features = false, features = [
   "task_metrics",
 ] }
 c_demo = { workspace = true, optional = true }
 hexdump = { workspace = true, optional = true }
-command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main", default-features = false }
+command_line_shell = { workspace = true, default-features = false }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_peripherals = { workspace = true, features = [
   "adc",
@@ -42,7 +41,7 @@ drivers_peripherals = { workspace = true, features = [
 peripherals = { workspace = true, features = ["i2c", "power", "pwm", "spi"] }
 drivers_nordic = { workspace = true }
 # Use the terminal driver without the network clients.
-drivers_shared = { package = "xila-drivers-shared", path = "../../drivers/shared", default-features = false }
+drivers_shared = { workspace = true, default-features = false }
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = { version = "0.7" }
 # `reset-pin-as-gpio`: without it `embassy_nrf::init` programs `UICR.PSELRESET`

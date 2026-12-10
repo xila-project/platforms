@@ -13,7 +13,7 @@ audio = { workspace = true, optional = true }
 block-device-driver = { version = "0.2", optional = true }
 critical-section = { workspace = true }
 drivers_peripherals = { workspace = true, optional = true }
-drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false, optional = true }
+drivers_shared = { workspace = true, default-features = false, optional = true }
 embassy-executor = { workspace = true, optional = true }
 embassy-futures = { workspace = true, optional = true }
 embassy-net-driver = { version = "0.2", optional = true }
@@ -51,7 +51,7 @@ device = { workspace = true, optional = true }
 memory = { workspace = true }
 network = { workspace = true, optional = true }
 sdio = { version = "0.5", default-features = false, optional = true }
-smoltcp = { version = "0.14", default-features = false, optional = true }
+smoltcp = { workspace = true, default-features = false, optional = true }
 time = { workspace = true, optional = true }
 native_loader = { workspace = true, optional = true }
 nb = { version = "1", optional = true }
