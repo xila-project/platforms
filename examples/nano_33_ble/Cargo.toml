@@ -63,3 +63,7 @@ nanoflash = { version = "0.1.1", features = ["build"] }
 
 [package.metadata.nanoflash]
 board = "manifest.toml"
+
+# Warn on public items of this binary that nothing uses (platforms#420).
+[lints.rust]
+dead_code_pub_in_binary = "warn"
