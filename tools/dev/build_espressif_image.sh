@@ -43,21 +43,41 @@ if [[ -f "$directory/layout.toml" ]]; then
 fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 
-# C compiler output also contains source and build paths. Cargo's profile
-# setting only remaps paths that rustc writes.
-target_directory=$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())' "$CARGO_TARGET_DIR")
-path_mappings=(
-    "$(pwd -P)=."
-    "${CARGO_HOME:-$HOME/.cargo}=/cargo"
-    "$target_directory=/cargo/build-dir"
-)
+# The C and the Rust compiler both put source paths into the firmware.
+# tools/dev/path_remapping.py lists the mappings of both (workspace#59). Each
+# build function sets its compiler options.
+remap_arguments=()
+path_remapping() {
+    python3 tools/dev/path_remapping.py "$1" "$target" "${remap_arguments[@]}"
+}
 
+# `-ffile-prefix-map` flags for the C compiler. The arguments are extra
+# `directory=name` mappings.
 c_path_flags() {
-    local arguments=() mapping
+    local mappings mapping arguments=()
+    # `set -e` does not apply in a command substitution.
+    mappings=$(path_remapping c) || return 1
+    while IFS= read -r mapping; do
+        arguments+=("-ffile-prefix-map=$mapping")
+    done <<< "$mappings"
     for mapping in "$@"; do
         arguments+=("-ffile-prefix-map=$mapping")
     done
     printf ' %q' "${arguments[@]}"
+}
+
+# Add the Rust mappings to the compiler flags of the build. `CARGO_ENCODED_RUSTFLAGS`
+# replaces the target flags of every configuration file, so extend it if the
+# board or the caller sets it.
+remap_rust_paths() {
+    local flags
+    if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
+        flags=$(path_remapping encoded)
+        export CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS"$'\x1f'"$flags"
+    else
+        flags=$(path_remapping config)
+        build_args+=(--config "$flags")
+    fi
 }
 
 prepare_native_sdk() {
@@ -86,7 +106,8 @@ build_xtensa() {
     # Use Espressif's libclang and keep bindgen off the host's C library headers.
     export LIBCLANG_PATH="${clang_libraries[0]}"
     export "CC_$target_environment=xtensa-$chip-elf-gcc"
-    source_path_flags=$(c_path_flags "${path_mappings[@]}" "$esp_root=/toolchain/esp")
+    remap_arguments=(--compiler "$compiler" --build-std)
+    source_path_flags=$(c_path_flags "$esp_root=/toolchain/esp")
     export "CFLAGS_$target_environment=$c_flags$source_path_flags"
     export "BINDGEN_EXTRA_CLANG_ARGS_$target_environment=-ffreestanding"
     # bindgen passes no `--target` for host builds, such as the LVGL bindings
@@ -100,29 +121,23 @@ build_xtensa() {
     if [[ "$board" == esp32-s3-qemu || ( "$chip" == esp32s3 && " $cargo_arguments" == *[' /']native-linked' '* ) ]]; then
         prepare_native_sdk xtensa-esp32s3-elf
     fi
+    remap_rust_paths
     # Stable Cargo needs to parse the workspace manifest for other targets.
     CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
-        -Ztrim-paths --config 'profile.release-embedded.trim-paths="all"' \
         -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"
 }
 
 build_riscv() {
-    local target_environment=${target//-/_} rustflags sysroot
+    local target_environment=${target//-/_} compiler source_path_flags
     local c_flags_variable=CFLAGS_$target_environment
-    # Stable Cargo uses the prebuilt core. Pass its path mappings to rustc
-    # through the target configuration so Cargo keeps the other target flags.
-    # Rustc resolves paths from the prebuilt library against the local sysroot.
-    sysroot=$(rustup run "$rust_version" rustc --print sysroot)
-    rustflags=$(python3 -c '
-import json
-import sys
-print(json.dumps(["--remap-path-prefix=" + mapping for mapping in sys.argv[1:]], ensure_ascii=False))
-' "${path_mappings[@]}" "$sysroot=/toolchain/rust")
+    compiler=$(rustup which --toolchain "$rust_version" rustc)
+    remap_arguments=(--compiler "$compiler")
     export "CC_$target_environment=clang"
-    export "$c_flags_variable=${!c_flags_variable-}$(c_path_flags "${path_mappings[@]}")"
-    CC_SHELL_ESCAPED_FLAGS=1 rustup run "$rust_version" cargo "${build_args[@]}" --target "$target" \
-        --config "target.$target.rustflags=$rustflags"
+    source_path_flags=$(c_path_flags)
+    export "$c_flags_variable=${!c_flags_variable-}$source_path_flags"
+    remap_rust_paths
+    CC_SHELL_ESCAPED_FLAGS=1 rustup run "$rust_version" cargo "${build_args[@]}" --target "$target"
 }
 
 # The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
