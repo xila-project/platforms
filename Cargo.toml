@@ -43,9 +43,7 @@ opt-level = 3
 
 [workspace.package]
 version = "0.1.0"
-edition = "2024"
-rust-version = "1.97"
-repository = "https://github.com/xila-project/core"
+rust-version = "1.100"
 
 [workspace.dependencies]
 firmware_update = { package = "xila-firmware-update", git = "https://github.com/xila-project/core", branch = "main" }
@@ -164,3 +162,11 @@ members = [
 
 [patch.crates-io]
 littlefs2-sys = { git = "https://github.com/xila-project/core", branch = "main" }
+# Temporary: with Rust 1.99 and later, the `Reset` handler of xtensa-lx-rt 0.23.0
+# does not reach `main`, because rustc does not keep the order of the
+# `global_asm!` blocks. This commit is the esp-hal-v1.2.3 tag, which carries the
+# 0.23.0 release plus the upstream fix (esp-rs/esp-hal#6943, backport of #6497)
+# but does not publish it. Remove these entries with the upgrade to esp-hal 1.3
+# (platforms#398, decision 0049).
+xtensa-lx = { git = "https://github.com/esp-rs/esp-hal", rev = "68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2" }
+xtensa-lx-rt = { git = "https://github.com/esp-rs/esp-hal", rev = "68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2" }
