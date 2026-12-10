@@ -4,6 +4,9 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 # The startup application: one application that a device runs at boot in place
 # of the graphical shell, named by `/configuration/system/startup.json`. Shared
 # by the Espressif firmware and the native and browser examples.

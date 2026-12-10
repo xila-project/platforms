@@ -5,6 +5,9 @@ edition = "2024"
 rust-version.workspace = true
 description = "Espressif's ESP32-P4X-Function-EV-Board (chip revision v3.0 or later, 16 MB flash)."
 
+[lints]
+workspace = true
+
 # The board selects the chip: exactly one chip feature of each Espressif crate.
 [target.'cfg(all(target_os = "none", target_arch = "riscv32"))'.dependencies]
 drivers_espressif = { package = "xila-drivers-espressif", path = "../../../drivers/espressif", default-features = false, features = [

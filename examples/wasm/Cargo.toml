@@ -6,6 +6,9 @@ authors = ["Alix ANNERAUD <alix@anneraud.fr>"]
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 device = { workspace = true }
 wasm-bindgen = "0.2.84"
