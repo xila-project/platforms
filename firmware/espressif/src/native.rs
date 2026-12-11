@@ -14,9 +14,8 @@ use xila::executable::{ExecutableFormat, NativeFormat};
 // `drivers_espressif::executable_memory` exists only on the chips whose internal
 // SRAM can execute loaded images: the ESP32-C5, C6, C61, H2, P4, S2 and S3.
 
-/// Size of the arena: `.dram2_uninit` holds 64 KiB on the ESP32-C6, 68 KiB on
-/// the ESP32-P4, 72 KiB on the ESP32-S3 and 136 KiB on the ESP32-S2.
-const ARENA_SIZE: usize = 48 * 1024;
+/// Bytes reserved in `.dram2_uninit` for native executable images.
+pub(crate) const ARENA_SIZE: usize = 48 * 1024;
 /// Usable coroutine stack of a native executable.
 const STACK_SIZE: usize = 16 * 1024;
 /// Largest ELF file the handler reads.
@@ -24,7 +23,7 @@ const FILE_LIMIT: usize = 64 * 1024;
 /// Largest installed image.
 const IMAGE_LIMIT: usize = ARENA_SIZE;
 
-#[unsafe(link_section = ".dram2_uninit")]
+#[esp_hal::ram(reclaimed)]
 static mut ARENA: [MaybeUninit<u8>; ARENA_SIZE] = [MaybeUninit::uninit(); ARENA_SIZE];
 
 static MEMORY: ExecutableMemory = ExecutableMemory::new();

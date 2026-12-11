@@ -41,6 +41,7 @@ firmware with `watchdog` off.
 
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
 - [0042. Use a hardware watchdog on each embedded board](../../documentation/decisions/0042-watchdogs-on-embedded-boards.md)
+- [0053. Use reclaimed bootloader SRAM for the Espressif heap](../../documentation/decisions/0053-reclaim-bootloader-ram.md)
 
 ## Serial Wi-Fi provisioning
 

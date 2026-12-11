@@ -108,8 +108,8 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all` | 3,625,664 bytes (4 MiB, 13.6 % free) |
-| `wt32-sc01` | `wasm-engine-wasmi`, `neural-network`, `time-zone-offset-form`, `package-installer` | 2,963,536 bytes (3.125 MiB, 9.6 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle` | 3,479,088 bytes (4 MiB, 17.1 % free) |
+| `wt32-sc01` | `wasm-engine-wasmi`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,825,008 bytes (3.125 MiB, 13.8 % free) |
 | `esp32-s3-qemu` | `time-zone-command` | 2,059,744 bytes (3.3125 MiB, 40.7 % free) |
 | `esp32-c6-qemu` | `time-zone-command` | 811,888 bytes (2 MiB, 61.3 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` | 709,776 bytes (3 MiB, 77.4 % free) |
@@ -638,6 +638,24 @@ then starts at full brightness; restoring the saved appearance at boot and at
 login then sets the user's level from Settings, which never goes below about
 10 %. Other boards, and the native and browser examples, report brightness as
 unsupported, and Settings hides its slider there.
+
+## Screen idle
+
+Both WT32-SC01 boards enable the `screen-idle` board feature by default. It
+turns on `xila/screen_idle` in Core and `screen_idle` in Settings
+([core#1095](https://github.com/xila-project/core/issues/1095),
+[platforms#358](https://github.com/xila-project/platforms/issues/358)): after
+the dim timeout the backlight drops to a quarter of the saved level, after the
+off timeout it turns off, and the first input on a dark screen wakes it without
+reaching the application. Both timeouts are zero by default, so the screen
+stays at the saved level until they are set in the Settings appearance section,
+which offers them only on a screen with brightness control. The Nano 33 BLE
+leaves the feature off. Measured on 2026-12-11 with the pinned Espressif Rust
+1.100.0.0 toolchain, against the same build without `screen-idle`: the
+application image grows by 5,632 bytes on the WT32-SC01 and drops by 752
+bytes on the WT32-SC01 Plus, and static RAM grows by 16 bytes on both boards.
+With the feature off, both boards build to the same sizes as `main` (the
+image within 96 bytes), so it adds no code when disabled.
 
 ## Flashing with nanoflash
 

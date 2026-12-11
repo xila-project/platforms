@@ -27,6 +27,7 @@ esp-println = { version = "0.18", default-features = false, features = [
   "uart",
 ] }
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
+settings = { workspace = true, default-features = false, optional = true }
 static_cell = "2"
 xila = { workspace = true, default-features = false }
 
@@ -48,8 +49,13 @@ default = [
   "neural-network",
   "time-zone-offset-form",
   "package-installer",
+  "screen-idle",
   "watchdog",
 ]
+# Dim, then turn off the backlight after inactivity, and wake on the first
+# input, which does not reach the application (core#1095, platforms#358).
+# The timeouts are in the Settings appearance section.
+screen-idle = ["xila/screen_idle", "settings/screen_idle"]
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # Select WAMR with default features disabled.
 wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
