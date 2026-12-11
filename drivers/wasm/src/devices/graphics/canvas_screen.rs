@@ -296,8 +296,9 @@ mod color_conversion_tests {
     wasm_bindgen_test_configure!(run_in_browser);
 
     fn scalar_swap(source: &[u8]) -> Vec<u8> {
-        source
-            .chunks_exact(4)
+        let (pixels, _) = source.as_chunks::<4>();
+        pixels
+            .iter()
             .flat_map(|pixel| [pixel[2], pixel[1], pixel[0], pixel[3]])
             .collect()
     }

@@ -544,7 +544,9 @@ mod tests {
             match read_end.read(&mut buffer) {
                 Ok(0) => break,
                 Ok(count) => {
-                    for chunk in buffer[..count].chunks_exact(size_of::<libc::input_event>()) {
+                    let (chunks, _) =
+                        buffer[..count].as_chunks::<{ size_of::<libc::input_event>() }>();
+                    for chunk in chunks {
                         // SAFETY: `chunk` holds exactly one input_event written by the
                         // controller; `read_unaligned` covers the buffer alignment.
                         let event = unsafe {

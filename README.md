@@ -13,7 +13,7 @@
 
 This workspace assembles Xila runtimes, drivers, the integration harness and seed images. Core and Applications are pinned Git dependencies in `Cargo.toml`; the current branches are part of an unfinished coordinated migration.
 
-For local development install [mise](https://mise.jdx.dev/), run `mise bootstrap packages apply --manager apt`, and run `npm ci` for the graphics font converter. Development and CI use Rust 1.97.0. The minimum supported Rust version is 1.97. `mise run build:native` builds the native runtime and `mise run check:browser` checks the browser assembly. `mise run test:seed` runs filesystem-image and package-preparation tests.
+For local development install [mise](https://mise.jdx.dev/), run `mise bootstrap packages apply --manager apt`, and run `npm ci` for the graphics font converter. Development and CI use Rust 1.100.0. The minimum supported Rust version is 1.100. `mise run build:native` builds the native runtime and `mise run check:browser` checks the browser assembly. `mise run test:seed` runs filesystem-image and package-preparation tests.
 
 `mise run image:native` and `mise run image:browser` seed the released, signed application bundles pinned in `tools/fs_image/profiles/bundles.lock.json`. To seed locally built guests instead (for example another locale, since translations are compiled into each guest), bundle them with `tools/bundle_applications.sh <applications-source> <wasm-dir> <output>` and set `XILA_BUNDLES_DIR` to that output. The output paths must not already exist. The image generator validates its output. See [`tools/fs_image`](tools/fs_image/README.md).
 
@@ -72,13 +72,13 @@ The ESP32-P4X-Function-EV-Board is a build-only target. See the
 The Espressif boards in [`examples/boards`](examples/boards) share the firmware in `firmware/espressif`, which boots Xila's task manager, virtual file system, serial console and command-line shell on the `drivers/espressif` runtime drivers (executor, time, serial console, memory, random and power), backed by LittleFS on a flash partition. The `esp32-s3-qemu` and `esp32-c6-qemu` boards are Espressif's emulated machines. The ESP32-S3 emulator board also verifies `/devices/random/source` and renders one LVGL frame. It runs headless in [Espressif's QEMU fork](https://github.com/espressif/qemu), so no board is needed. On Linux (x86_64 or aarch64), after `MISE_ENV=ci mise run ci:packages-espressif` (apt-based systems; it installs the native packages) and `npm ci`:
 
 ```sh
-mise run setup:espressif-rust     # once: the rustup `esp` toolchain (Rust 1.97, Xtensa GCC, libclang)
+mise run setup:espressif-rust     # once: the rustup `esp` toolchain (Rust 1.100, Xtensa GCC, libclang)
 mise run test:esp32-s3-qemu       # QEMU + espflash, build, merge a 4 MiB image, boot, check
 ```
 
 The S3 task requires the startup line, LittleFS mount, RNG check, LVGL flush, heap statistics and the `User name:` shell login prompt in order, plus a non-blank 160x120 frame on QEMU's virtual RGB panel. Each run keeps `uart.log`, `qemu.log` and `screen.png` in `target/espressif-emulator/runs/esp32s3.*`. `mise run build:esp32-s3-qemu` stops after the flash image. To watch the panel in a window, run `target/espressif-emulator/tools/qemu-*/qemu/bin/qemu-system-xtensa -M esp32s3 -display sdl -nic none -drive file=target/espressif-emulator/esp32-s3-qemu-flash.bin,if=mtd,format=raw -serial stdio`. The panel is an emulator-only device, drawn by the `esp32-s3-qemu` board only.
 
-After installing the native packages, run `mise run test:esp32-c6-qemu` to check startup, the LittleFS mount, heap statistics and the `User name:` shell login prompt. The task provisions stable Rust 1.97 and its `riscv32imac-unknown-none-elf` target, and keeps `uart.log` and `qemu.log` in `target/espressif-emulator/runs/esp32c6.*`. The C6 machine lacks a virtual display panel and a random source. The emulator image returns `DeviceUnavailable` from `/devices/random/source` and skips creating the default account.
+After installing the native packages, run `mise run test:esp32-c6-qemu` to check startup, the LittleFS mount, heap statistics and the `User name:` shell login prompt. The task provisions stable Rust 1.100 and its `riscv32imac-unknown-none-elf` target, and keeps `uart.log` and `qemu.log` in `target/espressif-emulator/runs/esp32c6.*`. The C6 machine lacks a virtual display panel and a random source. The emulator image returns `DeviceUnavailable` from `/devices/random/source` and skips creating the default account.
 
 `mise run build:esp32-c6-qemu` builds the C6 emulator image in QIO mode to work around the DIO flash-read bug. A C6 hardware board would be its own board crate, with its random source and default account setup. [Platforms #130](https://github.com/xila-project/platforms/issues/130)
 
@@ -87,25 +87,34 @@ Versions and SHA-256 digests of QEMU and espflash are pinned in `mise.toml` and 
 ## Package installation (native runtime)
 
 The native runtime mounts the CLI-only `package` command at
-`/applications/executables/package`. It installs v1 `.xpk` bundles
-from paths in Xila's VFS, using 512-byte TAR streaming and a full Ed25519
-publisher-signature / SHA-256 inventory check **only at installation time**.
-Normal execution of the installed Wasm never repeats the package signature
-check. The installed package is stored at
+`/applications/executables/package`. It installs `.xpk` bundles from paths
+in Xila's VFS or by name from the configured repositories, using 512-byte
+TAR streaming and a full signature and SHA-256 inventory check **only at
+installation time**. Normal execution of the installed Wasm never repeats
+the package signature check. The installed package is stored at
 `/applications/bundles/<package-id>/`; application-owned shortcuts in the bundle are discovered automatically by
-the graphical shell when it opens the desk. Upgrades and package downloading are
-not implemented yet.
+the graphical shell when it opens the desk. The commands `install`, `upgrade`, `remove`, `recover`, `list`,
+`info` and `search` manage packages, and the `repository` commands add, list and remove configured repositories.
 
 ```text
+sudo package install dev.xila.clock
 sudo package install /temporary/example.xpk
 sudo package install /temporary/example.xpk --public-key /temporary/developer.pub
 sudo package install /temporary/example.xpk --allow-untrusted
 package list
 ```
 
-The default trust anchor is a raw 32-byte Ed25519 key at
-`/configuration/system/packages/trusted.pub`. Passing `--public-key`
-explicitly trusts another signer **for this installation only**. Passing
+The trust anchor is the root key pinned in each repository configuration at
+`/configuration/system/packages/repositories/<name>.json`. The seed image
+pins the official registry's root key, which the registry publishes as
+`root.pub`. Installation verifies, in order, the root key, the repository
+key, the registry entry, the package key, the package signature and then
+every file hash. A local archive goes through the registry entry that pins
+it: the installer looks up the archive's name and version in the configured
+repositories, and that entry must match the archive's SHA-256 and size.
+Passing `--public-key`
+explicitly trusts another signer **for this installation only**, for offline
+sideloading. Passing
 `--allow-untrusted` explicitly skips *publisher authentication*, but never
 SHA-256, TAR layout or compatibility validation. System-wide installation
 currently requires a root (UID 0) Xila task; the first account is UID 1000,

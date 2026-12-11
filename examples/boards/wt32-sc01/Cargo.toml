@@ -5,6 +5,9 @@ edition = "2024"
 rust-version.workspace = true
 description = "Wireless-Tag's WT32-SC01 (ESP32, 4 MB flash, 8 MB PSRAM)."
 
+[lints]
+workspace = true
+
 # The board selects the chip: exactly one chip feature of each Espressif crate.
 [target.'cfg(all(target_os = "none", target_arch = "xtensa"))'.dependencies]
 drivers_espressif = { package = "xila-drivers-espressif", path = "../../../drivers/espressif", default-features = false, features = [
@@ -14,7 +17,7 @@ drivers_espressif = { package = "xila-drivers-espressif", path = "../../../drive
 ] }
 critical-section = { workspace = true }
 esp-bootloader-esp-idf = { version = "0.6", features = ["esp32"] }
-esp-hal = { version = "=1.2.2", features = ["esp32", "unstable"] }
+esp-hal = { version = "=1.2.3", features = ["esp32", "unstable"] }
 esp-storage = { version = "0.10", features = ["esp32"] }
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "graphics",
@@ -25,7 +28,7 @@ esp-println = { version = "0.18", default-features = false, features = [
 ] }
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
 static_cell = "2"
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
+xila = { workspace = true, default-features = false }
 
 [features]
 watchdog = ["firmware/watchdog"]

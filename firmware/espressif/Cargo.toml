@@ -4,6 +4,9 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 # The firmware shared by the Espressif board crates in `examples/boards`. It
 # selects no chip: the board crate enables exactly one chip feature of esp-hal,
 # esp-storage and `xila-drivers-espressif`, which then apply here too. On host
@@ -15,7 +18,7 @@ stackful = { workspace = true, optional = true }
 native_loader = { workspace = true, optional = true }
 # Use the minimal shell (plus the time commands, which operate the real-time
 # clock this firmware mounts); the board Wi-Fi feature adds the network ones.
-command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main", default-features = false, features = [
+command_line_shell = { workspace = true, default-features = false, features = [
   "completion",
   "history",
   "line-editing",
@@ -37,33 +40,33 @@ drivers_peripherals = { workspace = true, features = [
   "adc",
   "real-time-clock",
 ] }
-drivers_shared = { package = "xila-drivers-shared", path = "../../drivers/shared", default-features = false }
+drivers_shared = { workspace = true, default-features = false }
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false, optional = true }
 embedded-hal = { workspace = true, optional = true }
 peripherals = { workspace = true, features = ["real-time-clock"] }
 embedded-storage = "0.3"
-esp-hal = { version = "=1.2.2", features = ["unstable"] }
+esp-hal = { version = "=1.2.3", features = ["unstable"] }
 esp-storage = { version = "0.10", features = ["embedded-storage"] }
 startup_application = { package = "xila-startup-application", path = "../startup_application" }
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false, features = [
+xila = { workspace = true, default-features = false, features = [
   "task_metrics",
   "time_services",
   "time_zone",
 ] }
-graphical_shell = { package = "xila-graphical-shell", git = "https://github.com/xila-project/applications", branch = "main", optional = true }
+graphical_shell = { workspace = true, optional = true }
 # Native applications for boards with a screen.
-activity = { package = "xila-activity", git = "https://github.com/xila-project/applications", branch = "main", optional = true }
-file_manager = { package = "xila-file-manager", git = "https://github.com/xila-project/applications", branch = "main", optional = true }
-settings = { package = "xila-settings", git = "https://github.com/xila-project/applications", branch = "main", default-features = false, optional = true }
-terminal = { package = "xila-terminal", git = "https://github.com/xila-project/applications", branch = "main", optional = true }
+activity = { workspace = true, optional = true }
+file_manager = { workspace = true, optional = true }
+settings = { workspace = true, default-features = false, optional = true }
+terminal = { workspace = true, optional = true }
 # WebAssembly host runtime. Lazy translation is the default on microcontrollers
 # so function bodies are translated at their first call rather than all at once
 # during load, lowering peak heap usage (`--translation eager` still overrides it).
-wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applications", branch = "main", default-features = false, features = [
+wasm = { workspace = true, optional = true, features = [
   "memory_32",
   "lazy_translation",
   "task_metrics",
-], optional = true }
+] }
 # Package installer (`package-installer` feature). It installs packages that
 # contain WebAssembly applications. Each board selects the runtime.
 package = { workspace = true, optional = true }

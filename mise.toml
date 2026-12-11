@@ -1,5 +1,5 @@
 [vars]
-rust_version = "1.97.0"
+rust_version = "1.100.0"
 espup_version = "0.19.0"
 esp_gcc_version = "16.1.0_20260609"
 littlefs_python_version = "0.19.0"
@@ -51,7 +51,18 @@ rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = 
 
 [tasks."build:nano-33-ble"]
 description = "Build the Arduino Nano 33 BLE firmware"
-run = "cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf --profile release-embedded"
+run = """
+set -eu
+# Keep local source paths out of the image (workspace#59).
+path_config=$(python3 tools/dev/path_remapping.py config thumbv7em-none-eabihf)
+# LLVM warns about the registers that the `clobber_abi` of corosensei names but this FPU does not have
+# (platforms#430). No lint attribute reaches a code generation warning. Check the crate first, so that
+# compiler lints still fail a build that denies warnings, then build with warnings allowed.
+cargo check --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf --profile release-embedded \\
+  --config "$path_config"
+CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf \\
+  --profile release-embedded --config "$path_config"
+"""
 extends = "nano-33-ble-rust"
 
 [tasks."release:nano-33-ble-image"]

@@ -238,7 +238,7 @@ For the USB human interface variant, pass
 
 The factory application partition holds 4,194,304 bytes. Espressif Rust
 1.97.0.0 can fail with `Cannot select: XtensaISD::PCREL_WRAPPER` on a build
-with TLS. The experimental builds below use Rustls at `opt-level = "s"`
+with TLS. This was not tested again with 1.100.0.0. The experimental builds below use Rustls at `opt-level = "s"`
 and disable LLVM's DAG combiner during the final build. Image creation
 rejects both TLS variants because they exceed the partition capacity.
 See [LLVM #227826](https://github.com/llvm/llvm-project/issues/227826) and
@@ -331,7 +331,7 @@ and reaches login.
 
 ## Internal SRAM
 
-esp-radio 1.0.0-beta.1 and esp-rtos 0.4.0 use esp-hal 1.2.2. The scheduler uses
+esp-radio 1.0.0-beta.1 and esp-rtos 0.4.0 use esp-hal 1.2.3. The scheduler uses
 TIMG0 timer 0 and software interrupt 0. The Xila executor remains on the first
 core and keeps SYSTIMER alarm 0. The radio's C hooks and scheduler task stacks
 require cache-accessible internal SRAM. Rust allocations made by radio
@@ -553,6 +553,7 @@ Design decisions that concern this crate:
 - [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
 - [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
+- [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
 
 ## Flashing with nanoflash
 

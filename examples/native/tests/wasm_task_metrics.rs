@@ -55,7 +55,7 @@ async fn guest_receives_executor_metrics() {
     let engine = Engine::new(&config);
     let mut linker = Linker::new(&engine);
     add_task_metrics_to_linker(&mut linker).unwrap();
-    let module = Module::new(&engine, &GUEST_BINARY).unwrap();
+    let module = Module::new(&engine, GUEST_BINARY).unwrap();
     let mut store = Store::new(
         &engine,
         GlobalStore {

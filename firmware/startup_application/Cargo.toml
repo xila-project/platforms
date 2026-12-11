@@ -4,13 +4,16 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 # The startup application: one application that a device runs at boot in place
 # of the graphical shell, named by `/configuration/system/startup.json`. Shared
 # by the Espressif firmware and the native and browser examples.
 [dependencies]
 # Without `std`: the Espressif firmware has no standard library.
-miniserde = { version = "0.1", default-features = false }
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
+miniserde = { workspace = true, default-features = false }
+xila = { workspace = true, default-features = false }
 
 [dev-dependencies]
 testing_support = { workspace = true }

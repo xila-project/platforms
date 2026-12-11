@@ -176,6 +176,7 @@ Design decisions that concern this crate:
 - [0038. Make the Nano 33 BLE crash report optional](../../documentation/decisions/0038-nano-crash-report-feature.md)
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
 - [0042. Use a hardware watchdog on each embedded board](../../documentation/decisions/0042-watchdogs-on-embedded-boards.md)
+- [0050.  Remap source paths with stable compiler flags](../../documentation/decisions/0050-stable-source-path-remapping.md)
 
 ## Flashing with nanoflash
 

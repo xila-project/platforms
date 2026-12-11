@@ -1,7 +1,7 @@
 //! Espressif's ESP32-P4X-Function-EV-Board: chip revision v3.0 or later,
 //! 16 MB of flash, 32 MB of PSRAM and the console on UART0.
 //!
-//! esp-hal 1.2.2 cannot enable the ESP32-P4 entropy source
+//! esp-hal 1.2.3 cannot enable the ESP32-P4 entropy source
 //! (<https://github.com/esp-rs/esp-hal/issues/5982>), so the board has none.
 extern crate alloc;
 
