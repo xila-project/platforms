@@ -1,4 +1,4 @@
-# 0047. Use reclaimed bootloader SRAM for the Espressif heap
+# 0053. Use reclaimed bootloader SRAM for the Espressif heap
 
 - Status: Accepted
 - Date: 2026-12-08
@@ -23,6 +23,13 @@ except on ESP32-P4. Its esp-hal DMA checks reject the reclaimed addresses, so
 the allocator excludes this region from DMA requests (platforms#397).
 On RISC-V the reclaimed region lies outside the data ranges protected
 against instruction fetch (platforms#399).
+
+The firmware never starts the second CPU. On the ESP32-S3 and ESP32-P4, the
+top 8 KiB of the reclaimed SRAM is the stack that the ROM gives the second
+CPU when it starts, so it is free only while the second CPU stays off.
+esp-bootloader-esp-idf 0.7.0 leaves these 8 KiB out of
+`RECLAIMED_MEMORY_SIZE`; the upgrade to esp-hal 1.3 (platforms#413) must use
+that constant instead of the sizes in this record.
 
 ## Impact on the design priorities
 
