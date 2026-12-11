@@ -40,6 +40,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  CARGO_BUILD_WARNINGS: deny
   CARGO_TERM_COLOR: always
 
 jobs:
