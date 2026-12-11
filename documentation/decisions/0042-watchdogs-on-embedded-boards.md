@@ -70,9 +70,11 @@ both bounds on the boards under startup and storage load.
 ## Impact on the design priorities
 
 With `watchdog` on, the Nano 33 BLE release build uses 60 more bytes of
-static RAM and 4,452 more bytes across the text, read-only data, and initial
-data sections. This comparison uses Rust 1.97.0 and Core `082b34f`,
-measured on 10 December 2026. The supervisor wakes once per quarter of the timeout,
+static RAM and 4,188 more bytes across the text, read-only data, and initial
+data sections. This comparison uses Rust 1.100.0 and Core `e59ef90c`,
+measured on 11 December 2026. With the feature off, the WT32-SC01 and
+WT32-SC01 Plus builds have the same flash and static RAM sizes as `main`,
+with identical symbol tables. The supervisor wakes once per quarter of the timeout,
 including on an idle board. An executor that does not return to the
 scheduler can trigger a hardware reset.
 
