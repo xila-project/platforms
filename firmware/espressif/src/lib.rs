@@ -4,8 +4,8 @@
 //! [`run`]. The firmware then starts Xila: the console, the memory report, the
 //! subsystems, LittleFS on the board's storage partition, the devices, the
 //! accounts, the executables and the sessions, and finally the lifecycle
-//! supervisor. Everything that differs between boards comes from the
-//! description, so this crate has no chip or board branches.
+//! supervisor. The board description provides board-specific devices and
+//! services.
 //!
 //! The board crate selects the chip: it enables exactly one chip feature of
 //! esp-hal, `xila-drivers-espressif`, esp-storage and the bootloader crate.
@@ -82,6 +82,32 @@ pub const HEAP_SIZE: usize = 188 * 1024;
 pub const HEAP_SIZE: usize = 188 * 1024 - drivers_espressif::speaker::DMA_STORAGE_BYTES;
 static mut HEAP: [MaybeUninit<u8>; HEAP_SIZE] = [MaybeUninit::uninit(); HEAP_SIZE];
 
+// The esp-hal 1.2.3 linker scripts define these limits. Keep the existing
+// 96 KiB reservation on the classic ESP32.
+const RECLAIMED_HEAP_SIZE: usize = {
+    let size = match esp_hal::chip!().as_bytes() {
+        b"esp32" => 96 * 1024,
+        b"esp32c6" => 64 * 1024,
+        b"esp32p4" => 68 * 1024,
+        b"esp32s3" => 0x3FCED710 - 0x3FCDB700,
+        _ => 0,
+    };
+    #[cfg(feature = "native-dev")]
+    let size = if size == 0 {
+        0
+    } else {
+        assert!(size >= native::ARENA_SIZE);
+        size - native::ARENA_SIZE
+    };
+    size
+};
+
+// The linker places this buffer and the native executable arena in separate
+// ranges within the same section. It rejects a reservation that exceeds DRAM2.
+#[esp_hal::ram(reclaimed)]
+static mut RECLAIMED_HEAP: [MaybeUninit<u8>; RECLAIMED_HEAP_SIZE] =
+    [MaybeUninit::uninit(); RECLAIMED_HEAP_SIZE];
+
 /// LittleFS cache: a divisor of the 4096-byte flash page.
 const CACHE_SIZE: usize = 256;
 
@@ -130,8 +156,8 @@ drivers_espressif::instantiate_global_allocator!(&__DRIVERS_ESPRESSIF_MEMORY_ALL
 
 static BOARD: Mutex<RefCell<Option<Board>>> = Mutex::new(RefCell::new(None));
 
-/// Hands the static internal heap reservation to the allocator and returns the
-/// allocator, for the board to add its PSRAM. Call it first, once.
+/// Registers the static and reclaimed internal heap reservations. Returns the
+/// allocator so the board can add PSRAM. Call once after the bootloader handoff.
 pub fn initialize_heap() -> &'static MemoryManager {
     console::paint_main_stack();
     let heap = heap();
@@ -141,6 +167,7 @@ pub fn initialize_heap() -> &'static MemoryManager {
         unsafe { heap.init_internal(addr_of_mut!(HEAP).cast(), HEAP_SIZE) },
         "The heap was already initialized"
     );
+    initialize_reclaimed_heap(heap);
     heap
 }
 
@@ -149,7 +176,7 @@ pub fn initialize_heap() -> &'static MemoryManager {
 /// # Safety
 ///
 /// The reservation must be in DMA-capable internal data SRAM that remains
-/// accessible during flash operations. Call once, before starting firmware.
+/// accessible during flash operations. Call once after the bootloader handoff.
 pub unsafe fn initialize_heap_from_slice(
     reservation: &'static mut [MaybeUninit<u8>],
 ) -> &'static MemoryManager {
@@ -159,7 +186,19 @@ pub unsafe fn initialize_heap_from_slice(
         unsafe { heap.init_internal_from_slice(reservation) },
         "Could not initialize the internal heap"
     );
+    initialize_reclaimed_heap(heap);
     heap
+}
+
+fn initialize_reclaimed_heap(heap: &MemoryManager) {
+    if RECLAIMED_HEAP_SIZE != 0 {
+        // SAFETY: The linker reserves this exclusive range in reclaimed SRAM.
+        // Each caller initializes the main region first, which rejects a second call.
+        assert!(
+            unsafe { heap.init_reclaimed_internal(&mut *(&raw mut RECLAIMED_HEAP)) },
+            "Could not register reclaimed internal SRAM"
+        );
+    }
 }
 
 /// The allocator behind the global heap.

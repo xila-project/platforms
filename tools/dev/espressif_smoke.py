@@ -80,6 +80,14 @@ def check_markers(log, chip):
     if used + free != total or used == 0:
         raise SmokeError(f"inconsistent heap statistics: {used} used + {free} free != {total}")
     print(f"Heap after boot: {used} bytes used, {free} free, {total} total", flush=True)
+    reclaimed = re.search(
+        r"Xila heap region 1 \(internal SRAM\): \d+ bytes used, \d+ free, (\d+) total",
+        plain,
+    )
+    # Both QEMU boards reserve 48 KiB of the reclaimed memory for native executables.
+    expected = {"esp32c6": 16 * 1024, "esp32s3": 24 * 1024 + 16}[chip]
+    if reclaimed is None or int(reclaimed.group(1)) != expected:
+        raise SmokeError(f"expected {expected} bytes of reclaimed internal heap")
     stack = re.search(r"Xila: main stack high-water (\d+) of (\d+) bytes", plain)
     if stack is None:
         raise SmokeError("malformed main stack high-water line")
