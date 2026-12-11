@@ -121,6 +121,7 @@ speaker = [
   "esp32s3",
   "dep:audio",
   "dep:device",
+  "dep:embassy-sync",
   "dep:embassy-time",
   "dep:file_system",
   "dep:log",

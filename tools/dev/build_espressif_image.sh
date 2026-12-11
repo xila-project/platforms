@@ -218,6 +218,12 @@ case "$board" in
         export ESP_HAL_CONFIG_MIN_CHIP_REVISION=100
         # Include the board's instruction RAM placement for WAMR.
         export ESP_HAL_CONFIG_USE_RWTEXT_LD_HOOK=true
+        # xila-project/platforms#359: RAM is the first design priority and this
+        # board has the least of it, so keep the switch tables and the merged
+        # constants in flash. Code that runs while the flash cache is off must
+        # not read a constant from flash: a violation crashes the board with
+        # a cache error.
+        export ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM=false
         if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
             # Apply -s32c1i through the profile so xtensa-lx-rt can preserve
             # SCOMPARE1 for the precompiled radio code (platforms#208). Link
