@@ -89,6 +89,24 @@ impl State {
     }
 }
 
+/// Creates the mixer in the heap and keeps it for the life of the firmware.
+///
+/// The mixer holds about 20 KiB of PCM queues. When `mount` built it, link-time
+/// optimization inlined that code into the start future of the firmware, and
+/// the frame of that future kept two 16 KiB copies of the stream queues. The
+/// frame stays on the main stack during the whole boot, and the WT32-SC01 Plus
+/// main stack overflowed (platforms#422). Here the mixer is built in a frame
+/// that exists only during this call. The uninitialized box lets the compiler
+/// write the mixer into the heap with a single stack copy.
+#[inline(never)]
+fn new_system() -> Result<Pin<&'static System>> {
+    let mut system = Box::<System>::new_uninit();
+    system.write(System::new()?);
+    // SAFETY: `write` initialized the mixer.
+    let system = Box::leak(unsafe { system.assume_init() });
+    Ok(Pin::static_ref(system))
+}
+
 /// Mounts the PCM device and starts its DMA task. A DMA underrun is recovered
 /// by the task; only a failure that a restart cannot fix, such as a restart
 /// that keeps failing or a mixer error, reports an I/O error, including to
@@ -99,9 +117,7 @@ pub async fn mount(
     tasks: &'static Manager,
     task: TaskIdentifier,
 ) -> Result<()> {
-    let system = Box::leak(Box::new(System::new()?));
-    // SAFETY: the leaked mixer stays at this address for the life of the firmware.
-    let system = unsafe { Pin::new_unchecked(&*system) };
+    let system = new_system()?;
     let output = system.open_output()?;
     static STATE: State = State::new();
     file_system

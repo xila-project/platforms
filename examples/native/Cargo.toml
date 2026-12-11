@@ -84,3 +84,7 @@ task = { workspace = true, features = ["test_harness"] }
 testing = { workspace = true }
 testing_support = { workspace = true }
 wasmi = { version = "2.0.2", default-features = false }
+
+# Warn on public items of this binary that nothing uses (platforms#420).
+[lints.rust]
+dead_code_pub_in_binary = "warn"
