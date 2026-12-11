@@ -32,6 +32,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 # `Display::set_pixels_raw` (almindor/mipidsi#205) is not released yet: switch
 # to the next crates.io release once it is out.
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
+settings = { workspace = true, default-features = false, optional = true }
 xila = { workspace = true, default-features = false, features = [
   "graphics_rendering_rgb565",
 ] }
@@ -51,11 +52,16 @@ one_wire = ["firmware/one_wire"]
 default = [
   "latin-glyphs",
   "package-installer",
+  "screen-idle",
   "speaker",
   "storage-format",
   "time-zone-names-all",
   "wasm-engine-wasmi",
 ]
+# Dim, then turn off the backlight after inactivity, and wake on the first
+# input, which does not reach the application (core#1095, platforms#358).
+# The timeouts are in the Settings appearance section.
+screen-idle = ["xila/screen_idle", "settings/screen_idle"]
 # Font glyphs for French, German, Spanish, Italian, Portuguese and Polish text,
 # such as file and network names. A build of one locale has its alphabet
 # without this feature.
