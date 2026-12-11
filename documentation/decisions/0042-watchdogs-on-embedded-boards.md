@@ -74,7 +74,8 @@ static RAM and 4,188 more bytes across the text, read-only data, and initial
 data sections. This comparison uses Rust 1.100.0 and Core `e59ef90c`,
 measured on 11 December 2026. With the feature off, the WT32-SC01 and
 WT32-SC01 Plus builds have the same flash and static RAM sizes as `main`,
-with identical symbol tables. The supervisor wakes once per quarter of the timeout,
+with identical symbol tables (head `8575108` against `main` `1185e4e`,
+before screen idle and the reclaimed bootloader memory landed). The supervisor wakes once per quarter of the timeout,
 including on an idle board. An executor that does not return to the
 scheduler can trigger a hardware reset.
 
