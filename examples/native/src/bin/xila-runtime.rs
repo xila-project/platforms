@@ -1,5 +1,8 @@
 //! Minimal headless runner for Xila executables.
 
+// Warn on public items of this binary that nothing uses (platforms#420).
+#![warn(dead_code_pub_in_binary)]
+
 use std::{
     env,
     path::PathBuf,
