@@ -175,7 +175,7 @@ setup on boards that already booted this image.
 The `watchdog` feature is off by default until the timer group watchdog
 passes a hardware test. Build with `--features watchdog` to test the
 30-second watchdog. The driver applies the configuration update strobe
-that esp-hal 1.2.2 omits on ESP32-P4. See
+that esp-hal 1.2.3 still omits on ESP32-P4. See
 [Platforms #364](https://github.com/xila-project/platforms/issues/364).
 
 From the repository root on Linux with Clang and unzip installed:

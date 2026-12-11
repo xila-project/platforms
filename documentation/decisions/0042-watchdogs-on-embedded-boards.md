@@ -14,9 +14,18 @@ work. A timeout that is too long delays recovery from a stalled executor.
 
 ## Decision
 
-Use the watchdog in timer group 1 on Espressif boards. This leaves timer group
-0 to the existing time driver or Wi-Fi driver and leaves the real-time clock
-peripheral with its driver. Use the dedicated watchdog on the Nano 33 BLE. It
+Use the watchdog in timer group 1 on Espressif boards. Timer group 0 stays
+with the Wi-Fi driver: its timer runs the scheduler and its watchdog guards
+the 30 s radio startup. The real-time clock watchdog stays unused.
+
+The boards with a system timer peripheral run the time driver on the system
+timer. The ESP32 has none. Without Wi-Fi, its time driver uses the timer of
+group 0. With Wi-Fi, timer group 0 goes to the Wi-Fi driver, so the time
+driver shares timer group 1 with the executor watchdog: the group timer
+feeds the time driver and the group watchdog feeds the supervisor. The two
+sub-peripherals do not interact. No watchdog peripheral serves two owners.
+
+Use the dedicated watchdog on the Nano 33 BLE. It
 keeps running while the processor sleeps and pauses during a debug halt.
 
 The firmware waits for the supervisor's first poll before storage and device
@@ -28,7 +37,7 @@ node.
 | ESP32-C6 QEMU | On | 30 s |
 | ESP32-S3 QEMU | On | 30 s |
 | ESP32-P4 Function EV Board | Off | 30 s |
-| WT32-SC01 | On | 30 s |
+| WT32-SC01 | On | 30 s, 60 s with Wi-Fi |
 | WT32-SC01 Plus | On | 60 s |
 | Nano 33 BLE | Off | 30 s |
 
@@ -41,14 +50,16 @@ tracks bootloader-safe supervision.
 
 Leave the ESP32-P4 watchdog off by default until a hardware test confirms
 that it works. The local driver applies the watchdog configuration update
-strobe that esp-hal 1.2.2 omits for this chip. Platforms #364 tracks the
+strobe that esp-hal 1.2.3 still omits for this chip; the HAL applies it on
+the ESP32-C2, C3 and C6 only. Platforms #364 tracks the
 hardware tests and removal of the workaround.
 
 The 30 s timeout is an initial recovery target. LittleFS format writes the initial root directory metadata and superblock
 entry to blocks 0 and 1. The firmware then mounts the file system and
 initializes the system directories. The WT32-SC01 Plus uses 60 s so its separate 30 s
 Wi-Fi startup watchdog can fire first. The resulting 45 s executor pass
-budget gives Wi-Fi startup 15 s of margin. This margin is calculated from
+budget gives Wi-Fi startup 15 s of margin. The WT32-SC01 uses 60 s for the
+same reason when it is built with its opt-in Wi-Fi feature. This margin is calculated from
 the configured timeouts and awaits hardware measurements.
 
 A 30 s watchdog requires passes shorter than 22.5 s. A 60 s watchdog
@@ -69,7 +80,10 @@ scheduler can trigger a hardware reset.
 
 Share timer group 0 with Wi-Fi or use the real-time clock watchdog. Either
 choice crosses a peripheral ownership boundary. Use 30 s on every board. This
-leaves too little time on the WT32-SC01 Plus for the Wi-Fi startup timeout.
+leaves too little time on a board with a Wi-Fi startup watchdog. Give the
+whole timer group 1 to the executor watchdog and move the ESP32 system time
+to another peripheral: the ESP32 has no system timer, so the time driver
+would need the real-time clock watchdog's group or an interrupt-based tick.
 
 ## Consequences
 

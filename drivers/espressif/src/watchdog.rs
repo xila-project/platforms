@@ -1,5 +1,7 @@
-//! Operating system watchdog on timer group 1. Timer group 0 remains
-//! available for the time driver or the Wi-Fi startup watchdog.
+//! Operating system watchdog on timer group 1. Timer group 0 stays with the
+//! time driver or the Wi-Fi scheduler and its startup watchdog. On the ESP32,
+//! the system time can share timer group 1 with this watchdog: the group
+//! timer feeds the time driver and the group watchdog feeds the supervisor.
 
 use core::time::Duration;
 
@@ -15,10 +17,18 @@ pub struct TimerGroupWatchdog {
 }
 
 impl TimerGroupWatchdog {
-    /// Takes timer group 1 after `esp_hal::init` has disabled the watchdog.
+    /// Takes timer group 1, after `esp_hal::init` has disabled its watchdog.
     pub fn new(timer_group: TIMG1<'static>) -> Self {
+        Self::from_wdt(TimerGroup::new(timer_group).wdt)
+    }
+
+    /// Takes the watchdog of timer group 1, when the group's timer feeds the
+    /// time driver. On the ESP32, a build with Wi-Fi gives timer group 0 to
+    /// the Wi-Fi driver, and the system time shares timer group 1 with this
+    /// watchdog.
+    pub fn from_wdt(watchdog: Wdt<TIMG1<'static>>) -> Self {
         let watchdog = Self {
-            watchdog: TimerGroup::new(timer_group).wdt,
+            watchdog,
             running: false,
         };
         #[cfg(feature = "esp32p4")]
@@ -28,8 +38,8 @@ impl TimerGroupWatchdog {
 
     #[cfg(feature = "esp32p4")]
     fn apply_configuration(&self) {
-        // esp-hal 1.2.2 omits the update strobe on ESP32-P4.
-        // Platforms #364 tracks removal after the HAL update.
+        // esp-hal 1.2.3 applies the update strobe on the ESP32-C2, C3 and C6
+        // only, and omits it on the ESP32-P4. Platforms #364 tracks removal.
         let registers = TIMG1::regs();
         // SAFETY: this controller owns timer group 1 and uses its write key.
         registers
