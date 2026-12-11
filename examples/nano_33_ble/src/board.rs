@@ -103,6 +103,10 @@ pub fn heap_region() -> (*mut u8, usize) {
 
 /// The part of the internal flash that holds the root file system: its
 /// address and its size.
+#[expect(
+    dead_code,
+    reason = "nanoflash generates constants for every region; the firmware reads the storage region"
+)]
 mod layout {
     include!(concat!(env!("OUT_DIR"), "/nanoflash_layout.rs"));
 }

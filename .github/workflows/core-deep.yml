@@ -18,6 +18,7 @@ permissions:
   contents: read
 
 env:
+  CARGO_BUILD_WARNINGS: deny
   CARGO_TERM_COLOR: always
 
 jobs:

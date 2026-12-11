@@ -7,6 +7,9 @@ permissions:
 concurrency:
   group: cross-repository-integration-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  CARGO_BUILD_WARNINGS: deny
+
 jobs:
   integration:
     env:
