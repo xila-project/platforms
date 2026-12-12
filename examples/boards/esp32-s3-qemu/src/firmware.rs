@@ -104,9 +104,11 @@ fn main() -> ! {
 #[panic_handler]
 fn panic(information: &PanicInfo<'_>) -> ! {
     #[cfg(feature = "crash")]
-    return firmware::crash::panic(information, crash_metadata(), || {
-        esp_println::println!("Xila panic: report captured");
-    });
+    {
+        firmware::crash::panic(information, crash_metadata(), || {
+            esp_println::println!("Xila panic: report captured");
+        })
+    }
     #[cfg(not(feature = "crash"))]
     {
         esp_println::println!("Xila panic: {information}");

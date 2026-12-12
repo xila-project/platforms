@@ -338,36 +338,38 @@ fn check_memory(report: &MemoryReport) {
 #[panic_handler]
 fn panic(information: &PanicInfo<'_>) -> ! {
     #[cfg(feature = "crash")]
-    return firmware::crash::panic(information, crash_metadata(), || {
-        #[cfg(not(feature = "usb-human-interface"))]
-        {
-            let registers = esp_hal::peripherals::USB_DEVICE::regs();
-            for byte in b"\r\nXila panic: report captured\r\n" {
-                if !registers
-                    .ep1_conf()
-                    .read()
-                    .serial_in_ep_data_free()
-                    .bit_is_set()
-                {
-                    break;
+    {
+        firmware::crash::panic(information, crash_metadata(), || {
+            #[cfg(not(feature = "usb-human-interface"))]
+            {
+                let registers = esp_hal::peripherals::USB_DEVICE::regs();
+                for byte in b"\r\nXila panic: report captured\r\n" {
+                    if !registers
+                        .ep1_conf()
+                        .read()
+                        .serial_in_ep_data_free()
+                        .bit_is_set()
+                    {
+                        break;
+                    }
+                    // SAFETY: The byte is sent only when the FIFO has space.
+                    registers
+                        .ep1()
+                        .write(|writer| unsafe { writer.rdwr_byte().bits(*byte) });
                 }
-                // SAFETY: The byte is sent only when the FIFO has space.
                 registers
-                    .ep1()
-                    .write(|writer| unsafe { writer.rdwr_byte().bits(*byte) });
-            }
-            registers
-                .ep1_conf()
-                .modify(|_, writer| writer.wr_done().set_bit());
-            // The host can be absent. Bound the wait so capture still resets.
-            for _ in 0..10_000 {
-                if registers.ep1_conf().read().bits() & 0b11 != 0 {
-                    break;
+                    .ep1_conf()
+                    .modify(|_, writer| writer.wr_done().set_bit());
+                // The host can be absent. Bound the wait so capture still resets.
+                for _ in 0..10_000 {
+                    if registers.ep1_conf().read().bits() & 0b11 != 0 {
+                        break;
+                    }
+                    core::hint::spin_loop();
                 }
-                core::hint::spin_loop();
             }
-        }
-    });
+        })
+    }
     #[cfg(not(feature = "crash"))]
     {
         // SAFETY: the firmware has stopped; nothing else uses the controller again.
