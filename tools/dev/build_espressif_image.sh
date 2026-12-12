@@ -156,15 +156,25 @@ check_esp32_atomics() {
             if (!(allowed in count)) print "(no use in " allowed ")"
             for (name in count) {
                 if (name == allowed) continue
-                # These functions in libwpa_supplicant use static data or
-                # allocations from the internal Wi-Fi heap (platforms#208).
-                if (name ~ /^eloop_(destroy|lifecycle_lock|register_timeout_blocking|run|timeout_put)$/) {
-                    radio = 1
+                # Precompiled code: an interrupt that splits the
+                # compare-and-set pair of any of these functions needs the
+                # interrupt context to preserve SCOMPARE1.
+                # The eloop functions of libwpa_supplicant use static data
+                # or allocations from the internal Wi-Fi heap (platforms#208).
+                # The stdio functions of the native SDK lock the FILE that
+                # the caller passes: the linked C programs use the static
+                # standard streams in internal memory, but a FILE from
+                # fopen can reach PSRAM through the native heap, so the SDK
+                # must take software atomics to remove them (platforms#209,
+                # core#1217).
+                if (name ~ /^eloop_(destroy|lifecycle_lock|register_timeout_blocking|run|timeout_put)$/ ||
+                    name ~ /^(getc|getwc|ungetc|ungetwc)_unlocked$/) {
+                    precompiled = 1
                 } else {
                     print name
                 }
             }
-            if (radio && !(saves && restores))
+            if (precompiled && !(saves && restores))
                 print "(interrupt context does not save and restore SCOMPARE1)"
         }')
     if [[ -n "$offenders" ]]; then
@@ -257,7 +267,32 @@ case "$board" in
         flash_mode=qio
         flash_frequency_arguments=(--flash-freq 80mhz)
         flash_size=16mb
+        # The board adds its PSRAM to the heap, so no atomic operation may use
+        # the compare-and-set instruction on it. Apply -s32c1i through the
+        # profile so xtensa-lx-rt can preserve SCOMPARE1 for the precompiled
+        # radio code (platforms#208), as the Wi-Fi build of the classic board
+        # does. Unlike that build, this one keeps link-time optimization: the
+        # check below runs on every build of this board and verifies the
+        # SCOMPARE1 saves in the final ELF, and this toolchain's assembler
+        # accepts the SCOMPARE1 accesses of the runtime with the feature
+        # disabled. Disabling the optimization costs 356 KiB of flash here.
+        # CARGO_ENCODED_RUSTFLAGS replaces the target flags of
+        # .cargo/config.toml, so it carries the flags that stay on for every
+        # unit.
+        export CARGO_ENCODED_RUSTFLAGS=$'--cfg\x1fsha2_backend_soft="compact"'
+        build_args+=(
+            -Zprofile-rustflags
+            --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
+            --config 'profile.release-embedded.build-override.rustflags=[]'
+            --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
+        )
+        # The C code may be given PSRAM memory, as the heap uses PSRAM for
+        # large allocations. With this flag its atomic operations, if it ever
+        # has any, call the functions of xila-drivers-espressif, as Rust's do,
+        # instead of using S32C1I.
+        c_flags="-mdisable-hardware-atomics"
         build_xtensa
+        check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
         ;;
     esp32-c6-qemu)
         chip=esp32c6

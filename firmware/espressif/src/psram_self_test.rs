@@ -262,8 +262,9 @@ unsafe fn first_atomic_failure(words: NonNull<u32>) -> Option<&'static str> {
 /// Checks the atomic operations on values in PSRAM.
 ///
 /// Reference counts, locks and flags of ordinary allocations can be in PSRAM,
-/// where the ESP32 must not use its compare-and-set instruction: the firmware
-/// then provides the operations (`drivers_espressif::atomics`). The test runs
+/// where the ESP32 and the ESP32-S3 must not use their compare-and-set
+/// instruction: the firmware then provides the operations
+/// (`drivers_espressif::atomics`). The test runs
 /// each kind of operation, on 32, 16 and 8-bit values, and checks that a
 /// value smaller than a word leaves its neighbours alone.
 fn check_atomics(heap: &MemoryManager, psram: Range<usize>) {
