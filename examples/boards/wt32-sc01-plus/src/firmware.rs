@@ -27,9 +27,10 @@
 //! - Speaker: the NS4168 amplifier on I2S (GPIO 35 to 37), mounted at
 //!   `/devices/audio/playback` with the default `speaker` feature.
 //! - PWM: GPIO 11 of the Extended IO connector, mounted at `/devices/pwm/main`.
-//! - WebAssembly runtime: mounted at `/applications/executables/wasm` with lazy
-//!   function translation by default; large Wasmi buffers (4096 bytes and up,
-//!   including guest linear memory and module source) land in PSRAM.
+//! - WebAssembly runtime: mounted at `/applications/executables/wasm` with
+//!   the WAMR classic interpreter by default (applications decision 0043);
+//!   large guest buffers (4096 bytes and up, including guest linear memory and
+//!   module source) land in PSRAM.
 
 extern crate alloc;
 
@@ -239,20 +240,25 @@ fn main() -> ! {
                 registered,
             }),
         },
-        #[cfg(feature = "wasm-engine-wasmi")]
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner: firmware::WasmRunner::new(
-            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT).with_options(
-                if registered {
-                    firmware::wasm::LaunchOptions::with_limits(
-                        512 * 1024,
-                        1280 * 1024,
-                        128 * 1024,
-                        4096,
-                    )
-                } else {
-                    firmware::WasmRunner::INTERNAL_LIMITS
-                },
-            ),
+            firmware::wasm::WasmExecutable::new({
+                #[cfg(feature = "wasm-engine-wamr")]
+                let engine = firmware::wasm::WamrEngine::DEFAULT;
+                #[cfg(not(feature = "wasm-engine-wamr"))]
+                let engine = firmware::wasm::WasmiEngine::DEFAULT;
+                engine
+            })
+            .with_options(if registered {
+                firmware::wasm::LaunchOptions::with_limits(
+                    512 * 1024,
+                    1280 * 1024,
+                    128 * 1024,
+                    4096,
+                )
+            } else {
+                firmware::WasmRunner::INTERNAL_LIMITS
+            }),
         ),
         memory_check: Some(check_memory),
         system_check: Some(screen::log_report),

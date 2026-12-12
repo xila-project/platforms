@@ -100,6 +100,12 @@ build_xtensa() {
         echo "Expected Xtensa GCC $esp_gcc_version in $gcc_bin." >&2; exit 1
     }
     local clang_libraries=("$esp_root"/xtensa-esp32-elf-clang/*/esp-clang/lib)
+    # The WAMR build needs Espressif's clang for Xtensa. Default to the clang of
+    # the pinned esp toolchain when the caller did not set WAMR_ESP_CLANG.
+    if [[ -z ${WAMR_ESP_CLANG:-} ]]; then
+        local esp_clang=("$esp_root"/xtensa-esp32-elf-clang/*/esp-clang/bin/clang)
+        export WAMR_ESP_CLANG="${esp_clang[0]}"
+    fi
 
     export PATH="$gcc_bin:$PATH"
     target_environment=${target//-/_}
