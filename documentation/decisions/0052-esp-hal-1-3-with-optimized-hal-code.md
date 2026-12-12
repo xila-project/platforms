@@ -50,17 +50,25 @@ PSRAM path reaches the critical section through function pointers in RAM
 
 ## Impact on the design priorities
 
-Measured on 2026-12-12 from the linked ELF files, built from clean checkouts of
-both commits, with Rust 1.100.0. "Before" is Platforms `fa563c8` (`origin/main`,
-esp-hal 1.2.3). "After" is this change rebased on it. Flash is the size of the
-application image (the size that `espflash save-image` reports for the ESP32-P4
-and the QEMU boards). Static RAM is `.data` plus `.bss`. The main stack is the
-`.stack` section, which receives the RAM that remains. All values are bytes.
+Measured on 2026-12-12 from the linked ELF files, with Rust 1.100.0. Flash is
+the size of the application image (the size that `espflash save-image` reports
+for the ESP32-P4 and the QEMU boards). Static RAM is `.data` plus `.bss`. The
+main stack is the `.stack` section, which receives the RAM that remains. All
+values are bytes. "Before" is esp-hal 1.2.3 on the base named for each table.
+"After" is this change rebased on that base.
+
+The WT32-SC01 boards, measured on Platforms `f6fb655` (`origin/main` with the
+relock of Applications, package_manager and Tools, platforms#442):
 
 | Board | Flash before | Flash after | Static RAM before | Static RAM after | Main stack before | Main stack after |
 |---|---:|---:|---:|---:|---:|---:|
-| WT32-SC01 | 2,828,304 | 2,842,704 | 108,224 | 108,516 | 88,384 | 88,088 |
-| WT32-SC01 Plus | 3,497,200 | 3,499,248 | 246,732 | 247,416 | 46,744 | 47,200 |
+| WT32-SC01 | 2,833,632 | 2,848,064 | 108,224 | 108,516 | 88,384 | 88,088 |
+| WT32-SC01 Plus | 3,502,192 | 3,504,208 | 246,732 | 247,416 | 46,744 | 47,200 |
+
+The other boards, measured before platforms#442, on Platforms `fa563c8`:
+
+| Board | Flash before | Flash after | Static RAM before | Static RAM after | Main stack before | Main stack after |
+|---|---:|---:|---:|---:|---:|---:|
 | ESP32-P4 Function EV Board | 608,144 | 614,160 | 275,780 | 272,516 | 168,776 | 167,964 |
 | ESP32-S3 QEMU | 1,948,080 | 1,936,976 | 230,492 | 231,004 | 70,440 | 69,464 |
 
