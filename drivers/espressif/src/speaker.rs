@@ -2,17 +2,28 @@
 
 use alloc::boxed::Box;
 use core::{
+    alloc::Layout,
+    cell::RefCell,
+    mem::MaybeUninit,
     pin::Pin,
+    ptr::NonNull,
     sync::atomic::{AtomicBool, AtomicU32, Ordering},
     task::{Context as TaskContext, Poll},
 };
 
-use audio::{AudioStreamDevice, AudioSystem, OutputHandle};
-use device::kind;
+use audio::{AudioStreamDevice, AudioSystem, OutputHandle, StreamHandle};
+use device::{
+    audio::{START, STOP},
+    kind,
+};
+use embassy_sync::{
+    blocking_mutex::{Mutex, raw::CriticalSectionRawMutex},
+    signal::Signal,
+};
 use embassy_time::{Duration, Instant, Timer, with_timeout};
 use esp_hal::{
     Async,
-    dma::{DmaDescriptor, DmaTxStreamBuf},
+    dma::{DmaDescriptor, DmaTxStreamBuf, aligned::DmaAlignedMut},
     i2s::master::{ConfigError, I2sTx, I2sTxDmaTransfer, TdmConfig},
     time::Rate,
 };
@@ -21,6 +32,7 @@ use file_system::{
     MountOperations, Size, define_command,
 };
 use io_error::{Kind as IoErrorKind, Result};
+use memory::{CapabilityFlags, global_manager};
 use shared::AnyByLayout;
 use task::{Manager, TaskIdentifier};
 use virtual_file_system::VirtualFileSystem;
@@ -33,9 +45,8 @@ const TRANSMIT_BYTES: usize = FRAMES * 2 * size_of::<i16>();
 const DESCRIPTOR_COUNT: usize = 8;
 const DMA_BUFFER_BYTES: usize = DESCRIPTOR_COUNT * TRANSMIT_BYTES;
 
-/// Internal SRAM reserved for DMA. Keep this outside the firmware heap budget.
-pub const DMA_STORAGE_BYTES: usize =
-    DMA_BUFFER_BYTES + DESCRIPTOR_COUNT * size_of::<DmaDescriptor>();
+// Allow one more descriptor after the ring to drain the I2S FIFO.
+const DRAIN_BLOCKS: usize = DESCRIPTOR_COUNT + 1;
 const STREAMS: usize = 4;
 const STREAM_BYTES: usize = 4096;
 const PLAYBACK_PATH: &str = "/devices/audio/playback";
@@ -52,6 +63,7 @@ define_command!(GET_UNDERRUNS, Read, kind::AUDIO, 0x08, (), u32);
 
 type System = AudioSystem<STREAMS, STREAM_BYTES, FRAMES, 1, MIX_BYTES>;
 type Output = OutputHandle<'static, STREAMS, STREAM_BYTES, FRAMES, 1, MIX_BYTES>;
+type Stream = StreamHandle<'static, STREAMS, STREAM_BYTES, FRAMES, 1, MIX_BYTES>;
 type StreamDevice = AudioStreamDevice<STREAMS, STREAM_BYTES, FRAMES, 1, MIX_BYTES>;
 type Transfer = I2sTxDmaTransfer<'static, Async, DmaTxStreamBuf>;
 
@@ -63,10 +75,86 @@ pub fn configuration() -> TdmConfig {
     TdmConfig::new_tdm_philips().with_sample_rate(Rate::from_hz(SAMPLE_RATE))
 }
 
+// esp-hal requires word alignment for both arrays in internal SRAM.
+#[repr(C, align(4))]
+struct DmaStorage {
+    samples: [u8; DMA_BUFFER_BYTES],
+    descriptors: [DmaDescriptor; DESCRIPTOR_COUNT],
+}
+
+struct DmaAllocation(NonNull<DmaStorage>);
+
+// SAFETY: the allocation moves from the opening task to the output task.
+// Only the output task accesses it.
+unsafe impl Send for DmaAllocation {}
+
+impl DmaAllocation {
+    fn new() -> Result<Self> {
+        let capabilities = CapabilityFlags::DirectMemoryAccess | CapabilityFlags::AlwaysAccessible;
+        // SAFETY: the layout has nonzero size. The allocation owns both arrays.
+        let pointer =
+            unsafe { global_manager().allocate(capabilities, Layout::new::<DmaStorage>()) };
+        Ok(Self(
+            NonNull::new(pointer.cast()).ok_or(IoErrorKind::OutOfMemory)?,
+        ))
+    }
+
+    /// The caller must stop DMA and release the buffer before dropping this allocation.
+    unsafe fn buffer(&mut self) -> Result<DmaTxStreamBuf> {
+        let storage = self.0.as_ptr();
+        // SAFETY: these fields are disjoint, aligned, and initialized before we
+        // form the references. The caller keeps this allocation alive while
+        // esp-hal holds its references.
+        let (samples, descriptors) = unsafe {
+            let samples = &raw mut (*storage).samples;
+            samples.write_bytes(0, 1);
+            let descriptors = &raw mut (*storage).descriptors;
+            descriptors.write([DmaDescriptor::EMPTY; DESCRIPTOR_COUNT]);
+            (&mut *samples, &mut *descriptors)
+        };
+        let samples = DmaAlignedMut::new(samples).map_err(|_| IoErrorKind::DeviceUnavailable)?;
+        let descriptors =
+            DmaAlignedMut::new(descriptors).map_err(|_| IoErrorKind::DeviceUnavailable)?;
+        DmaTxStreamBuf::new(descriptors.unsize(), samples.unsize())
+            .map_err(|_| IoErrorKind::DeviceUnavailable)
+    }
+}
+
+impl Drop for DmaAllocation {
+    fn drop(&mut self) {
+        // SAFETY: the owner releases the DMA buffer before freeing its storage.
+        unsafe { global_manager().deallocate(self.0.as_ptr().cast(), Layout::new::<DmaStorage>()) };
+    }
+}
+
+// Open must also handle allocation failures for the context and its stream.
+fn allocate_context<T>() -> Result<Box<MaybeUninit<T>>> {
+    const { assert!(size_of::<T>() != 0) };
+    let layout = Layout::new::<T>();
+    // SAFETY: alloc and Box use the same allocator. MaybeUninit needs no initialization.
+    let pointer = unsafe { alloc::alloc::alloc(layout) };
+    let pointer = NonNull::new(pointer.cast()).ok_or(IoErrorKind::OutOfMemory)?;
+    Ok(unsafe { Box::from_raw(pointer.as_ptr()) })
+}
+
+struct Activity {
+    allocated: bool,
+    open: usize,
+    closing: [Option<Stream>; STREAMS],
+}
+
+impl Activity {
+    fn needs_mixing(&self) -> bool {
+        self.open != 0 || self.closing.iter().any(Option::is_some)
+    }
+}
+
 /// State shared between the playback device and the DMA task.
 struct State {
     failed: AtomicBool,
     underruns: AtomicU32,
+    activity: Mutex<CriticalSectionRawMutex, RefCell<Activity>>,
+    start: Signal<CriticalSectionRawMutex, DmaAllocation>,
 }
 
 impl State {
@@ -74,7 +162,30 @@ impl State {
         Self {
             failed: AtomicBool::new(false),
             underruns: AtomicU32::new(0),
+            activity: Mutex::new(RefCell::new(Activity {
+                allocated: false,
+                open: 0,
+                closing: [const { None }; STREAMS],
+            })),
+            start: Signal::new(),
         }
+    }
+
+    fn fail(&self) {
+        self.activity.lock(|activity| {
+            self.failed.store(true, Ordering::Release);
+            activity.borrow_mut().closing.fill_with(|| None);
+        });
+    }
+
+    fn release_drained_streams(&self) {
+        self.activity.lock(|activity| {
+            for entry in &mut activity.borrow_mut().closing {
+                if entry.as_ref().is_some_and(|stream| stream.flush().is_ok()) {
+                    *entry = None;
+                }
+            }
+        });
     }
 
     /// Increments the underrun count, saturating at the payload width, and
@@ -126,58 +237,115 @@ pub async fn mount(
             PLAYBACK_PATH,
             Playback {
                 device: StreamDevice::new(system),
+                system,
                 state: &STATE,
             },
         )
         .await?;
 
     let transmitter = transmitter.map_err(|error| {
-        STATE.failed.store(true, Ordering::Release);
+        STATE.fail();
         log::error!("I2S configuration failed: {error:?}");
         IoErrorKind::DeviceUnavailable
     })?;
     tasks
         .spawn(task, "Speaker output", None, async move |_| {
             if let Err(error) = transmit(transmitter, system, output, &STATE).await {
-                STATE.failed.store(true, Ordering::Release);
+                STATE.fail();
                 log::error!("I2S playback failed: {error}");
             }
         })
         .await
         .map_err(|error| {
-            STATE.failed.store(true, Ordering::Release);
+            STATE.fail();
             IoErrorKind::from(error)
         })?;
     Ok(())
 }
 
 async fn transmit(
-    transmitter: I2sTx<'static, Async>,
+    mut transmitter: I2sTx<'static, Async>,
     system: Pin<&'static System>,
     mut output: Output,
     state: &'static State,
 ) -> core::result::Result<(), &'static str> {
-    // The static DMA buffer is in internal memory. Eight descriptors hold
-    // 42.7 ms of audio while other tasks run. Start with silence in each one.
-    let buffer: DmaTxStreamBuf = esp_hal::dma_tx_stream_buffer!(DMA_BUFFER_BYTES, TRANSMIT_BYTES);
+    let mut last_underrun_log: Option<Instant> = None;
+    loop {
+        // No DMA or timer runs while this task waits for an open.
+        let allocation = state.start.wait().await;
+        transmitter = transmit_session(
+            transmitter,
+            allocation,
+            system,
+            &mut output,
+            state,
+            &mut last_underrun_log,
+        )
+        .await?;
+    }
+}
+
+async fn transmit_session(
+    transmitter: I2sTx<'static, Async>,
+    mut allocation: DmaAllocation,
+    system: Pin<&'static System>,
+    output: &mut Output,
+    state: &'static State,
+    last_underrun_log: &mut Option<Instant>,
+) -> core::result::Result<I2sTx<'static, Async>, &'static str> {
+    // SAFETY: transfer drops before allocation, including on error and
+    // cancellation. The normal stop path releases the buffer explicitly.
+    let buffer = unsafe { allocation.buffer() }.map_err(|_| "could not prepare transmit DMA")?;
     let mut transfer = transmitter
         .write(buffer)
         .map_err(|_| "could not start transmit DMA")?;
     let mut mixed = [0; MIX_BYTES];
-    let mut last_underrun_log: Option<Instant> = None;
+    let mut drain = DRAIN_BLOCKS;
 
     loop {
         let waited = with_timeout(REFILL_TIMEOUT, transfer.wait_for_available_async()).await;
         match waited {
             Ok(Ok(())) => {
-                // A descriptor ended: refill every whole block the DMA released.
                 let available_blocks = transfer.available_bytes() / TRANSMIT_BYTES;
                 for _ in 0..available_blocks {
-                    mix_block(system, &mut output, &mut mixed)?;
-                    transfer.push_with(|block| {
-                        encode_block(&mut block[..TRANSMIT_BYTES], &mixed);
-                        TRANSMIT_BYTES
-                    });
+                    let needs_mixing = state
+                        .activity
+                        .lock(|activity| activity.borrow().needs_mixing());
+                    if needs_mixing {
+                        mix_block(system, output, &mut mixed)?;
+                        state.release_drained_streams();
+                        drain = DRAIN_BLOCKS;
+                        transfer.push_with(|block| {
+                            encode_block(&mut block[..TRANSMIT_BYTES], &mixed);
+                            TRANSMIT_BYTES
+                        });
+                    } else {
+                        // Count each returned descriptor after the last block of
+                        // audio. Fill it with silence so DMA keeps clocking the FIFO.
+                        transfer.push_with(|block| {
+                            block[..TRANSMIT_BYTES].fill(0);
+                            TRANSMIT_BYTES
+                        });
+                        drain = drain.saturating_sub(1);
+                    }
+                }
+
+                if drain == 0 {
+                    // Serialize the last idle check with open. An open that wins
+                    // this race keeps the existing transfer and its allocation.
+                    match state.activity.lock(|activity| {
+                        let mut activity = activity.borrow_mut();
+                        if activity.needs_mixing() {
+                            return Err((transfer, allocation));
+                        }
+                        let (transmitter, _) = transfer.stop();
+                        drop(allocation);
+                        activity.allocated = false;
+                        Ok(transmitter)
+                    }) {
+                        Ok(transmitter) => return Ok(transmitter),
+                        Err(reused) => (transfer, allocation) = reused,
+                    }
                 }
             }
             // The DMA consumed every descriptor (TotalEof) or the refill ran
@@ -187,9 +355,11 @@ async fn transmit(
                 let now = Instant::now();
                 if last_underrun_log.is_none_or(|last| now - last >= LOG_INTERVAL) {
                     log::warning!("I2S DMA underrun count {underruns}; the transfer was restarted");
-                    last_underrun_log = Some(now);
+                    *last_underrun_log = Some(now);
                 }
-                transfer = restart(transfer, system, &mut output, &mut mixed).await?;
+                transfer = restart(transfer, system, output, &mut mixed).await?;
+                state.release_drained_streams();
+                drain = DRAIN_BLOCKS;
             }
         }
     }
@@ -263,7 +433,31 @@ fn encode_block(destination: &mut [u8], mixed: &[u8; MIX_BYTES]) {
 
 struct Playback {
     device: StreamDevice,
+    system: Pin<&'static System>,
     state: &'static State,
+}
+
+struct PlaybackStream {
+    context: Context,
+    started: bool,
+    state: &'static State,
+}
+
+impl Drop for PlaybackStream {
+    fn drop(&mut self) {
+        let stream = self.context.take_private_data_of_type::<Stream>();
+        self.state.activity.lock(|activity| {
+            let mut activity = activity.borrow_mut();
+            activity.open -= 1;
+            if self.started && !self.state.failed.load(Ordering::Acquire) {
+                // A closing stream still owns its mixer slot, so a free entry
+                // always exists for a stream that is moving out of a context.
+                if let Some(entry) = activity.closing.iter_mut().find(|entry| entry.is_none()) {
+                    *entry = stream.map(|stream| *stream);
+                }
+            }
+        });
+    }
 }
 
 impl Playback {
@@ -278,21 +472,57 @@ impl Playback {
 impl BaseOperations for Playback {
     fn open(&self, context: &mut Context) -> Result<()> {
         self.check_output()?;
-        self.device.open(context)
+        if context.get_private_data().is_some() {
+            return Err(IoErrorKind::BadDescriptor);
+        }
+        let stream = self.system.get_ref().open_stream()?;
+        let stream = Box::write(allocate_context()?, stream);
+        let playback_stream = allocate_context()?;
+        let allocation = self.state.activity.lock(|activity| -> Result<_> {
+            self.check_output()?;
+            let mut activity = activity.borrow_mut();
+            let allocation = if activity.allocated {
+                None
+            } else {
+                let allocation = DmaAllocation::new()?;
+                activity.allocated = true;
+                Some(allocation)
+            };
+            activity.open += 1;
+            Ok(allocation)
+        })?;
+
+        let mut inner = Context::new_empty();
+        inner.set_private_data(stream);
+        context.set_private_data(Box::write(
+            playback_stream,
+            PlaybackStream {
+                context: inner,
+                started: false,
+                state: self.state,
+            },
+        ));
+        if let Some(allocation) = allocation {
+            self.state.start.signal(allocation);
+        }
+        Ok(())
     }
 
     fn close(&self, context: &mut Context) -> Result<()> {
-        self.device.close(context)
+        context
+            .take_private_data_of_type::<PlaybackStream>()
+            .map(drop)
+            .ok_or(IoErrorKind::BadDescriptor)
     }
 
     fn read(
         &self,
-        context: &mut Context,
-        task: &mut TaskContext<'_>,
-        buffer: &mut [u8],
-        position: Size,
+        _context: &mut Context,
+        _task: &mut TaskContext<'_>,
+        _buffer: &mut [u8],
+        _position: Size,
     ) -> Poll<Result<usize>> {
-        self.device.read(context, task, buffer, position)
+        Poll::Ready(Err(IoErrorKind::Unsupported))
     }
 
     fn write(
@@ -303,12 +533,19 @@ impl BaseOperations for Playback {
         position: Size,
     ) -> Poll<Result<usize>> {
         self.check_output()?;
-        self.device.write(context, task, buffer, position)
+        let stream = context
+            .get_private_data_mutable_of_type::<PlaybackStream>()
+            .ok_or(IoErrorKind::BadDescriptor)?;
+        self.device
+            .write(&mut stream.context, task, buffer, position)
     }
 
     fn flush(&self, context: &mut Context, task: &mut TaskContext<'_>) -> Poll<Result<()>> {
         self.check_output()?;
-        self.device.flush(context, task)
+        let stream = context
+            .get_private_data_mutable_of_type::<PlaybackStream>()
+            .ok_or(IoErrorKind::BadDescriptor)?;
+        self.device.flush(&mut stream.context, task)
     }
 
     fn control(
@@ -328,7 +565,20 @@ impl BaseOperations for Playback {
             });
         }
         self.check_output()?;
-        self.device.control(context, task, command, input, output)
+        let stream = context
+            .get_private_data_mutable_of_type::<PlaybackStream>()
+            .ok_or(IoErrorKind::BadDescriptor)?;
+        let result = self
+            .device
+            .control(&mut stream.context, task, command, input, output);
+        if matches!(result, Poll::Ready(Ok(()))) {
+            match command {
+                START::IDENTIFIER => stream.started = true,
+                STOP::IDENTIFIER => stream.started = false,
+                _ => {}
+            }
+        }
+        result
     }
 
     fn clone_context(&self, context: &Context) -> Result<Context> {

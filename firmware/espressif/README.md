@@ -12,7 +12,8 @@ microSD card.
 
 `speaker` mounts PCM playback over I2S at `/devices/audio/playback`. It needs
 an ESP32-S3. The WT32-SC01 Plus enables it through its default `speaker`
-feature.
+feature. The first open reserves memory for playback. The driver returns
+this memory after the last stream closes and the queued audio plays.
 
 `package-slh-dsa-sha2-128s` lets the package installer verify packages signed
 with the Ed25519 plus SLH-DSA-SHA2-128s hybrid suite. It enables
@@ -26,6 +27,8 @@ To build a board with it, add `--features firmware/package-slh-dsa-sha2-128s`.
 ## Design decisions
 
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
+- [0051. Allocate speaker DMA on demand](../../documentation/decisions/0051-speaker-dma-on-demand.md)
+- [0053. Use reclaimed bootloader SRAM for the Espressif heap](../../documentation/decisions/0053-reclaim-bootloader-ram.md)
 
 ## Serial Wi-Fi provisioning
 
