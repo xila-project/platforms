@@ -150,7 +150,20 @@ check_esp32_atomics() {
         name == "save_context" && $2 == "rsr.scompare1" { saves = 1 }
         name == "restore_context" && $2 == "wsr.scompare1" { restores = 1 }
         $2 == "wsr.scompare1" || $2 == "xsr.scompare1" { armed = 8; next }
-        $2 == "s32c1i" && armed > 0 { count[name]++ }
+        # The disassembler also reads the literal pools that follow the code
+        # of each function, and a constant there can decode as s32c1i. A real
+        # compare-and-set has a shift operand of at most 31; anything larger
+        # is an invalid encoding, so it is a mis-decoded constant, not code.
+        $2 == "s32c1i" && armed > 0 {
+            shift = $5; sub(/,/, "", shift); value = 0
+            if (shift ~ /^0x/) {
+                digits = substr(shift, 3)
+                for (i = 1; i <= length(digits); i++)
+                    value = value * 16 + index("0123456789abcdef", tolower(substr(digits, i, 1))) - 1
+            } else value = shift + 0
+            if (value <= 31) count[name]++
+            next
+        }
         armed > 0 { armed-- }
         END {
             if (!(allowed in count)) print "(no use in " allowed ")"
