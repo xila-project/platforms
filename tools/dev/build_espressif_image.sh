@@ -141,55 +141,21 @@ build_riscv() {
 }
 
 # The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
-# Check for a write to SCOMPARE1 followed by S32C1I. The disassembler can
-# mistake constants between functions for the instruction on its own.
+# Check for a write to SCOMPARE1 followed by S32C1I. The disassembler also
+# reads the literal pools that the linker places after the code of each
+# function, and pool bytes can decode as these instructions on their own, so
+# esp32_atomics.awk only counts instructions inside the code range that the
+# symbol table (`objdump -t`) gives for each function. The third operand of
+# S32C1I is the byte offset of the access (0 to 1020, in steps of 4), not a
+# shift, so the operand value cannot separate code from a pool constant.
 check_esp32_atomics() {
     local elf=$1 allowed=xila_esp32_hardware_compare_and_set offenders
-    offenders=$("$objdump" -d --no-show-raw-insn "$elf" | awk -v allowed="$allowed" '
-        /^[0-9a-f]+ <.*>:$/ { name = substr($2, 2, length($2) - 3); armed = 0; next }
-        name == "save_context" && $2 == "rsr.scompare1" { saves = 1 }
-        name == "restore_context" && $2 == "wsr.scompare1" { restores = 1 }
-        $2 == "wsr.scompare1" || $2 == "xsr.scompare1" { armed = 8; next }
-        # The disassembler also reads the literal pools that follow the code
-        # of each function, and a constant there can decode as s32c1i. A real
-        # compare-and-set has a shift operand of at most 31; anything larger
-        # is an invalid encoding, so it is a mis-decoded constant, not code.
-        $2 == "s32c1i" && armed > 0 {
-            shift = $5; sub(/,/, "", shift); value = 0
-            if (shift ~ /^0x/) {
-                digits = substr(shift, 3)
-                for (i = 1; i <= length(digits); i++)
-                    value = value * 16 + index("0123456789abcdef", tolower(substr(digits, i, 1))) - 1
-            } else value = shift + 0
-            if (value <= 31) count[name]++
-            next
-        }
-        armed > 0 { armed-- }
-        END {
-            if (!(allowed in count)) print "(no use in " allowed ")"
-            for (name in count) {
-                if (name == allowed) continue
-                # Precompiled code: an interrupt that splits the
-                # compare-and-set pair of any of these functions needs the
-                # interrupt context to preserve SCOMPARE1.
-                # The eloop functions of libwpa_supplicant use static data
-                # or allocations from the internal Wi-Fi heap (platforms#208).
-                # The stdio functions of the native SDK lock the FILE that
-                # the caller passes: the linked C programs use the static
-                # standard streams in internal memory, but a FILE from
-                # fopen can reach PSRAM through the native heap, so the SDK
-                # must take software atomics to remove them (platforms#209,
-                # core#1217).
-                if (name ~ /^eloop_(destroy|lifecycle_lock|register_timeout_blocking|run|timeout_put)$/ ||
-                    name ~ /^(getc|getwc|ungetc|ungetwc)_unlocked$/) {
-                    precompiled = 1
-                } else {
-                    print name
-                }
-            }
-            if (precompiled && !(saves && restores))
-                print "(interrupt context does not save and restore SCOMPARE1)"
-        }')
+    local symbols="$CARGO_TARGET_DIR/esp32-atomics-symbols.txt"
+    local disassembly="$CARGO_TARGET_DIR/esp32-atomics-disassembly.txt"
+    "$objdump" -t "$elf" > "$symbols"
+    "$objdump" -d --no-show-raw-insn "$elf" > "$disassembly"
+    offenders=$(awk -v allowed="$allowed" -f tools/dev/esp32_atomics.awk "$symbols" "$disassembly")
+    rm -f "$symbols" "$disassembly"
     if [[ -n "$offenders" ]]; then
         echo "Unexpected ESP32 compare-and-set use or context handling:" >&2
         echo "$offenders" >&2
