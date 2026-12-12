@@ -100,8 +100,11 @@ impl time::RealtimeSource for TimeDevice {
         if !millis.is_finite() || millis.abs() > 8_640_000_000_000_000.0 {
             return Err(time::Error::DeviceError(Kind::InputOutput));
         }
+        let millis = millis as i64;
+        let seconds = millis.div_euclid(1_000);
+        let nanoseconds = millis.rem_euclid(1_000) as u32 * 1_000_000;
         Ok(time::RealtimeSample {
-            timestamp: time::Timestamp::from_nanos((millis as i128) * 1_000_000),
+            timestamp: time::Timestamp::new(seconds, nanoseconds)?,
             source: time::ClockSource::Host,
             resolution: Duration::from_millis(1),
             accuracy: None,

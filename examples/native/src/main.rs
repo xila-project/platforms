@@ -415,7 +415,9 @@ async fn main(task_manager: &'static xila::task::Manager) {
                         network_manager,
                         time_manager,
                         virtual_file_system,
-                        xila::time::Timestamp::from(Duration::from_secs(build_epoch)),
+                        xila::time::Timestamp::from_seconds(
+                            i64::try_from(build_epoch).expect("the build epoch fits in an i64"),
+                        ),
                     )
                     .start(task)
                     .await
