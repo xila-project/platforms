@@ -281,6 +281,7 @@ run = "actionlint"
 "apt:zstd" = { env = "espressif-sdk" }
 "apt:llvm" = { env = "espressif-sdk-riscv" }
 "apt:lld" = { env = "espressif-sdk-riscv" }
+"apt:cmake" = { env = "espressif-sdk-riscv" }
 "apt:gcc-riscv64-unknown-elf" = { env = "espressif-sdk-riscv" }
 "apt:pkg-config" = { env = "host" }
 "apt:libasound2-dev" = { env = "host" }

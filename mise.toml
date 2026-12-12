@@ -438,8 +438,12 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 tools.uv = "{{ vars.uv_version }}"
 run = "uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs"
 
+[tasks."build:esp32-c6-qemu-sdk-images"]
+description = "Build the native SDK example images that the ESP32-C6 QEMU smoke test loads and refuses"
+run = "bash tools/dev/build_esp32c6_sdk_images.sh"
+
 [tasks."test:esp32-c6-qemu"]
-description = "Boot the ESP32-C6 QEMU board headless in Espressif QEMU and check LittleFS, the heap and the shell login prompt"
-depends = ["build:esp32-c6-qemu"]
+description = "Boot the ESP32-C6 QEMU board headless in Espressif QEMU, check LittleFS, the heap, the shell login prompt and the native SDK images"
+depends = ["build:esp32-c6-qemu", "build:esp32-c6-qemu-sdk-images"]
 tools.uv = "{{ vars.uv_version }}"
-run = "uv run --no-project python -I tools/dev/espressif_smoke.py --chip esp32c6 target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c6-qemu-flash.bin target/espressif-emulator/runs"
+run = "uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py --chip esp32c6 target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c6-qemu-flash.bin target/espressif-emulator/runs --sdk-image target/espressif-emulator/esp32-c6-qemu-sdk-images/hello.elf --refused-image target/espressif-emulator/esp32-c6-qemu-sdk-images/hello-zbb.elf"

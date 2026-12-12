@@ -6,8 +6,9 @@ directly; pass the board's serial device explicitly, for example
 `/dev/ttyUSB0` — none of them has a default device path.
 
 The build and flash helpers (`build_espressif_image.sh`,
-`check_espressif.sh`, `install_espressif_emulator.sh`,
-`generate_espressif_pins.py`, `espressif_smoke.py`, `local_overrides.py`)
+`build_esp32c6_sdk_images.sh`, `check_espressif.sh`,
+`install_espressif_emulator.sh`, `generate_espressif_pins.py`,
+`espressif_smoke.py`, `local_overrides.py`)
 are driven by the `mise` tasks documented in the
 [repository README](../../README.md); the board helpers below are run by
 hand against real hardware.
