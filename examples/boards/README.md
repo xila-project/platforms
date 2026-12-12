@@ -108,11 +108,11 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle` | 3,502,192 bytes (4 MiB, 16.5 % free) |
-| `wt32-sc01` | `wasm-engine-wasmi`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,833,632 bytes (3.125 MiB, 13.5 % free) |
-| `esp32-s3-qemu` | `time-zone-command` | 2,059,744 bytes (3.3125 MiB, 40.7 % free) |
-| `esp32-c6-qemu` | `time-zone-command` | 811,888 bytes (2 MiB, 61.3 % free) |
-| `esp32-p4-function-ev-board` | `time-zone-command` | 709,776 bytes (3 MiB, 77.4 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,761,744 bytes (4 MiB, 34.2 % free) |
+| `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,045,504 bytes (3.125 MiB, 37.6 % free) |
+| `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,118,992 bytes (3.3125 MiB, 39.0 % free) |
+| `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |
+| `esp32-p4-function-ev-board` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 709,776 bytes (3 MiB, 77.4 % free) |
 
 System changes such as the time zone need root. Settings shows the time zone
 read-only to a user that is not root. The boards with Settings leave the
@@ -575,8 +575,10 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,829,872 bytes and leaves 446,928 bytes
-free in the factory partition. The two signed bundles have 244,122 bytes of
+The default application image uses 2,045,504 bytes and leaves 1,231,296 bytes
+free in the factory partition (measured 2026-12-12 with the WAMR classic engine
+as the default; the Wasmi fallback build of the same features uses 2,828,272
+bytes). The two signed bundles have 244,122 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
 fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
 Merge would use 21 of them and Serpent 24. Both games together do not fit, so
