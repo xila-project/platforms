@@ -81,7 +81,13 @@ class ExistenceChecks(unittest.TestCase):
             self.assertTrue(publish_development.release_exists(self.TAG))
 
     def test_release_exists_is_false_only_on_an_http_404(self):
-        with self.run_command(1, "release not found\ngh: Not Found (HTTP 404)\n"):
+        # The output of `gh api` 2.106.1 for a missing release.
+        output = (
+            '{"message":"Not Found","documentation_url":"https://docs.github.com/'
+            'rest/releases/releases#get-a-release-by-tag-name","status":"404"}'
+            "gh: Not Found (HTTP 404)\n"
+        )
+        with self.run_command(1, output):
             self.assertFalse(publish_development.release_exists(self.TAG))
 
     def test_release_exists_stops_on_any_other_error(self):

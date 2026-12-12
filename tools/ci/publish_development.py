@@ -45,10 +45,12 @@ def release_exists(tag):
     """Whether the release of the tag exists.
 
     Only a clear HTTP 404 counts as absent. Any other error raises, so the
-    immutability guard below never fails open.
+    immutability guard below never fails open. The REST call is used instead
+    of `gh release view`, which reports a missing release as "release not
+    found" without the HTTP status.
     """
     result = subprocess.run(
-        ["gh", "release", "view", tag, "--repo", REPOSITORY],
+        ["gh", "api", f"repos/{REPOSITORY}/releases/tags/{tag}"],
         text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     if result.returncode == 0:
