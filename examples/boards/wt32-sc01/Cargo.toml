@@ -63,7 +63,7 @@ screen-idle = ["xila/screen_idle", "settings/screen_idle"]
 # Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # The default engine: WAMR classic with default features disabled
-# (applications decision 0043).
+# (applications decision 0047).
 wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 # The on-device package installer. The seed contains extracted applications.
 # See examples/boards/README.md and platforms#375.

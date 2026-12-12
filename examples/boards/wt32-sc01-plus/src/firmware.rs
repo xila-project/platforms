@@ -28,7 +28,7 @@
 //!   `/devices/audio/playback` with the default `speaker` feature.
 //! - PWM: GPIO 11 of the Extended IO connector, mounted at `/devices/pwm/main`.
 //! - WebAssembly runtime: mounted at `/applications/executables/wasm` with
-//!   the WAMR classic interpreter by default (applications decision 0043);
+//!   the WAMR classic interpreter by default (applications decision 0047);
 //!   large guest buffers (4096 bytes and up, including guest linear memory and
 //!   module source) land in PSRAM.
 

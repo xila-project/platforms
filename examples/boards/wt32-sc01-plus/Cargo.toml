@@ -46,7 +46,7 @@ watchdog = ["firmware/watchdog"]
 # Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # The default engine: WAMR classic with default features disabled
-# (applications decision 0043).
+# (applications decision 0047).
 wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
