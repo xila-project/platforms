@@ -200,11 +200,16 @@ fn main() -> ! {
     #[cfg(feature = "one_wire")]
     let one_wire = {
         use drivers_espressif::peripherals::one_wire::RmtBus;
-        use esp_hal::rmt::{Rmt, RmtConfig};
+        use esp_hal::{
+            Blocking,
+            rmt::{Rmt, RmtConfig},
+        };
+        use static_cell::StaticCell;
 
-        let rmt = Box::leak(Box::new(
+        static RMT: StaticCell<Rmt<'static, Blocking>> = StaticCell::new();
+        let rmt = RMT.init(
             Rmt::new(peripherals.RMT, RmtConfig::default()).expect("Failed to initialize RMT"),
-        ));
+        );
         RmtBus::new(
             rmt,
             peripherals.RMT_CH0,

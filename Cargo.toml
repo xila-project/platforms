@@ -18,12 +18,6 @@ debug = true
 [profile.release-embedded.package.lvgl-rust-sys]
 opt-level = 2
 
-# esp-hal keeps the code that runs while the flash cache is off in internal RAM.
-# At `opt-level` "s" or "z" this code calls functions in flash, and the link
-# fails with "prohibited cross reference from '.rwtext.checked'".
-[profile.release-embedded.package.esp-hal]
-opt-level = 2
-
 [profile.profiling]
 inherits = "release"
 debug = "full"

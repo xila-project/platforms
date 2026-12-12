@@ -87,8 +87,20 @@ prepare_native_sdk() {
     fi
 }
 
+# esp-hal keeps the code that runs while the flash cache is off in internal RAM.
+# At `opt-level` "z" the compiler outlines code into functions in flash, and the
+# link fails with "prohibited cross reference from '.rwtext.checked'" on the
+# ESP32, the ESP32-S3 and the ESP32-P4. The ESP32-C6 links at "z", and the
+# override costs it RAM, so only the other chips build esp-hal at level 2
+# (decision 0052). A Cargo profile cannot set a level for one target, so the
+# override comes through `--config`.
+optimize_esp_hal() {
+    build_args+=(--config 'profile.release-embedded.package.esp-hal.opt-level=2')
+}
+
 build_xtensa() {
     local compiler esp_root gcc_bin target_environment source_path_flags
+    optimize_esp_hal
     compiler=$(rustup which --toolchain esp rustc)
     case "$("$compiler" --version)" in
         *"($rust_version.0)") ;;
@@ -312,6 +324,7 @@ case "$board" in
         flash_size=16mb
         # LittleFS (littlefs2-sys) takes its compiler flags from Core
         # (core#801, core#808), which exports the single-float ABI of the target.
+        optimize_esp_hal
         build_riscv
         ;;
     *) echo "No image settings for the Espressif board $board." >&2; exit 2 ;;

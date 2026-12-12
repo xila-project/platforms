@@ -24,6 +24,35 @@ impl Slot {
     }
 }
 
+/// The result of one look at a capture in progress.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum CaptureStep {
+    Wait,
+    Finished(usize),
+    Overflow,
+    Expired,
+}
+
+/// Decides what to do after the receiver copied pulse codes. A full buffer is
+/// an overflow, also when the receiver has ended: a slot has fewer pulses than
+/// the buffer holds, so a full buffer means that the bus is not quiet.
+pub(super) fn capture_step(
+    count: usize,
+    capacity: usize,
+    done: bool,
+    expired: bool,
+) -> CaptureStep {
+    if count >= capacity {
+        CaptureStep::Overflow
+    } else if done {
+        CaptureStep::Finished(count)
+    } else if expired {
+        CaptureStep::Expired
+    } else {
+        CaptureStep::Wait
+    }
+}
+
 // The capture can start in the idle high state. Measure from the first falling
 // edge, and stop at the HAL's zero-length end marker.
 fn bus_pulses(pulses: impl IntoIterator<Item = (bool, u16)>) -> impl Iterator<Item = (bool, u16)> {
@@ -77,6 +106,16 @@ mod tests {
         assert_eq!(Slot::Read.pulse(), (6, 64));
         assert_eq!(Slot::Write(true).pulse(), (6, 64));
         assert_eq!(Slot::Write(false).pulse(), (60, 10));
+    }
+
+    #[test]
+    fn reports_overflow_before_any_timeout() {
+        assert_eq!(capture_step(0, 6, false, false), CaptureStep::Wait);
+        assert_eq!(capture_step(3, 6, true, false), CaptureStep::Finished(3));
+        assert_eq!(capture_step(3, 6, false, true), CaptureStep::Expired);
+        assert_eq!(capture_step(6, 6, false, false), CaptureStep::Overflow);
+        assert_eq!(capture_step(6, 6, false, true), CaptureStep::Overflow);
+        assert_eq!(capture_step(6, 6, true, false), CaptureStep::Overflow);
     }
 
     #[test]

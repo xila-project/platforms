@@ -6928,6 +6928,7 @@ dependencies = [
  "esp-storage",
  "mipidsi",
  "nanoflash",
+ "static_cell",
  "xila",
  "xila-drivers-espressif",
  "xila-drivers-shared",

@@ -13,10 +13,13 @@ core commit 6c4d64abb5). The maintainer decided to build the new Espressif
 drivers on esp-hal instead (platforms#53, platforms#54).
 
 ## Decision
-The Espressif driver builds on esp-hal 1.2.2 and esp-storage, not on ESP-IDF.
+The Espressif driver builds on esp-hal and esp-storage, not on ESP-IDF. The
+version at the time of this decision was esp-hal 1.2.2. Decision 0052 moves it to
+esp-hal 1.3.0.
 platforms#53 added the esp-hal GPIO backend for the whole ESP32 family, with one
 Cargo feature per chip. platforms#54 added the I2C, SPI and UART adapters. Both
-merged on 2026-11-18. `drivers/espressif/Cargo.toml` pins `esp-hal = "=1.2.2"`.
+merged on 2026-11-18. `drivers/espressif/Cargo.toml` pinned `esp-hal = "=1.2.2"` on that date.
+It pins `esp-hal = "=1.3.0"` since decision 0052.
 The recorded reasons are three. esp-hal is pure Rust, so the firmware needs no
 C build and no ESP-IDF toolchain; at run time Xila is pure Rust. One crate
 covers all 11 supported chips instead of per-chip C builds. It also matches the
