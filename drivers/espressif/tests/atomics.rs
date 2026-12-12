@@ -3,7 +3,10 @@ mod word;
 
 use std::cell::Cell;
 
-use word::{EXTERNAL_RAM, Field, Operation, compare_exchange, is_external, update};
+use word::{
+    ESP32_EXTERNAL_RAM, ESP32_S3_EXTERNAL_RAM, EXTERNAL_RAM, Field, Operation, compare_exchange,
+    is_external, update,
+};
 
 /// A word of memory with a compare-and-set that another writer disturbs a
 /// given number of times.
@@ -42,7 +45,9 @@ impl Memory {
 
 #[test]
 fn external_ram_is_the_esp32_psram_window() {
-    assert_eq!(EXTERNAL_RAM, 0x3F80_0000..0x3FC0_0000);
+    // A build without a chip feature, such as this test, takes the ESP32 window.
+    assert_eq!(EXTERNAL_RAM, ESP32_EXTERNAL_RAM);
+    assert_eq!(ESP32_EXTERNAL_RAM, 0x3F80_0000..0x3FC0_0000);
     assert!(!is_external(0x3F7F_FFFF));
     assert!(is_external(0x3F80_0000));
     assert!(is_external(0x3FBF_FFFF));
@@ -50,6 +55,23 @@ fn external_ram_is_the_esp32_psram_window() {
     // Internal data RAM and the reclaimed region.
     assert!(!is_external(0x3FFB_0000));
     assert!(!is_external(0x3FFE_0000));
+}
+
+#[test]
+fn the_esp32_s3_window_covers_every_psram_mapping() {
+    // The data cache of the ESP32-S3 maps flash data and PSRAM into one
+    // 32 MiB window. esp-hal maps PSRAM behind the flash data, so the whole
+    // window must count as external.
+    assert_eq!(ESP32_S3_EXTERNAL_RAM, 0x3C00_0000..0x3E00_0000);
+    assert!(!ESP32_S3_EXTERNAL_RAM.contains(&0x3BFF_FFFF));
+    assert!(ESP32_S3_EXTERNAL_RAM.contains(&0x3C00_0000));
+    assert!(ESP32_S3_EXTERNAL_RAM.contains(&0x3DFE_0000));
+    assert!(!ESP32_S3_EXTERNAL_RAM.contains(&0x3E00_0000));
+    // The internal data RAM of the ESP32-S3 (0x3FC88000 to 0x3FD00000) and
+    // the instruction RAM stay internal.
+    assert!(!ESP32_S3_EXTERNAL_RAM.contains(&0x3FC8_8000));
+    assert!(!ESP32_S3_EXTERNAL_RAM.contains(&0x3FD0_0000));
+    assert!(!ESP32_S3_EXTERNAL_RAM.contains(&0x4037_0000));
 }
 
 #[test]

@@ -7,10 +7,25 @@ use core::ops::Range;
 
 /// The addresses that the ESP32 maps to external PSRAM (`SOC_EXTRAM_DATA_LOW`
 /// to `SOC_EXTRAM_DATA_HIGH` in ESP-IDF): 4 MiB behind the flash cache.
-pub const EXTERNAL_RAM: Range<usize> = 0x3F80_0000..0x3FC0_0000;
+pub const ESP32_EXTERNAL_RAM: Range<usize> = 0x3F80_0000..0x3FC0_0000;
 
-/// Whether `address` is in external PSRAM, where the compare-and-set
-/// instruction is not supported.
+/// The addresses that the ESP32-S3 can map to external memory
+/// (`SOC_EXTRAM_DATA_LOW` to `SOC_EXTRAM_DATA_HIGH` in ESP-IDF): the 32 MiB
+/// window of the data cache. The window holds the mapped flash data first.
+/// esp-hal maps PSRAM behind it, at the first free 64 KiB page boundary
+/// (`psram/esp32s3.rs`), so where PSRAM sits depends on the size of the flash
+/// data. The whole window covers every position that PSRAM can take.
+pub const ESP32_S3_EXTERNAL_RAM: Range<usize> = 0x3C00_0000..0x3E00_0000;
+
+/// The external memory window of the chip of this build. A build without a
+/// chip feature, such as the host tests, takes the window of the ESP32.
+#[cfg(feature = "esp32s3")]
+pub const EXTERNAL_RAM: Range<usize> = ESP32_S3_EXTERNAL_RAM;
+#[cfg(not(feature = "esp32s3"))]
+pub const EXTERNAL_RAM: Range<usize> = ESP32_EXTERNAL_RAM;
+
+/// Whether `address` is in the external memory window of the chip, where the
+/// compare-and-set instruction is not supported.
 #[inline(always)]
 pub const fn is_external(address: usize) -> bool {
     address >= EXTERNAL_RAM.start && address < EXTERNAL_RAM.end

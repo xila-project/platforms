@@ -226,6 +226,19 @@ so the console, the logger and panic messages use that controller instead of
 UART0. At boot, a self-test allocates 1 MiB from the heap and checks that it
 lands in PSRAM and keeps its contents.
 
+Espressif does not support the compare-and-set instruction (S32C1I) on PSRAM:
+nothing assures that it is atomic there, and a race would raise no exception.
+The board build passes `-C target-feature=-s32c1i` through the Cargo profile,
+so every atomic operation calls a function of `xila-drivers-espressif`
+(`src/atomics.rs`) that uses the instruction for internal memory and a critical
+section for the external window, and the C code is built with
+`-mdisable-hardware-atomics`. The build checks the ELF and fails if the
+instruction appears outside the one Xila function and the precompiled Wi-Fi
+library. Build through the `mise` tasks or
+`tools/dev/build_espressif_image.sh`: a plain `cargo build` of the board
+refuses to compile, because it would put the instruction back on PSRAM. See
+decision 0029.
+
 The 3.5-inch 480 × 320 ST7796 panel runs on the 8-bit 8080 bus of the chip's
 LCD_CAM peripheral, with DMA, through `mipidsi`: each LVGL flush is one
 `set_pixels_raw` call, one address window and one DMA transfer of LVGL's draw
