@@ -248,7 +248,7 @@ dimmed by a 25 kHz LEDC PWM signal (see "Backlight brightness" below). Two
 sessions run side by side, each with its own login: the graphical shell on the
 screen and the command-line shell on the USB console. The firmware mounts the
 WebAssembly runtime at `/applications/executables/wasm` with the WAMR classic
-interpreter by default (applications decision 0043). The pins come from
+interpreter by default (applications decision 0047). The pins come from
 Wireless-Tag's datasheet and are listed in `src/firmware/screen.rs`.
 
 **Font glyphs.** The default `latin-glyphs` feature adds the French, German,
@@ -555,7 +555,7 @@ mise run flash:wt32-sc01
 ```
 
 The default board profile runs WebAssembly with the WAMR classic interpreter
-([applications decision 0043](https://github.com/xila-project/applications/blob/main/documentation/decisions/0043-run-guests-with-wamr-classic-by-default.md),
+([applications decision 0047](https://github.com/xila-project/applications/blob/main/documentation/decisions/0047-run-guests-with-wamr-classic-by-default.md),
 [applications#403](https://github.com/xila-project/applications/issues/403)).
 It also enables the neural-network loader and the `package` installer.
 
