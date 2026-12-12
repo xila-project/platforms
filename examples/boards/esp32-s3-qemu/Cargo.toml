@@ -36,9 +36,13 @@ xila = { workspace = true, default-features = false, features = [
 # boot. Off by default; the crash smoke test turns it on.
 crash = ["firmware/crash"]
 crash-smoke-test = ["crash"]
-default = ["watchdog"]
+default = ["watchdog", "wasm-engine-wamr"]
 watchdog = ["firmware/watchdog"]
+# Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
+# The default engine: WAMR classic with default features disabled
+# (applications decision 0043).
+wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 
 [[bin]]
 name = "esp32_s3_qemu"

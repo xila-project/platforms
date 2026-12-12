@@ -247,9 +247,9 @@ FT6336U touch panel is polled over I²C, and the backlight is on GPIO45,
 dimmed by a 25 kHz LEDC PWM signal (see "Backlight brightness" below). Two
 sessions run side by side, each with its own login: the graphical shell on the
 screen and the command-line shell on the USB console. The firmware mounts the
-WebAssembly runtime at `/applications/executables/wasm` with lazy function
-translation by default. The pins come from Wireless-Tag's datasheet and are
-listed in `src/firmware/screen.rs`.
+WebAssembly runtime at `/applications/executables/wasm` with the WAMR classic
+interpreter by default (applications decision 0043). The pins come from
+Wireless-Tag's datasheet and are listed in `src/firmware/screen.rs`.
 
 **Font glyphs.** The default `latin-glyphs` feature adds the French, German,
 Spanish, Italian, Portuguese and Polish alphabets to the fonts, so that file
@@ -554,15 +554,17 @@ export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:wt32-sc01
 ```
 
-The default board profile uses Wasmi for WebAssembly. It also enables the
-neural-network loader and the `package` installer.
+The default board profile runs WebAssembly with the WAMR classic interpreter
+([applications decision 0043](https://github.com/xila-project/applications/blob/main/documentation/decisions/0043-run-guests-with-wamr-classic-by-default.md),
+[applications#403](https://github.com/xila-project/applications/issues/403)).
+It also enables the neural-network loader and the `package` installer.
 
-The WAMR-only prototype requires CMake and the full Espressif Clang
-toolchain. Set `WAMR_ESP_CLANG` to the path of its `clang` executable, then
-build with `mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wamr`.
-This profile omits the package installer. To include it without Wasmi, use
-`--features wasm-engine-wamr,package-installer`. The default profile still
-uses Wasmi when both engine features are enabled.
+The build compiles WAMR with Espressif Clang: `tools/dev/build_espressif_image.sh`
+defaults `WAMR_ESP_CLANG` to the clang of the pinned `esp` toolchain. To build
+with Wasmi instead, disable the default features and name the other ones,
+ending with `wasm-engine-wasmi`:
+`mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wasmi`.
+When both engine features are enabled, the build selects WAMR.
 The signed format 3 seed contains Calculator and Digits. It also contains named
 shortcuts for Activity, File Manager, Settings and Terminal. Set
 `XILA_BUNDLES_DIR` only when testing locally built bundles. The second command
@@ -728,6 +730,9 @@ for the frame format and control commands.
 
 The board selects the source limit, linear memory limit, growth allowance
 and table element limit when it mounts the runner. See [decision 0043](../../documentation/decisions/0043-bound-webassembly-launch-memory.md)
-for the values. The WT32-SC01 and WT32-SC01 Plus enable the `wasm-engine-wasmi` Cargo
-feature by default. Calculator and Digits on the WT32-SC01 require registered
-PSRAM. Other Espressif boards can enable the runner explicitly.
+for the values. The WT32-SC01, WT32-SC01 Plus and ESP32-S3 QEMU boards enable the
+`wasm-engine-wamr` Cargo feature by default. The RISC-V boards (ESP32-C6 QEMU,
+ESP32-P4) keep `wasm-engine-wasmi`, because the WAMR interpreter profile of the
+pinned SDK does not build for riscv32 bare-metal targets (applications#403).
+Calculator and Digits on the WT32-SC01 require registered PSRAM. Other
+Espressif boards can enable the runner explicitly.

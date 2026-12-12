@@ -300,12 +300,15 @@ description = "Build the native profiling runtime"
 run = "cargo build --locked -p xila-native-example --profile profiling"
 
 [tasks."setup:espressif-rust"]
-description = "Install the pinned Espressif Rust, GCC and libclang toolchain (the rustup `esp` toolchain)"
+description = "Install the pinned Espressif Rust, GCC and LLVM toolchain (the rustup `esp` toolchain)"
 tools."github:esp-rs/espup" = "{{ vars.espup_version }}"
 run = """
 set -eu
 mkdir -p target/espressif-emulator
+# --extended-llvm also installs the esp-clang binaries, which the WAMR build
+# needs as WAMR_ESP_CLANG (tools/dev/build_espressif_image.sh defaults to them).
 espup install --targets esp32,esp32s3 --toolchain-version '{{ vars.rust_version }}.0' --skip-version-parse \
+  --extended-llvm \
   --crosstool-toolchain-version '{{ vars.esp_gcc_version }}' \
   --export-file target/espressif-emulator/export-esp.sh
 """

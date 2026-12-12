@@ -29,7 +29,6 @@ file_manager = { workspace = true }
 command_line_shell = { workspace = true }
 graphical_shell = { workspace = true }
 wasm = { workspace = true, default-features = false, features = [
-  "engine_wasmi",
   "graphics",
   "task_metrics",
 ] }
@@ -62,8 +61,15 @@ default = [
   "neural-network",
   "human-interface",
   "transport_layer_security",
+  "wasm-engine-wasmi",
 ]
 transport_layer_security = ["drivers_shared/transport_layer_security"]
+# The WebAssembly engine of the host example. The default stays Wasmi: the
+# host tests (tests/wasm_task_metrics.rs) drive the Wasmi engine API directly,
+# so a WAMR default build does not compile them. WAMR stays opt-in for
+# comparison builds (applications#403).
+wasm-engine-wamr = ["wasm/engine_wamr"]
+wasm-engine-wasmi = ["wasm/engine_wasmi"]
 audio = ["dep:audio", "drivers_native/audio"]
 # Linux uinput human interface emulation at /devices/human_interface/emulation (no-op on
 # other hosts). Without write access to /dev/uinput the device is not mounted.
