@@ -17,7 +17,7 @@ use peripherals::one_wire::{Bus, Error};
 #[path = "one_wire_timing.rs"]
 mod timing;
 
-use timing::{Slot, presence, read_slot};
+use timing::{CaptureStep, Slot, capture_step, presence, read_slot};
 
 const TICK_HZ: u32 = 1_000_000;
 const TIMEOUT: Duration = Duration::from_millis(3);
@@ -74,7 +74,8 @@ impl<'channel> RmtBus<'channel> {
     }
 
     fn send(&mut self, slot: Slot) -> Result<(), Error> {
-        // The hardware ends a two-pulse transmission after at most 960 us.
+        // The blocking transmission of esp-hal has no time limit. The
+        // hardware ends a transmission of one code after at most 960 us.
         self.transmit
             .transmit(&encode(slot))
             .map_err(|_| Error::Bus)
@@ -100,24 +101,26 @@ impl<'channel> RmtBus<'channel> {
             let start = Instant::now();
             let mut count = 0;
             loop {
-                match reception
+                let done = match reception
                     .poll(&mut capture[count..])
                     .map_err(|_| Error::Bus)?
                 {
-                    RxProgress::Receiving(copied) => count += copied,
+                    RxProgress::Receiving(copied) => {
+                        count += copied;
+                        false
+                    }
                     RxProgress::Done(copied) => {
                         count += copied;
-                        break;
+                        true
                     }
-                }
-                if start.elapsed() >= TIMEOUT {
-                    return Err(Error::Timeout);
+                };
+                match capture_step(count, capture.len(), done, start.elapsed() >= TIMEOUT) {
+                    CaptureStep::Wait => {}
+                    CaptureStep::Finished(count) => return Ok(count),
+                    CaptureStep::Overflow => return Err(Error::Bus),
+                    CaptureStep::Expired => return Err(Error::Timeout),
                 }
             }
-            if count == capture.len() {
-                return Err(Error::Bus);
-            }
-            Ok(count)
         })();
 
         if matches!(slot, Slot::Reset) {

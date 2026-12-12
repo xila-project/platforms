@@ -70,5 +70,5 @@ draft waits for platforms#246.
 | [0049](0049-xtensa-runtime-from-the-esp-hal-release-tag.md) | Take xtensa-lx-rt from the esp-hal 1.2.3 release tag | Superseded by 0052 | 2026-12-10 |
 | [0050](0050-stable-source-path-remapping.md) | Remap source paths with stable compiler flags | Accepted | 2026-12-10 |
 | [0051](0051-speaker-dma-on-demand.md) | Allocate speaker DMA on demand | Accepted | 2026-12-08 |
-| [0052](0052-esp-hal-1-3-with-optimized-hal-code.md) | Move the Espressif boards to esp-hal 1.3 and build esp-hal at opt-level 2 | Accepted | 2026-12-12 |
+| [0052](0052-esp-hal-1-3-with-optimized-hal-code.md) | Move the Espressif boards to esp-hal 1.3 and build esp-hal at opt-level 2 where it needs it | Accepted | 2026-12-12 |
 | [0053](0053-reclaim-bootloader-ram.md) | Use reclaimed bootloader SRAM for the Espressif heap | Accepted | 2026-12-08 |

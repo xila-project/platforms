@@ -33,6 +33,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 # to the next crates.io release once it is out.
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
 settings = { workspace = true, default-features = false, optional = true }
+static_cell = { version = "2", optional = true }
 xila = { workspace = true, default-features = false, features = [
   "graphics_rendering_rgb565",
 ] }
@@ -48,7 +49,7 @@ wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
 can-loopback = ["can"]
-one_wire = ["firmware/one_wire"]
+one_wire = ["firmware/one_wire", "dep:static_cell"]
 # Time zone features of Settings and the shell, passed to the firmware. The
 # default is all zone names: the board ships the whole IANA table and the raw
 # TZ string editor, so the UTC offset form stays opt-in through its own
