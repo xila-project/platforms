@@ -8,10 +8,14 @@ mod logic;
 /// on the board. The control endpoint 0 OUT is allocated from the OUT buffer too,
 /// which is why `ENDPOINT_OUT_BUFFER_SIZE` counts three max packet sizes.
 mod composite_device {
-    use embassy_usb::class::cdc_acm::{CdcAcmClass, State as CdcState};
-    use embassy_usb::class::hid::{
-        Config as HidConfig, HidBootProtocol, HidReaderWriter, HidSubclass, State as HidState,
+    use embassy_sync_otg::blocking_mutex::raw::CriticalSectionRawMutex;
+    use embassy_usb::class::cdc_acm::device::{
+        CdcAcmClass, Config as CdcConfig, State as CdcState,
     };
+    use embassy_usb::class::hid::device::{
+        Config as HidConfig, HidReaderWriter, State as HidState,
+    };
+    use embassy_usb::class::hid::{HidBootProtocol, HidSubclass};
     use embassy_usb::{Builder, Handler};
     use embassy_usb_synopsys_otg::{
         Config, Driver, OtgInstance, PhyType, StateStorage, otg_v1::Otg,
@@ -29,7 +33,8 @@ mod composite_device {
 
     #[test]
     fn the_composite_device_builds_with_the_out_buffer_size() {
-        let storage: &'static StateStorage<7> = Box::leak(Box::new(StateStorage::new()));
+        let storage: &'static StateStorage<7> =
+            Box::leak(Box::new(StateStorage::new(CriticalSectionRawMutex::new())));
         // The registers are never read: building allocates endpoints only.
         let registers = unsafe { Otg::from_ptr(0x1000 as *mut ()) };
         let instance = OtgInstance {
@@ -37,6 +42,8 @@ mod composite_device {
             state: storage.as_state(),
             fifo_depth_words: 256,
             extra_rx_fifo_words: 30,
+            tx_fifo_count: 5,
+            hclk_gating: false,
             phy_type: PhyType::InternalFullSpeed,
             calculate_trdt_fn: |_| 5,
         };
@@ -62,7 +69,7 @@ mod composite_device {
             control,
         );
         let cdc_state: &'static mut CdcState = Box::leak(Box::new(CdcState::new()));
-        let _cdc = CdcAcmClass::new(&mut builder, cdc_state, ENDPOINT_MAX_PACKET_SIZE as u16);
+        let _cdc = CdcAcmClass::new(&mut builder, cdc_state, CdcConfig::new());
         let hid_state: &'static mut HidState = Box::leak(Box::new(HidState::new()));
         let _hid = HidReaderWriter::<_, 64, 64>::new(
             &mut builder,
@@ -74,6 +81,7 @@ mod composite_device {
                 max_packet_size: ENDPOINT_MAX_PACKET_SIZE as u16,
                 hid_subclass: HidSubclass::No,
                 hid_boot_protocol: HidBootProtocol::None,
+                interface_name: None,
             },
         );
         let bus_event_handler: &'static mut NoOpHandler = Box::leak(Box::new(NoOpHandler));

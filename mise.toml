@@ -426,6 +426,11 @@ description = "Test the serial provisioning helper with simulated console prompt
 env.PYTHONDONTWRITEBYTECODE = "1"
 run = "python3 -m unittest discover -s tools/dev -p test_provision_wifi.py"
 
+[tasks."test:espressif-atomics-check"]
+description = "Test the ESP32 compare-and-set check of the Espressif firmware builds with fixture symbol tables and disassembly"
+env.PYTHONDONTWRITEBYTECODE = "1"
+run = "python3 -I tools/dev/test_check_esp32_atomics.py"
+
 [tasks."check:wt32-sc01-plus-native-linked"]
 description = "Check the WT32-SC01 Plus firmware built with the native-linked feature (ELF only, no flash image); needs the native SDK packages from ci:packages-espressif-sdk"
 tools.node = "{{ vars.node_version }}"

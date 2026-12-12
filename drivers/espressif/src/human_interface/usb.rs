@@ -16,13 +16,14 @@ use critical_section::Mutex;
 use embassy_futures::join::{join, join3};
 use embassy_futures::select::{Either, select};
 use embassy_sync::waitqueue::WakerRegistration;
-use embassy_usb::class::cdc_acm::{
-    CdcAcmClass, ControlChanged, Receiver, Sender, State as CdcAcmState,
+use embassy_usb::class::cdc_acm::device::{
+    CdcAcmClass, Config as CdcAcmConfig, ControlChanged, Receiver, Sender, State as CdcAcmState,
 };
-use embassy_usb::class::hid::{
-    Config as HidConfig, HidBootProtocol, HidReader, HidReaderWriter, HidSubclass, HidWriter,
-    ReadError, ReportId, RequestHandler, State as HidState,
+use embassy_usb::class::hid::device::{
+    Config as HidConfig, HidReader, HidReaderWriter, HidWriter, ReadError, RequestHandler,
+    State as HidState,
 };
+use embassy_usb::class::hid::{HidBootProtocol, HidSubclass, ReportId};
 use embassy_usb::control::OutResponse;
 use embassy_usb::{Builder, Handler, UsbDevice};
 use esp_hal::peripherals::USB_FS;
@@ -327,11 +328,7 @@ impl UsbHumanInterface {
             &mut buffers.control,
         );
 
-        let cdc_class = CdcAcmClass::new(
-            &mut builder,
-            &mut buffers.cdc_state,
-            ENDPOINT_MAX_PACKET_SIZE as u16,
-        );
+        let cdc_class = CdcAcmClass::new(&mut builder, &mut buffers.cdc_state, CdcAcmConfig::new());
         let hid = HidReaderWriter::<Otg, 64, 64>::new(
             &mut builder,
             &mut buffers.hid_state,
@@ -342,6 +339,7 @@ impl UsbHumanInterface {
                 max_packet_size: ENDPOINT_MAX_PACKET_SIZE as u16,
                 hid_subclass: HidSubclass::No,
                 hid_boot_protocol: HidBootProtocol::None,
+                interface_name: None,
             },
         );
         builder.handler(&mut buffers.bus_event_handler);

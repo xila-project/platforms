@@ -1,4 +1,4 @@
-//! ADC1 pin maps in hardware channel order, from esp-hal 1.2.3 chip metadata.
+//! ADC1 pin maps in hardware channel order, from esp-hal 1.3.0 chip metadata.
 
 #[allow(dead_code, reason = "only one chip is selected for each firmware")]
 #[derive(Clone, Copy)]

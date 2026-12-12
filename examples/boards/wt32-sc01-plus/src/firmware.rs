@@ -47,7 +47,7 @@ use drivers_shared::devices::SectorBlockDevice;
 #[cfg(feature = "speaker")]
 use esp_hal::i2s::master::I2s;
 #[cfg(any(not(feature = "usb-human-interface"), not(feature = "crash")))]
-use esp_hal::usb::usb_serial_jtag::UsbSerialJtag;
+use esp_hal::usb::usb_serial_jtag::{Config as UsbSerialJtagConfig, UsbSerialJtag};
 use esp_hal::{
     clock::CpuClock,
     peripherals::{GPIO38, GPIO39, GPIO40, GPIO41, SDHOST},
@@ -145,7 +145,14 @@ fn main() -> ! {
     // device on the USB OTG controller. The ESP32-S3 has one USB PHY, shared by
     // both controllers, so only one of them can use the port.
     #[cfg(not(feature = "usb-human-interface"))]
-    let console = UsbSerialJtag::new(peripherals.USB_DEVICE).into();
+    let console = UsbSerialJtag::new(
+        peripherals.USB_DEVICE,
+        peripherals.GPIO20,
+        peripherals.GPIO19,
+        UsbSerialJtagConfig::default(),
+    )
+    .expect("GPIO19 and GPIO20 are the USB Serial/JTAG pins")
+    .into();
     #[cfg(feature = "usb-human-interface")]
     let usb_human_interface = drivers_espressif::human_interface::UsbHumanInterface::new(
         peripherals.USB_FS,
@@ -193,12 +200,23 @@ fn main() -> ! {
     #[cfg(feature = "one_wire")]
     let one_wire = {
         use drivers_espressif::peripherals::one_wire::RmtBus;
-        use esp_hal::{rmt::Rmt, time::Rate};
+        use esp_hal::{
+            Blocking,
+            rmt::{Rmt, RmtConfig},
+        };
+        use static_cell::StaticCell;
 
-        let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80)).expect("Failed to initialize RMT");
-        let clock = rmt.frequency();
-        RmtBus::new(rmt.channel0, rmt.channel4, clock, peripherals.GPIO13)
-            .expect("Failed to configure the 1-Wire bus")
+        static RMT: StaticCell<Rmt<'static, Blocking>> = StaticCell::new();
+        let rmt = RMT.init(
+            Rmt::new(peripherals.RMT, RmtConfig::default()).expect("Failed to initialize RMT"),
+        );
+        RmtBus::new(
+            rmt,
+            peripherals.RMT_CH0,
+            peripherals.RMT_CH4,
+            peripherals.GPIO13,
+        )
+        .expect("Failed to configure the 1-Wire bus")
     };
     // Wireless-Tag WT32-SC01 Plus datasheet V1.9, table 7 and AUDIO schematic.
     // The public ESPBoards pin table agrees. See the board README for both links.
@@ -300,7 +318,6 @@ fn main() -> ! {
         drivers_espressif::wifi::Hardware::Station(drivers_espressif::wifi::Peripherals {
             radio: peripherals.WIFI,
             scheduler_timer: peripherals.TIMG0,
-            scheduler_interrupt: peripherals.FROM_CPU_INTR0,
         }),
     )
 }
@@ -372,11 +389,20 @@ fn panic(information: &PanicInfo<'_>) -> ! {
     }
     #[cfg(not(feature = "crash"))]
     {
-        // SAFETY: the firmware has stopped; nothing else uses the controller again.
-        let device = unsafe { esp_hal::peripherals::USB_DEVICE::steal() };
-        let mut console = UsbSerialJtag::new(device);
-        let _ = write!(console, "\r\nXila panic: {information}\r\n");
-        let _ = console.flush_tx();
+        // SAFETY: the firmware has stopped; nothing else uses the controller and
+        // its pins again.
+        let (device, dp, dm) = unsafe {
+            (
+                esp_hal::peripherals::USB_DEVICE::steal(),
+                esp_hal::peripherals::GPIO20::steal(),
+                esp_hal::peripherals::GPIO19::steal(),
+            )
+        };
+        if let Ok(mut console) = UsbSerialJtag::new(device, dp, dm, UsbSerialJtagConfig::default())
+        {
+            let _ = write!(console, "\r\nXila panic: {information}\r\n");
+            let _ = console.flush();
+        }
         loop {
             core::hint::spin_loop();
         }

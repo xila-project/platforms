@@ -80,20 +80,13 @@ pub const HEAP_SIZE: usize = 256 * 1024;
 pub const HEAP_SIZE: usize = 188 * 1024;
 static mut HEAP: [MaybeUninit<u8>; HEAP_SIZE] = [MaybeUninit::uninit(); HEAP_SIZE];
 
-// The esp-hal 1.2.3 linker scripts define these limits. Keep the existing
-// 96 KiB reservation on the classic ESP32.
+// The size of the reclaimed region comes from esp-bootloader-esp-idf, which
+// defines it in the linker scripts. On the ESP32-S3 and the ESP32-P4 it leaves
+// out the top 8 KiB, the stack that the ROM gives the second CPU (esp-hal#6986).
 const RECLAIMED_HEAP_SIZE: usize = {
-    let size = match esp_hal::chip!().as_bytes() {
-        b"esp32" => 96 * 1024,
-        b"esp32c6" => 64 * 1024,
-        b"esp32p4" => 68 * 1024,
-        b"esp32s3" => 0x3FCED710 - 0x3FCDB700,
-        _ => 0,
-    };
+    let size = esp_bootloader_esp_idf::RECLAIMED_MEMORY_SIZE;
     #[cfg(feature = "native-dev")]
-    let size = if size == 0 {
-        0
-    } else {
+    let size = {
         assert!(size >= native::ARENA_SIZE);
         size - native::ARENA_SIZE
     };

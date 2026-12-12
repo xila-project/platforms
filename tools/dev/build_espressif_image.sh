@@ -87,8 +87,20 @@ prepare_native_sdk() {
     fi
 }
 
+# esp-hal keeps the code that runs while the flash cache is off in internal RAM.
+# At `opt-level` "z" the compiler outlines code into functions in flash, and the
+# link fails with "prohibited cross reference from '.rwtext.checked'" on the
+# ESP32, the ESP32-S3 and the ESP32-P4. The ESP32-C6 links at "z", and the
+# override costs it RAM, so only the other chips build esp-hal at level 2
+# (decision 0052). A Cargo profile cannot set a level for one target, so the
+# override comes through `--config`.
+optimize_esp_hal() {
+    build_args+=(--config 'profile.release-embedded.package.esp-hal.opt-level=2')
+}
+
 build_xtensa() {
     local compiler esp_root gcc_bin target_environment source_path_flags
+    optimize_esp_hal
     compiler=$(rustup which --toolchain esp rustc)
     case "$("$compiler" --version)" in
         *"($rust_version.0)") ;;
@@ -141,42 +153,13 @@ build_riscv() {
 }
 
 # The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
-# Check for a write to SCOMPARE1 followed by S32C1I. The disassembler can
-# mistake constants between functions for the instruction on its own.
+# tools/dev/check_esp32_atomics.awk finds its uses in the ELF. The test
+# tools/dev/test_check_esp32_atomics.py covers the program.
 check_esp32_atomics() {
-    local elf=$1 allowed=xila_esp32_hardware_compare_and_set offenders
-    offenders=$("$objdump" -d --no-show-raw-insn "$elf" | awk -v allowed="$allowed" '
-        /^[0-9a-f]+ <.*>:$/ { name = substr($2, 2, length($2) - 3); armed = 0; next }
-        name == "save_context" && $2 == "rsr.scompare1" { saves = 1 }
-        name == "restore_context" && $2 == "wsr.scompare1" { restores = 1 }
-        $2 == "wsr.scompare1" || $2 == "xsr.scompare1" { armed = 8; next }
-        $2 == "s32c1i" && armed > 0 { count[name]++ }
-        armed > 0 { armed-- }
-        END {
-            if (!(allowed in count)) print "(no use in " allowed ")"
-            for (name in count) {
-                if (name == allowed) continue
-                # Precompiled code: an interrupt that splits the
-                # compare-and-set pair of any of these functions needs the
-                # interrupt context to preserve SCOMPARE1.
-                # The eloop functions of libwpa_supplicant use static data
-                # or allocations from the internal Wi-Fi heap (platforms#208).
-                # The stdio functions of the native SDK lock the FILE that
-                # the caller passes: the linked C programs use the static
-                # standard streams in internal memory, but a FILE from
-                # fopen can reach PSRAM through the native heap, so the SDK
-                # must take software atomics to remove them (platforms#209,
-                # core#1217).
-                if (name ~ /^eloop_(destroy|lifecycle_lock|register_timeout_blocking|run|timeout_put)$/ ||
-                    name ~ /^(getc|getwc|ungetc|ungetwc)_unlocked$/) {
-                    precompiled = 1
-                } else {
-                    print name
-                }
-            }
-            if (precompiled && !(saves && restores))
-                print "(interrupt context does not save and restore SCOMPARE1)"
-        }')
+    local elf=$1 offenders nm=${objdump%objdump}nm
+    offenders=$(awk -v allowed=xila_esp32_hardware_compare_and_set \
+        -f "${BASH_SOURCE[0]%/*}/check_esp32_atomics.awk" \
+        <("$nm" -S "$elf") <("$objdump" -d --no-show-raw-insn "$elf"))
     if [[ -n "$offenders" ]]; then
         echo "Unexpected ESP32 compare-and-set use or context handling:" >&2
         echo "$offenders" >&2
@@ -312,6 +295,7 @@ case "$board" in
         flash_size=16mb
         # LittleFS (littlefs2-sys) takes its compiler flags from Core
         # (core#801, core#808), which exports the single-float ABI of the target.
+        optimize_esp_hal
         build_riscv
         ;;
     *) echo "No image settings for the Espressif board $board." >&2; exit 2 ;;

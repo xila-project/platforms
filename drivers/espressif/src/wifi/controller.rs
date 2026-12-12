@@ -304,7 +304,7 @@ pub(super) async fn run(
         }
     };
     let timer_group = TimerGroup::new(peripherals.scheduler_timer);
-    let mut scheduler = Some((timer_group.timer0, peripherals.scheduler_interrupt));
+    let mut scheduler = Some(timer_group.timer0);
     let mut watchdog = timer_group.wdt;
     loop {
         if !start_now {
@@ -345,11 +345,11 @@ pub(super) async fn run(
             continue;
         }
         arm_watchdog(&mut watchdog);
-        if let Some((timer, interrupt)) = scheduler.take() {
+        if let Some(timer) = scheduler.take() {
             let _ = INTERNAL_HEAP.init(heap);
             // The existing executor remains on the scheduler's main thread.
             allocation::internal(|| {
-                esp_rtos::start(timer, interrupt);
+                esp_rtos::start(timer);
                 // `esp_rtos::start` also starts the application core, which the
                 // crash report flags as unhalted only from now on.
                 #[cfg(all(feature = "crash", feature = "esp32s3"))]

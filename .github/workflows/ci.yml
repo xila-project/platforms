@@ -61,6 +61,8 @@ jobs:
         run: mise run test:drivers
       - name: "Test | Serial Wi-Fi provisioning helper"
         run: mise run test:serial-provisioning
+      - name: "Test | Espressif compare-and-set check"
+        run: mise run test:espressif-atomics-check
       - name: "Test | Filesystem seed"
         run: mise run test:seed
       - name: "Test | Native firmware"

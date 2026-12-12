@@ -2,7 +2,7 @@
 
 #[cfg(feature = "adc")]
 pub mod adc;
-// esp-hal 1.2.3 exposes its classic TWAI driver on these chips.
+// The CAN adapter uses the classic TWAI driver of esp-hal on these chips.
 #[cfg(all(
     feature = "can",
     any(
