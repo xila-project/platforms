@@ -27,6 +27,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 xila = { workspace = true, default-features = false }
 
 [features]
+watchdog = ["firmware/watchdog"]
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # Developer-only handler that runs raw ELF files from the file system as native
 # executables. It does not sandbox them.

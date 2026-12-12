@@ -48,12 +48,20 @@ fn main() -> ! {
     // SAFETY: the reservation is exclusive and linked into internal data SRAM.
     let heap = unsafe { firmware::initialize_heap_from_slice(reservation) };
 
-    // The Wi-Fi scheduler and its startup watchdog use timer group 0.
+    // The Wi-Fi scheduler and its startup watchdog use timer group 0. The
+    // ESP32 has no system timer, so with Wi-Fi on, the system time shares
+    // timer group 1 with the executor watchdog: the time driver takes the
+    // group timer and the supervisor takes the group watchdog.
     #[cfg(feature = "wifi")]
     let timer_group = TimerGroup::new(peripherals.TIMG1);
     #[cfg(not(feature = "wifi"))]
     let timer_group = TimerGroup::new(peripherals.TIMG0);
     drivers_espressif::time::initialize(timer_group.timer0);
+    #[cfg(all(feature = "watchdog", feature = "wifi"))]
+    let executor_watchdog =
+        drivers_espressif::watchdog::TimerGroupWatchdog::from_wdt(timer_group.wdt);
+    #[cfg(all(feature = "watchdog", not(feature = "wifi")))]
+    let executor_watchdog = drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1);
 
     let serial = Uart::new(peripherals.UART0, UartConfiguration::default())
         .expect("Failed to configure UART0")
@@ -175,6 +183,14 @@ fn main() -> ! {
         #[cfg(feature = "one_wire")]
         one_wire: Some(one_wire),
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            executor_watchdog,
+            // With Wi-Fi, 60 seconds let the 30-second Wi-Fi startup watchdog
+            // fire first, as on the WT32-SC01 Plus. Without it, 30 seconds
+            // allow for synchronous flash operations on this board.
+            core::time::Duration::from_secs(if cfg!(feature = "wifi") { 60 } else { 30 }),
+        ),
         sessions: if display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]
         } else {

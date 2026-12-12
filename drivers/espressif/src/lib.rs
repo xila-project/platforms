@@ -144,5 +144,8 @@ pub mod peripherals;
 
 pub extern crate memory as memory_exported;
 
+#[cfg(feature = "watchdog")]
+pub mod watchdog;
+
 #[cfg(feature = "wifi")]
 pub mod wifi;

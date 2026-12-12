@@ -32,6 +32,7 @@ static_cell = "2"
 xila = { workspace = true, default-features = false }
 
 [features]
+watchdog = ["firmware/watchdog"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
@@ -49,6 +50,7 @@ default = [
   "time-zone-offset-form",
   "package-installer",
   "screen-idle",
+  "watchdog",
 ]
 # Dim, then turn off the backlight after inactivity, and wake on the first
 # input, which does not reach the application (core#1095, platforms#358).

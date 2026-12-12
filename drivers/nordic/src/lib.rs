@@ -12,6 +12,8 @@ pub mod random;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub mod time;
 pub mod usb_console;
+#[cfg(all(feature = "watchdog", target_arch = "arm", target_os = "none"))]
+pub mod watchdog;
 
 pub extern crate memory as memory_exported;
 

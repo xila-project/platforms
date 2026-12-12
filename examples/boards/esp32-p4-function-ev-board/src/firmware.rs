@@ -94,6 +94,12 @@ fn main() -> ! {
                 .expect("Failed to configure the ADC input"),
         ),
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
+            // Allow for flash operations on the 16 MiB board with no radio startup.
+            core::time::Duration::from_secs(30),
+        ),
         sessions: &[session::CONSOLE],
     })
 }

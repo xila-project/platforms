@@ -61,6 +61,7 @@ draft waits for platforms#246.
 | 0039 | nanoflash owns board layouts and flashing | Accepted | 2026-11-30 |
 | 0040 | Task and executor activity metrics in native and embedded examples | Accepted | 2026-12-02 |
 | 0041 | CI reports and limits the flash and static RAM use of board images | Accepted | 2026-12-06 |
+| [0042](0042-watchdogs-on-embedded-boards.md) | Use a hardware watchdog on each embedded board | Accepted | 2026-12-07 |
 | 0043 | Set WebAssembly launch limits per board | Accepted | 2026-12-07 |
 | 0044 | Normalize mouse wheel input in the pointer drivers | Proposed | 2026-12-07 |
 | [0045](0045-opt-in-improv-on-the-serial-console.md) | Require opt-in for Improv on the serial console | Accepted | 2026-12-07 |

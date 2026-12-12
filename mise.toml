@@ -357,6 +357,13 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets
 ] }
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-p4-function-ev-board"
 
+[tasks."check:esp32-p4-function-ev-board-watchdog"]
+description = "Build the ESP32-P4 Function EV Board firmware with watchdog supervision"
+tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets = [
+  "riscv32imafc-unknown-none-elf",
+] }
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-p4-function-ev-board elf --features watchdog"
+
 [tasks."build:wt32-sc01"]
 description = "Build the WT32-SC01 firmware and merge it into a 4 MiB flash image"
 depends = ["setup:espflash"]

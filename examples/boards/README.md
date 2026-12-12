@@ -172,6 +172,12 @@ accounts can still authenticate with their stored password salts. A future
 firmware with a secure entropy source will also need to handle initial account
 setup on boards that already booted this image.
 
+The `watchdog` feature is off by default until the timer group watchdog
+passes a hardware test. Build with `--features watchdog` to test the
+30-second watchdog. The driver applies the configuration update strobe
+that esp-hal 1.2.3 still omits on ESP32-P4. See
+[Platforms #364](https://github.com/xila-project/platforms/issues/364).
+
 From the repository root on Linux with Clang and unzip installed:
 
 ```sh
@@ -554,7 +560,7 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,863,600 bytes and leaves 413,200 bytes
+The default application image uses 2,829,872 bytes and leaves 446,928 bytes
 free in the factory partition. The two signed bundles have 244,122 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
 fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
