@@ -211,7 +211,7 @@ run = "python3 tools/ci/package_board.py wt32-sc01-plus"
 
 [tasks."release:development-publish"]
 description = "Publish the combined board bundle of XILA_DEVELOPMENT_DIRECTORY as an immutable development pre-release of XILA_DEVELOPMENT_COMMIT"
-run = "python3 tools/ci/publish_development.py"
+run = "python3 tools/ci/publish_development.py --target \"$XILA_DEVELOPMENT_COMMIT\" --directory \"$XILA_DEVELOPMENT_DIRECTORY\""
 
 [tasks."ci:size-base"]
 description = "Download the size report of a board from the latest runs on the base branch (arguments: BOARD DIRECTORY); never fails"

@@ -22,6 +22,7 @@ env:
 jobs:
   build:
     name: "Build / ${{ matrix.name }} board bundle"
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -52,6 +53,15 @@ jobs:
             xtensa: true
             graphics: true
     steps:
+      - name: "Validate | The selected commit is a full commit SHA"
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -eu
+          if ! printf '%s\n' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "the commit input must be a 40 character lowercase hexadecimal SHA, got: $COMMIT" >&2
+            exit 1
+          fi
       - name: "Setup | Checkout the selected commit"
         uses: actions/checkout@v7
         with:
@@ -59,10 +69,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: "Validate | The selected commit is on main"
+        env:
+          COMMIT: ${{ inputs.commit }}
         run: |
           set -eu
           git fetch --no-tags origin main
-          git merge-base --is-ancestor "${{ inputs.commit }}" FETCH_HEAD
+          git merge-base --is-ancestor "$COMMIT" FETCH_HEAD
       - name: "Setup | Rust toolchain and build cache"
         if: matrix.rust-action
         uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
@@ -95,31 +107,34 @@ jobs:
   combine:
     name: "Collect / Combined board bundle"
     needs: [build]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
+    permissions: {}
     steps:
       - name: "Collect | Combine the board bundles"
         uses: actions/upload-artifact/merge@v7
         with:
-          name: xila-board-development
+          # The merged artifact must stay outside the `xila-board-*` pattern,
+          # so a rerun never merges the previous run's combined artifact.
+          name: xila-development-bundle
           pattern: xila-board-*
           separate-directories: false
   publish:
     name: "Publish / Development pre-release"
     needs: [combine]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: "Setup | Checkout the selected commit"
+      - name: "Setup | Checkout the dispatch commit"
+        # Run the publisher from the dispatch ref, so the selected commit's
+        # code never runs with the write token.
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
       - name: "Setup | Activate mise"
@@ -129,10 +144,11 @@ jobs:
       - name: "Publish | Download the combined board bundle"
         uses: actions/download-artifact@v7
         with:
-          name: xila-board-development
+          name: xila-development-bundle
           path: target/board-release-development
       - name: "Publish | Create the immutable development pre-release"
         env:
+          GH_TOKEN: ${{ github.token }}
           XILA_DEVELOPMENT_COMMIT: ${{ inputs.commit }}
           XILA_DEVELOPMENT_DIRECTORY: target/board-release-development
         run: mise run release:development-publish

@@ -1,11 +1,10 @@
 """Publish the combined board bundle as an immutable development pre-release."""
 
+import argparse
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
-import tempfile
 from datetime import datetime, timezone
 
 REPOSITORY = "xila-project/platforms"
@@ -43,19 +42,42 @@ def github(*arguments):
 
 
 def release_exists(tag):
+    """Whether the release of the tag exists.
+
+    Only a clear HTTP 404 counts as absent. Any other error raises, so the
+    immutability guard below never fails open.
+    """
     result = subprocess.run(
         ["gh", "release", "view", tag, "--repo", REPOSITORY],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
-    return result.returncode == 0
+    if result.returncode == 0:
+        return True
+    if "HTTP 404" in result.stdout:
+        return False
+    raise RuntimeError(
+        f"cannot tell whether the release {tag} exists: {result.stdout.strip()}"
+    )
 
 
 def tag_exists(tag):
-    output = subprocess.run(
+    """Whether the tag exists.
+
+    Only the exit code 2 of `git ls-remote --exit-code` (no matching ref)
+    counts as absent. Any other exit code raises, so the immutability guard
+    below never fails open.
+    """
+    result = subprocess.run(
         ["git", "ls-remote", "--exit-code", "origin", f"refs/tags/{tag}"],
-        text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
-    return output.returncode == 0
+    if result.returncode == 0:
+        return True
+    if result.returncode == 2:
+        return False
+    raise RuntimeError(
+        f"cannot tell whether the tag {tag} exists: {result.stdout.strip()}"
+    )
 
 
 def release_notes(tag, commit):
@@ -113,12 +135,21 @@ def publish(commit, directory):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--target", required=True,
+        help="the Platforms commit the published bundle was built from",
+    )
+    parser.add_argument(
+        "--directory", required=True,
+        help="the directory that holds the combined board bundle",
+    )
+    arguments = parser.parse_args()
     try:
-        commit = os.environ["XILA_DEVELOPMENT_COMMIT"]
-        directory = os.environ["XILA_DEVELOPMENT_DIRECTORY"]
-        tag = publish(commit, directory)
+        tag = publish(arguments.target, arguments.directory)
         print(f"published {REPOSITORY} pre-release {tag}")
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, RuntimeError,
+            subprocess.CalledProcessError) as error:
         raise SystemExit(str(error)) from error
 
 

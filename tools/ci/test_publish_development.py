@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -62,6 +63,50 @@ class BoardBundle(unittest.TestCase):
                 check_bundle(directory)
 
 
+class ExistenceChecks(unittest.TestCase):
+    """The immutability guard fails closed: only a clear "not found" is absent."""
+
+    TAG = "development-2026-12-12-f6fb655c9d"
+
+    def run_command(self, returncode, output=""):
+        completed = subprocess.CompletedProcess(
+            args=["gh"], returncode=returncode, stdout=output,
+        )
+        return mock.patch.object(
+            publish_development.subprocess, "run", return_value=completed,
+        )
+
+    def test_release_exists_is_true_when_the_release_is_found(self):
+        with self.run_command(0, "{}"):
+            self.assertTrue(publish_development.release_exists(self.TAG))
+
+    def test_release_exists_is_false_only_on_an_http_404(self):
+        with self.run_command(1, "release not found\ngh: Not Found (HTTP 404)\n"):
+            self.assertFalse(publish_development.release_exists(self.TAG))
+
+    def test_release_exists_stops_on_any_other_error(self):
+        for output in ("gh: HTTP 500 (Internal Server Error)",
+                       "gh: Could not resolve api.github.com",
+                       "gh: To use GitHub CLI, you must first authenticate", ""):
+            with self.subTest(output=output), self.run_command(1, output):
+                with self.assertRaisesRegex(RuntimeError, "cannot tell"):
+                    publish_development.release_exists(self.TAG)
+
+    def test_tag_exists_is_true_when_the_ref_is_listed(self):
+        with self.run_command(0, f"abc123\trefs/tags/{self.TAG}\n"):
+            self.assertTrue(publish_development.tag_exists(self.TAG))
+
+    def test_tag_exists_is_false_only_on_the_no_match_exit_code(self):
+        with self.run_command(2, ""):
+            self.assertFalse(publish_development.tag_exists(self.TAG))
+
+    def test_tag_exists_stops_on_any_other_exit_code(self):
+        for returncode, output in ((1, ""), (128, "fatal: could not read from remote")):
+            with self.subTest(returncode=returncode), self.run_command(returncode, output):
+                with self.assertRaisesRegex(RuntimeError, "cannot tell"):
+                    publish_development.tag_exists(self.TAG)
+
+
 class Publish(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -93,6 +138,15 @@ class Publish(unittest.TestCase):
     def test_rejects_a_malformed_commit_before_any_publish(self):
         with self.assertRaisesRegex(ValueError, "40 hexadecimal"):
             publish("main", self.directory)
+
+    def test_stops_when_an_existence_check_fails(self):
+        # A broken `gh` or `git` must not look like "the tag does not exist".
+        _, tag_exists = self.patch_checks()
+        with mock.patch.object(
+            publish_development, "release_exists", side_effect=RuntimeError("gh is broken"),
+        ), tag_exists:
+            with self.assertRaisesRegex(RuntimeError, "gh is broken"):
+                publish(COMMIT, self.directory)
 
     def test_creates_a_prerelease_that_holds_the_bundle(self):
         calls = []

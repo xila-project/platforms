@@ -539,6 +539,20 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(merge['pattern'], 'xila-board-*')
         self.assertFalse(merge['separate-directories'])
 
+    def test_development_release_workflow_policies(self):
+        workflow = yaml.safe_load(read('.github/workflows/development-release.yml'))
+        for name, job in workflow['jobs'].items():
+            with self.subTest(job=name):
+                self.assertEqual(job.get('if'), "github.ref == 'refs/heads/main'")
+                self.assertIn('timeout-minutes', job)
+                permissions = job.get('permissions', workflow.get('permissions', {}))
+                if name == 'publish':
+                    self.assertEqual(permissions.get('contents'), 'write')
+                else:
+                    self.assertNotEqual(permissions.get('contents'), 'write', name)
+                for step in job['steps']:
+                    self.assertNotIn('${{ inputs.', step.get('run', ''), step.get('name'))
+
     def test_quality_reuses_shared_job_without_weakening_gate(self):
         ci = read('.github/workflows/ci.yml')
         self.assertIn('  quality:', ci)
