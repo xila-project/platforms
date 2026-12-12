@@ -22,13 +22,22 @@ allocations go to the internal SRAM heap first (platforms#180). The seed image
 seed image `image:wt32-sc01` carries native shortcuts only (platforms#194).
 
 ## Impact on the design priorities
-Flash memory: the runner adds about 954 KiB to the WT32-SC01 Plus firmware
-(platforms#180). RAM: lazy translation keeps 24 to 39 KiB of internal SRAM
-free on that board. Eager translation saturates the 256 KiB heap instead
-(platforms#180). CPU time: lazy translation cuts the peak heap by 111 to
-213 KiB (platforms#180). Stability: the conflict-safe mount keeps the native
-and WebAssembly executables apart. Maintainability: one feature flag and one
-mount path.
+Flash memory: the runner adds 976,912 bytes (954.0 KiB) to the WT32-SC01 Plus
+firmware, from 1,440,160 bytes to 2,417,072 bytes of the factory partition (45.78%
+to 76.84% of the 3 MiB partition of that date), leaving 728,656 bytes free
+(platforms#180, `release-embedded`).
+RAM: lazy translation keeps 24 to 39 KiB of internal SRAM free on that board.
+Eager translation saturates the 256 KiB heap instead (platforms#180). CPU time:
+lazy translation cuts the peak heap by 111 to 213 KiB (platforms#180). On the
+classic WT32-SC01 the 4 MiB flash cannot hold Wi-Fi, the runner, the
+neural-network loader and the seeded applications together: the smallest
+64 KiB-aligned factory partition with about 100 KiB of headroom leaves 262,144
+bytes for LittleFS, and Weather, Digits and Calculator alone need 382,436 bytes
+(platforms#200). The maintainer decided on 2026-11-27 to keep Wi-Fi and Weather
+on the WT32-SC01 Plus only; Wi-Fi stays on the classic board as a build feature
+for a firmware without the runner (platforms#200). Stability: the conflict-safe
+mount keeps the native and WebAssembly executables apart. Maintainability: one
+feature flag and one mount path.
 
 ## Alternatives that were rejected
 Eager translation by default. Rejected: it fills the internal SRAM heap on the
@@ -44,3 +53,4 @@ WT32-SC01 Plus mounts the runner.
 - https://github.com/xila-project/platforms/pull/180.
 - https://github.com/xila-project/platforms/pull/194.
 - https://github.com/xila-project/platforms/pull/197, planned for the WT32-SC01.
+- https://github.com/xila-project/platforms/issues/200.

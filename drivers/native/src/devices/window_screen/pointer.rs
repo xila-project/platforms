@@ -35,6 +35,10 @@ impl DirectBaseOperations for PointerDevice {
                     State::Released
                 },
             );
+            #[cfg(feature = "pointer_wheel")]
+            {
+                data.wheel_delta = i16::from(sample.wheel_delta);
+            }
             data.set_continue(more);
 
             Ok(size_of::<InputData>())
@@ -94,6 +98,38 @@ mod tests {
         let release = read(&device);
         assert_eq!(release.state, State::Released);
         assert!(!release.get_continue());
+    }
+
+    #[cfg(feature = "pointer_wheel")]
+    #[test]
+    fn wheel_steps_are_consumed_in_order_with_the_button_state() {
+        static QUEUE: SharedPointerQueue = SharedPointerQueue::new();
+        let device = PointerDevice::new(&QUEUE);
+
+        QUEUE.update(40, 50, true);
+        QUEUE.scroll(2);
+        QUEUE.update(60, 70, false);
+        QUEUE.scroll(-1);
+
+        for (point, state, delta, more) in [
+            (Point::new(40, 50), State::Pressed, 0, true),
+            (Point::new(40, 50), State::Pressed, 1, true),
+            (Point::new(40, 50), State::Pressed, 1, true),
+            (Point::new(60, 70), State::Released, 0, true),
+            (Point::new(60, 70), State::Released, -1, false),
+            (Point::new(60, 70), State::Released, 0, false),
+        ] {
+            let mut data = InputData {
+                wheel_delta: i16::MAX,
+                ..InputData::default()
+            };
+            device.read_sync(data.as_mut(), 0).unwrap();
+            assert_eq!(
+                (data.point, data.state, data.wheel_delta),
+                (point, state, delta)
+            );
+            assert_eq!(data.get_continue(), more);
+        }
     }
 
     #[test]

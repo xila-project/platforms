@@ -50,3 +50,20 @@ released artifacts or an explicit `XILA_BUNDLES_DIR`.
 - https://github.com/xila-project/platforms/pull/50.
 - https://github.com/xila-project/platforms/pull/154.
 - `tools/fs_image/README.md` and `tools/fs_image/profiles/bundles.lock.json`.
+
+
+## Update for package format 3
+
+The signed bundle includes all shortcut descriptors under `shortcuts/`.
+The image builder preserves these files and their names when it copies the
+verified bundle. Official images require republished format 3 archives
+pinned in the seed lockfile. See
+[package_manager#33](https://github.com/xila-project/package_manager/issues/33).
+
+Each archive entry pins its own `publisher_key`. Seed preparation requires this
+key for released archives. The key uses the suite-tagged `<suite>:<base64>` text
+form of the package registry, so an entry can pin an Ed25519 key or an Ed25519
+plus SLH-DSA-SHA2-128s hybrid key
+([package_manager#123](https://github.com/xila-project/package_manager/issues/123),
+[platforms#411](https://github.com/xila-project/platforms/issues/411)). Local
+unsigned integration fixtures can omit it.

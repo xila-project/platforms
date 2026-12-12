@@ -303,7 +303,8 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 match drivers_wasm::devices::WebAudioDevice::start_from_user_gesture().await {
                     Ok(device) => device,
                     Err(error) => {
-                        log::error!("Failed to start browser audio: {error}");
+                        // The driver already logs every start failure at error level.
+                        log::information!("Failed to start browser audio: {error}");
                         button.set_text_content(Some("Audio start failed; click to retry"));
                         status.set_text_content(Some(&error.summary()));
                         status.set_hidden(false);
@@ -322,7 +323,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 }
                 Err(error) => {
                     log::error!("Failed to mount browser audio: {error}");
-                    button.set_text_content(Some("Audio mount failed"));
+                    button.set_text_content(Some("Audio mount failed; click to retry"));
                     status.set_text_content(Some(&format!(
                         "Browser audio started but could not be mounted: {error}"
                     )));
@@ -382,16 +383,24 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 drivers_wasm::devices::HttpClientDevice::HTTP
             ),
             (
-                &"/devices/network/https_client",
-                CharacterDevice,
-                drivers_wasm::devices::HttpClientDevice::HTTPS
-            ),
-            (
                 &"/devices/compute/hasher",
                 CharacterDevice,
                 drivers_core::HashDevice
             ),
         ]
+    )
+    .await
+    .unwrap();
+
+    #[cfg(feature = "transport_layer_security")]
+    mount_static!(
+        virtual_file_system,
+        task,
+        &[(
+            &"/devices/network/https_client",
+            CharacterDevice,
+            drivers_wasm::devices::HttpClientDevice::HTTPS
+        )]
     )
     .await
     .unwrap();
@@ -409,12 +418,15 @@ async fn main(task_manager: &'static xila::task::Manager) {
             time_manager,
         }));
 
+    wasm::WasmExecutable::new(wasm::WasmiEngine::DEFAULT)
+        .mount(executable_context, task, "/applications/executables/wasm")
+        .await
+        .unwrap();
     mount_executables!(
         executable_context,
         virtual_file_system,
         task,
         &[
-            (&"/applications/executables/wasm", wasm::WasmExecutable),
             (
                 &"/applications/executables/package",
                 package::PackageExecutable
@@ -479,7 +491,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     }
 
     // System power device, the lifecycle supervisor's final step. Root and
-    // the administrator group may use it, and therefore request a shutdown.
+    // the sudo group may use it, and therefore request a shutdown.
     drivers_peripherals::mount_peripheral(
         virtual_file_system,
         task,
@@ -493,7 +505,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
             task,
             xila::lifecycle::POWER_DEVICE_PATH,
             None,
-            Some(users::GroupIdentifier::new(1000)),
+            Some(users::names::SUDO_GROUP_IDENTIFIER),
         )
         .await
         .expect("Failed to delegate the power device");
@@ -580,13 +592,11 @@ async fn main(task_manager: &'static xila::task::Manager) {
 
     // - - Set the environment variables
     task_manager
-        .set_environment_variable(task, "Paths", "/applications/executables")
-        .await
+        .set_environment_variable(task, "PATH", "/applications/executables")
         .unwrap();
 
     task_manager
         .set_environment_variable(task, "Host", "xila")
-        .await
         .unwrap();
 
     // - - Time zone: the stored setting becomes `TZ` in this task and in the
@@ -603,7 +613,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
 
     // Everything already running is a runtime service; the shell (or the
     // startup application) and what it launches are stopped by the lifecycle.
-    let services = task_manager.get_children(task).await.unwrap();
+    let services = task_manager.get_children(task).unwrap();
 
     // - - A startup application (`/configuration/system/startup.json`)
     // replaces the graphical shell. If it is invalid or cannot start, the

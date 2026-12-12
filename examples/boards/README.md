@@ -19,9 +19,9 @@ Each board crate:
 
 - selects exactly one chip feature of esp-hal, `xila-drivers-espressif`,
   esp-storage and the bootloader crate in its own `Cargo.toml`;
-- keeps its partition table, `partitions.csv`, beside it. Its build script
-  (`build_support.rs`) passes the LittleFS partition of that table to the
-  firmware, so the table and the firmware cannot disagree;
+- keeps its nanoflash layout and board manifest beside it. Its build script
+  (`build_support.rs`) passes the LittleFS partition generated from that layout
+  to the firmware, so the table and the firmware cannot disagree;
 - provides its panic handler and its application descriptor.
 
 `mise run build:BOARD` builds a board, copies its firmware to
@@ -34,6 +34,35 @@ To compile and copy only the ELF, run
 from the Platforms root. Supply the version pins from `mise.toml`. The script
 uses the installed compiler and skips image packaging.
 
+## ADC and PWM
+
+The hardware boards mount these endpoints on their expansion connectors.
+
+| Board | `/devices/adc/main` | `/devices/pwm/main` |
+|---|---|---|
+| WT32-SC01 | Reserved for entropy | IO33 |
+| WT32-SC01 Plus | Reserved for entropy | J5 pin 4, GPIO 11 |
+| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | Unavailable |
+
+The ESP32-P4X ADC node exposes one input as logical channel 0. The board
+sets 12-bit resolution and approximately 11 dB attenuation. The esp-hal basic
+calibration scheme uses factory data in eFuse when available. It measures the
+offset against an internal ground reference otherwise. The node returns ADC
+codes. The current interface reports millivolts only for converters with a
+fixed reference voltage.
+
+Both WT32 boards reserve the SAR ADC for the secure random number generator.
+ADC2 can also conflict with Wi-Fi on the ESP32, ESP32-S2 and ESP32-S3.
+
+The PWM node uses LEDC low-speed timer 1 and channel 1, with 10-bit duty
+resolution. The output starts at 1 kHz and zero duty. The frequency setting
+accepts 200 Hz to 20 kHz. The display backlight uses timer 0 and channel 0.
+The ESP32-P4 build uses esp-hal 1.2.3, which provides neither the LEDC nor
+the MCPWM driver for that chip.
+
+The ESP32-S3 and ESP32-C6 QEMU boards omit these devices because their QEMU
+models lack the peripheral support needed by the drivers.
+
 ## Linked C programs
 
 ESP32-S3 QEMU and ESP32-C6 QEMU build with `native-linked`. On the
@@ -44,6 +73,10 @@ The QEMU build tasks prepare the native SDK from the Core revision in
 `Cargo.lock`. Install Python 3.12 or later and Zstandard. For ESP32-S3, put the
 pinned Xtensa GCC tools on `PATH`. For ESP32-C6 and ESP32-P4, install Clang,
 LLVM, LLD, and RISC-V bare-metal GCC with the target's 32-bit libraries.
+
+Continuous integration builds the WT32-SC01 Plus firmware with `native-linked`
+through `mise run check:wt32-sc01-plus-native-linked`. That task prepares the
+SDK itself. The check is advisory, like the other hardware board builds.
 
 For a hardware build, prepare the SDK and pass its directory to the build
 task. For the WT32-SC01 Plus, use `xtensa-esp32s3-elf` as the SDK target.
@@ -75,24 +108,35 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all` | 3,801,496 bytes (4 MiB, 9.4 % free) |
-| `wt32-sc01` | `time-zone-offset-form` | 1,740,783 bytes (2.25 MiB, 26.2 % free) |
-| `esp32-s3-qemu` | `time-zone-command` | 1,834,352 bytes (2 MiB, 12.5 % free) |
-| `esp32-c6-qemu` | `time-zone-command` | 827,006 bytes (1.5 MiB, 47.4 % free) |
-| `esp32-p4-function-ev-board` | `time-zone-command` | 698,828 bytes (3 MiB, 77.8 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle` | 3,479,088 bytes (4 MiB, 17.1 % free) |
+| `wt32-sc01` | `wasm-engine-wasmi`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,825,008 bytes (3.125 MiB, 13.8 % free) |
+| `esp32-s3-qemu` | `time-zone-command` | 2,059,744 bytes (3.3125 MiB, 40.7 % free) |
+| `esp32-c6-qemu` | `time-zone-command` | 811,888 bytes (2 MiB, 61.3 % free) |
+| `esp32-p4-function-ev-board` | `time-zone-command` | 709,776 bytes (3 MiB, 77.4 % free) |
 
-The boards with Settings leave the shell command out, because Settings sets
-the time zone; the boards without Settings use the command. The WT32-SC01 Plus
-defaults to the zone names only: it ships the whole IANA table and the raw TZ
-string editor, so the UTC offset form is opt-in through `time-zone-offset-form`
-(the WT32-SC01, with no IANA table, keeps it as its default). Cost on the
-WT32-SC01 Plus, measured on the firmware ELF as the bytes stored in flash
-(code, read-only data and initial RAM contents), against the same firmware
-built with `--no-default-features` (3,788,352 bytes):
+System changes such as the time zone need root. Settings shows the time zone
+read-only to a user that is not root. The boards with Settings leave the
+`time_zone` shell command out, because Settings was meant to cover it. The
+boards without Settings use the command, with `sudo`.
+
+On the WT32-SC01 and WT32-SC01 Plus, a user therefore cannot change the time
+zone yet. It stays as the image seeds it, UTC by default. The planned fix is the
+graphical elevation prompt of
+[xila-project/applications#302](https://github.com/xila-project/applications/issues/302),
+which lets Settings change it on every board. Enabling `time-zone-command` on
+these boards was rejected: it costs flash, and the classic WT32-SC01 has little
+left (platforms#377).
+
+The WT32-SC01 Plus defaults to the zone names only: it ships the whole IANA
+table and the raw TZ string editor, so the UTC offset form is opt-in through
+`time-zone-offset-form` (the WT32-SC01, with no IANA table, keeps it as its
+default). Cost on the WT32-SC01 Plus, measured on the firmware ELF as the bytes
+stored in flash (code, read-only data and initial RAM contents), against the
+same firmware built with `--no-default-features` (3,788,352 bytes):
 
 | Features | Flash | Added |
 |---|---:|---:|
-| none of the above (Settings TZ string field only) | 3,788,352 | — |
+| none of the above (Settings TZ string field only) | 3,788,352 | none |
 | `time-zone-offset-form` (slim form) | 3,791,952 | 3,600 bytes |
 | `time-zone-names-all` (default) | 3,801,496 | 13,144 bytes |
 | `time-zone-offset-form`, `time-zone-names-all` | 3,803,508 | 15,156 bytes |
@@ -114,19 +158,25 @@ hardware with an entropy source.
 
 ## Build and flash the ESP32-P4 firmware
 
-Only chip revisions **v3.0 and later** are supported by `esp-hal` 1.2.2.
+Only chip revisions **v3.0 and later** are supported by `esp-hal` 1.2.3.
 The image assumes **16 MiB of flash**, as on the ESP32-P4X-Function-EV-Board (chip revision v3.1 or later, 32 MiB of PSRAM). The older ESP32-P4-Function-EV-Board carries pre-v3 silicon, which this image refuses to boot.
 Check the chip revision and flash capacity on your board before flashing.
 The firmware adds detected external pseudo-static memory (PSRAM) to the
 internal heap and keeps LittleFS in the 12.8 MB `storage` partition of
 `esp32-p4-function-ev-board/partitions.csv`.
-Because [`esp-hal` 1.2.2 cannot enable the onboard ESP32-P4 entropy source][entropy],
+Because [`esp-hal` 1.2.3 cannot enable the onboard ESP32-P4 entropy source][entropy],
 nonempty reads of `/devices/random/source` return `DeviceUnavailable`.
 The firmware skips default account creation on a fresh file system. A fresh
 board reaches the login prompt but has no account to sign in with. Existing
 accounts can still authenticate with their stored password salts. A future
 firmware with a secure entropy source will also need to handle initial account
 setup on boards that already booted this image.
+
+The `watchdog` feature is off by default until the timer group watchdog
+passes a hardware test. Build with `--features watchdog` to test the
+30-second watchdog. The driver applies the configuration update strobe
+that esp-hal 1.2.3 still omits on ESP32-P4. See
+[Platforms #364](https://github.com/xila-project/platforms/issues/364).
 
 From the repository root on Linux with Clang and unzip installed:
 
@@ -176,6 +226,19 @@ so the console, the logger and panic messages use that controller instead of
 UART0. At boot, a self-test allocates 1 MiB from the heap and checks that it
 lands in PSRAM and keeps its contents.
 
+Espressif does not support the compare-and-set instruction (S32C1I) on PSRAM:
+nothing assures that it is atomic there, and a race would raise no exception.
+The board build passes `-C target-feature=-s32c1i` through the Cargo profile,
+so every atomic operation calls a function of `xila-drivers-espressif`
+(`src/atomics.rs`) that uses the instruction for internal memory and a critical
+section for the external window, and the C code is built with
+`-mdisable-hardware-atomics`. The build checks the ELF and fails if the
+instruction appears outside the one Xila function and the precompiled Wi-Fi
+library. Build through the `mise` tasks or
+`tools/dev/build_espressif_image.sh`: a plain `cargo build` of the board
+refuses to compile, because it would put the instruction back on PSRAM. See
+decision 0029.
+
 The 3.5-inch 480 × 320 ST7796 panel runs on the 8-bit 8080 bus of the chip's
 LCD_CAM peripheral, with DMA, through `mipidsi`: each LVGL flush is one
 `set_pixels_raw` call, one address window and one DMA transfer of LVGL's draw
@@ -187,6 +250,14 @@ screen and the command-line shell on the USB console. The firmware mounts the
 WebAssembly runtime at `/applications/executables/wasm` with lazy function
 translation by default. The pins come from Wireless-Tag's datasheet and are
 listed in `src/firmware/screen.rs`.
+
+**Font glyphs.** The default `latin-glyphs` feature adds the French, German,
+Spanish, Italian, Portuguese and Polish alphabets to the fonts, so that file
+and network names in these languages draw. It costs 29,840 bytes of flash.
+Build with `--no-default-features` and the other features that you need to
+leave it out. A build of one locale (`EMBEDDED_I18N_LOCALE`) has the alphabet
+of that language without the feature. The other boards have no glyph feature
+(decision [0046](../../documentation/decisions/0046-board-font-glyph-sets.md)).
 
 From the repository root, after `mise run setup:espressif-rust`, install the
 locked npm packages once: Xila's graphics converts its fonts at build time
@@ -209,7 +280,7 @@ yet.
 
 **The merged image overwrites the stored data.** It spans the whole flash,
 including the erased `storage` partition of
-[partitions.csv](wt32-sc01-plus/partitions.csv), where the LittleFS file system
+[layout.toml](wt32-sc01-plus/layout.toml), where the LittleFS file system
 lives. A raw write of it at offset zero replaces that partition: the accounts,
 the installed applications and every stored file are lost. Use it only to
 provision a fresh or wiped board. To upgrade a board that already has the
@@ -220,41 +291,32 @@ partition layout does not keep its storage this way: see the migration below.
 Connect the board's USB-C port and set `FLASH_PORT` to its device path
 (`/dev/ttyACM0` on Linux).
 
-Flash the ELF with the board's partition table:
+Back up the storage before you flash. The task assumes that the board already
+uses the partition layout in [layout.toml](wt32-sc01-plus/layout.toml).
+
+Flash the board with nanoflash:
 
 ```sh
-mise run run:espflash -- flash --chip esp32s3 --port "$FLASH_PORT" \
-  --flash-size 16mb --flash-mode qio --flash-freq 80mhz \
-  --partition-table examples/boards/wt32-sc01-plus/partitions.csv --partition-table-offset 0x8000 \
-  --monitor target/espressif-emulator/wt32-sc01-plus.elf
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
+mise run flash:wt32-sc01-plus
 ```
 
-With espflash's bundled boot loader, the ELF command and the merged image
-write the same headers: DIO at 80 MHz for the second-stage boot loader, which
-the ROM requires and which switches the flash chip to quad I/O, and QIO at
-80 MHz for the application. A boot loader that you configured locally in
-espflash can bypass the selection of the bundled QIO boot loader.
+The task writes the espflash 4.7.0 DIO bootloader at 80 MHz and the QIO
+application at 80 MHz. The bootloader switches the flash chip to quad I/O.
 
-To write only the application, to the `factory` partition, and leave the
-installed boot loader, the partition table and the `storage` partition
-untouched, on a board whose partition table already matches
-[partitions.csv](wt32-sc01-plus/partitions.csv), build the application image and
-write it at the partition's offset, read from the partition table:
+To write only the application, leave the installed bootloader, partition table
+and storage untouched. The board partition table must already match
+[layout.toml](wt32-sc01-plus/layout.toml):
 
 ```sh
-factory_offset=$(awk -F ',' '$1 == "factory" { gsub(/ /, "", $4); print $4 }' \
-  examples/boards/wt32-sc01-plus/partitions.csv)
-mise run run:espflash -- save-image --chip esp32s3 \
-  --flash-size 16mb --flash-mode qio --flash-freq 80mhz \
-  target/espressif-emulator/wt32-sc01-plus.elf \
-  target/espressif-emulator/wt32-sc01-plus-application.bin
+mise run build:wt32-sc01-plus-application
 mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
-  "$factory_offset" target/espressif-emulator/wt32-sc01-plus-application.bin
+  0x10000 target/espressif-emulator/wt32-sc01-plus-application.bin
 ```
 
-An application-only update keeps the flash mode of the boot loader that is
-already installed, so a board that was flashed with a DIO boot loader needs one
-`espflash flash` of the ELF, as above, to install the QIO boot loader.
+An application-only update keeps the flash mode of the bootloader that is
+already installed. Run the full `mise run flash:wt32-sc01-plus` task once when
+the board has an older bootloader.
 
 The CPU runs at 240 MHz, where esp-hal starts the ESP32-S3 at 80 MHz, and the
 flash and the PSRAM at 80 MHz, the flash in quad I/O mode.
@@ -283,13 +345,8 @@ and a HID keyboard, media remote, mouse and system control. Build it with the
 feature and flash the ELF as above:
 
 ```sh
-mise run build:wt32-sc01-plus -- --features usb-human-interface
-# Hold BOOT, press and release RESET, release BOOT (download mode: the USB
-# Serial/JTAG controller no longer answers while this firmware runs), then:
-mise run run:espflash -- flash --chip esp32s3 --port "$FLASH_PORT" \
-  --flash-size 16mb --flash-mode qio --flash-freq 80mhz \
-  --partition-table examples/boards/wt32-sc01-plus/partitions.csv --partition-table-offset 0x8000 \
-  --monitor target/espressif-emulator/wt32-sc01-plus.elf
+mise run build:wt32-sc01-plus-usb-human-interface-application
+mise run flash:wt32-sc01-plus-usb-human-interface
 ```
 
 The host then sees the pid.codes test pair `1209:0001`: a composite device with
@@ -307,15 +364,16 @@ the log, a few per second at most, so that they do not bury the session.
 
 To seed the `storage` partition with the native application shortcuts
 (Activity, File manager, Settings and Terminal), the official package registry,
-and the Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor and Weather
-WebAssembly application bundles, build the raw
+and the Calculator, Clock, Digits, Pixel Painter, Serpent, Synth, Text Editor,
+Tile Merge and Weather WebAssembly application bundles, build the raw
 4096-byte-block LittleFS image. The task reads the image size from the
-`storage` row of [partitions.csv](wt32-sc01-plus/partitions.csv).
+`storage` row of [layout.toml](wt32-sc01-plus/layout.toml).
 
-Until format-v2 releases are pinned, build the WebAssembly guests from the
-locked Applications revision, package them with `tools/bundle_applications.sh`,
-and set `XILA_BUNDLES_DIR` to the resulting bundle directory. See the
-[seed image documentation](../../tools/fs_image/README.md) for the bundle inputs.
+The task downloads the signed bundles that
+[bundles.lock.json](../../tools/fs_image/profiles/bundles.lock.json) pins and
+verifies them. Set `XILA_BUNDLES_DIR` only when testing locally built bundles.
+See the [seed image documentation](../../tools/fs_image/README.md) for the
+bundle inputs.
 Writing the image at the partition offset replaces its existing contents.
 
 Digits uses the neural network loader at `/devices/nn/cpu`. Nanoglia's portable
@@ -323,7 +381,7 @@ kernels run the model's floating-point fully connected and softmax operators.
 The 102,644-byte model needs about 201 KiB of PSRAM during loading and 100 KiB
 while open. The guest keeps its own 100 KiB model copy in WebAssembly linear
 memory and reserves a 64 KiB stack there. With tensor and guest runtime memory,
-budget roughly 300 KiB steady and 400–450 KiB during loading. These are estimates
+budget roughly 300 KiB steady and 400-450 KiB during loading. These are estimates
 from the allocation sizes. The loader caps the staging buffer at 256 KiB.
 Weather requires a Wi-Fi connection.
 
@@ -375,9 +433,9 @@ through the CP210x bridge and starts the graphical shell when the display
 initializes.
 The 192 KiB runtime heap comprises 96 KiB in primary DRAM and 96 KiB in
 DRAM2 reclaimed after ESP-IDF bootloader handoff. The rest of primary DRAM
-holds static data and the main stack (about 77 KiB; the link fails below
-40 KiB, see [main_stack.x](wt32-sc01/main_stack.x)). The ESP32 can
-directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
+holds static data and the main stack (62,584 bytes in the default build; the
+link fails below 40 KiB, see [main_stack.x](wt32-sc01/main_stack.x)). The ESP32
+can directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
 mapping to the heap as region 2: allocations of 4 KiB or more go there first,
 and smaller ones only when the internal regions are full. See the
 [Wireless-Tag datasheet][classic-board], [Espressif module datasheet][wrover]
@@ -480,36 +538,69 @@ mise run build:wt32-sc01
 
 WT32-SC01 modules carry ESP32 revision v1.0 silicon, older than esp-hal's
 default minimum (v3.0), so the build lowers `ESP_HAL_CONFIG_MIN_CHIP_REVISION`
-to v1.0; the PSRAM cache workaround above covers that revision's erratum.
+to v1.0; the PSRAM cache workaround above covers that revision's erratum. The
+firmware stops at startup on a revision v0.0 chip.
 
-On the 4 MiB flash, the factory application occupies 2.25 MiB at `0x10000`.
-LittleFS uses the remaining 1.6875 MiB at `0x250000`.
+On the 4 MiB flash, the factory application has 3.125 MiB from `0x10000` to
+`0x330000`. LittleFS uses 832 KiB from `0x330000` to `0x400000`.
 
-**Migration from the 1.5 MiB factory layout.** Back up your storage data before
-upgrading. Flash the firmware with the new partition table, then reflash the
-storage image at the new offset. Without a storage image, the firmware cannot
-mount the moved partition and formats it on first boot. Restore any saved files
-after the upgrade.
+**Migration from an earlier factory layout.** Back up your storage data
+before upgrading. Flash the firmware with the new partition table, then
+reflash the storage image at `0x330000`. The old storage partition overlaps the
+new factory partition. Restore saved files after the upgrade.
 
 ```sh
-espflash flash --chip esp32 --port /dev/ttyUSB0 \
-  --flash-size 4mb --flash-mode dio \
-  --partition-table examples/boards/wt32-sc01/partitions.csv --partition-table-offset 0x8000 \
-  --monitor target/espressif-emulator/wt32-sc01.elf
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
+mise run flash:wt32-sc01
 ```
 
-Build and write the raw LittleFS image to populate the application menu with
-Activity, File Manager, Settings and Terminal. The task reads the image size
-from the `storage` row in [partitions.csv](wt32-sc01/partitions.csv).
-The classic firmware does not enable the WebAssembly runtime (the firmware's
-`wasm` feature), so its seed image contains only native application shortcuts
-and no WebAssembly bundles. Writing the storage image replaces the partition contents.
+The default board profile uses Wasmi for WebAssembly. It also enables the
+neural-network loader and the `package` installer.
+
+The WAMR-only prototype requires CMake and the full Espressif Clang
+toolchain. Set `WAMR_ESP_CLANG` to the path of its `clang` executable, then
+build with `mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wamr`.
+This profile omits the package installer. To include it without Wasmi, use
+`--features wasm-engine-wamr,package-installer`. The default profile still
+uses Wasmi when both engine features are enabled.
+The signed format 3 seed contains Calculator and Digits. It also contains named
+shortcuts for Activity, File Manager, Settings and Terminal. Set
+`XILA_BUNDLES_DIR` only when testing locally built bundles. The second command
+below deletes all stored files.
 
 ```sh
 mise run image:wt32-sc01
-mise run run:espflash -- write-bin --chip esp32 --port /dev/ttyUSB0 \
-  --flash-size 4mb --flash-mode dio 0x250000 target/seed/wt32-sc01/storage.img
+mise run flash:wt32-sc01-erase-storage
 ```
+
+The default application image uses 2,829,872 bytes and leaves 446,928 bytes
+free in the factory partition. The two signed bundles have 244,122 bytes of
+extracted content, including their hybrid signatures. The seeded LittleFS image
+fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
+Merge would use 21 of them and Serpent 24. Both games together do not fit, so
+the seed leaves them out
+([#411](https://github.com/xila-project/platforms/issues/411)). The installer lets users
+install packages on the board. With the default features, it verifies only
+Ed25519 package signatures. Every Applications publisher key is now an Ed25519
+plus SLH-DSA-SHA2-128s hybrid key, so `package install` of Tile Merge, Serpent
+and of the 0.5.1 and 0.6.0 application updates fails on the board until the
+firmware enables `package-slh-dsa-sha2-128s`
+([package_manager#123](https://github.com/xila-project/package_manager/issues/123)).
+The same applies to the WT32-SC01 Plus. Hardware validation is pending. See [#375](https://github.com/xila-project/platforms/issues/375).
+
+**Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
+Wi-Fi does not link together with the default features: the code overflows the
+flash region and the main stack falls below its 40 KiB minimum. The Wi-Fi build
+has no link-time optimization. `mise run check:wt32-sc01-wifi` builds a
+Wi-Fi-only firmware. It disables all default features, including WebAssembly,
+the neural-network loader, the UTC offset form of Settings and the installer. Calculator and
+Digits cannot start on it. Its application image uses 2,684,400 bytes and its
+main stack has 50,688 bytes. No release file contains it, and it has not run on
+a board.
+
+On the earlier PSRAM heap build (#203), the board reported a 4,390,912-byte
+global heap and a main stack high-water mark of 23,632 bytes out of 79,348
+bytes.
 
 Look for `Xila: board WT32-SC01`, `Xila: PSRAM 4194304 bytes (registered: true)`,
 `Xila: PSRAM self-test passed`, `Xila: PSRAM atomics self-test passed`,
@@ -529,6 +620,25 @@ The display and touch bring-up is tracked in [issue #177][classic-issue].
 [esp32-errata]: https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32/03-errata-description/index.html
 [classic-issue]: https://github.com/xila-project/platforms/issues/177
 
+## 1-Wire on the WT32-SC01 boards
+
+Build with `--features one_wire` to mount the standard-speed bus at
+`/devices/one_wire/one_wire0`. The feature reserves the data pin and removes
+its GPIO node.
+
+| Board | Header data pin | RMT transmit | RMT receive |
+|---|---|---:|---:|
+| WT32-SC01 | IO27 (GPIO 27) | 0 | 1 |
+| WT32-SC01 Plus | J5 pin 6, EXT_IO4 (GPIO 13) | 0 | 4 |
+
+Each channel uses one RMT memory block and a 1 MHz tick. The display backlight
+uses LEDC. The board firmware has no other RMT user.
+
+Connect the sensor data line to the header pin. Connect a 4.7 kOhm resistor
+between data and 3.3 V. Connect the sensor power to 3.3 V and use a common
+ground. The bus uses open-drain signaling with an external pull-up. Use
+external sensor power for devices that need a strong pull-up.
+
 ## Backlight brightness
 
 Both WT32-SC01 boards drive their backlight pin with the LED controller
@@ -541,3 +651,58 @@ then starts at full brightness; restoring the saved appearance at boot and at
 login then sets the user's level from Settings, which never goes below about
 10 %. Other boards, and the native and browser examples, report brightness as
 unsupported, and Settings hides its slider there.
+
+## Screen idle
+
+Both WT32-SC01 boards enable the `screen-idle` board feature by default. It
+turns on `xila/screen_idle` in Core and `screen_idle` in Settings
+([core#1095](https://github.com/xila-project/core/issues/1095),
+[platforms#358](https://github.com/xila-project/platforms/issues/358)): after
+the dim timeout the backlight drops to a quarter of the saved level, after the
+off timeout it turns off, and the first input on a dark screen wakes it without
+reaching the application. Both timeouts are zero by default, so the screen
+stays at the saved level until they are set in the Settings appearance section,
+which offers them only on a screen with brightness control. The Nano 33 BLE
+leaves the feature off. Measured on 2026-12-11 with the pinned Espressif Rust
+1.100.0.0 toolchain, against the same build without `screen-idle`: the
+application image grows by 5,632 bytes on the WT32-SC01 and drops by 752
+bytes on the WT32-SC01 Plus, and static RAM grows by 16 bytes on both boards.
+With the feature off, both boards build to the same sizes as `main` (the
+image within 96 bytes), so it adds no code when disabled.
+
+## Flashing with nanoflash
+
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.
+
+## Flashing physical boards
+
+The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the matching `mise run flash:wt32-sc01` or `mise run flash:wt32-sc01-plus` task. The default task preserves storage. Run the matching `-erase-storage` task only when you want to delete all stored files.
+
+## CAN
+
+Enable `can` on a WT32-SC01 or WT32-SC01 Plus to mount
+`/devices/can/can0`. The board uses classic CAN at 500 kbit/s and reserves
+the two pins in this table. It removes their GPIO device nodes.
+
+| Board | Transmit | Receive |
+|---|---|---|
+| WT32-SC01 | IO25 (GPIO 25) | IO26 (GPIO 26) |
+| WT32-SC01 Plus | J5 pin 7 (GPIO 14) | J5 pin 8 (GPIO 21) |
+
+For a CAN bus, connect the pins to a transceiver with 3.3 V logic. For
+single-board self-test, build with `can-loopback` and connect transmit to
+receive with a jumper. Send a classic data frame and poll for a readable
+frame with the same identifier and data.
+
+The bit rate and mode are fixed when the board initializes TWAI. Applications
+can change the acceptance filters at runtime. See
+[the CAN device ABI](https://github.com/xila-project/core/blob/dace53c9fe7f97313815331827278829f9fe32b5/devices/src/can.rs)
+for the frame format and control commands.
+
+## WebAssembly launch limits
+
+The board selects the source limit, linear memory limit, growth allowance
+and table element limit when it mounts the runner. See [decision 0043](../../documentation/decisions/0043-bound-webassembly-launch-memory.md)
+for the values. The WT32-SC01 and WT32-SC01 Plus enable the `wasm-engine-wasmi` Cargo
+feature by default. Calculator and Digits on the WT32-SC01 require registered
+PSRAM. Other Espressif boards can enable the runner explicitly.

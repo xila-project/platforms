@@ -1,3 +1,6 @@
+// Warn on public items of this binary that nothing uses (platforms#420).
+#![warn(dead_code_pub_in_binary)]
+
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use xila::task;
 
@@ -368,11 +371,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
         network_manager,
         task_manager,
     )));
-    let https_client = Box::leak(Box::new(drivers_shared::devices::HttpsClientDevice::new(
-        &drivers_shared::devices::RandomDevice,
-        network_manager,
-        task_manager,
-    )));
 
     startup::mount_devices(
         virtual_file_system,
@@ -385,12 +383,49 @@ async fn main(task_manager: &'static xila::task::Manager) {
             startup::RANDOM_DEVICE,
             startup::NULL_DEVICE,
             ("/devices/network/http_client", http_client),
-            ("/devices/network/https_client", https_client),
             startup::HASH_DEVICE,
         ],
     )
     .await
     .unwrap();
+
+    #[cfg(feature = "transport_layer_security")]
+    if let Ok(publisher_key) = std::env::var("XILA_TLS_ANCHOR_PUBLIC_KEY") {
+        let build_epoch = env!("XILA_BUILD_EPOCH")
+            .parse::<u64>()
+            .expect("the build script emits Unix seconds");
+        match drivers_shared::devices::HttpsClientDevice::configure(
+            network_manager,
+            task_manager,
+            &publisher_key,
+            Some(build_epoch),
+            core::num::NonZeroUsize::new(4).unwrap(),
+        ) {
+            Ok(device) => {
+                startup::mount_devices(
+                    virtual_file_system,
+                    task,
+                    &[("/devices/network/https_client", Box::leak(Box::new(device)))],
+                )
+                .await
+                .expect("Failed to mount HTTPS client device");
+                if config.networking
+                    && let Err(error) = network::sntp::Service::new(
+                        task_manager,
+                        network_manager,
+                        time_manager,
+                        virtual_file_system,
+                        xila::time::Timestamp::from(Duration::from_secs(build_epoch)),
+                    )
+                    .start(task)
+                    .await
+                {
+                    log::warning!("Xila: cannot start the SNTP service ({error:?})");
+                }
+            }
+            Err(error) => log::warning!("HTTPS: cannot configure the trust store ({error})"),
+        }
+    }
 
     if config.networking {
         let (interface_device, controller_device) =
@@ -466,6 +501,10 @@ async fn main(task_manager: &'static xila::task::Manager) {
             time_manager,
         }));
 
+    wasm::WasmExecutable::new(wasm::WasmiEngine::DEFAULT)
+        .mount(executable_context, task, "/applications/executables/wasm")
+        .await
+        .unwrap();
     mount_executables!(
         executable_context,
         virtual_file_system,
@@ -505,7 +544,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 &"/applications/executables/debug",
                 debug_application::DebugExecutable
             ),
-            (&"/applications/executables/wasm", wasm::WasmExecutable),
         ]
     )
     .await
@@ -528,14 +566,14 @@ async fn main(task_manager: &'static xila::task::Manager) {
         log::warning!("Failed to import the pending crash report: {error}");
     }
 
-    // Root and the provisioned administrator group may use the power device,
-    // and therefore request a shutdown through the lifecycle subsystem.
+    // Root and the sudo group may use the power device, and therefore
+    // request a shutdown through the lifecycle subsystem.
     virtual_file_system
         .set_ownership(
             task,
             xila::lifecycle::POWER_DEVICE_PATH,
             None,
-            Some(users::GroupIdentifier::new(1000)),
+            Some(users::names::SUDO_GROUP_IDENTIFIER),
         )
         .await
         .expect("Failed to delegate the power device");
@@ -548,9 +586,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .await
         .expect("Failed to restrict the power device");
 
-    startup::set_default_environment(task_manager, task)
-        .await
-        .unwrap();
+    startup::set_default_environment(task_manager, task).unwrap();
 
     // - - Time zone: the stored setting becomes `TZ` in this task and in the
     // services already started, so every task started from here inherits it.
@@ -593,7 +629,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // Everything already running is a runtime service; the shell (or the
     // startup application) and what it launches are stopped by the lifecycle
     // pipeline.
-    let services = task_manager.get_children(task).await.unwrap();
+    let services = task_manager.get_children(task).unwrap();
 
     // - - A startup application (`/configuration/system/startup.json`)
     // replaces the graphical shell. If it is invalid or cannot start, the

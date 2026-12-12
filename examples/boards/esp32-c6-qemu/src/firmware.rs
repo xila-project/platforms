@@ -58,12 +58,24 @@ fn main() -> ! {
             internal_sram_size: 512 * 1024,
             external: None,
         },
+        #[cfg(feature = "wasm-engine-wasmi")]
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT)
+                .with_options(firmware::WasmRunner::INTERNAL_LIMITS),
+        ),
         memory_check: Some(firmware::native::log_self_test),
         system_check: None,
         display: None,
         sd_card: None,
         gpio: None,
+        adc: None,
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
+            // Allow for the initial LittleFS format on emulated 4 MiB flash.
+            core::time::Duration::from_secs(30),
+        ),
         sessions: &[session::CONSOLE],
     })
 }

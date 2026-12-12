@@ -4,7 +4,7 @@
 # target/espressif-emulator/BOARD-flash.bin, next to a copy of the firmware,
 # target/espressif-emulator/BOARD.elf, for `espflash flash`.
 #
-#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf] [CARGO_ARGUMENTS...]
+#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|application] [CARGO_ARGUMENTS...]
 #
 # BOARD is a folder of examples/boards: esp32-s3-qemu, esp32-c6-qemu,
 # esp32-p4-function-ev-board, wt32-sc01 or wt32-sc01-plus.
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 if (( $# < 4 )); then
-    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image] [CARGO_ARGUMENTS...]" >&2
+    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image|application] [CARGO_ARGUMENTS...]" >&2
     exit 2
 fi
 
@@ -25,19 +25,60 @@ board=$4
 # An optional fifth argument `elf` stops after the firmware ELF, without the
 # flash image; every argument after it (or after BOARD) goes to Cargo.
 output=image
-if [[ ${5:-} == elf || ${5:-} == image ]]; then
+if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application ]]; then
     output=$5
     shift 5
 else
     shift 4
 fi
+cargo_arguments="$* "
 directory="examples/boards/$board"
 test -f "$directory/Cargo.toml" || { echo "Unknown Espressif board: $board" >&2; exit 2; }
 package="xila-board-$board"
 binary=${board//-/_}
-partition_table="$directory/partitions.csv"
 root="$PWD/target/espressif-emulator"
+partition_table="$directory/partitions.csv"
+if [[ -f "$directory/layout.toml" ]]; then
+    partition_table="$root/$board-partition-table.bin"
+fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
+
+# The C and the Rust compiler both put source paths into the firmware.
+# tools/dev/path_remapping.py lists the mappings of both (workspace#59). Each
+# build function sets its compiler options.
+remap_arguments=()
+path_remapping() {
+    python3 tools/dev/path_remapping.py "$1" "$target" "${remap_arguments[@]}"
+}
+
+# `-ffile-prefix-map` flags for the C compiler. The arguments are extra
+# `directory=name` mappings.
+c_path_flags() {
+    local mappings mapping arguments=()
+    # `set -e` does not apply in a command substitution.
+    mappings=$(path_remapping c) || return 1
+    while IFS= read -r mapping; do
+        arguments+=("-ffile-prefix-map=$mapping")
+    done <<< "$mappings"
+    for mapping in "$@"; do
+        arguments+=("-ffile-prefix-map=$mapping")
+    done
+    printf ' %q' "${arguments[@]}"
+}
+
+# Add the Rust mappings to the compiler flags of the build. `CARGO_ENCODED_RUSTFLAGS`
+# replaces the target flags of every configuration file, so extend it if the
+# board or the caller sets it.
+remap_rust_paths() {
+    local flags
+    if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
+        flags=$(path_remapping encoded)
+        export CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS"$'\x1f'"$flags"
+    else
+        flags=$(path_remapping config)
+        build_args+=(--config "$flags")
+    fi
+}
 
 prepare_native_sdk() {
     if [[ -z ${XILA_SDK_DIRECTORY:-} ]]; then
@@ -47,7 +88,7 @@ prepare_native_sdk() {
 }
 
 build_xtensa() {
-    local compiler esp_root gcc_bin target_environment
+    local compiler esp_root gcc_bin target_environment source_path_flags
     compiler=$(rustup which --toolchain esp rustc)
     case "$("$compiler" --version)" in
         *"($rust_version.0)") ;;
@@ -65,7 +106,9 @@ build_xtensa() {
     # Use Espressif's libclang and keep bindgen off the host's C library headers.
     export LIBCLANG_PATH="${clang_libraries[0]}"
     export "CC_$target_environment=xtensa-$chip-elf-gcc"
-    export "CFLAGS_$target_environment=$c_flags"
+    remap_arguments=(--compiler "$compiler" --build-std)
+    source_path_flags=$(c_path_flags "$esp_root=/toolchain/esp")
+    export "CFLAGS_$target_environment=$c_flags$source_path_flags"
     export "BINDGEN_EXTRA_CLANG_ARGS_$target_environment=-ffreestanding"
     # bindgen passes no `--target` for host builds, such as the LVGL bindings
     # that the WebAssembly runtime's build script reads, and Espressif's
@@ -73,38 +116,92 @@ build_xtensa() {
     local host
     host=$(rustup run esp rustc -vV | sed -n 's/^host: //p')
     export "BINDGEN_EXTRA_CLANG_ARGS_${host//-/_}=--target=$host"
-    if [[ "$board" == esp32-s3-qemu ]]; then
+    # The QEMU board always links C programs. A hardware board links them
+    # when the caller enables the `native-linked` feature.
+    if [[ "$board" == esp32-s3-qemu || ( "$chip" == esp32s3 && " $cargo_arguments" == *[' /']native-linked' '* ) ]]; then
         prepare_native_sdk xtensa-esp32s3-elf
     fi
-    rustup run esp cargo "${build_args[@]}" --target "$target" -Zbuild-std=core,alloc
+    remap_rust_paths
+    # Stable Cargo needs to parse the workspace manifest for other targets.
+    CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
+        -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"
 }
 
-# The ESP32 compare-and-set instruction (S32C1I) is not supported on PSRAM.
-# The firmware may use it in one function only, which the atomic operations
-# of xila-drivers-espressif call for internal memory. A use is the instruction
-# within a few instructions of the write to SCOMPARE1 (`wsr` or `xsr`) that it
-# needs: the disassembler also decodes the constants between functions, and
-# some of them look like the instruction alone. A precompiled library with its
-# own sequences needs more than an exception here: without the `s32c1i`
-# feature, the exception handlers no longer save SCOMPARE1 (platforms#208).
+build_riscv() {
+    local target_environment=${target//-/_} compiler source_path_flags
+    local c_flags_variable=CFLAGS_$target_environment
+    compiler=$(rustup which --toolchain "$rust_version" rustc)
+    remap_arguments=(--compiler "$compiler")
+    export "CC_$target_environment=clang"
+    source_path_flags=$(c_path_flags)
+    export "$c_flags_variable=${!c_flags_variable-}$source_path_flags"
+    remap_rust_paths
+    CC_SHELL_ESCAPED_FLAGS=1 rustup run "$rust_version" cargo "${build_args[@]}" --target "$target"
+}
+
+# The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
+# Check for a write to SCOMPARE1 followed by S32C1I. The disassembler can
+# mistake constants between functions for the instruction on its own.
 check_esp32_atomics() {
     local elf=$1 allowed=xila_esp32_hardware_compare_and_set offenders
     offenders=$("$objdump" -d --no-show-raw-insn "$elf" | awk -v allowed="$allowed" '
         /^[0-9a-f]+ <.*>:$/ { name = substr($2, 2, length($2) - 3); armed = 0; next }
+        name == "save_context" && $2 == "rsr.scompare1" { saves = 1 }
+        name == "restore_context" && $2 == "wsr.scompare1" { restores = 1 }
         $2 == "wsr.scompare1" || $2 == "xsr.scompare1" { armed = 8; next }
         $2 == "s32c1i" && armed > 0 { count[name]++ }
         armed > 0 { armed-- }
         END {
             if (!(allowed in count)) print "(no use in " allowed ")"
-            for (name in count) if (name != allowed) print name
+            for (name in count) {
+                if (name == allowed) continue
+                # Precompiled code: an interrupt that splits the
+                # compare-and-set pair of any of these functions needs the
+                # interrupt context to preserve SCOMPARE1.
+                # The eloop functions of libwpa_supplicant use static data
+                # or allocations from the internal Wi-Fi heap (platforms#208).
+                # The stdio functions of the native SDK lock the FILE that
+                # the caller passes: the linked C programs use the static
+                # standard streams in internal memory, but a FILE from
+                # fopen can reach PSRAM through the native heap, so the SDK
+                # must take software atomics to remove them (platforms#209,
+                # core#1217).
+                if (name ~ /^eloop_(destroy|lifecycle_lock|register_timeout_blocking|run|timeout_put)$/ ||
+                    name ~ /^(getc|getwc|ungetc|ungetwc)_unlocked$/) {
+                    precompiled = 1
+                } else {
+                    print name
+                }
+            }
+            if (precompiled && !(saves && restores))
+                print "(interrupt context does not save and restore SCOMPARE1)"
         }')
     if [[ -n "$offenders" ]]; then
-        echo "S32C1I must only be used in $allowed, which keeps it off PSRAM; found:" >&2
+        echo "Unexpected ESP32 compare-and-set use or context handling:" >&2
         echo "$offenders" >&2
         exit 1
     fi
-    echo "Atomics: S32C1I is only used in $allowed"
+    echo "Atomics: checked the ESP32 compare-and-set instruction and interrupt context"
+}
+
+# The rwtext_hook.x patterns name the WAMR interpreter function exactly. A
+# renamed function or a changed section name would put it back in flash
+# without an error, so check its address after the link.
+check_wamr_instruction_ram() {
+    local elf=$1 symbol=wasm_interp_call_func_bytecode address
+    # Derive nm from the global objdump path: gcc_bin is local to build_xtensa.
+    # awk reads all input, so nm never gets SIGPIPE under pipefail.
+    address=$("${objdump%objdump}nm" "$elf" | awk -v symbol="$symbol" '$3 == symbol && !found { print $1; found = 1 }')
+    if [[ -z "$address" ]]; then
+        echo "WAMR: no classic interpreter in this build"
+        return
+    fi
+    if (( 16#$address < 16#40080000 || 16#$address >= 16#400a0000 )); then
+        echo "$symbol is at 0x$address, outside instruction RAM. Check rwtext_hook.x." >&2
+        exit 1
+    fi
+    echo "WAMR: $symbol is in instruction RAM at 0x$address"
 }
 
 # Extra C compiler flags of an Xtensa board.
@@ -129,6 +226,28 @@ case "$board" in
         # esp-hal's default minimum (v3.0). The PSRAM cache workaround in
         # .cargo/config.toml covers the revision v1 erratum.
         export ESP_HAL_CONFIG_MIN_CHIP_REVISION=100
+        # Include the board's instruction RAM placement for WAMR.
+        export ESP_HAL_CONFIG_USE_RWTEXT_LD_HOOK=true
+        # xila-project/platforms#359: RAM is the first design priority and this
+        # board has the least of it, so keep the switch tables and the merged
+        # constants in flash. Code that runs while the flash cache is off must
+        # not read a constant from flash: a violation crashes the board with
+        # a cache error.
+        export ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM=false
+        if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
+            # Apply -s32c1i through the profile so xtensa-lx-rt can preserve
+            # SCOMPARE1 for the precompiled radio code (platforms#208). Link
+            # the runtime as machine code so the final compiler does not
+            # assemble it again with the board's disabled instruction set.
+            export CARGO_ENCODED_RUSTFLAGS=$'-C\x1fllvm-args=-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw\x1f--cfg\x1fsha2_backend_soft="compact"'
+            build_args+=(
+                -Zprofile-rustflags
+                --config 'profile.release-embedded.lto="off"'
+                --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
+                --config 'profile.release-embedded.build-override.rustflags=[]'
+                --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
+            )
+        fi
         # The same workaround for the C code (LittleFS, LVGL): it may be given
         # PSRAM memory, as the heap uses PSRAM for large allocations. Its
         # atomic operations, if it ever has any, call the functions of
@@ -138,6 +257,7 @@ case "$board" in
         flash_size=4mb
         build_xtensa
         check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        check_wamr_instruction_ram "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
         ;;
     wt32-sc01-plus)
         chip=esp32s3
@@ -147,7 +267,32 @@ case "$board" in
         flash_mode=qio
         flash_frequency_arguments=(--flash-freq 80mhz)
         flash_size=16mb
+        # The board adds its PSRAM to the heap, so no atomic operation may use
+        # the compare-and-set instruction on it. Apply -s32c1i through the
+        # profile so xtensa-lx-rt can preserve SCOMPARE1 for the precompiled
+        # radio code (platforms#208), as the Wi-Fi build of the classic board
+        # does. Unlike that build, this one keeps link-time optimization: the
+        # check below runs on every build of this board and verifies the
+        # SCOMPARE1 saves in the final ELF, and this toolchain's assembler
+        # accepts the SCOMPARE1 accesses of the runtime with the feature
+        # disabled. Disabling the optimization costs 356 KiB of flash here.
+        # CARGO_ENCODED_RUSTFLAGS replaces the target flags of
+        # .cargo/config.toml, so it carries the flags that stay on for every
+        # unit.
+        export CARGO_ENCODED_RUSTFLAGS=$'--cfg\x1fsha2_backend_soft="compact"'
+        build_args+=(
+            -Zprofile-rustflags
+            --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
+            --config 'profile.release-embedded.build-override.rustflags=[]'
+            --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
+        )
+        # The C code may be given PSRAM memory, as the heap uses PSRAM for
+        # large allocations. With this flag its atomic operations, if it ever
+        # has any, call the functions of xila-drivers-espressif, as Rust's do,
+        # instead of using S32C1I.
+        c_flags="-mdisable-hardware-atomics"
         build_xtensa
+        check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
         ;;
     esp32-c6-qemu)
         chip=esp32c6
@@ -158,8 +303,7 @@ case "$board" in
         flash_mode=qio
         flash_size=4mb
         prepare_native_sdk "$target"
-        CC_riscv32imac_unknown_none_elf=clang \
-            rustup run "$rust_version" cargo "${build_args[@]}" --target "$target"
+        build_riscv
         ;;
     esp32-p4-function-ev-board)
         chip=esp32p4
@@ -168,17 +312,31 @@ case "$board" in
         flash_size=16mb
         # LittleFS (littlefs2-sys) takes its compiler flags from Core
         # (core#801, core#808), which exports the single-float ABI of the target.
-        CC_riscv32imafc_unknown_none_elf=clang \
-            rustup run "$rust_version" cargo "${build_args[@]}" --target "$target"
+        build_riscv
         ;;
     *) echo "No image settings for the Espressif board $board." >&2; exit 2 ;;
 esac
 
 mkdir -p "$root"
+# nanoflash owns board layouts for physical boards (#145). Keep espflash for QEMU image builds.
+if [[ -f "$directory/layout.toml" ]]; then
+    nanoflash layout write "$directory/layout.toml" --format espressif --output "$partition_table"
+fi
 cp "$CARGO_TARGET_DIR/$target/release-embedded/$binary" "$root/$board.elf"
 
 if [[ "$output" == elf ]]; then
     echo "Firmware: $root/$board.elf"
+    exit 0
+fi
+
+if [[ "$output" == application ]]; then
+    application="$root/$board-application.bin"
+    "$root/tools/espflash-$espflash_version/espflash" save-image --skip-update-check \
+        --chip "$chip" --flash-size "$flash_size" --flash-mode "$flash_mode" \
+        "${flash_frequency_arguments[@]}" "$root/$board.elf" "$application"
+    python3 tools/ci/validate_espressif_images.py "$application"
+    echo "Firmware: $root/$board.elf"
+    echo "Application image: $application"
     exit 0
 fi
 

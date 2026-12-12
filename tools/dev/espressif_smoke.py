@@ -1,6 +1,8 @@
 """Boot a merged ESP32 flash image in Espressif's QEMU and check the boot log.
 
-    espressif_smoke.py [--chip esp32s3|esp32c6] [--crash-elf ELF] QEMU FLASH_IMAGE RUNS_DIRECTORY
+    espressif_smoke.py [--chip esp32s3|esp32c6] [--crash-elf ELF]
+                       [--sdk-image IMAGE --refused-image IMAGE]
+                       QEMU FLASH_IMAGE RUNS_DIRECTORY
 
 Each run gets its own directory under RUNS_DIRECTORY holding a private copy of the
 image (the firmware formats its LittleFS partition), `uart.log` and `qemu.log`.
@@ -9,9 +11,12 @@ the user's home, and keeps the LVGL frame in `screen.ppm` and `screen.png`.
 A second S3 run boots the image of the first run with worst-case hexdump
 inputs added, and fails when a logged linked stack high-water mark crosses
 the linked stack size of xila-hexdump. A third S3 run adds the Wi-Fi profile.
-The ESP32-C6 run stops at the login prompt. Without an entropy source, the
-firmware cannot create the default account. The crash test checks and keeps
-the report imported after the software reset.
+The ESP32-C6 run stops at the login prompt of a first boot. Without an entropy
+source, the firmware cannot create the default account, so a second C6 run
+boots the first run's image with a seeded account and two native SDK images
+installed: it logs in, runs the `riscv32imac` example from the shell and
+checks that the loader refuses the image that needs an absent extension.
+The crash test checks and keeps the report imported after the software reset.
 """
 
 import argparse
@@ -39,12 +44,30 @@ LVGL_MARKER = "Xila: LVGL frame flushed"
 STACK_MARKER = "Xila: main stack high-water"
 LOGIN_MARKER = "User name:"
 SHELL_PROMPT = re.compile(r"administrator@xila:[^\r\n]*\$ ")
-# Password that the first login gives to the seeded administrator account of
-# the emulator flash image, which is discarded after the run.
+# Password of the smoke account: created interactively on the S3 (which has
+# an entropy source) and seeded into the image on the C6 (which has none).
 FIRST_PASSWORD = b"smoke-password"
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 LINKED_STACK_MARK = re.compile(r"Linked program stack high-water mark: (\d+) / (\d+) bytes")
 REPOSITORY = Path(__file__).resolve().parents[2]
+# The account seeded into the C6 image, with its identifier and private group;
+# the sudo group identifier is fixed by Core's users crate.
+C6_ACCOUNT = "administrator"
+C6_USER_IDENTIFIER = 1
+C6_SUDO_GROUP_IDENTIFIER = 27
+# PBKDF2 parameters of Core's authentication: 2,000 rounds over SHA-256, a
+# 32-character hexadecimal salt and a 32-byte digest in lowercase hex.
+C6_SALT = "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+C6_HASH_ROUNDS = 2000
+# The two native SDK images installed next to the account's home, and the shell
+# paths and output checked for them.
+C6_NATIVE_EXAMPLE = "/users/administrator/hello"
+C6_NATIVE_REFUSED = "/users/administrator/hello-zbb"
+HELLO_MARKER = "hello from Xila, 0 argument(s)"
+ARCHITECTURE_ERROR = "Failed to load native executable (IncompatibleRiscvArchitecture)"
+# The pinned QEMU's RISC-V UART model can leave a received line unread (the
+# console task is not woken), so lines are resent until the console reacts.
+RESEND_SECONDS = 2.0
 # Each marker must appear in this order: the smoke check fails on the first one
 # that is missing, so the failing boot stage is named.
 MARKERS = [
@@ -83,6 +106,14 @@ def check_markers(log, chip):
     if used + free != total or used == 0:
         raise SmokeError(f"inconsistent heap statistics: {used} used + {free} free != {total}")
     print(f"Heap after boot: {used} bytes used, {free} free, {total} total", flush=True)
+    reclaimed = re.search(
+        r"Xila heap region 1 \(internal SRAM\): \d+ bytes used, \d+ free, (\d+) total",
+        plain,
+    )
+    # Both QEMU boards reserve 48 KiB of the reclaimed memory for native executables.
+    expected = {"esp32c6": 16 * 1024, "esp32s3": 24 * 1024 + 16}[chip]
+    if reclaimed is None or int(reclaimed.group(1)) != expected:
+        raise SmokeError(f"expected {expected} bytes of reclaimed internal heap")
     stack = re.search(r"Xila: main stack high-water (\d+) of (\d+) bytes", plain)
     if stack is None:
         raise SmokeError("malformed main stack high-water line")
@@ -307,11 +338,7 @@ def send_paced(emulator, line):
 
 def login(emulator, uart, deadline, position, first_login):
     send_line(emulator, b"administrator")
-    _, position = wait_for_uart(emulator, uart, re.compile("Password:"), deadline, position)
     if first_login:
-        # The seeded account has no password: the first login sets one before
-        # the session starts.
-        send_line(emulator, b"")
         _, position = wait_for_uart(emulator, uart, re.compile("New password:"), deadline, position)
         send_line(emulator, FIRST_PASSWORD)
         _, position = wait_for_uart(
@@ -319,6 +346,7 @@ def login(emulator, uart, deadline, position, first_login):
         )
         send_line(emulator, FIRST_PASSWORD)
     else:
+        _, position = wait_for_uart(emulator, uart, re.compile("Password:"), deadline, position)
         send_line(emulator, FIRST_PASSWORD)
     _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
     return position
@@ -370,8 +398,56 @@ def check_linked_stack(emulator, uart, deadline, position, stack_limit):
     )
 
 
+def line_for_latest_prompt(log):
+    """The line to resend for the latest prompt in the log, None at the shell."""
+    user = log.rfind(LOGIN_MARKER + " ")
+    password = log.rfind("Password: ")
+    prompts = list(SHELL_PROMPT.finditer(log))
+    prompt = prompts[-1].end() if prompts else -1
+    if user > password and user > prompt:
+        return C6_ACCOUNT.encode()
+    if password > prompt:
+        return FIRST_PASSWORD
+    return None
+
+
+def check_native_images(emulator, uart, deadline, position):
+    """Log in and run the two native SDK images from the shell.
+
+    The line sent always matches the latest prompt in the log and is resent
+    until the console reacts, so a line that lands on the wrong prompt (a
+    duplicate of an earlier resend) is recovered on the next round.
+    """
+    commands = [
+        (C6_NATIVE_EXAMPLE, HELLO_MARKER),
+        (C6_NATIVE_REFUSED, ARCHITECTURE_ERROR),
+    ]
+    index = 0
+    last_send = 0.0
+    while index < len(commands) and time.monotonic() < deadline:
+        log = ANSI_ESCAPE.sub("", uart.read_text(errors="replace"))
+        if "Xila panic:" in log:
+            raise SmokeError("the firmware panicked")
+        marker = commands[index][1]
+        found = log.find(marker, position)
+        if found != -1:
+            position = found + len(marker)
+            index += 1
+            print(f"Native image check passed: {marker}", flush=True)
+            continue
+        if time.monotonic() - last_send >= RESEND_SECONDS:
+            line = line_for_latest_prompt(log)
+            if line is None:
+                line = commands[index][0].encode()
+            send_line(emulator, line)
+            last_send = time.monotonic()
+        time.sleep(0.2)
+    if index < len(commands):
+        raise SmokeError(f"timed out waiting for {commands[index][1]!r} from {commands[index][0]}")
+
+
 def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, battery=False,
-        first_login=False, crash_elf=None):
+        first_login=False, crash_elf=None, native_images=False):
     # Espressif QEMU exposes the virtual RGB panel on the S3 machine.
     check_display = chip == "esp32s3"
     runs.mkdir(parents=True, exist_ok=True)
@@ -440,6 +516,11 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                     check_linked_stack(emulator, uart, shell_deadline, position, stack_limit)
                 elif not expect_wifi_profile:
                     check_hexdump(emulator, uart, shell_deadline, position)
+            elif native_images:
+                # The seeded image boots to the login prompt; the shell checks
+                # can take longer than the boot on a loaded host.
+                shell_deadline = time.monotonic() + SHELL_TIMEOUT
+                check_native_images(emulator, uart, shell_deadline, position)
             failed = False
         except BaseException:
             sys.stdout.write(uart.read_text(errors="replace") if uart.exists() else "")
@@ -461,6 +542,8 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
 WIFI_TEST_NAME = b"QEMU smoke fixture"
 ESP32_S3_STORAGE_OFFSET = 0x360000
 ESP32_S3_STORAGE_LENGTH = 0x0A0000
+ESP32_C6_STORAGE_OFFSET = 0x210000
+ESP32_C6_STORAGE_LENGTH = 0x1F0000
 
 
 def check_crash_report(flash, crash_elf):
@@ -524,17 +607,97 @@ def add_wifi_profile(image, destination):
     return destination
 
 
+def littlefs_attribute(inode, owner, group, mode, kind):
+    """Core's LittleFS attribute 1: inode, four timestamps, owner, group, mode,
+    entry kind and a reserved byte."""
+    return struct.pack("<5Q3H2B", inode, 0, 0, 0, 0, owner, group, mode, kind, 0)
+
+
+def add_native_sdk_images(image, destination, sdk_image, refused_image):
+    """Install the smoke account and the two native SDK images into the C6 image.
+
+    The C6 QEMU machine has no entropy source, so the firmware cannot create
+    the default account at the login prompt (and the salt needs the random
+    device), so the account record is seeded instead, with the PBKDF2-SHA256
+    password hash Core's authentication writes. The images go into the
+    account's home, executable by its owner.
+    """
+    from littlefs import LittleFS, UserContext
+
+    data = bytearray(image.read_bytes())
+    offset = ESP32_C6_STORAGE_OFFSET
+    length = ESP32_C6_STORAGE_LENGTH
+    if len(data) != offset + length:
+        raise SmokeError("ESP32-C6 emulator flash does not match the test partition layout")
+    storage = UserContext(buffer=data[offset:])
+    filesystem = LittleFS(
+        context=storage, block_size=4096, block_count=length // 4096,
+        read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
+    )
+
+    def write(path, contents, inode, owner, group, mode):
+        with filesystem.open(path, "wb") as file:
+            file.write(contents)
+        filesystem.setattr(path, 1, littlefs_attribute(inode, owner, group, mode, 1))
+
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", FIRST_PASSWORD, C6_SALT.encode(), C6_HASH_ROUNDS, 32
+    ).hex()
+    user_record = json.dumps({
+        "version": 1,
+        "identifier": C6_USER_IDENTIFIER,
+        "name": C6_ACCOUNT,
+        "primary_group": C6_USER_IDENTIFIER,
+        "sudo": True,
+        "home": f"/users/{C6_ACCOUNT}",
+        "hash": f"pbkdf2-sha256${C6_HASH_ROUNDS}${digest}",
+        "salt": C6_SALT,
+    }).encode()
+    write(f"/system/accounts/users/{C6_ACCOUNT}", user_record, 0x100001, 0, 0, 0o600)
+    write("/system/accounts/groups/sudo", json.dumps({
+        "identifier": C6_SUDO_GROUP_IDENTIFIER, "name": "sudo", "users": [C6_USER_IDENTIFIER],
+    }).encode(), 0x100002, 0, 0, 0o600)
+    write(f"/system/accounts/groups/{C6_ACCOUNT}", json.dumps({
+        "identifier": C6_USER_IDENTIFIER, "name": C6_ACCOUNT,
+        "users": [C6_USER_IDENTIFIER], "private": True,
+    }).encode(), 0x100003, 0, 0, 0o600)
+    home = f"/users/{C6_ACCOUNT}"
+    filesystem.mkdir(home)
+    filesystem.setattr(
+        home, 1, littlefs_attribute(0x100004, C6_USER_IDENTIFIER, C6_USER_IDENTIFIER, 0o755, 2)
+    )
+    write(C6_NATIVE_EXAMPLE, sdk_image.read_bytes(), 0x100005,
+          C6_USER_IDENTIFIER, C6_USER_IDENTIFIER, 0o755)
+    write(C6_NATIVE_REFUSED, refused_image.read_bytes(), 0x100006,
+          C6_USER_IDENTIFIER, C6_USER_IDENTIFIER, 0o755)
+    filesystem.unmount()
+    data[offset:] = storage.buffer
+    destination.write_bytes(data)
+    print(f"Installed the smoke account and the native SDK images into {destination}", flush=True)
+    return destination
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--crash-elf", type=Path)
     parser.add_argument("--chip", choices=("esp32s3", "esp32c6"), default="esp32s3")
+    parser.add_argument("--sdk-image", type=Path,
+                        help="the riscv32imac SDK example image the C6 run loads and runs")
+    parser.add_argument("--refused-image", type=Path,
+                        help="the SDK image needing an absent extension that the C6 loader refuses")
     parser.add_argument("qemu", type=Path)
     parser.add_argument("image", type=Path)
     parser.add_argument("runs", type=Path)
     args = parser.parse_args()
+    if args.chip == "esp32c6" and not (args.sdk_image and args.refused_image):
+        parser.error("--chip esp32c6 needs --sdk-image and --refused-image")
     try:
         qemu = str(args.qemu.resolve())
         runs = args.runs.resolve()
+        # run() changes the working directory to the run's, so resolve the
+        # image paths before it.
+        sdk_image = args.sdk_image.resolve() if args.sdk_image else None
+        refused_image = args.refused_image.resolve() if args.refused_image else None
         stack_limit = linked_stack_limit() if args.chip == "esp32s3" else 0
         crash_elf = args.crash_elf.resolve() if args.crash_elf is not None else None
         if crash_elf is not None and args.chip != "esp32s3":
@@ -548,6 +711,13 @@ if __name__ == "__main__":
             run(args.chip, qemu, flash, runs, stack_limit=stack_limit, battery=True)
             provisioned = add_wifi_profile(flash, flash.with_name("flash-with-wifi-profile.bin"))
             run(args.chip, qemu, provisioned, runs, expect_wifi_profile=True)
+        elif args.chip == "esp32c6":
+            # The first run formats the file system but cannot create an
+            # account: seed one with the two native SDK images, then boot again.
+            provisioned = add_native_sdk_images(
+                flash, flash.with_name("flash-with-sdk-images.bin"), sdk_image, refused_image
+            )
+            run(args.chip, qemu, provisioned, runs, native_images=True)
     except SmokeError as error:
         print(f"{args.chip} smoke check failed: {error}", file=sys.stderr)
         sys.exit(1)

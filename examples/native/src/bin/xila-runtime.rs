@@ -1,5 +1,8 @@
 //! Minimal headless runner for Xila executables.
 
+// Warn on public items of this binary that nothing uses (platforms#420).
+#![warn(dead_code_pub_in_binary)]
+
 use std::{
     env,
     path::PathBuf,
@@ -433,17 +436,18 @@ async fn run_runtime(
         formats: native_executables::FORMATS,
         time_manager,
     }));
+    wasm::WasmExecutable::new(wasm::WasmiEngine::DEFAULT)
+        .mount(context, task, "/applications/executables/wasm")
+        .await
+        .map_err(|error| format!("cannot mount WASM executable: {error:?}"))?;
     xila::executable::mount_executables!(
         context,
         vfs,
         task,
-        &[
-            (&"/applications/executables/wasm", wasm::WasmExecutable),
-            (&SHELL_EXECUTABLE, command_line_shell::ShellExecutable),
-        ]
+        &[(&SHELL_EXECUTABLE, command_line_shell::ShellExecutable),]
     )
     .await
-    .map_err(|error| format!("cannot mount WASM executable: {error:?}"))?;
+    .map_err(|error| format!("cannot mount shell executable: {error:?}"))?;
 
     if config.shell {
         let authentication_context = xila::authentication::Context {
@@ -460,12 +464,10 @@ async fn run_runtime(
     wasm::clear_shutdown_request();
 
     startup::set_default_environment(task_manager, task)
-        .await
         .map_err(|error| format!("cannot set Xila environment: {error:?}"))?;
     for (name, value) in &config.environment {
         task_manager
             .set_environment_variable(task, name, value)
-            .await
             .map_err(|error| format!("cannot set environment variable {name}: {error:?}"))?;
     }
 

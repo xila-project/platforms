@@ -4,6 +4,9 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 # The firmware shared by the Espressif board crates in `examples/boards`. It
 # selects no chip: the board crate enables exactly one chip feature of esp-hal,
 # esp-storage and `xila-drivers-espressif`, which then apply here too. On host
@@ -15,7 +18,7 @@ stackful = { workspace = true, optional = true }
 native_loader = { workspace = true, optional = true }
 # Use the minimal shell (plus the time commands, which operate the real-time
 # clock this firmware mounts); the board Wi-Fi feature adds the network ones.
-command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main", default-features = false, features = [
+command_line_shell = { workspace = true, default-features = false, features = [
   "completion",
   "history",
   "line-editing",
@@ -24,6 +27,7 @@ command_line_shell = { package = "xila-command-line-shell", git = "https://githu
 critical-section = { workspace = true }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_espressif = { package = "xila-drivers-espressif", path = "../../drivers/espressif", default-features = false, features = [
+  "adc",
   "console",
   "executor",
   "gpio",
@@ -32,39 +36,44 @@ drivers_espressif = { package = "xila-drivers-espressif", path = "../../drivers/
   "real-time-clock",
   "time",
 ] }
-drivers_peripherals = { workspace = true, features = ["real-time-clock"] }
-drivers_shared = { package = "xila-drivers-shared", path = "../../drivers/shared", default-features = false }
+drivers_peripherals = { workspace = true, features = [
+  "adc",
+  "real-time-clock",
+] }
+drivers_shared = { workspace = true, default-features = false }
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false, optional = true }
 embedded-hal = { workspace = true, optional = true }
 peripherals = { workspace = true, features = ["real-time-clock"] }
 embedded-storage = "0.3"
-esp-hal = { version = "=1.2.2", features = ["unstable"] }
+esp-hal = { version = "=1.2.3", features = ["unstable"] }
 esp-storage = { version = "0.10", features = ["embedded-storage"] }
 startup_application = { package = "xila-startup-application", path = "../startup_application" }
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false, features = [
+xila = { workspace = true, default-features = false, features = [
+  "task_metrics",
   "time_services",
   "time_zone",
 ] }
-graphical_shell = { package = "xila-graphical-shell", git = "https://github.com/xila-project/applications", branch = "main", optional = true }
+graphical_shell = { workspace = true, optional = true }
 # Native applications for boards with a screen.
-activity = { package = "xila-activity", git = "https://github.com/xila-project/applications", branch = "main", optional = true }
-file_manager = { package = "xila-file-manager", git = "https://github.com/xila-project/applications", branch = "main", optional = true }
-settings = { package = "xila-settings", git = "https://github.com/xila-project/applications", branch = "main", default-features = false, optional = true }
-terminal = { package = "xila-terminal", git = "https://github.com/xila-project/applications", branch = "main", optional = true }
+activity = { workspace = true, optional = true }
+file_manager = { workspace = true, optional = true }
+settings = { workspace = true, default-features = false, optional = true }
+terminal = { workspace = true, optional = true }
 # WebAssembly host runtime. Lazy translation is the default on microcontrollers
 # so function bodies are translated at their first call rather than all at once
 # during load, lowering peak heap usage (`--translation eager` still overrides it).
-wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applications", branch = "main", default-features = false, features = [
-  "host",
+wasm = { workspace = true, optional = true, features = [
   "memory_32",
   "lazy_translation",
-], optional = true }
-# Package installer: packages contain WebAssembly applications, so it is
-# mounted with the WebAssembly runtime.
+  "task_metrics",
+] }
+# Package installer (`package-installer` feature). It installs packages that
+# contain WebAssembly applications. Each board selects the runtime.
 package = { workspace = true, optional = true }
 # Statically linked C programs (`native-linked` feature).
 c_demo = { workspace = true, optional = true }
 hexdump = { workspace = true, optional = true }
+storage_format = { workspace = true, optional = true }
 
 [features]
 crash = [
@@ -72,12 +81,19 @@ crash = [
   "drivers_espressif/crash",
   "command_line_shell/crash-command",
 ]
+can = ["drivers_espressif/can", "drivers_peripherals/can"]
+# LEDC output on chips supported by esp-hal.
+pwm = ["drivers_espressif/pwm", "drivers_peripherals/pwm"]
+one_wire = ["drivers_espressif/one_wire", "drivers_peripherals/one_wire"]
+# The native format command for registered removable block devices.
+storage-format = ["dep:storage_format", "storage_format/storage-format"]
 # Minimal LVGL display and pointer support.
 display = [
   "dep:embedded-hal",
   "dep:mipidsi",
   "drivers_shared/display-mipidsi",
   "drivers_shared/touch-ft6336",
+  "pwm",
   "xila/graphics",
   "xila/graphics_rendering_rgb565",
 ]
@@ -92,10 +108,22 @@ graphics = [
   "wasm?/graphics",
   "xila/bootsplash",
 ]
-# WebAssembly runtime mounted at `/applications/executables/wasm`, with the
-# package installer at `/applications/executables/package`. Combined
-# with `graphics`, guests also receive the LVGL graphics host import.
-wasm = ["dep:wasm", "dep:package"]
+# WebAssembly runtime mounted at `/applications/executables/wasm`. Combined
+# with `graphics`, guests also receive the LVGL graphics host import. At each
+# launch, the runtime checks the size and SHA-256 of the executable against the
+# manifest in its bundle. It does not need the installer.
+wasm-engine-wasmi = ["dep:wasm", "wasm/engine_wasmi"]
+wasm-engine-wamr = ["dep:wasm", "wasm/engine_wamr"]
+# The on-device package installer, mounted at
+# `/applications/executables/package`. Without it, a board runs only the
+# applications that its seed image carries already extracted.
+package-installer = ["dep:package"]
+# Ed25519 plus SLH-DSA-SHA2-128s hybrid package signatures in the installer
+# (xila-project/package_manager#123). Off on every board until the installer
+# stack margin is approved for that board.
+package-slh-dsa-sha2-128s = ["package-installer", "package/slh-dsa-sha2-128s"]
+# PCM playback over I2S at `/devices/audio/playback` (ESP32-S3).
+speaker = ["drivers_espressif/speaker"]
 neural-network = ["drivers_shared/neural-network-classifier"]
 wifi = [
   "drivers_espressif/wifi",
@@ -103,6 +131,12 @@ wifi = [
   "drivers_shared/network",
   "xila/network",
 ]
+improv = ["wifi", "drivers_espressif/improv"]
+wifi-command = ["wifi", "command_line_shell/wifi-command"]
+transport_layer_security = ["wifi", "drivers_shared/transport_layer_security"]
+# Operating system watchdog over the `TIMG1` main watchdog timer: resets the
+# board when an executor stalls, and mounts `/devices/watchdog`.
+watchdog = ["drivers_espressif/watchdog", "drivers_peripherals/watchdog"]
 # Developer-only handler that runs raw ELF files from the file system as native
 # executables, with their images in `.dram2_uninit` (ESP32-C5, C6, C61, H2, P4,
 # S2 and S3). It does not sandbox them.
@@ -129,6 +163,8 @@ usb-human-interface = [
   "drivers_espressif/usb-human-interface",
   "drivers_peripherals/human-interface",
 ]
+
+network-settings = ["settings?/network-settings"]
 
 # The `time_zone` shell command (show and set the time zone with a TZ string).
 time-zone-command = ["command_line_shell/time-zone-command"]

@@ -2,8 +2,11 @@
 //! bootloader, going back to it, and carrying the message of a crash across
 //! the reset.
 
-use core::fmt::{self, Write};
-use core::mem::MaybeUninit;
+#[cfg(feature = "crash-report")]
+use core::{
+    fmt::{self, Write},
+    mem::MaybeUninit,
+};
 
 use embassy_nrf::pac;
 
@@ -16,7 +19,9 @@ const BOOTLOADER_MAGIC: u32 = 0xB0;
 /// starting a firmware that cannot stay up.
 const CRASH_LIMIT: u32 = 3;
 
+#[cfg(feature = "crash-report")]
 const CRASH_MAGIC: u32 = 0x5843_5248;
+#[cfg(feature = "crash-report")]
 const CRASH_MESSAGE_SIZE: usize = 248;
 
 pub enum Reset {
@@ -98,17 +103,22 @@ pub fn heap_region() -> (*mut u8, usize) {
 
 /// The part of the internal flash that holds the root file system: its
 /// address and its size.
+#[expect(
+    dead_code,
+    reason = "nanoflash generates constants for every region; the firmware reads the storage region"
+)]
+mod layout {
+    include!(concat!(env!("OUT_DIR"), "/nanoflash_layout.rs"));
+}
+
 pub fn storage_region() -> (usize, usize) {
-    unsafe extern "C" {
-        static _storage_start: u8;
-        static _storage_size: u8;
-    }
     (
-        (&raw const _storage_start) as usize,
-        (&raw const _storage_size) as usize,
+        layout::storage::ADDRESS as usize,
+        layout::storage::SIZE as usize,
     )
 }
 
+#[cfg(feature = "crash-report")]
 #[repr(C)]
 struct CrashRecord {
     magic: u32,
@@ -118,14 +128,17 @@ struct CrashRecord {
 
 /// Out of reach of the bootloader, which uses the bottom of the RAM at every
 /// reset (see `memory.x`).
+#[cfg(feature = "crash-report")]
 #[unsafe(link_section = ".crash_record")]
 static mut CRASH_RECORD: MaybeUninit<CrashRecord> = MaybeUninit::uninit();
 
+#[cfg(feature = "crash-report")]
 struct Message {
     bytes: [u8; CRASH_MESSAGE_SIZE],
     length: usize,
 }
 
+#[cfg(feature = "crash-report")]
 impl Write for Message {
     fn write_str(&mut self, text: &str) -> fmt::Result {
         let count = text.len().min(self.bytes.len() - self.length);
@@ -135,10 +148,9 @@ impl Write for Message {
     }
 }
 
-/// Leaves a message for the next start and resets: into the bootloader after
-/// [`CRASH_LIMIT`] crashes in a row.
-pub fn crash(arguments: fmt::Arguments) -> ! {
-    cortex_m::interrupt::disable();
+/// Saves the crash message for the next start.
+#[cfg(feature = "crash-report")]
+fn save_crash_message(arguments: fmt::Arguments) {
     let mut message = Message {
         bytes: [0; CRASH_MESSAGE_SIZE],
         length: 0,
@@ -154,6 +166,13 @@ pub fn crash(arguments: fmt::Arguments) -> ! {
                 message: message.bytes,
             });
     }
+}
+
+/// Enters the bootloader after [`CRASH_LIMIT`] consecutive crashes.
+fn crash(#[cfg(feature = "crash-report")] arguments: fmt::Arguments) -> ! {
+    cortex_m::interrupt::disable();
+    #[cfg(feature = "crash-report")]
+    save_crash_message(arguments);
     let count = pac::POWER.gpregret2().read().0 + 1;
     if count >= CRASH_LIMIT {
         pac::POWER.gpregret2().write(|w| w.0 = 0);
@@ -164,6 +183,7 @@ pub fn crash(arguments: fmt::Arguments) -> ! {
 }
 
 /// The message the previous run left when it crashed, once.
+#[cfg(feature = "crash-report")]
 pub fn take_crash_message(buffer: &mut [u8; CRASH_MESSAGE_SIZE]) -> Option<&str> {
     let record = (&raw mut CRASH_RECORD).cast::<CrashRecord>();
     // SAFETY: the record is plain bytes, valid whatever the RAM holds, and only
@@ -189,23 +209,32 @@ pub fn mark_stable() {
 }
 
 #[panic_handler]
-fn panic(information: &core::panic::PanicInfo) -> ! {
-    crash(format_args!("{information}"))
+fn panic(_information: &core::panic::PanicInfo) -> ! {
+    crash(
+        #[cfg(feature = "crash-report")]
+        format_args!("{_information}"),
+    )
 }
 
 #[cortex_m_rt::exception]
-unsafe fn HardFault(frame: &cortex_m_rt::ExceptionFrame) -> ! {
-    crash(format_args!(
-        "hard fault at {:#010x} (called from {:#010x})",
-        frame.pc(),
-        frame.lr()
-    ))
+unsafe fn HardFault(_frame: &cortex_m_rt::ExceptionFrame) -> ! {
+    crash(
+        #[cfg(feature = "crash-report")]
+        format_args!(
+            "hard fault at {:#010x} (called from {:#010x})",
+            _frame.pc(),
+            _frame.lr()
+        ),
+    )
 }
 
 /// An interrupt nothing handles: one the bootloader left pending, or a bug.
 #[cortex_m_rt::exception]
-unsafe fn DefaultHandler(interrupt: i16) -> ! {
-    crash(format_args!("unhandled interrupt {interrupt}"))
+unsafe fn DefaultHandler(_interrupt: i16) -> ! {
+    crash(
+        #[cfg(feature = "crash-report")]
+        format_args!("unhandled interrupt {_interrupt}"),
+    )
 }
 
 /// Starts the bring-up fallback: without a host terminal on the USB port

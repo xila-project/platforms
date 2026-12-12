@@ -26,6 +26,11 @@ build date (platforms#235). The ESP32 internal RTC accepts writes only within
 the build date and the build date plus one century. The always-on store
 registers keep garbage after a power-on reset (platforms#239).
 
+The native example starts with the host clock. When it starts SNTP for
+verified HTTPS, it passes the build date to both SNTP and TLS as the
+minimum accepted UTC. The build takes this date from `SOURCE_DATE_EPOCH`
+when set. Direct Cargo builds use the current UTC when it is unset.
+
 ## Impact on the design priorities
 Flash memory, measured: loading the time zone on the Nano 33 BLE would cost
 4,960 bytes of its 448 KiB region. The Nano therefore ships without it

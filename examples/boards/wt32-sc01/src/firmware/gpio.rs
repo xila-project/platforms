@@ -33,7 +33,7 @@ use drivers_espressif::{
 };
 
 /// Connector pins that no function of the board uses.
-const EXPOSED: [u8; 12] = [2, 4, 5, 12, 25, 26, 27, 32, 33, 34, 35, 36];
+const EXPOSED: [u8; 11] = [2, 4, 5, 12, 25, 26, 27, 32, 34, 35, 36];
 
 /// Console: UART0 transmit 1 (connector signal TXD) and receive 3.
 const CONSOLE: &[u8] = &[1, 3];
@@ -53,24 +53,39 @@ const TOUCH: &[u8] = &[18, 19, 39];
 /// Flash of the module (GPIO 6 to 11) and its PSRAM (GPIO 16 and 17).
 const MODULE_MEMORY: &[u8] = &[6, 7, 8, 9, 10, 11, 16, 17];
 
+/// PWM output on the expansion connector.
+const PWM: &[u8] = &[33];
+
 /// Every pin that a function of the board uses. Some of them are on the
 /// connectors too, as the figure shows.
 const USED_BY_BOARD: u64 = pins_mask(CONSOLE)
     | pins_mask(DOWNLOAD)
     | pins_mask(DISPLAY)
     | pins_mask(TOUCH)
-    | pins_mask(MODULE_MEMORY);
+    | pins_mask(MODULE_MEMORY)
+    | pins_mask(PWM);
+
+const ONE_WIRE_PINS: u64 = if cfg!(feature = "one_wire") {
+    pins_mask(&[27])
+} else {
+    0
+};
 
 const _: () = assert!(
-    pins_mask(&EXPOSED) & USED_BY_BOARD == 0,
+    pins_mask(&EXPOSED) & USED_BY_BOARD == 0 && ONE_WIRE_PINS & !pins_mask(&EXPOSED) == 0,
     "An exposed GPIO pin is also used by the board"
 );
 
-// SAFETY: the withheld mask is every pin except those of `EXPOSED`, and
-// nothing else of the firmware uses a pin of `EXPOSED`: the display, touch
-// panel and console take the pins of `USED_BY_BOARD`. The other pins of the
-// chip are withheld.
-static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !pins_mask(&EXPOSED)) };
+const EXPOSED_MASK: u64 = pins_mask(&EXPOSED)
+    & if cfg!(feature = "can") {
+        !pins_mask(&[25, 26])
+    } else {
+        u64::MAX
+    };
+
+// SAFETY: the mask excludes pins outside `EXPOSED` and reserves the pins
+// used by CAN and 1-Wire when their features are enabled.
+static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !EXPOSED_MASK | ONE_WIRE_PINS) };
 
 /// The controller of the expansion connector pins.
 pub(super) fn controller() -> &'static Gpio {

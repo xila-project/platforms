@@ -1,5 +1,5 @@
 //! Wireless-Tag WT32-SC01 with the ESP32-WROVER-B module.
-use alloc::boxed::Box;
+extern crate alloc;
 
 mod gpio;
 mod screen;
@@ -9,6 +9,8 @@ use core::{cell::RefCell, mem::MaybeUninit, panic::PanicInfo};
 
 use critical_section::Mutex;
 
+use alloc::boxed::Box;
+use drivers_espressif::peripherals::pwm::{self, EspPwm};
 use drivers_espressif::random::RandomDevice;
 use esp_hal::{
     clock::CpuClock,
@@ -29,18 +31,10 @@ const STORAGE: StoragePartition = StoragePartition {
 
 // The primary DRAM linker region is 192 KiB, shared by static data and the
 // stack. Reserving 96 KiB here alongside the 96 KiB reclaimed DRAM2 region
-// gives 192 KiB of DMA-capable internal heap while keeping more than 75 KiB of
-// primary DRAM for the main stack (checked at link time against 40 KiB) and
-// headroom for future Wi-Fi static allocations.
+// gives 192 KiB of DMA-capable internal heap while keeping about 60 KiB of
+// primary DRAM for the main stack. The linker requires at least 40 KiB.
 const INTERNAL_HEAP_SIZE: usize = 96 * 1024;
 static INTERNAL_HEAP: StaticCell<[MaybeUninit<u8>; INTERNAL_HEAP_SIZE]> = StaticCell::new();
-
-// esp-hal's ESP32 DRAM2 region excludes the ROM data and stacks. The ESP-IDF
-// bootloader releases the region when it transfers control to the application.
-const RECLAIMED_HEAP_SIZE: usize = 96 * 1024;
-#[esp_hal::ram(reclaimed)]
-static mut RECLAIMED_HEAP: [MaybeUninit<u8>; RECLAIMED_HEAP_SIZE] =
-    [MaybeUninit::uninit(); RECLAIMED_HEAP_SIZE];
 
 /// esp-hal starts the ESP32 at 80 MHz by default; run it at its 240 MHz
 /// maximum. The display bus and UART take their clocks from the 80 MHz APB
@@ -53,26 +47,31 @@ fn main() -> ! {
     let reservation = INTERNAL_HEAP.init_with(|| [MaybeUninit::uninit(); INTERNAL_HEAP_SIZE]);
     // SAFETY: the reservation is exclusive and linked into internal data SRAM.
     let heap = unsafe { firmware::initialize_heap_from_slice(reservation) };
-    // SAFETY: the bootloader has handed over to the application; this
-    // separate, DMA-capable reservation is passed to the heap only once.
-    let reclaimed = unsafe {
-        core::slice::from_raw_parts_mut((&raw mut RECLAIMED_HEAP).cast(), RECLAIMED_HEAP_SIZE)
-    };
-    assert!(
-        // SAFETY: the reclaimed reservation is registered with the heap once.
-        unsafe { heap.init_reclaimed_internal(reclaimed) },
-        "Could not register reclaimed internal SRAM"
-    );
 
+    // The Wi-Fi scheduler and its startup watchdog use timer group 0. The
+    // ESP32 has no system timer, so with Wi-Fi on, the system time shares
+    // timer group 1 with the executor watchdog: the time driver takes the
+    // group timer and the supervisor takes the group watchdog.
+    #[cfg(feature = "wifi")]
+    let timer_group = TimerGroup::new(peripherals.TIMG1);
+    #[cfg(not(feature = "wifi"))]
     let timer_group = TimerGroup::new(peripherals.TIMG0);
     drivers_espressif::time::initialize(timer_group.timer0);
+    #[cfg(all(feature = "watchdog", feature = "wifi"))]
+    let executor_watchdog =
+        drivers_espressif::watchdog::TimerGroupWatchdog::from_wdt(timer_group.wdt);
+    #[cfg(all(feature = "watchdog", not(feature = "wifi")))]
+    let executor_watchdog = drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1);
 
     let serial = Uart::new(peripherals.UART0, UartConfiguration::default())
         .expect("Failed to configure UART0")
         .with_tx(peripherals.GPIO1)
         .with_rx(peripherals.GPIO3);
 
-    // Revision v0.0 has no supported PSRAM mapping. Later revisions need
+    // Revision v0.0 has no supported PSRAM mapping. `esp_hal::init` already
+    // stops on a chip older than `ESP_HAL_CONFIG_MIN_CHIP_REVISION` (v1.0 in
+    // the board build), so this check and the warning about missing PSRAM matter
+    // only to a build that lowers that minimum. Later revisions need
     // three things before ordinary allocations may use PSRAM, as in ESP-IDF:
     // - the cache workaround of erratum CPU-3.9 in all code, Rust (the
     //   target's Rust flags) and C (`CFLAGS` of the board build);
@@ -99,20 +98,23 @@ fn main() -> ! {
         }
     });
 
-    let (display, report) = match screen::start(screen::Pins {
-        spi: peripherals.SPI2,
-        dma: peripherals.DMA_SPI2,
-        data: peripherals.GPIO13,
-        clock: peripherals.GPIO14,
-        select: peripherals.GPIO15,
-        command_data: peripherals.GPIO21,
-        reset: peripherals.GPIO22,
-        backlight: peripherals.GPIO23,
-        ledc: peripherals.LEDC,
-        i2c: peripherals.I2C0,
-        touch_data: peripherals.GPIO18,
-        touch_clock: peripherals.GPIO19,
-    }) {
+    let ledc = pwm::initialize(peripherals.LEDC);
+    let (display, report) = match screen::start(
+        screen::Pins {
+            spi: peripherals.SPI2,
+            dma: peripherals.DMA_SPI2,
+            data: peripherals.GPIO13,
+            clock: peripherals.GPIO14,
+            select: peripherals.GPIO15,
+            command_data: peripherals.GPIO21,
+            reset: peripherals.GPIO22,
+            backlight: peripherals.GPIO23,
+            i2c: peripherals.I2C0,
+            touch_data: peripherals.GPIO18,
+            touch_clock: peripherals.GPIO19,
+        },
+        &ledc,
+    ) {
         Ok((display, identifiers)) => (Some(display), Ok(identifiers)),
         Err(error) => (None, Err(error)),
     };
@@ -125,7 +127,18 @@ fn main() -> ! {
                 .expect("the build date fits in a signed timestamp"),
         ),
     ));
-    firmware::run(Board {
+    #[cfg(feature = "one_wire")]
+    let one_wire = {
+        use drivers_espressif::peripherals::one_wire::RmtBus;
+        use esp_hal::{rmt::Rmt, time::Rate};
+
+        let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80)).expect("Failed to initialize RMT");
+        let clock = rmt.frequency();
+        RmtBus::new(rmt.channel0, rmt.channel1, clock, peripherals.GPIO27)
+            .expect("Failed to configure the 1-Wire bus")
+    };
+
+    let board = Board {
         name: "WT32-SC01",
         console: serial.into(),
         flash_storage: FlashStorage::new(peripherals.FLASH),
@@ -137,18 +150,67 @@ fn main() -> ! {
             internal_sram_size: 520 * 1024,
             external,
         },
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new({
+                #[cfg(feature = "wasm-engine-wasmi")]
+                let engine = firmware::wasm::WasmiEngine::DEFAULT;
+                #[cfg(not(feature = "wasm-engine-wasmi"))]
+                let engine = firmware::wasm::WamrEngine::DEFAULT;
+                engine
+            })
+            .with_options(if external.is_some_and(|memory| memory.registered) {
+                firmware::wasm::LaunchOptions::with_limits(512 * 1024, 512 * 1024, 16 * 1024, 4096)
+            } else {
+                firmware::WasmRunner::INTERNAL_LIMITS
+            }),
+        ),
         memory_check: Some(check_external_memory),
         system_check: Some(log_screen_report),
         sd_card: None,
         gpio: Some(gpio::controller()),
+        #[cfg(feature = "can")]
+        can: Some(firmware::can_controller(
+            peripherals.TWAI0,
+            peripherals.GPIO26,
+            peripherals.GPIO25,
+            cfg!(feature = "can-loopback"),
+        )),
+        adc: None,
+        pwm: Some(Box::leak(Box::new(
+            EspPwm::new(ledc, peripherals.GPIO33).expect("Failed to configure the PWM output"),
+        ))),
+        #[cfg(feature = "one_wire")]
+        one_wire: Some(one_wire),
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            executor_watchdog,
+            // With Wi-Fi, 60 seconds let the 30-second Wi-Fi startup watchdog
+            // fire first, as on the WT32-SC01 Plus. Without it, 30 seconds
+            // allow for synchronous flash operations on this board.
+            core::time::Duration::from_secs(if cfg!(feature = "wifi") { 60 } else { 30 }),
+        ),
         sessions: if display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]
         } else {
             &[session::CONSOLE]
         },
         display,
-    })
+    };
+    #[cfg(feature = "wifi")]
+    {
+        firmware::run_with_wifi(
+            board,
+            drivers_espressif::wifi::Hardware::Station(drivers_espressif::wifi::Peripherals {
+                radio: peripherals.WIFI,
+                scheduler_timer: peripherals.TIMG0,
+                scheduler_interrupt: peripherals.FROM_CPU_INTR0,
+            }),
+        )
+    }
+    #[cfg(not(feature = "wifi"))]
+    firmware::run(board)
 }
 
 type ScreenReport = Result<(u8, u8), String>;

@@ -91,7 +91,7 @@ fn update_state<R>(update: impl FnOnce(&mut State) -> R) -> R {
     STATE.lock(|state| update(&mut state.borrow_mut()))
 }
 
-pub(super) struct StationControl;
+pub(crate) struct StationControl;
 
 impl StationControl {
     pub fn link_up() -> bool {
@@ -177,6 +177,46 @@ impl StationControl {
             _ => return Err(IoErrorKind::Unsupported),
         }
         Ok(())
+    }
+}
+
+#[cfg(feature = "improv")]
+impl StationControl {
+    pub(crate) fn radio_is_on() -> bool {
+        update_state(|state| state.radio == WifiRadioState::ON && !state.busy)
+    }
+
+    pub(crate) fn radio_on() -> Result<()> {
+        enqueue(Request::SetRadio(WifiRadioState::ON))
+    }
+
+    pub(crate) fn scan() -> Result<()> {
+        enqueue(Request::Scan(WifiScanConfiguration::default()))
+    }
+
+    pub(crate) fn scan_state() -> (WifiScanState, u16) {
+        update_state(|state| (state.scan, state.count))
+    }
+
+    pub(crate) fn scan_result(generation: u32, index: u16) -> Option<WifiAccessPoint> {
+        update_state(|state| {
+            (state.scan.generation == generation && index < state.count)
+                .then(|| state.results[usize::from(index)])
+                .flatten()
+        })
+    }
+
+    pub(crate) fn connection() -> (WifiConnectionState, WifiConnectionErrorKind, bool) {
+        update_state(|state| (state.connection, state.error, state.busy))
+    }
+
+    pub(crate) fn disconnect() -> Result<()> {
+        enqueue(Request::Disconnect)
+    }
+
+    pub(crate) fn connect(configuration: WifiClientConfiguration) -> Result<()> {
+        validate_station(&configuration)?;
+        enqueue(Request::Connect(configuration))
     }
 }
 
@@ -274,6 +314,22 @@ pub(super) async fn run(
             }
         }
         start_now = false;
+        // The saved profile can change while the radio is off: the shell
+        // forget command removes the profile file. Read the file again at
+        // every start, so a forgotten network does not come back from
+        // memory (platforms#354). Keep the profile in memory when the file
+        // cannot be read: a failed read must not drop a working profile.
+        match configuration::load(file_system, task).await {
+            Ok(profile) => {
+                storage.address = profile.address;
+                preferred = Some(profile.station);
+            }
+            Err(IoErrorKind::NotFound) => {
+                storage.address = None;
+                preferred = None;
+            }
+            Err(error) => log::warning!("Wi-Fi: cannot reload the station profile ({error})"),
+        }
         update_state(|state| state.busy = true);
         let marker = storage.begin_startup().await;
         if let Err(error) = marker {
@@ -513,9 +569,9 @@ async fn drive(
                 retry.deadline = None;
                 *station = retry_station(station);
             }
-            if try_connect(radio, station, &mut retry, storage, preferred.as_ref()).await
-                && save_on_success
-            {
+            let connected =
+                try_connect(radio, station, &mut retry, storage, preferred.as_ref()).await;
+            if connected && save_on_success {
                 save_on_success = false;
                 *preferred = Some(retry_station(station));
                 match configuration::save(
@@ -531,6 +587,16 @@ async fn drive(
                         update_state(|state| state.error = WifiConnectionErrorKind::DRIVER);
                         log::warning!("Wi-Fi: cannot save station profile ({error})");
                     }
+                }
+            } else if !connected && save_on_success {
+                // A failed request leaves no pending retry of the rejected
+                // network. Put the saved profile back, so the previous
+                // connection comes back, and stay disconnected without a
+                // retry when nothing is saved (platforms#354).
+                save_on_success = false;
+                *connection = preferred.clone();
+                if connection.is_none() {
+                    retry.deadline = None;
                 }
             }
         }

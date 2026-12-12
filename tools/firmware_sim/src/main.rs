@@ -91,7 +91,7 @@ async fn filesystem(
     sim: Simulator<FileNor>,
 ) -> Result<(&'static VirtualFileSystem, task::TaskIdentifier)> {
     let task = manager.get_current_task_identifier().await;
-    if checked(manager.get_user(task).await)? != users::UserIdentifier::ROOT {
+    if checked(manager.get_user(task))? != users::UserIdentifier::ROOT {
         return Err("firmware mounting requires root".into());
     }
     let users = Box::leak(Box::new(users::Manager::new()));

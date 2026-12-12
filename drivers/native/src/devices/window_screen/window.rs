@@ -2,7 +2,12 @@ use alloc::sync::Arc;
 
 use arboard::Clipboard;
 use device::screen::Point;
+#[cfg(feature = "pointer_wheel")]
+use drivers_shared::devices::WheelSteps;
 use drivers_shared::devices::{SharedPointerQueue, send_input_event};
+#[cfg(feature = "pointer_wheel")]
+use winit::event::MouseScrollDelta;
+
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Sender};
 use graphics::input::{Key, State};
 use pixels::{Pixels, SurfaceTexture};
@@ -22,6 +27,8 @@ pub struct Window<'a> {
     keyboard_receiver: Sender<'static, CriticalSectionRawMutex, (Key, State), 512>,
     pointer: &'static SharedPointerQueue,
     is_control_pressed: bool,
+    #[cfg(feature = "pointer_wheel")]
+    wheel: WheelSteps,
     clipboard: Clipboard,
 }
 
@@ -38,6 +45,8 @@ impl<'a> Window<'a> {
             keyboard_receiver,
             pointer,
             is_control_pressed: false,
+            #[cfg(feature = "pointer_wheel")]
+            wheel: WheelSteps::default(),
             clipboard: Clipboard::new().expect("Failed to initialize clipboard"),
         }
     }
@@ -170,6 +179,10 @@ impl<'a> ApplicationHandler for Window<'a> {
                 // Moves coalesce in the queue and are never dropped for lock contention.
                 self.pointer.move_to(position.x as i16, position.y as i16);
             }
+            #[cfg(feature = "pointer_wheel")]
+            WindowEvent::MouseWheel { delta, .. } => {
+                self.pointer.scroll(wheel_steps(&mut self.wheel, delta));
+            }
             WindowEvent::MouseInput {
                 device_id: _,
                 state,
@@ -180,5 +193,57 @@ impl<'a> ApplicationHandler for Window<'a> {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(feature = "pointer_wheel")]
+fn wheel_steps(wheel: &mut WheelSteps, delta: MouseScrollDelta) -> i16 {
+    // Winit reports positive vertical movement when the content moves down.
+    match delta {
+        MouseScrollDelta::LineDelta(_, vertical) => wheel.add_steps(f64::from(vertical)),
+        MouseScrollDelta::PixelDelta(position) => wheel.add_pixels(position.y),
+    }
+}
+
+#[cfg(all(test, feature = "pointer_wheel"))]
+mod tests {
+    use winit::dpi::PhysicalPosition;
+
+    use super::*;
+
+    #[test]
+    fn wheel_uses_vertical_line_and_accumulated_pixel_steps() {
+        let mut wheel = WheelSteps::default();
+
+        assert_eq!(
+            wheel_steps(&mut wheel, MouseScrollDelta::LineDelta(5.0, 0.0)),
+            0
+        );
+        assert_eq!(
+            wheel_steps(&mut wheel, MouseScrollDelta::LineDelta(0.0, 2.0)),
+            2
+        );
+        assert_eq!(
+            wheel_steps(&mut wheel, MouseScrollDelta::LineDelta(0.0, -0.5)),
+            0
+        );
+        assert_eq!(
+            wheel_steps(&mut wheel, MouseScrollDelta::LineDelta(0.0, -0.5)),
+            -1
+        );
+        assert_eq!(
+            wheel_steps(
+                &mut wheel,
+                MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, -20.0))
+            ),
+            0
+        );
+        assert_eq!(
+            wheel_steps(
+                &mut wheel,
+                MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, -22.0))
+            ),
+            -1
+        );
     }
 }

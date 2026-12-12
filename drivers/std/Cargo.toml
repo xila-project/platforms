@@ -4,6 +4,9 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
 embassy-sync = { workspace = true }
 file_system = { workspace = true }
@@ -20,15 +23,13 @@ task = { workspace = true }
 users = { workspace = true }
 virtual_file_system = { workspace = true }
 shared = { workspace = true }
-drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false }
+drivers_shared = { workspace = true, default-features = false }
 peripherals = { workspace = true, features = ["power"] }
 device = { workspace = true, optional = true }
 native_loader = { workspace = true }
 
 libc = { version = "0.2" }
-linked_list_allocator = { version = "0.10", default-features = false, features = [
-  "const_mut_refs",
-] }
+linked_list_allocator = { workspace = true }
 embassy-executor = { workspace = true, default-features = false, features = [
   "platform-std",
   "executor-thread",
@@ -52,7 +53,7 @@ profiling = ["task/profiling", "dep:miniserde"]
 human-interface = ["dep:device", "peripherals/human-interface"]
 
 [dev-dependencies]
-task = { workspace = true, features = ["test_harness"] }
+task = { workspace = true, features = ["metrics", "test_harness"] }
 little_fs = { workspace = true }
 critical-section = { workspace = true, features = ["std"] }
 testing_support = { workspace = true }

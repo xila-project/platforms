@@ -4,16 +4,20 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 # Everything is target-gated: on host targets this crate is empty and builds
 # nothing, so the Platforms workspace stays checkable on x86_64.
 [target.'cfg(any(target_arch = "xtensa", target_arch = "riscv32"))'.dependencies]
 io_error.workspace = true
 aligned = { version = "0.4", optional = true }
+audio = { workspace = true, optional = true }
 block-device-driver = { version = "0.2", optional = true }
 critical-section = { workspace = true }
 crash = { package = "xila-crash", git = "https://github.com/xila-project/core", branch = "main", optional = true }
 drivers_peripherals = { workspace = true, optional = true }
-drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false, optional = true }
+drivers_shared = { workspace = true, default-features = false, optional = true }
 embassy-executor = { workspace = true, optional = true }
 embassy-futures = { workspace = true, optional = true }
 embassy-net-driver = { version = "0.2", optional = true }
@@ -34,34 +38,34 @@ file_system = { workspace = true, optional = true }
 log = { workspace = true, optional = true }
 shared = { workspace = true, optional = true }
 static_cell = { version = "2", optional = true }
+embedded-can = { version = "0.4", optional = true }
 embedded-hal = { workspace = true, optional = true }
 embedded-hal-async = { version = "1", optional = true }
 embedded-io = { workspace = true, optional = true }
 embedded-io-async = { workspace = true, optional = true }
-esp-hal = { version = "=1.2.2", default-features = false, features = [
+esp-hal = { version = "=1.2.3", default-features = false, features = [
   "unstable",
 ], optional = true }
 esp-radio = { version = "=1.0.0-beta.1", default-features = false, features = [
-  "esp32s3",
   "unstable",
   "wifi",
 ], optional = true }
 esp-radio-rtos-driver = { version = "=0.4.2", optional = true }
-esp-rtos = { version = "=0.4.0", features = [
-  "esp-radio",
-  "esp32s3",
-], optional = true }
+esp-rtos = { version = "=0.4.0", features = ["esp-radio"], optional = true }
+device = { workspace = true, optional = true }
 memory = { workspace = true }
 network = { workspace = true, optional = true }
 sdio = { version = "0.5", default-features = false, optional = true }
-smoltcp = { version = "0.14", default-features = false, optional = true }
+smoltcp = { workspace = true, default-features = false, optional = true }
 time = { workspace = true, optional = true }
 native_loader = { workspace = true, optional = true }
+nb = { version = "1", optional = true }
 peripherals = { workspace = true, optional = true }
 task = { workspace = true, optional = true }
 virtual_file_system = { workspace = true, optional = true }
 
 [dev-dependencies]
+device = { workspace = true }
 io_error.workspace = true
 file_system = { workspace = true }
 network = { workspace = true }
@@ -69,14 +73,16 @@ network = { workspace = true }
 # host-tested in tests/human_interface.rs, which also builds the composite device
 # on a fake OTG instance to check the endpoint allocation, and pins the
 # write-versus-bus-event race pattern with `select`.
-peripherals = { workspace = true, features = ["human-interface"] }
+peripherals = { workspace = true, features = ["can", "human-interface"] }
+nb = "1"
+embedded-can = "0.4"
 critical-section = { workspace = true, features = ["std"] }
 embassy-futures = { workspace = true }
 embassy-usb = { version = "0.6.0", default-features = false, features = [
   "max-handler-count-3",
   "max-interface-count-3",
 ] }
-# The version esp-hal 1.2.2 pins, for the fake OTG instance of the test.
+# The version esp-hal 1.2.3 pins, for the fake OTG instance of the test.
 embassy-usb-synopsys-otg = "=0.4.0"
 
 [features]
@@ -84,6 +90,8 @@ crash = ["dep:crash"]
 default = ["gpio", "i2c", "spi", "uart"]
 
 # Peripheral adapters.
+adc = ["dep:nb", "dep:peripherals", "peripherals/adc"]
+can = ["dep:embedded-can", "dep:nb", "dep:peripherals", "peripherals/can"]
 gpio = [
   "dep:drivers_peripherals",
   "dep:embedded-hal",
@@ -95,7 +103,9 @@ gpio = [
 ]
 i2c = ["dep:embedded-hal", "dep:peripherals", "peripherals/i2c"]
 spi = ["dep:embedded-hal", "dep:peripherals", "peripherals/spi"]
+pwm = ["dep:embedded-hal", "dep:peripherals", "peripherals/pwm"]
 uart = ["dep:embedded-io", "dep:peripherals", "peripherals/uart"]
+one_wire = ["dep:peripherals", "peripherals/one_wire"]
 
 # Shell runtime drivers.
 console = [
@@ -109,6 +119,19 @@ console = [
 ]
 # 8080 parallel display bus over LCD_CAM with DMA (ESP32-S3), for `mipidsi`.
 lcd-i8080 = ["dep:drivers_shared", "drivers_shared/display-mipidsi"]
+# I2S playback through the Xila PCM mixer (ESP32-S3).
+speaker = [
+  "esp32s3",
+  "dep:audio",
+  "dep:device",
+  "dep:embassy-sync",
+  "dep:embassy-time",
+  "dep:file_system",
+  "dep:log",
+  "dep:shared",
+  "dep:task",
+  "dep:virtual_file_system",
+]
 # 4-wire SPI display bus with non-blocking DMA and FIFO commands (ESP32).
 spi-display = ["dep:drivers_shared", "drivers_shared/display-mipidsi"]
 # Enable debug-level logging on the serial console (including display timings).
@@ -126,7 +149,7 @@ usb-human-interface = [
 # Executable memory for the native loader, on the chips listed in
 # `executable_memory`; elsewhere the feature adds nothing.
 executable-memory = ["dep:native_loader"]
-executor = ["dep:embassy-executor", "dep:static_cell"]
+executor = ["dep:embassy-executor", "dep:static_cell", "dep:task"]
 power = ["dep:peripherals", "peripherals/power"]
 # Internal real-time clock over esp-hal's `rtc_cntl::Rtc` (wall-clock UTC across
 # resets, lost on power-off).
@@ -136,6 +159,13 @@ real-time-clock = [
   "peripherals/real-time-clock",
 ]
 random = ["dep:file_system", "dep:static_cell"]
+# Operating system watchdog on timer group 1.
+watchdog = [
+  "dep:esp-hal",
+  "dep:peripherals",
+  "peripherals/watchdog",
+  "task?/watchdog",
+]
 # microSD card in native SD mode over the SDHOST controller (ESP32-S3), as a
 # sector storage for `drivers_shared::devices::SectorBlockDevice`.
 sd-card = [
@@ -154,9 +184,11 @@ time = [
   "dep:embassy-time-queue-utils",
 ]
 
-# ESP32-S3 station backend and Core network integration.
+# Improv provisioning on the serial console. Off by default.
+improv = ["console", "wifi", "drivers_shared/improv"]
+
+# Station backend and Core network integration. The board selects the chip.
 wifi = [
-  "esp32s3",
   "dep:device",
   "dep:embassy-futures",
   "dep:embassy-net-driver",
@@ -175,9 +207,9 @@ wifi = [
   "dep:virtual_file_system",
 ]
 
-# Supported Espressif chips (esp-hal 1.2.2). Enable exactly one; without one
+# Supported Espressif chips (esp-hal 1.2.3). Enable exactly one; without one
 # the crate is empty.
-esp32 = ["dep:esp-hal", "esp-hal/esp32"]
+esp32 = ["dep:esp-hal", "esp-hal/esp32", "esp-radio?/esp32", "esp-rtos?/esp32"]
 esp32c2 = ["dep:esp-hal", "esp-hal/esp32c2"]
 esp32c3 = ["dep:esp-hal", "esp-hal/esp32c3"]
 esp32c5 = ["dep:esp-hal", "esp-hal/esp32c5"]
@@ -186,7 +218,12 @@ esp32c61 = ["dep:esp-hal", "esp-hal/esp32c61"]
 esp32h2 = ["dep:esp-hal", "esp-hal/esp32h2"]
 esp32p4 = ["dep:esp-hal", "esp-hal/esp32p4"]
 esp32s2 = ["dep:esp-hal", "esp-hal/esp32s2"]
-esp32s3 = ["dep:esp-hal", "esp-hal/esp32s3"]
+esp32s3 = [
+  "dep:esp-hal",
+  "esp-hal/esp32s3",
+  "esp-radio?/esp32s3",
+  "esp-rtos?/esp32s3",
+]
 esp32s31 = ["dep:esp-hal", "esp-hal/esp32s31"]
 
 [lib]

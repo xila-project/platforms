@@ -87,16 +87,12 @@ pub(super) async fn mount_devices(
     Ok(())
 }
 
-pub(super) async fn set_default_environment(
+pub(super) fn set_default_environment(
     task_manager: &task::Manager,
     task: task::TaskIdentifier,
 ) -> task::Result<()> {
-    task_manager
-        .set_environment_variable(task, "Paths", "/applications/executables")
-        .await?;
-    task_manager
-        .set_environment_variable(task, "Host", "xila")
-        .await
+    task_manager.set_environment_variable(task, "PATH", "/applications/executables")?;
+    task_manager.set_environment_variable(task, "Host", "xila")
 }
 
 pub(super) async fn open_standard_streams(

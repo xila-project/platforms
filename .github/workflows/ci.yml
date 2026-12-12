@@ -12,12 +12,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
+  CARGO_BUILD_WARNINGS: deny
   MISE_ENV: ci
   CARGO_TERM_COLOR: always
 jobs:
   quality:
     name: "Quality / Rust"
-    uses: xila-project/workspace/.github/workflows/quality.yml@ab0393f7a1df988b8fcd13da38e013057e9c9de8
+    uses: xila-project/workspace/.github/workflows/quality.yml@3b8f009688cb47f14a85048f8174f4cc225a47c5
     with:
       extra-task: ci:quality-extra
   native:
@@ -36,7 +37,7 @@ jobs:
         with:
           persist-credentials: false
       - name: "Setup | Rust toolchain and build cache"
-        uses: xila-project/workspace/.github/actions/setup-rust@ab0393f7a1df988b8fcd13da38e013057e9c9de8
+        uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
         with:
           cache-mode: target
           cache-generation: v1-platforms-host-line-tables
@@ -58,6 +59,8 @@ jobs:
         run: mise run clippy:drivers
       - name: "Test | Platform drivers"
         run: mise run test:drivers
+      - name: "Test | Serial Wi-Fi provisioning helper"
+        run: mise run test:serial-provisioning
       - name: "Test | Filesystem seed"
         run: mise run test:seed
       - name: "Test | Native firmware"
@@ -71,6 +74,8 @@ jobs:
       - name: "Test | Native profiling"
         run: mise run ci:profiling-native-tests
       - name: "Test | Heaptrack allocation probe"
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: mise run ci:profiling-heap-smoke
       - name: "Build | Native platform"
         run: mise run build:native
@@ -88,30 +93,46 @@ jobs:
     name: "Build / Arduino Nano 33 BLE"
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # Read the size report of the base branch from its workflow runs.
+      actions: read
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: "Setup | Rust toolchain and build cache"
-        uses: xila-project/workspace/.github/actions/setup-rust@ab0393f7a1df988b8fcd13da38e013057e9c9de8
+        uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
         with:
           cache-mode: target
           cache-generation: v1-platforms-nano-33-ble
       - name: "Setup | Clang and linker dependencies"
         run: mise run ci:packages-linker
-      - name: "Build | Arduino Nano 33 BLE firmware"
-        run: mise run build:nano-33-ble
-      - name: "Build | Export Nano 33 BLE image"
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: mise run release:nano-33-ble-image
-      - name: "Report | Upload Nano 33 BLE release input"
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: "Build | Arduino Nano 33 BLE release files"
+        run: mise run release:nano-33-ble
+      - name: "Report | Upload Arduino Nano 33 BLE release files"
         uses: actions/upload-artifact@v7
         with:
-          name: xila-nano-33-ble
-          path: target/release-artifacts/nano-33-ble.bin
+          name: xila-board-nano-33-ble
+          path: target/board-release/nano-33-ble/
           if-no-files-found: error
+      - name: "Report | Download the base branch size report"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run ci:size-base nano-33-ble target/size-base
+      - name: "Report | Image and static RAM budgets"
+        run: mise run ci:size-report nano-33-ble --base target/size-base
+      - name: "Report | Upload size report"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: size-report-nano-33-ble
+          path: target/size-report/nano-33-ble.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: "Build | Arduino Nano 33 BLE with watchdog"
+        run: mise run build:nano-33-ble -- --features watchdog
   browser:
     name: "Build & Test / Browser platform"
     runs-on: ubuntu-latest
@@ -125,7 +146,7 @@ jobs:
         with:
           persist-credentials: false
       - name: "Setup | Rust toolchain and build cache"
-        uses: xila-project/workspace/.github/actions/setup-rust@ab0393f7a1df988b8fcd13da38e013057e9c9de8
+        uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
         with:
           cache-mode: target
           cache-generation: v1-platforms-browser
@@ -177,6 +198,8 @@ jobs:
           persist-credentials: false
       - name: "Setup | Activate mise"
         uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
       - name: "Setup | Native QEMU libraries"
         run: mise run ci:packages-espressif
       - name: "Setup | Native SDK packages"
@@ -208,6 +231,10 @@ jobs:
     name: "Build / ${{ matrix.name }} firmware"
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: read
+      # Read the size report of the base branch from its workflow runs.
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -217,21 +244,45 @@ jobs:
             xtensa: false
             graphics: false
             task: build:esp32-p4-function-ev-board
+            size-report: true
+          - board: esp32-p4-function-ev-board
+            name: ESP32-P4-Function-EV-Board (watchdog)
+            xtensa: false
+            graphics: false
+            task: check:esp32-p4-function-ev-board-watchdog
           - board: wt32-sc01
             name: WT32-SC01
             xtensa: true
             graphics: true
-            task: build:wt32-sc01
+            task: release:wt32-sc01
+            size-report: true
+          - board: wt32-sc01
+            name: WT32-SC01 (Wi-Fi only)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-wifi
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
             xtensa: true
             graphics: true
-            task: build:wt32-sc01-plus
+            task: release:wt32-sc01-plus
+            size-report: true
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB human interface)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-usb-human-interface
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (Improv provisioning)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-improv
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (linked C programs)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-native-linked
+            sdk-packages: ci:packages-espressif-sdk
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
@@ -239,8 +290,14 @@ jobs:
           persist-credentials: false
       - name: "Setup | Activate mise"
         uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
       - name: "Setup | Native build and flasher dependencies"
         run: mise run ci:packages-espressif
+      - name: "Setup | Native SDK packages"
+        # Boards that link C programs build the native SDK, which needs Zstandard.
+        if: matrix.sdk-packages
+        run: mise run ${{ matrix.sdk-packages }}
       - name: "Setup | Espressif Rust and GCC toolchain"
         if: matrix.xtensa
         run: mise run setup:espressif-rust
@@ -248,8 +305,44 @@ jobs:
         # Xila's graphics converts its fonts with the locked `lv_font_conv`.
         if: matrix.graphics
         run: mise run ci:deps-npm
-      - name: "Build | ${{ startsWith(matrix.task, 'check:') && 'Firmware ELF only (check)' || 'Flash image' }}"
+      - name: "Build | ${{ startsWith(matrix.task, 'check:') && 'Firmware ELF only (check)' || startsWith(matrix.task, 'release:') && 'Release files' || 'Flash image' }}"
         run: mise run ${{ matrix.task }}
+      - name: "Report | Upload board release files"
+        if: startsWith(matrix.task, 'release:')
+        uses: actions/upload-artifact@v7
+        with:
+          name: xila-board-${{ matrix.board }}
+          path: target/board-release/${{ matrix.board }}/
+          if-no-files-found: error
+      - name: "Report | Download the base branch size report"
+        if: matrix.size-report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run ci:size-base ${{ matrix.board }} target/size-base
+      - name: "Report | Image and static RAM budgets"
+        if: matrix.size-report
+        run: mise run ci:size-report ${{ matrix.board }} --base target/size-base
+      - name: "Report | Upload size report"
+        if: always() && matrix.size-report
+        uses: actions/upload-artifact@v7
+        with:
+          name: size-report-${{ matrix.board }}
+          path: target/size-report/${{ matrix.board }}.json
+          if-no-files-found: ignore
+          retention-days: 30
+  board-release:
+    name: "Report / Board release files"
+    needs: [nano-33-ble, espressif-boards]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: "Report | Combine board release files"
+        uses: actions/upload-artifact/merge@v7
+        with:
+          # The workspace release workflow looks up this artifact by name.
+          name: xila-nano-33-ble
+          pattern: xila-board-*
+          separate-directories: false
   required:
     if: always()
     needs: [quality, native, nano-33-ble, browser]

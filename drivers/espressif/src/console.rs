@@ -13,6 +13,8 @@
 //! informational messages are left out and warnings and errors are rate limited
 //! (see [`LogGate`]), and a message always starts on its own line.
 
+#[cfg(feature = "improv")]
+pub(crate) mod improv;
 mod main_stack;
 
 use core::{
@@ -382,7 +384,15 @@ impl log::LoggerTrait for Logger {
 }
 
 /// Queues received bytes for the readers. Returns whether some did not fit.
-pub(crate) fn accept_input(bytes: &[u8]) -> bool {
+pub(crate) fn accept_input(bytes: &mut [u8]) -> bool {
+    #[cfg(feature = "improv")]
+    if improv::enabled() {
+        return improv::accept_input(bytes);
+    }
+    queue_terminal_input(bytes)
+}
+
+fn queue_terminal_input(bytes: &[u8]) -> bool {
     with_input(|input| {
         // Preserve bytes already queued and drop any new bytes that do not fit.
         let accepted = input.queue.push_slice(bytes);
@@ -465,7 +475,7 @@ mod usb_serial_jtag {
         loop {
             // Reading the controller's FIFO cannot fail.
             let count = receive.read(&mut buffer).await.unwrap_or(0);
-            if accept_input(&buffer[..count]) {
+            if accept_input(&mut buffer[..count]) {
                 report_overflow(&mut last_warning);
             }
         }
@@ -602,6 +612,16 @@ impl ConsoleRunner {
 
     /// Pumps input and output until the firmware stops.
     pub async fn run(self) -> ! {
+        #[cfg(feature = "improv")]
+        {
+            let (never, _) = join(self.run_transport(), improv::run()).await;
+            never
+        }
+        #[cfg(not(feature = "improv"))]
+        self.run_transport().await
+    }
+
+    async fn run_transport(self) -> ! {
         match self.0 {
             Transport::Uart(serial) => {
                 let (receive, transmit) = serial.split();
@@ -690,7 +710,7 @@ async fn receive_bytes(mut receive: UartRx<'static, Async>) -> ! {
     let mut last_warning = None;
     loop {
         let overflow = match read_received(&mut receive, &mut buffer).await {
-            Ok(count) => accept_input(&buffer[..count]),
+            Ok(count) => accept_input(&mut buffer[..count]),
             Err(RxError::FifoOverflowed) => true,
             Err(_) => false,
         };

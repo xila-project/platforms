@@ -17,27 +17,48 @@ rustflags = [
   "llvm-args=-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw",
   "-C",
   "target-feature=-s32c1i",
+  "--cfg",
+  'sha2_backend_soft="compact"',
 ]
+
+# Compact SHA-2 reduces the firmware size. See decision 0048.
+[target.xtensa-esp32s2-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
+
+[target.xtensa-esp32s3-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
+
+[target.riscv32imc-unknown-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
+
+[target.riscv32imac-unknown-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
+
+[target.riscv32imafc-unknown-none-elf]
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
 
 [target.xtensa-esp32s3-espidf]
 linker = "ldproxy"
-# runner = "espflash --monitor" # Select this runner for espflash v1.x.x
-runner = "espflash flash --monitor" # Select this runner for espflash v2.x.x
+runner = "nanoflash run --board examples/boards/wt32-sc01-plus/manifest.toml"
 rustflags = [
   "--cfg",
   "espidf_time64",
+  "--cfg",
+  'sha2_backend_soft="compact"',
 ] # Extending time_t for ESP IDF 5: https://github.com/esp-rs/rust/issues/110
 
 [target.xtensa-esp32-espidf]
 linker = "ldproxy"
-# runner = "espflash --monitor" # Select this runner for espflash v1.x.x
-runner = "espflash flash --monitor" # Select this runner for espflash v2.x.x
+runner = "nanoflash run --board examples/boards/wt32-sc01/manifest.toml"
 rustflags = [
   "--cfg",
   "espidf_time64",
+  "--cfg",
+  'sha2_backend_soft="compact"',
 ] # Extending time_t for ESP IDF 5: https://github.com/esp-rs/rust/issues/110
 
 [target.thumbv7em-none-eabihf]
+runner = "nanoflash run --board examples/nano_33_ble/manifest.toml"
 # The default SHA-512 is fully unrolled (about 26 KB); the compact variant is a
 # loop, which fits the Nano 33 BLE's 448 KB of program flash.
 rustflags = ["--cfg", 'sha2_backend_soft="compact"']
@@ -48,3 +69,11 @@ CC_thumbv7em_none_eabihf = "clang"
 DEP_LV_CONFIG_PATH = { value = "config/lvgl", relative = true }
 EMBEDDED_I18N_LOCALE = "en"
 XILA_LV_FONT_CONV_DIR = { value = "node_modules/lv_font_conv", relative = true }
+
+[registry]
+# Dependency cooldown (xila-project/workspace#61): Cargo does not select a
+# crates.io version that is younger than this. Versions in Cargo.lock stay
+# usable. To take a younger version on purpose, run `cargo update -p <crate>`
+# with CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow. A full `cargo update` with
+# that setting turns the cooldown off for every crate.
+global-min-publish-age = "7 days"

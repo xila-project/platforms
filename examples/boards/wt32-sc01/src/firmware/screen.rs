@@ -8,8 +8,9 @@ use drivers_espressif::spi_display::{
 use esp_hal::{
     dma::DmaDescriptor,
     gpio::{Level, Output, OutputConfig},
+    ledc::Ledc,
     peripherals::{
-        DMA_SPI2, GPIO13, GPIO14, GPIO15, GPIO18, GPIO19, GPIO21, GPIO22, GPIO23, I2C0, LEDC, SPI2,
+        DMA_SPI2, GPIO13, GPIO14, GPIO15, GPIO18, GPIO19, GPIO21, GPIO22, GPIO23, I2C0, SPI2,
     },
     spi::master::{Config as SpiConfiguration, Spi},
     time::Rate,
@@ -57,15 +58,14 @@ pub(super) struct Pins {
     pub reset: GPIO22<'static>,
     /// The backlight, active high, dimmed by LEDC PWM.
     pub backlight: GPIO23<'static>,
-    pub ledc: LEDC<'static>,
     pub i2c: I2C0<'static>,
     pub touch_data: GPIO18<'static>,
     pub touch_clock: GPIO19<'static>,
 }
 
-pub(super) fn start(pins: Pins) -> Result<(Display, (u8, u8)), String> {
+pub(super) fn start(pins: Pins, ledc: &Ledc<'static>) -> Result<(Display, (u8, u8)), String> {
     // Dark until the panel holds a black frame.
-    let backlight = backlight::start(pins.ledc, pins.backlight)?;
+    let backlight = backlight::start(ledc, pins.backlight)?;
     let spi = Spi::new(
         pins.spi,
         SpiConfiguration::default()

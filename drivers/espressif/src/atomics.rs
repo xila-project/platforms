@@ -1,38 +1,43 @@
-//! Atomic operations for the ESP32, whose compare-and-set instruction is not
-//! supported on external PSRAM.
+//! Atomic operations for the ESP32 and the ESP32-S3, whose compare-and-set
+//! instruction is not supported on external PSRAM.
 //!
 //! The Xtensa `S32C1I` instruction is the only atomic read-modify-write that
-//! the ESP32 has. Espressif does not support it on PSRAM: ESP-IDF's sources
-//! state that it "does not work in external RAM" and send those addresses
-//! through a lock instead, without giving the hardware reason, and the report
-//! that led to that fix describes race conditions, with no exception. On the
-//! classic WT32-SC01, one uncontended instruction on PSRAM compares and
-//! stores correctly (the board's `hardware-atomics-probe` feature), so what
-//! is not assured is that its read and its write are atomic, which no test
-//! on one core can show. A reference count, lock or flag in PSRAM could then
-//! be corrupted silently, so PSRAM cannot back the global heap while the
-//! compiler emits that instruction inline.
+//! these chips have. Espressif does not support it on PSRAM: ESP-IDF's
+//! sources state that it "does not work in external RAM" and send those
+//! addresses through a lock instead, without giving the hardware reason, and
+//! the report that led to that fix describes race conditions, with no
+//! exception. On the classic WT32-SC01, one uncontended instruction on PSRAM
+//! compares and stores correctly (the board's `hardware-atomics-probe`
+//! feature), so what is not assured is that its read and its write are
+//! atomic, which no test on one core can show. A reference count, lock or
+//! flag in PSRAM could then be corrupted silently, so PSRAM cannot back the
+//! global heap while the compiler emits that instruction inline.
 //!
 //! The firmware therefore does what ESP-IDF does when it enables PSRAM
 //! (`CONFIG_STDATOMIC_S32C1I_SPIRAM_WORKAROUND`, GCC's
 //! `-mdisable-hardware-atomics`):
 //!
-//! - The target's Rust flags disable the `s32c1i` target feature
-//!   (`.cargo/config.toml`), so the compiler calls `__atomic_*` functions for
-//!   every atomic operation in every crate, `core` and `alloc` included.
+//! - The build disables the `s32c1i` target feature, so the compiler calls
+//!   `__atomic_*` functions for every atomic operation in every crate,
+//!   `core` and `alloc` included. The `xtensa-esp32-none-elf` target carries
+//!   the flag in `.cargo/config.toml`. On the ESP32-S3, the boards that add
+//!   PSRAM to the heap pass it in the board build
+//!   (`tools/dev/build_espressif_image.sh`), because their precompiled
+//!   Wi-Fi library needs the interrupt context to preserve SCOMPARE1, as
+//!   below.
 //! - This module provides those functions. They look at the address: internal
 //!   memory takes the hardware instruction, as before; PSRAM takes a plain
 //!   read and write inside a critical section, which masks interrupts and
 //!   holds esp-hal's lock against the other core.
 //!
-//! [`xila_esp32_hardware_compare_and_set`] is the only function of the
-//! firmware that uses `S32C1I`; `tools/dev/build_espressif_image.sh` checks
-//! this in the ELF file. No address in PSRAM can therefore reach the
-//! instruction.
+//! [`xila_esp32_hardware_compare_and_set`] is the only Xila function that uses
+//! `S32C1I`. `tools/dev/build_espressif_image.sh` checks the ELF file for
+//! unexpected uses. The precompiled Wi-Fi library uses the instruction only
+//! on internal memory. Its exception handlers must preserve SCOMPARE1 (#208).
 //!
-//! The instruction compares with the SCOMPARE1 register, which the exception
-//! handlers no longer save once the feature is disabled, so that function
-//! masks interrupts while it sets the register and runs the instruction.
+//! The function masks interrupts while it sets SCOMPARE1 and runs the
+//! instruction. This also protects builds whose exception handlers do not
+//! preserve SCOMPARE1.
 //!
 //! Loads need no protection: an aligned load of at most 32 bits is atomic.
 //! Stores to PSRAM take the critical section too, so that a store cannot be
@@ -42,19 +47,11 @@
 //! routines that run from RAM use atomic operations, and must not depend on
 //! code in flash.
 
-// Without the flag the compiler emits the instruction inline, for PSRAM
-// addresses too, and never calls the functions below.
-#[cfg(target_feature = "s32c1i")]
-compile_error!(
-    "build ESP32 firmware with `-C target-feature=-s32c1i` (see .cargo/config.toml): \
-     the compare-and-set instruction is not supported on PSRAM"
-);
-
 mod word;
 
 use core::arch::asm;
 
-pub use word::{EXTERNAL_RAM, is_external};
+pub use word::{ESP32_EXTERNAL_RAM, ESP32_S3_EXTERNAL_RAM, EXTERNAL_RAM, is_external};
 use word::{Field, Operation};
 
 /// Stores `new` in the word at `pointer` if it holds `expected`, with the
@@ -78,10 +75,8 @@ pub unsafe extern "C" fn xila_esp32_hardware_compare_and_set(
     //     wsr.scompare1 a3
     //     s32c1i a4, a2, 0
     //
-    // Interrupts are masked around them. Without the feature, the exception
-    // handlers of xtensa-lx-rt do not save SCOMPARE1, so a handler that runs
-    // between the two instructions and performs an atomic operation of its
-    // own would change what this one compares with.
+    // Interrupts are masked around the two instructions. This protects the
+    // comparison on builds whose exception handlers do not preserve SCOMPARE1.
     //
     // SAFETY: the caller provides a valid word in internal memory. The
     // interrupt level is restored to what it was.

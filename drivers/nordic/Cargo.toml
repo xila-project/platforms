@@ -4,16 +4,31 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 [features]
 default = ["nrf52840", "usb-console"]
 nrf52840 = ["embassy-nrf/nrf52840"]
+watchdog = ["peripherals/watchdog", "task/watchdog"]
 usb-console = ["dep:embassy-usb"]
+one_wire = ["embassy-nrf/unstable-pac", "peripherals/one_wire"]
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 embassy-sync = { workspace = true }
 io_error.workspace = true
 device = { workspace = true }
-drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false }
+peripherals = { workspace = true, features = [
+  "adc",
+  "i2c",
+  "pwm",
+  "spi",
+  "uart",
+] }
+embedded-hal.workspace = true
+embedded-io.workspace = true
+embassy-embedded-hal = "0.6"
+drivers_shared = { workspace = true, default-features = false }
 file_system = { workspace = true }
 memory = { workspace = true }
 native_loader = { workspace = true }
@@ -43,8 +58,16 @@ embassy-usb = { version = "0.6.0", default-features = false, features = [
 ], optional = true }
 
 [dev-dependencies]
+peripherals = { workspace = true, features = [
+  "adc",
+  "i2c",
+  "pwm",
+  "spi",
+  "uart",
+] }
+embedded-hal.workspace = true
 # The byte ring is host-testable, so the host tests link the shared crate too.
-drivers_shared = { package = "xila-drivers-shared", path = "../shared", default-features = false }
+drivers_shared = { workspace = true, default-features = false }
 device = { workspace = true }
 file_system = { workspace = true }
 log = { workspace = true }

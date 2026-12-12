@@ -18,6 +18,7 @@ mod display;
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
+#[cfg(feature = "crash")]
 fn crash_metadata() -> firmware::crash::Metadata {
     firmware::crash::Metadata {
         target: "esp32-s3-qemu",
@@ -36,6 +37,7 @@ const STORAGE: StoragePartition = StoragePartition {
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
     firmware::initialize_heap();
+    #[cfg(feature = "crash")]
     let pending_crash = firmware::crash::early_boot(crash_metadata());
 
     let system_timer = SystemTimer::new(peripherals.SYSTIMER);
@@ -61,6 +63,7 @@ fn main() -> ! {
         ),
     ));
     let board = Board {
+        #[cfg(feature = "crash")]
         pending_crash,
         name: "ESP32-S3 (Espressif QEMU)",
         console: serial.into(),
@@ -74,12 +77,25 @@ fn main() -> ! {
             internal_sram_size: 512 * 1024,
             external: None,
         },
+        #[cfg(feature = "wasm-engine-wasmi")]
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT).with_options(
+                firmware::wasm::LaunchOptions::with_limits(64 * 1024, 128 * 1024, 64 * 1024, 1024),
+            ),
+        ),
         memory_check: Some(firmware::native::log_self_test),
         system_check: Some(display::render),
         display: None,
         sd_card: None,
         gpio: None,
+        adc: None,
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
+            // Allow for the initial LittleFS format and graphical startup on emulated flash.
+            core::time::Duration::from_secs(30),
+        ),
         sessions: &[session::CONSOLE],
     };
     firmware::run_with_wifi(board, drivers_espressif::wifi::Hardware::Unavailable)
@@ -87,7 +103,15 @@ fn main() -> ! {
 
 #[panic_handler]
 fn panic(information: &PanicInfo<'_>) -> ! {
-    firmware::crash::panic(information, crash_metadata(), || {
+    #[cfg(feature = "crash")]
+    return firmware::crash::panic(information, crash_metadata(), || {
         esp_println::println!("Xila panic: report captured");
-    })
+    });
+    #[cfg(not(feature = "crash"))]
+    {
+        esp_println::println!("Xila panic: {information}");
+        loop {
+            core::hint::spin_loop();
+        }
+    }
 }

@@ -9,7 +9,7 @@
 ## Context
 `examples/esp32` used to build every chip and board from one crate, through
 mutually exclusive Cargo features and `cfg` branches (issue #173).
-`partitions.csv` reserved a 3 MB application partition and 960 KB of LittleFS on
+The previous partition table reserved a 3 MB application partition and 960 KB of LittleFS on
 every chip. The 4 MB chips cannot hold that. The 16 MB ESP32-P4 wasted 12 MB
 (platforms#171).
 
@@ -20,8 +20,8 @@ supervisor. A board calls `initialize_heap()` and then `run(Board)`. `Board`
 carries the name, the console port, the flash and its storage partition. It also
 carries the random device, the memory report and the sessions to start. Each
 board in `examples/boards/<board>` selects exactly one chip feature, sets its
-pins and peripherals, and provides its panic handler. Each board keeps its
-`partitions.csv` beside it. The shared build script
+pins and peripherals, and provides its panic handler. Each physical board keeps its
+nanoflash `layout.toml` beside it. The shared build script
 (`examples/boards/build_support.rs`) passes the LittleFS partition to the
 firmware. The variables are `XILA_STORAGE_OFFSET` and `XILA_STORAGE_LENGTH`. The
 table and the firmware therefore cannot disagree. The partition tables are sized
@@ -34,10 +34,86 @@ builds stay out of the required gate (platforms#171, platforms#175).
 
 ## Impact on the design priorities
 Maintainability: no chip or board branches in the shared crate; a new board adds
-one small folder. Flash memory: the tables now match the real flash sizes.
-Measured headroom after platforms#171: 89% on the S3, 114% on the C6 and 425% on
-the P4. RAM, CPU time: none. Stability: the firmware and the table cannot
-disagree on the storage offset.
+one small folder. Flash memory: the tables now match the real flash sizes. The
+16 MiB WT32-SC01 Plus has a 4 MiB factory partition at `0x10000` and a storage
+partition of 12,517,376 bytes (0xBF0000) at `0x410000` (platforms#187). The 4 MiB
+WT32-SC01 has a factory partition of 2,359,296 bytes (0x240000) at `0x10000` and
+a storage partition of 1,769,472 bytes (0x1B0000) at `0x250000` (platforms#194).
+Measured firmware sizes (`release-embedded`): ESP32-S3 833,856 bytes (53.0% of
+its 1,572,864-byte partition, 89% headroom), ESP32-C6 736,560 bytes (46.8%,
+114%), ESP32-P4 599,216 bytes (19.1% of 3,145,728 bytes, 425%) (platforms#171);
+WT32-SC01 1,553,360 bytes (65.84% of its factory partition) (platforms#194);
+WT32-SC01 Plus 2,418,128 bytes (57.65% of its 4 MiB partition) (platforms#187).
+RAM, CPU time: none. Stability: the firmware and the table cannot disagree on
+the storage offset.
+
+## WebAssembly on the classic WT32-SC01
+
+The LittleFS start moves from `0x250000` to `0x330000` (platforms#197). The
+factory partition has 3,276,800 bytes and LittleFS has 851,968 bytes. The
+signed Calculator and Digits bundles contain 278,073 bytes of extracted files,
+and the release build verifies that the complete seeded image fits.
+
+On 7 December 2026, the factory partition could not hold both the on-device
+package installer and the neural-network loader. The measurements were as
+follows.
+
+| Layout and features | Free in the factory partition | LittleFS |
+|---|---:|---:|
+| `0x330000`, installer off (chosen) | 234,752 bytes | 851,968 bytes |
+| `0x330000`, installer on | 40,768 bytes too large | 851,968 bytes |
+| `0x330000`, installer on, neural-network loader off | 18,400 bytes | 851,968 bytes |
+| `0x340000`, installer on | 24,768 bytes (computed: 64 KiB more) | 786,432 bytes |
+
+Moving the storage start would have kept the installer at the cost of 64 KiB
+of user storage. The installer also fit with the neural-network loader off.
+That build could not run the Digits model. The installer stayed off because the
+board could run the seeded applications from the extracted bundles.
+See [#375](https://github.com/xila-project/platforms/issues/375).
+
+The Core and Applications relock and the LVGL changes reduced the firmware
+size (platforms#385). On 8 December 2026, the installer and the neural-network
+loader fit together in the existing factory partition.
+
+| Features at `0x330000` | Image size | Free in the factory partition |
+|---|---:|---:|
+| Previous default (installer off) | 2,716,112 bytes | 560,688 bytes |
+| Default with `package-installer` | 2,963,536 bytes | 313,264 bytes |
+
+The board enables `package-installer` by default so users can install packages
+on the board. The factory partition has room for the installer and the
+neural-network loader. Hardware validation is pending.
+See [#375](https://github.com/xila-project/platforms/issues/375).
+
+The default build uses 135,212 bytes of static RAM (`.data` and `.bss`).
+The linker reserves 61,392 bytes for the main stack. Issue platforms#359 tracks
+the constants that esp-hal copies to RAM.
+
+Keep the neural-network loader because Digits uses it for recognition.
+Verified HTTPS and crash reports are already off on this profile. Back up
+and restore storage data when migrating from an earlier partition table.
+
+## WAMR instruction RAM on the classic WT32-SC01
+
+The classic WT32-SC01 build enables the esp-hal linker hook for the WAMR
+bytecode interpreter. The classic ESP32 has a separate instruction RAM region
+for this code, so placement reduces flash cache contention without using the
+data RAM that the heap needs. The other board builds leave the hook disabled.
+Revisit for the ESP32-S3 boards after a measurement of the heap cost and the
+gain there, and if the fast interpreter replaces the classic one (it defines a
+function with the same name).
+See the [WT32-SC01 measurements](../../examples/boards/wt32-sc01/README.md#wamr-interpreter-in-instruction-ram).
+
+## Verified HTTPS on the WT32-SC01 Plus
+
+Keep the 4 MiB factory partition and the existing LittleFS offset.
+The default and USB human interface images fit with TLS disabled. With the
+compiler workaround, their TLS variants require 5,007,904 and 5,052,672
+application bytes, respectively. Leave the `transport_layer_security`
+Cargo feature off by default. When both TLS and `usb-human-interface` are
+enabled, reserve 184 KiB for the internal heap to give the main stack at
+least 40 KiB. The linker enforces this minimum. The other builds reserve
+188 KiB for the internal heap. See [Platforms #186](https://github.com/xila-project/platforms/issues/186).
 
 ## Alternatives that were rejected
 One crate with per-chip features. Rejected in issue #173: mutually exclusive
@@ -51,5 +127,7 @@ Plus are advisory build jobs. No generic "chip only" hardware build remains.
 ## References
 - https://github.com/xila-project/platforms/pull/171.
 - https://github.com/xila-project/platforms/pull/175.
+- https://github.com/xila-project/platforms/pull/187.
+- https://github.com/xila-project/platforms/pull/194.
 - https://github.com/xila-project/platforms/issues/173.
 - `examples/boards/README.md`, `firmware/espressif/`.

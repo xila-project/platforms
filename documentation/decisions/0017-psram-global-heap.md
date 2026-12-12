@@ -21,11 +21,14 @@ WT32-SC01 the PSRAM is added to the global heap, so the heap grows from 192 KiB
 to 4288 KiB (platforms#203).
 
 ## Impact on the design priorities
-RAM: +4 MiB on the classic board (measured: heap 4,390,912 bytes on the board).
-Flash memory, CPU time: none. Stability: PSRAM in the heap requires the atomics
-and cache workarounds of 0029, otherwise a race there would be silent.
-Maintainability: one allocation policy in the memory manager instead of
-per-driver heaps. Not measured beyond the board report.
+RAM: +4 MiB on the classic board. Measured on the board (classic WT32-SC01,
+ESP32 revision v1.0, firmware c84e288, platforms#203): the heap is 4,390,912
+bytes with 4,328,424 bytes free, and the main stack high-water mark is 23,632
+of 79,348 bytes. Flash memory, CPU time: none. Stability: PSRAM in the heap
+requires the atomics and cache workarounds of 0029, otherwise a race there
+would be silent. Maintainability: one allocation policy in the memory manager
+instead of per-driver heaps. The cost of PSRAM in the heap is not measured
+(issue #210).
 
 ## Alternatives that were rejected
 A separate PSRAM heap used only by a self-test. Rejected because the system

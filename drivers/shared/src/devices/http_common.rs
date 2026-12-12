@@ -219,14 +219,6 @@ mod tests {
             map_http_io_error(io_error::Kind::ConnectionReset),
             io_error::Kind::ConnectionReset
         );
-        assert_eq!(
-            map_http_io_error(embedded_tls::TlsError::Io(embedded_io::ErrorKind::TimedOut)),
-            io_error::Kind::TimedOut
-        );
-        assert_eq!(
-            map_http_io_error(embedded_tls::TlsError::IoError),
-            io_error::Kind::InputOutput
-        );
     }
 
     #[test]

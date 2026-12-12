@@ -4,8 +4,17 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 [features]
-default = []
+default = ["pointer_wheel"]
+pointer_wheel = [
+  "drivers_shared/pointer_wheel",
+  "graphics/pointer_wheel",
+  "web-sys/WheelEvent",
+]
+task_metrics = ["task/metrics"]
 audio = ["dep:audio", "dep:nanoaudio-web"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -29,10 +38,7 @@ peripherals = { workspace = true, features = ["power"] }
 
 linked_list_allocator = { workspace = true }
 wasm-bindgen-futures = "0.4"
-embassy-executor = { workspace = true, default-features = false, features = [
-  "platform-wasm",
-  "executor-thread",
-] }
+embassy-executor = { workspace = true }
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3.64", features = [
   "Window",
@@ -76,6 +82,7 @@ web-sys = { version = "0.3.64", features = [
   "RequestCache",
   "RequestCredentials",
   "RequestMode",
+  "RequestRedirect",
   "Request",
   "Response",
   "RequestInit",
@@ -103,6 +110,7 @@ features = [
   "KeyboardEventInit",
   "ClipboardEventInit",
   "MouseEventInit",
+  "WheelEventInit",
   "TouchInit",
   "TouchEventInit",
 ]

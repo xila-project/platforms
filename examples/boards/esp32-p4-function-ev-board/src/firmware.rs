@@ -1,13 +1,14 @@
 //! Espressif's ESP32-P4X-Function-EV-Board: chip revision v3.0 or later,
 //! 16 MB of flash, 32 MB of PSRAM and the console on UART0.
 //!
-//! esp-hal 1.2.2 cannot enable the ESP32-P4 entropy source
+//! esp-hal 1.2.3 cannot enable the ESP32-P4 entropy source
 //! (<https://github.com/esp-rs/esp-hal/issues/5982>), so the board has none.
 extern crate alloc;
-use alloc::boxed::Box;
 
 use core::panic::PanicInfo;
 
+use alloc::boxed::Box;
+use drivers_espressif::peripherals::adc::EspAdc;
 use drivers_espressif::random::RandomDevice;
 use esp_hal::{
     psram::{Psram, PsramConfig},
@@ -68,12 +69,37 @@ fn main() -> ! {
                 registered,
             }),
         },
+        #[cfg(feature = "wasm-engine-wasmi")]
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT).with_options(
+                if registered {
+                    firmware::wasm::LaunchOptions::with_limits(
+                        2 * 1024 * 1024,
+                        4 * 1024 * 1024,
+                        256 * 1024,
+                        16384,
+                    )
+                } else {
+                    firmware::WasmRunner::INTERNAL_LIMITS
+                },
+            ),
+        ),
         memory_check: None,
         system_check: None,
         display: None,
         sd_card: None,
         gpio: None,
+        adc: Some(
+            EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110)
+                .expect("Failed to configure the ADC input"),
+        ),
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
+            // Allow for flash operations on the 16 MiB board with no radio startup.
+            core::time::Duration::from_secs(30),
+        ),
         sessions: &[session::CONSOLE],
     })
 }

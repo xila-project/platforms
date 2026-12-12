@@ -60,9 +60,7 @@ pub const PIN_INT_APDS: u8 = 19; // P0.19 (sensor interrupt)
 pub const PIN_PDM_DIN: u8 = 25; // P0.25 (PDM DIN)
 pub const PIN_PDM_CLK: u8 = 26; // P0.26 (PDM CLK)
 
-/// Reserved pin mask for Arduino Nano 33 BLE.
-///
-/// Prevents user firmware/shell access from disabling power rails or corrupting internal buses.
+/// Pins owned by the header peripherals, internal buses, or power controls.
 pub const NANO_33_BLE_RESERVED_PINS_MASK: u64 = (1u64 << PIN_VDD_ENV_ENABLE)
     | (1u64 << PIN_I2C_PULLUP)
     | (1u64 << PIN_PDM_PWR)
@@ -71,7 +69,22 @@ pub const NANO_33_BLE_RESERVED_PINS_MASK: u64 = (1u64 << PIN_VDD_ENV_ENABLE)
     | (1u64 << PIN_SCL2)
     | (1u64 << PIN_INT_APDS)
     | (1u64 << PIN_PDM_DIN)
-    | (1u64 << PIN_PDM_CLK);
+    | (1u64 << PIN_PDM_CLK)
+    | (1u64 << PIN_D0)
+    | (1u64 << PIN_D1)
+    | (1u64 << PIN_D5)
+    | (1u64 << PIN_D10)
+    | (1u64 << PIN_D11)
+    | (1u64 << PIN_D12)
+    | (1u64 << PIN_D13)
+    | (1u64 << PIN_A0)
+    | (1u64 << PIN_A4)
+    | (1u64 << PIN_A5)
+    | if cfg!(feature = "one_wire") {
+        (1u64 << PIN_D2) | (1u64 << PIN_D3)
+    } else {
+        0
+    };
 
 pub struct PinEntry {
     pub path: &'static str,
@@ -80,21 +93,13 @@ pub struct PinEntry {
 }
 
 pub const BOARD_PINS: &[PinEntry] = &[
-    PinEntry {
-        path: "/devices/gpio/d0",
-        pin_index: PIN_D0,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/d1",
-        pin_index: PIN_D1,
-        initial_output: None,
-    },
+    #[cfg(not(feature = "one_wire"))]
     PinEntry {
         path: "/devices/gpio/d2",
         pin_index: PIN_D2,
         initial_output: None,
     },
+    #[cfg(not(feature = "one_wire"))]
     PinEntry {
         path: "/devices/gpio/d3",
         pin_index: PIN_D3,
@@ -103,11 +108,6 @@ pub const BOARD_PINS: &[PinEntry] = &[
     PinEntry {
         path: "/devices/gpio/d4",
         pin_index: PIN_D4,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/d5",
-        pin_index: PIN_D5,
         initial_output: None,
     },
     PinEntry {
@@ -131,32 +131,6 @@ pub const BOARD_PINS: &[PinEntry] = &[
         initial_output: None,
     },
     PinEntry {
-        path: "/devices/gpio/d10",
-        pin_index: PIN_D10,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/d11",
-        pin_index: PIN_D11,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/d12",
-        pin_index: PIN_D12,
-        initial_output: None,
-    },
-    // D13 (LED_BUILTIN): pre-configured as push-pull output, initially low (off)
-    PinEntry {
-        path: "/devices/gpio/d13",
-        pin_index: PIN_D13,
-        initial_output: Some(Level::Low),
-    },
-    PinEntry {
-        path: "/devices/gpio/a0",
-        pin_index: PIN_A0,
-        initial_output: None,
-    },
-    PinEntry {
         path: "/devices/gpio/a1",
         pin_index: PIN_A1,
         initial_output: None,
@@ -169,16 +143,6 @@ pub const BOARD_PINS: &[PinEntry] = &[
     PinEntry {
         path: "/devices/gpio/a3",
         pin_index: PIN_A3,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/a4",
-        pin_index: PIN_A4,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/a5",
-        pin_index: PIN_A5,
         initial_output: None,
     },
     PinEntry {

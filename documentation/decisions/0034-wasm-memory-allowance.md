@@ -1,6 +1,6 @@
 # 0034. Wasm memory growth allowance is set per board
 
-- Status: Accepted
+- Status: Superseded by 0043
 - Date: 2026-11-27
 - Source: Recorded (https://github.com/xila-project/platforms/issues/250)
 - Crates: `xila-board-esp32-c6-qemu, xila-board-esp32-p4-function-ev-board, xila-board-esp32-s3-qemu, xila-board-wt32-sc01, xila-board-wt32-sc01-plus`

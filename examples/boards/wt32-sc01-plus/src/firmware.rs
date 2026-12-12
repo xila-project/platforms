@@ -12,7 +12,7 @@
 //!   the PSRAM at 80 MHz. Enable the `boot-benchmark` feature to log their
 //!   speed once at boot.
 //! - PSRAM: added to the heap, and checked at boot by [`firmware::psram_self_test`].
-//! - Flash: 16 MB, partitioned by `partitions.csv`.
+//! - Flash: 16 MB, partitioned by `layout.toml`.
 //! - microSD card: a slot that carries the card's clock on GPIO 39, command
 //!   on GPIO 40, data 0 on GPIO 38 and data 3 (chip select) on GPIO 41. The
 //!   firmware reads the card in native SD mode with a 1-bit bus, at boot only:
@@ -22,18 +22,31 @@
 //! - Screen: a 480 × 320 ST7796 panel on the 8080 bus, its dimmable backlight and an
 //!   FT6336U touch panel, in [`screen`]. The graphical shell runs on it, and
 //!   the command-line shell on the console, as two sessions.
-//! - GPIO: the six pins of the Extended IO connector, mounted at
+//! - GPIO: free pins of the Extended IO connector, mounted at
 //!   `/devices/gpio/pin<number>`, in [`gpio`].
+//! - Speaker: the NS4168 amplifier on I2S (GPIO 35 to 37), mounted at
+//!   `/devices/audio/playback` with the default `speaker` feature.
+//! - PWM: GPIO 11 of the Extended IO connector, mounted at `/devices/pwm/main`.
 //! - WebAssembly runtime: mounted at `/applications/executables/wasm` with lazy
 //!   function translation by default; large Wasmi buffers (4096 bytes and up,
 //!   including guest linear memory and module source) land in PSRAM.
 
+extern crate alloc;
+
 use alloc::{boxed::Box, format};
 use core::panic::PanicInfo;
 
+#[cfg(not(feature = "crash"))]
+use core::fmt::Write;
+
+use drivers_espressif::peripherals::pwm::{self, EspPwm};
+#[cfg(feature = "speaker")]
+use drivers_espressif::speaker;
 use drivers_espressif::{random::RandomDevice, sd_card::SdCard};
 use drivers_shared::devices::SectorBlockDevice;
-#[cfg(not(feature = "usb-human-interface"))]
+#[cfg(feature = "speaker")]
+use esp_hal::i2s::master::I2s;
+#[cfg(any(not(feature = "usb-human-interface"), not(feature = "crash")))]
 use esp_hal::usb::usb_serial_jtag::UsbSerialJtag;
 use esp_hal::{
     clock::CpuClock,
@@ -54,6 +67,7 @@ mod screen;
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
+#[cfg(feature = "crash")]
 fn crash_metadata() -> firmware::crash::Metadata {
     firmware::crash::Metadata {
         target: "wt32-sc01-plus",
@@ -62,7 +76,7 @@ fn crash_metadata() -> firmware::crash::Metadata {
     }
 }
 
-/// The `storage` partition of `partitions.csv`.
+/// The `storage` partition of `layout.toml`.
 const STORAGE: StoragePartition = StoragePartition {
     offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
     length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
@@ -84,10 +98,28 @@ const PSRAM_FREQUENCY: SpiRamFreq = SpiRamFreq::Freq80m;
 /// this, not the image header, sets the flash clock once the firmware runs.
 const FLASH_FREQUENCY: FlashFreq = FlashFreq::FlashFreq80m;
 
+#[cfg(all(feature = "transport_layer_security", feature = "usb-human-interface"))]
+fn initialize_heap() -> &'static drivers_espressif::memory::MemoryManager {
+    use core::mem::MaybeUninit;
+
+    // Leave 4 KiB more internal SRAM for the main stack when both features
+    // are enabled. The board linker still checks the 40 KiB minimum.
+    const HEAP_SIZE: usize = firmware::HEAP_SIZE - 4 * 1024;
+    static mut HEAP: [MaybeUninit<u8>; HEAP_SIZE] = [MaybeUninit::uninit(); HEAP_SIZE];
+
+    // SAFETY: This reservation is in internal data SRAM. Main calls this
+    // function once, before starting the firmware.
+    unsafe { firmware::initialize_heap_from_slice(&mut *(&raw mut HEAP)) }
+}
+
 #[esp_hal::main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CPU_CLOCK));
+    #[cfg(not(all(feature = "transport_layer_security", feature = "usb-human-interface")))]
     let heap = firmware::initialize_heap();
+    #[cfg(all(feature = "transport_layer_security", feature = "usb-human-interface"))]
+    let heap = initialize_heap();
+    #[cfg(feature = "crash")]
     let pending_crash = firmware::crash::early_boot(crash_metadata());
 
     // Quad SPI PSRAM. Probing for octal PSRAM first, as the automatic mode
@@ -125,28 +157,31 @@ fn main() -> ! {
     #[cfg(feature = "usb-human-interface")]
     let console = usb_human_interface.console;
 
-    let display = screen::start(screen::Pins {
-        lcd_cam: peripherals.LCD_CAM,
-        dma: peripherals.DMA_CH0,
-        data: (
-            peripherals.GPIO9,
-            peripherals.GPIO46,
-            peripherals.GPIO3,
-            peripherals.GPIO8,
-            peripherals.GPIO18,
-            peripherals.GPIO17,
-            peripherals.GPIO16,
-            peripherals.GPIO15,
-        ),
-        write_clock: peripherals.GPIO47,
-        command_data: peripherals.GPIO0,
-        reset: peripherals.GPIO4,
-        backlight: peripherals.GPIO45,
-        ledc: peripherals.LEDC,
-        i2c: peripherals.I2C0,
-        touch_data: peripherals.GPIO6,
-        touch_clock: peripherals.GPIO5,
-    });
+    let ledc = pwm::initialize(peripherals.LEDC);
+    let display = screen::start(
+        screen::Pins {
+            lcd_cam: peripherals.LCD_CAM,
+            dma: peripherals.DMA_CH0,
+            data: (
+                peripherals.GPIO9,
+                peripherals.GPIO46,
+                peripherals.GPIO3,
+                peripherals.GPIO8,
+                peripherals.GPIO18,
+                peripherals.GPIO17,
+                peripherals.GPIO16,
+                peripherals.GPIO15,
+            ),
+            write_clock: peripherals.GPIO47,
+            command_data: peripherals.GPIO0,
+            reset: peripherals.GPIO4,
+            backlight: peripherals.GPIO45,
+            i2c: peripherals.I2C0,
+            touch_data: peripherals.GPIO6,
+            touch_clock: peripherals.GPIO5,
+        },
+        &ledc,
+    );
 
     let real_time_clock = Box::leak(Box::new(
         drivers_espressif::real_time_clock::InternalRealTimeClock::new(
@@ -155,7 +190,39 @@ fn main() -> ! {
                 .expect("the build date fits in a signed timestamp"),
         ),
     ));
+    #[cfg(feature = "one_wire")]
+    let one_wire = {
+        use drivers_espressif::peripherals::one_wire::RmtBus;
+        use esp_hal::{rmt::Rmt, time::Rate};
+
+        let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80)).expect("Failed to initialize RMT");
+        let clock = rmt.frequency();
+        RmtBus::new(rmt.channel0, rmt.channel4, clock, peripherals.GPIO13)
+            .expect("Failed to configure the 1-Wire bus")
+    };
+    // Wireless-Tag WT32-SC01 Plus datasheet V1.9, table 7 and AUDIO schematic.
+    // The public ESPBoards pin table agrees. See the board README for both links.
+    // R9 pulls the amplifier CTRL pin high. There is no enable or mute GPIO.
+    #[cfg(feature = "speaker")]
+    let speaker = Box::new(move || {
+        I2s::new(
+            peripherals.I2S0,
+            peripherals.DMA_CH1,
+            speaker::configuration(),
+        )
+        .map(|controller| {
+            controller
+                .into_async()
+                .i2s_tx
+                .with_bclk(peripherals.GPIO36)
+                .with_ws(peripherals.GPIO35)
+                .with_dout(peripherals.GPIO37)
+                .build()
+        })
+    });
+
     let board = Board {
+        #[cfg(feature = "crash")]
         pending_crash,
         name: "WT32-SC01 Plus",
         console,
@@ -172,6 +239,21 @@ fn main() -> ! {
                 registered,
             }),
         },
+        #[cfg(feature = "wasm-engine-wasmi")]
+        wasm_runner: firmware::WasmRunner::new(
+            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT).with_options(
+                if registered {
+                    firmware::wasm::LaunchOptions::with_limits(
+                        512 * 1024,
+                        1280 * 1024,
+                        128 * 1024,
+                        4096,
+                    )
+                } else {
+                    firmware::WasmRunner::INTERNAL_LIMITS
+                },
+            ),
+        ),
         memory_check: Some(check_memory),
         system_check: Some(screen::log_report),
         sd_card: Some(sd_card_slot(
@@ -182,9 +264,30 @@ fn main() -> ! {
             peripherals.GPIO41,
         )),
         gpio: Some(gpio::controller()),
+        #[cfg(feature = "can")]
+        can: Some(firmware::can_controller(
+            peripherals.TWAI0,
+            peripherals.GPIO21,
+            peripherals.GPIO14,
+            cfg!(feature = "can-loopback"),
+        )),
+        #[cfg(feature = "one_wire")]
+        one_wire: Some(one_wire),
+        #[cfg(feature = "speaker")]
+        speaker,
         #[cfg(feature = "usb-human-interface")]
         human_interface: Some(usb_human_interface.controller),
+        adc: None,
+        pwm: Some(Box::leak(Box::new(
+            EspPwm::new(ledc, peripherals.GPIO11).expect("Failed to configure the PWM output"),
+        ))),
         real_time_clock: Some(real_time_clock),
+        #[cfg(feature = "watchdog")]
+        watchdog: (
+            drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
+            // Leave 15 seconds of pass budget beyond the 30-second Wi-Fi startup watchdog.
+            core::time::Duration::from_secs(60),
+        ),
         sessions: if display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]
         } else {
@@ -234,7 +337,8 @@ fn check_memory(report: &MemoryReport) {
 
 #[panic_handler]
 fn panic(information: &PanicInfo<'_>) -> ! {
-    firmware::crash::panic(information, crash_metadata(), || {
+    #[cfg(feature = "crash")]
+    return firmware::crash::panic(information, crash_metadata(), || {
         #[cfg(not(feature = "usb-human-interface"))]
         {
             let registers = esp_hal::peripherals::USB_DEVICE::regs();
@@ -263,5 +367,16 @@ fn panic(information: &PanicInfo<'_>) -> ! {
                 core::hint::spin_loop();
             }
         }
-    })
+    });
+    #[cfg(not(feature = "crash"))]
+    {
+        // SAFETY: the firmware has stopped; nothing else uses the controller again.
+        let device = unsafe { esp_hal::peripherals::USB_DEVICE::steal() };
+        let mut console = UsbSerialJtag::new(device);
+        let _ = write!(console, "\r\nXila panic: {information}\r\n");
+        let _ = console.flush_tx();
+        loop {
+            core::hint::spin_loop();
+        }
+    }
 }

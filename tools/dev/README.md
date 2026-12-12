@@ -6,11 +6,23 @@ directly; pass the board's serial device explicitly, for example
 `/dev/ttyUSB0` — none of them has a default device path.
 
 The build and flash helpers (`build_espressif_image.sh`,
-`check_espressif.sh`, `install_espressif_emulator.sh`,
-`generate_espressif_pins.py`, `espressif_smoke.py`, `local_overrides.py`)
+`build_esp32c6_sdk_images.sh`, `check_espressif.sh`,
+`install_espressif_emulator.sh`, `generate_espressif_pins.py`,
+`espressif_smoke.py`, `local_overrides.py`)
 are driven by the `mise` tasks documented in the
 [repository README](../../README.md); the board helpers below are run by
 hand against real hardware.
+
+`build_information.sh` is not run by hand: the `[env]` templates of
+`mise.toml` call it to export `XILA_BUILD_COMMIT` (the short commit of HEAD,
+with a `-dirty` suffix on local changes) and `SOURCE_DATE_EPOCH` (the commit
+time of HEAD, unless the caller set it) for every task, so that builds carry
+the build date and commit that Core's `about` module and the Settings
+application show.
+
+`path_remapping.py` is not run by hand: the firmware builds call it for the
+compiler flags that keep local source paths out of the image
+([decision 0050](../../documentation/decisions/0050-stable-source-path-remapping.md)).
 
 ## Board serial helpers
 
@@ -35,9 +47,8 @@ whoami
 COMMANDS
 ```
 
-The seeded `administrator` account has no password. Its first login asks for
-a new password and its confirmation before the session starts: send
-`<empty>` for the password prompt, then the new password twice.
+On a fresh image, enter the new account name, password and confirmation.
+For an existing account, enter its name and password once.
 
 ### `esp32_reset_capture.py` — reset an ESP32 and capture its boot log
 
@@ -52,33 +63,26 @@ given number of seconds.
 python3 tools/dev/esp32_reset_capture.py /dev/ttyUSB0 5
 ```
 
-### `provision_wifi.py` — write the board's Wi-Fi configuration
+### Provision Wi-Fi with `provision_wifi.py`
 
-Writes `/configuration/system/wifi` through the serial shell: it logs in with
-the administrator account, switches to a root command-line shell (the file
-must be owned by root with no group or other permissions) and writes one
-value per line — the network name (1 to 32 bytes), the passphrase (an empty
-line means an open network; otherwise 8 to 63 printable ASCII characters, or
-64 hexadecimal digits for a key) and optionally a static IPv4 address as
-`ADDRESS/PREFIX GATEWAY NAME_SERVER` (without those three lines the board
-uses DHCP). The file is written under a temporary name, restricted to mode
-600 before any secret goes into it, and renamed over the Wi-Fi file, so an
-existing profile stays in place until the new one is complete.
-
-The network name and the passphrase are read from the files given as
-arguments, never from the command line, and are never printed — everything
-the tool outputs has them replaced by `***`.
+This helper needs firmware built with the `wifi-command` feature and English
+serial prompts. On the WT32-SC01 Plus, pass `--features wifi-command` to the
+firmware build. The helper detects first-account setup and confirms the new
+password when required. It starts a root shell with `sudo` and uses `wifi connect` to
+join the network. The Wi-Fi driver saves the profile on a successful connection.
 
 ```sh
 python3 tools/dev/provision_wifi.py --password-file account-password.txt /dev/ttyUSB0 network-name.txt passphrase.txt
-python3 tools/dev/provision_wifi.py --password-file account-password.txt /dev/ttyUSB0 network-name.txt passphrase.txt 192.0.2.2/24 192.0.2.1 192.0.2.1
 ```
 
-The account password is read from `--password-file`, a file whose single
-line is the password; the tool also gives it to `sudo` and never prints it.
-On the first login of a seeded image, add `--first-login`: the tool then sets
-the password from that file as the new password of the account.
+Open the port at the user name prompt. If the board has already printed that
+prompt before the port opens, reset the board with the port open.
+Pass `--user NAME` to choose the account name. The default is `administrator`.
+Use `--first-login` to require a fresh image, or `--already-root` to use an
+existing root shell. Use an empty passphrase file for an open network.
 
-Useful options: `--user NAME` picks another login account (default
-`administrator`) and `--already-root` skips the login when the shell on the
-port already runs as root. See `--help` of each tool for the full list.
+The helper sends passwords only after matching the corresponding prompts.
+It reports the result without printing the serial transcript. New profiles
+use DHCP. The firmware still reads static IPv4 profiles from
+`/configuration/system/wifi`. See [Platforms issue 355](https://github.com/xila-project/platforms/issues/355)
+for static IPv4 provisioning through the helper.

@@ -79,15 +79,7 @@ fn entry() -> ! {
     // allocated yet.
     unsafe { __DRIVERS_NORDIC_MEMORY_ALLOCATOR.init(start, size) };
 
-    run();
-    unreachable!()
-}
-
-#[xila::task::run(
-    executor = drivers_nordic::executor::instantiate_static_executor!(),
-    manager = &TASK_MANAGER
-)]
-async fn run(task_manager: &'static task::Manager) {
+    // Start the monotonic clock before the executor reads it for task metrics.
     let mut configuration = embassy_nrf::config::Config::default();
     // USB needs the crystal; `init` waits for it.
     configuration.hfclk_source = embassy_nrf::config::HfclkSource::ExternalXtal;
@@ -97,6 +89,21 @@ async fn run(task_manager: &'static task::Manager) {
     configuration.debug = embassy_nrf::config::Debug::NotConfigured;
     let peripherals = embassy_nrf::init(configuration);
 
+    drivers_nordic::executor::instantiate_static_executor!().start(move |spawner| {
+        let identifier = TASK_MANAGER.register_spawner(spawner).unwrap();
+        TASK_MANAGER
+            .spawn_on(
+                spawner,
+                task::Manager::ROOT_TASK_IDENTIFIER,
+                "run",
+                Some(identifier),
+                move |_| run(&TASK_MANAGER, peripherals),
+            )
+            .expect("Failed to spawn startup task");
+    })
+}
+
+async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Peripherals) {
     #[cfg(feature = "bring-up")]
     board::start_bootloader_fallback();
 
@@ -135,14 +142,72 @@ async fn run(task_manager: &'static task::Manager) {
     }
 
     log::information!("Xila on Arduino Nano 33 BLE");
-    let mut crash_message = [0; 248];
-    if let Some(message) = board::take_crash_message(&mut crash_message) {
-        log::error!("The previous run crashed: {message}");
+    #[cfg(feature = "crash-report")]
+    {
+        let mut crash_message = [0; 248];
+        if let Some(message) = board::take_crash_message(&mut crash_message) {
+            log::error!("The previous run crashed: {message}");
+        }
     }
+    #[cfg(feature = "watchdog")]
+    {
+        let reset_reason = embassy_nrf::pac::POWER.resetreas();
+        if reset_reason.read().dog() {
+            reset_reason.write(|reason| reason.set_dog(true));
+            log::warning!("The watchdog reset the board");
+        }
+        let controller = drivers_nordic::watchdog::NordicWatchdog::new(peripherals.WDT);
+        let timeout = Duration::from_secs(30);
+        use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+
+        static SUPERVISOR_STARTED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+        task_manager
+            .spawn(task, "Watchdog", None, async move |_| {
+                SUPERVISOR_STARTED.signal(());
+                let Err(error) = task::watchdog::supervise(controller, timeout).await;
+                log::error!("The watchdog did not start: {error}");
+            })
+            .await
+            .expect("Failed to spawn the watchdog supervisor");
+        // Both tasks run on this executor. Wait for the supervisor's first poll
+        // to arm the watchdog before storage or device setup can block.
+        SUPERVISOR_STARTED.wait().await;
+    }
+
     // Let the console send the lines above before the start goes on: what
     // follows may crash before it yields.
     #[cfg(feature = "bring-up")]
     task::Manager::sleep(Duration::from_millis(500)).await;
+
+    #[cfg(feature = "one_wire")]
+    let one_wire = peripherals::one_wire::UartBus::new(
+        drivers_nordic::peripherals::one_wire::NordicOneWirePort::new(
+            peripherals.UARTE0,
+            peripherals.P1_11,
+            peripherals.P1_12,
+        ),
+    );
+    let header = crate::header_peripherals::HeaderPeripherals {
+        i2c: peripherals.TWISPI0,
+        i2c_data: peripherals.P0_31,
+        i2c_clock: peripherals.P0_02,
+        spi: peripherals.SPI2,
+        spi_clock: peripherals.P0_13,
+        spi_data_out: peripherals.P1_01,
+        spi_data_in: peripherals.P1_08,
+        spi_select: peripherals.P1_02,
+        uart: peripherals.UARTE1,
+        uart_receive: peripherals.P1_10,
+        uart_transmit: peripherals.P1_03,
+        uart_timer: peripherals.TIMER2,
+        uart_connection_start: peripherals.PPI_CH0,
+        uart_connection_count: peripherals.PPI_CH1,
+        uart_connection_group: peripherals.PPI_GROUP0,
+        adc: peripherals.SAADC,
+        adc_input: peripherals.P0_04,
+        pwm: peripherals.PWM0,
+        pwm_output: peripherals.P1_13,
+    };
 
     // - Subsystems.
     let users_manager: &'static users::Manager = Box::leak(Box::new(users::Manager::new()));
@@ -258,9 +323,26 @@ async fn run(task_manager: &'static task::Manager) {
     )
     .await
     .expect("Failed to mount the power device");
+    #[cfg(feature = "watchdog")]
+    drivers_peripherals::mount_peripheral(
+        virtual_file_system,
+        task,
+        device::watchdog::WATCHDOG_PATH,
+        drivers_peripherals::watchdog::WatchdogHandle::new(),
+    )
+    .await
+    .expect("Failed to mount the watchdog device");
     crate::pins::mount_gpio_pins(virtual_file_system, task)
         .await
         .expect("Failed to mount GPIO pins");
+    #[cfg(feature = "one_wire")]
+    drivers_peripherals::one_wire::mount_one_wire(virtual_file_system, task, "one_wire0", one_wire)
+        .await
+        .expect("Failed to mount the 1-Wire bus");
+    header
+        .mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the header peripherals");
 
     // - Accounts. A file system this start just formatted is a first
     // installation: only then may the default account be created.
@@ -337,26 +419,24 @@ async fn run(task_manager: &'static task::Manager) {
     #[cfg(not(any(feature = "native-dev", feature = "native-linked")))]
     const PATHS: &str = "/system/executables";
     task_manager
-        .set_environment_variable(task, "Paths", PATHS)
-        .await
+        .set_environment_variable(task, "PATH", PATHS)
         .expect("Failed to set the environment");
     task_manager
         .set_environment_variable(task, "Host", "xila")
-        .await
         .expect("Failed to set the environment");
 
     // No time zone: nothing on this board reads `TZ` (no Settings and no
     // `time_zone` command), and the 4,960 bytes that loading it costs are kept
     // for the 448 KiB flash region.
 
-    // Root and the administrator group may use the power device, and
-    // therefore request a restart through the lifecycle subsystem.
+    // Root and the sudo group may use the power device, and therefore
+    // request a restart through the lifecycle subsystem.
     virtual_file_system
         .set_ownership(
             task,
             xila::lifecycle::POWER_DEVICE_PATH,
             None,
-            Some(users::GroupIdentifier::new(1000)),
+            Some(users::names::SUDO_GROUP_IDENTIFIER),
         )
         .await
         .expect("Failed to delegate the power device");
@@ -379,7 +459,7 @@ async fn run(task_manager: &'static task::Manager) {
     board::mark_stable();
 
     // - The shell, again whenever a session ends, until a lifecycle request.
-    let services = task_manager.get_children(task).await.unwrap_or_default();
+    let services = task_manager.get_children(task).unwrap_or_default();
     while xila::lifecycle::SYSTEM.is_running() {
         let standard = Standard::open(
             &"/devices/standard_io/input",

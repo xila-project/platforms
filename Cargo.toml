@@ -43,9 +43,12 @@ opt-level = 3
 
 [workspace.package]
 version = "0.1.0"
-edition = "2024"
-rust-version = "1.97"
-repository = "https://github.com/xila-project/core"
+rust-version = "1.100"
+
+# Fail every build on a dependency that no target uses (xila-project/workspace#60).
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+unused_workspace_dependencies = "deny"
 
 [workspace.dependencies]
 firmware_update = { package = "xila-firmware-update", git = "https://github.com/xila-project/core", branch = "main" }
@@ -61,9 +64,9 @@ host_block_device = { package = "xila-tools-host-block-device", git = "https://g
 # Image engine of the `xila` developer tools (`xila image build`).
 tools_image = { package = "xila-tools-image", git = "https://github.com/xila-project/tools", branch = "main" }
 audio = { package = "xila-audio", git = "https://github.com/xila-project/core", branch = "main" }
-nanoaudio = { git = "https://github.com/AlixANNERAUD/nanoaudio.git", rev = "596076c64827fd8bf9e8319addc2f215e0cde8be", default-features = false }
-nanoaudio-cpal = { git = "https://github.com/AlixANNERAUD/nanoaudio.git", rev = "596076c64827fd8bf9e8319addc2f215e0cde8be", default-features = false }
-nanoaudio-web = { git = "https://github.com/AlixANNERAUD/nanoaudio.git", rev = "596076c64827fd8bf9e8319addc2f215e0cde8be", default-features = false }
+nanoaudio = { version = "0.2.2", default-features = false }
+nanoaudio-cpal = { version = "0.1.1", default-features = false }
+nanoaudio-web = { version = "0.1.1", default-features = false }
 xila_version = { package = "xila-version", git = "https://github.com/xila-project/core", branch = "main" }
 native_loader = { package = "xila-native-loader", git = "https://github.com/xila-project/core", branch = "main" }
 stackful = { package = "xila-stackful", git = "https://github.com/xila-project/core", branch = "main" }
@@ -104,11 +107,12 @@ c_demo = { package = "xila-c-demo", git = "https://github.com/xila-project/appli
 hexdump = { package = "xila-hexdump", git = "https://github.com/xila-project/applications", branch = "main", features = [
   "native-linked",
 ] }
+storage_format = { package = "xila-format", git = "https://github.com/xila-project/applications", branch = "main" }
 digits = { package = "xila-digits", git = "https://github.com/xila-project/applications", branch = "main", default-features = false }
 file_manager = { package = "xila-file-manager", git = "https://github.com/xila-project/applications", branch = "main" }
 command_line_shell = { package = "xila-command-line-shell", git = "https://github.com/xila-project/applications", branch = "main" }
 graphical_shell = { package = "xila-graphical-shell", git = "https://github.com/xila-project/applications", branch = "main" }
-wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applications", branch = "main" }
+wasm = { package = "xila-wasm", git = "https://github.com/xila-project/applications", branch = "main", default-features = false }
 terminal = { package = "xila-terminal", git = "https://github.com/xila-project/applications", branch = "main" }
 settings = { package = "xila-settings", git = "https://github.com/xila-project/applications", branch = "main" }
 debug_application = { package = "xila-debug-application", git = "https://github.com/xila-project/applications", branch = "main" }
@@ -134,10 +138,7 @@ linked_list_allocator = { version = "0.10", default-features = false, features =
 embedded-io-async = { version = "0.7", features = ["alloc"] }
 embedded-io = { version = "0.7", features = ["alloc"] }
 embedded-hal = { version = "1.0" }
-embedded-tls = { version = "0.19", default-features = false, features = [
-  "alloc",
-] }
-getargs-derive = { git = "https://github.com/AlixANNERAUD/getargs-derive.git", rev = "65b20961504ad5ba387ea13f0e9501036941ab17" } # v0.1.0
+getargs-derive = "=0.1.0"
 
 [workspace]
 resolver = "3"
@@ -166,3 +167,11 @@ members = [
 
 [patch.crates-io]
 littlefs2-sys = { git = "https://github.com/xila-project/core", branch = "main" }
+# Temporary: with Rust 1.99 and later, the `Reset` handler of xtensa-lx-rt 0.23.0
+# does not reach `main`, because rustc does not keep the order of the
+# `global_asm!` blocks. This commit is the esp-hal-v1.2.3 tag, which carries the
+# 0.23.0 release plus the upstream fix (esp-rs/esp-hal#6943, backport of #6497)
+# but does not publish it. Remove these entries with the upgrade to esp-hal 1.3
+# (platforms#398, decision 0049).
+xtensa-lx = { git = "https://github.com/esp-rs/esp-hal", rev = "68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2" }
+xtensa-lx-rt = { git = "https://github.com/esp-rs/esp-hal", rev = "68fb7f9e91e78586e57d28c7ddc3b4fc78e1c9d2" }

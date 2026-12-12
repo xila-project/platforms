@@ -1,6 +1,12 @@
 //! The board description that a board crate hands to [`crate::run`].
 
-use drivers_espressif::{console::ConsolePort, random::RandomDevice, shared::Gpio};
+#[cfg(feature = "speaker")]
+use alloc::boxed::Box;
+#[cfg(feature = "pwm")]
+use drivers_espressif::peripherals::pwm::EspPwm;
+use drivers_espressif::{
+    console::ConsolePort, peripherals::adc::EspAdc, random::RandomDevice, shared::Gpio,
+};
 use esp_storage::FlashStorage;
 use peripherals::real_time_clock::RealTimeClockController;
 use xila::file_system::DirectCharacterDevice;
@@ -30,6 +36,9 @@ pub struct Board {
     pub check_random_device: bool,
     /// The memory the board gave the heap, for the boot report.
     pub memory: MemoryReport,
+    /// The WebAssembly runner with this board's limits.
+    #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+    pub wasm_runner: WasmRunner,
     /// A board check that runs after the memory report, for example a PSRAM
     /// or executable memory self-test.
     pub memory_check: Option<fn(&MemoryReport)>,
@@ -39,6 +48,9 @@ pub struct Board {
     /// The microSD slot, on boards that have one. The firmware probes it once,
     /// at boot, and mounts a card that holds LittleFS.
     pub sd_card: Option<SdCardSlot>,
+    /// Opens the I2S transmitter on the executor that runs the speaker task.
+    #[cfg(feature = "speaker")]
+    pub speaker: Box<dyn FnOnce() -> drivers_espressif::speaker::Transmitter + Send>,
     /// The screen, on boards that have one. The firmware drives it when it is
     /// built with the `display` feature.
     pub display: Option<Display>,
@@ -46,6 +58,17 @@ pub struct Board {
     /// line it exposes. The board decides which lines it exposes: it withholds
     /// every pin that its own drivers use. `None` mounts no GPIO device.
     pub gpio: Option<&'static Gpio>,
+    /// The CAN controller mounted at `/devices/can/can0`.
+    #[cfg(feature = "can")]
+    pub can: Option<drivers_espressif::peripherals::can::EspCan>,
+    /// Optional SAR ADC endpoint, mounted at `/devices/adc/main`.
+    pub adc: Option<EspAdc>,
+    #[cfg(feature = "pwm")]
+    /// Optional LEDC endpoint, mounted at `/devices/pwm/main`.
+    pub pwm: Option<&'static EspPwm>,
+    /// The standard-speed bus mounted at `/devices/one_wire/one_wire0`.
+    #[cfg(feature = "one_wire")]
+    pub one_wire: Option<drivers_espressif::peripherals::one_wire::RmtBus<'static>>,
     /// The real-time clock, mounted at `/devices/time/real_time_clock` through
     /// the upper half and used to seed UTC at start-up and to write UTC back.
     /// On the ESP32 family this is the internal RTC
@@ -59,8 +82,59 @@ pub struct Board {
     /// (`usb-human-interface` feature). `None` mounts no such device.
     #[cfg(feature = "usb-human-interface")]
     pub human_interface: Option<drivers_espressif::human_interface::UsbHumanInterfaceController>,
+    /// The operating system watchdog and its timeout (`watchdog` feature).
+    #[cfg(feature = "watchdog")]
+    pub watchdog: (
+        drivers_espressif::watchdog::TimerGroupWatchdog,
+        core::time::Duration,
+    ),
     /// The sessions to start, each on its own terminal.
     pub sessions: &'static [Session],
+}
+
+/// The executable device selected by a board for WebAssembly guests.
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+pub struct WasmRunner(xila::virtual_file_system::ItemStatic);
+
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+impl WasmRunner {
+    /// Limits for boards with only internal SRAM.
+    pub const INTERNAL_LIMITS: wasm::LaunchOptions =
+        wasm::LaunchOptions::with_limits(64 * 1024, 96 * 1024, 16 * 1024, 1024);
+
+    pub fn new<E: wasm::Engine>(runner: wasm::WasmExecutable<E>) -> Self {
+        Self(xila::virtual_file_system::ItemStatic::CharacterDevice(
+            alloc::boxed::Box::leak(alloc::boxed::Box::new(runner)),
+        ))
+    }
+
+    pub(crate) fn device(self) -> xila::virtual_file_system::ItemStatic {
+        self.0
+    }
+}
+
+/// Constructs a board CAN controller at 500 kbit/s.
+#[cfg(feature = "can")]
+pub fn can_controller(
+    peripheral: esp_hal::peripherals::TWAI0<'static>,
+    receive: impl esp_hal::gpio::interconnect::PeripheralInput<'static>,
+    transmit: impl esp_hal::gpio::interconnect::PeripheralOutput<'static>,
+    loopback: bool,
+) -> drivers_espressif::peripherals::can::EspCan {
+    use peripherals::can::{BusConfiguration, Mode};
+
+    let mode = if loopback {
+        Mode::Loopback
+    } else {
+        Mode::Normal
+    };
+    let configuration = BusConfiguration {
+        nominal_bit_rate: 500_000,
+        data_bit_rate: None,
+        mode,
+    };
+    drivers_espressif::peripherals::can::EspCan::new(peripheral, receive, transmit, configuration)
+        .expect("Failed to configure CAN")
 }
 
 /// Asynchronous flush hooks for a screen whose bus can stream one LVGL draw

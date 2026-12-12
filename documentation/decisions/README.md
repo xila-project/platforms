@@ -53,7 +53,21 @@ draft waits for platforms#246.
 | 0030 |  Boot directly into one startup application | Accepted | 2026-11-24 |
 | 0031 |  microSD card support on the WT32-SC01 Plus | Accepted | 2026-11-24 |
 | 0032 |  Time sources per platform: build date, time zone, network time, real-time clock | Accepted | 2026-11-26 |
-| 0034 |  Wasm memory growth allowance is set per board | Accepted | 2026-11-27 |
+| 0034 |  Wasm memory growth allowance is set per board | Superseded | 2026-11-27 |
 | 0035 |  mold linker for host Linux builds | Accepted | 2026-11-28 |
 | 0036 |  Board crates declare the exposed and withheld GPIO pins                         | Accepted | 2026-11-24 |
 | 0037 |  Share the startup steps of the two native binaries                              | Accepted | 2026-11-29 |
+| 0038 | Make the Nano 33 BLE crash report optional | Accepted | 2026-11-29 |
+| 0039 | nanoflash owns board layouts and flashing | Accepted | 2026-11-30 |
+| 0040 | Task and executor activity metrics in native and embedded examples | Accepted | 2026-12-02 |
+| 0041 | CI reports and limits the flash and static RAM use of board images | Accepted | 2026-12-06 |
+| [0042](0042-watchdogs-on-embedded-boards.md) | Use a hardware watchdog on each embedded board | Accepted | 2026-12-07 |
+| 0043 | Set WebAssembly launch limits per board | Accepted | 2026-12-07 |
+| 0044 | Normalize mouse wheel input in the pointer drivers | Proposed | 2026-12-07 |
+| [0045](0045-opt-in-improv-on-the-serial-console.md) | Require opt-in for Improv on the serial console | Accepted | 2026-12-07 |
+| [0046](0046-board-font-glyph-sets.md) | Each board chooses its font glyph sets | Accepted | 2026-12-08 |
+| [0048](0048-compact-sha2-on-espressif.md) | Use compact software SHA-2 on Espressif targets | Accepted | 2026-12-08 |
+| [0049](0049-xtensa-runtime-from-the-esp-hal-release-tag.md) | Take xtensa-lx-rt from the esp-hal 1.2.3 release tag | Accepted | 2026-12-10 |
+| [0050](0050-stable-source-path-remapping.md) | Remap source paths with stable compiler flags | Accepted | 2026-12-10 |
+| [0051](0051-speaker-dma-on-demand.md) | Allocate speaker DMA on demand | Accepted | 2026-12-08 |
+| [0053](0053-reclaim-bootloader-ram.md) | Use reclaimed bootloader SRAM for the Espressif heap | Accepted | 2026-12-08 |

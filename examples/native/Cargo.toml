@@ -4,25 +4,42 @@ version.workspace = true
 edition = "2024"
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
 device = { workspace = true }
 xila = { workspace = true, features = [
+  "task_metrics",
   "time_zone",
   "graphics",
   "graphics_rendering_xrgb8888",
   "bootsplash",
+  # No flash limit: file names in every glyph set draw.
+  "graphics_glyphs_french",
+  "graphics_glyphs_german",
+  "graphics_glyphs_spanish",
+  "graphics_glyphs_italian",
+  "graphics_glyphs_portuguese",
+  "graphics_glyphs_polish",
+  "graphics_glyphs_cyrillic",
 ] }
 c_demo = { workspace = true }
 file_manager = { workspace = true }
 command_line_shell = { workspace = true }
 graphical_shell = { workspace = true }
-wasm = { workspace = true, features = ["host", "graphics"] }
+wasm = { workspace = true, default-features = false, features = [
+  "engine_wasmi",
+  "graphics",
+  "task_metrics",
+] }
 terminal = { workspace = true }
 # All IANA zone names: the host has the room.
 settings = { workspace = true, features = ["time-zone-names-all"] }
 debug_application = { workspace = true }
 activity = { workspace = true }
-package = { workspace = true }
+# Verify Ed25519 plus SLH-DSA-SHA2-128s hybrid package signatures.
+package = { workspace = true, features = ["slh-dsa-sha2-128s"] }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_peripherals = { workspace = true }
 drivers_std = { workspace = true }
@@ -41,7 +58,13 @@ getargs-derive = { workspace = true }
 crash = ["drivers_std/crash", "command_line_shell/crash-command"]
 neural-network = ["drivers_shared/neural-network"]
 # Host audio and the portable NN demo are available in the default runtime.
-default = ["audio", "neural-network", "human-interface"]
+default = [
+  "audio",
+  "neural-network",
+  "human-interface",
+  "transport_layer_security",
+]
+transport_layer_security = ["drivers_shared/transport_layer_security"]
 audio = ["dep:audio", "drivers_native/audio"]
 # Linux uinput human interface emulation at /devices/human_interface/emulation (no-op on
 # other hosts). Without write access to /dev/uinput the device is not mounted.
@@ -61,3 +84,7 @@ path = "src/main.rs"
 
 [dev-dependencies]
 serde_json = "1.0"
+task = { workspace = true, features = ["test_harness"] }
+testing = { workspace = true }
+testing_support = { workspace = true }
+wasmi = { version = "2.0.2", default-features = false }

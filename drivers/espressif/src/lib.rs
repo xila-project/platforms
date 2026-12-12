@@ -20,10 +20,15 @@
 //! - **Critical section**: the drivers and memory manager use `critical-section`,
 //!   so the firmware must link an implementation (for example by enabling
 //!   `esp-hal`'s `rt` feature).
-//! - **Atomic operations on ESP32**: build with `-C target-feature=-s32c1i`
-//!   (set for the target in `.cargo/config.toml`). The compare-and-set
-//!   instruction is not supported on PSRAM, so the [`atomics`] module provides
-//!   the atomic operations and keeps the instruction away from PSRAM.
+//! - **Atomic operations on ESP32 and ESP32-S3**: build with
+//!   `-C target-feature=-s32c1i`. The compare-and-set instruction is not
+//!   supported on PSRAM, so the [`atomics`] module provides the atomic
+//!   operations and keeps the instruction away from PSRAM. The
+//!   `xtensa-esp32-none-elf` target carries the flag in `.cargo/config.toml`.
+//!   On the ESP32-S3, the boards that add PSRAM to the heap carry it in the
+//!   board build (`tools/dev/build_espressif_image.sh`), which also keeps the
+//!   interrupt context compatible with the precompiled Wi-Fi library
+//!   (platforms#208).
 //! - **Atomic compare-and-swap on ESP32-C2, ESP32-C3 and ESP32-S2**: Xila Core
 //!   uses `portable-atomic` / `portable-atomic-util` without selecting a backend.
 //!   `esp-hal`'s `esp32c2`, `esp32c3` and `esp32s2` chip features already enable
@@ -32,17 +37,19 @@
 //!   `portable-atomic/critical-section` (which `portable-atomic` rejects when
 //!   combined with `unsafe-assume-single-core`).
 #![no_std]
-// The console, the executor, the executable memory barrier and the ESP32
-// atomic operations use Xtensa inline assembly, which is still unstable; the
-// `esp` toolchain allows it, as for esp-hal and esp-sync.
+// The console, the crash backtrace, the executor, the executable memory
+// barrier and the ESP32 and ESP32-S3 atomic operations use Xtensa inline
+// assembly, which is still unstable; the `esp` toolchain allows it, as for
+// esp-hal and esp-sync.
 #![cfg_attr(
     all(
         target_arch = "xtensa",
         any(
             feature = "console",
             feature = "crash",
-            feature = "executor",
             feature = "esp32",
+            feature = "esp32s3",
+            feature = "executor",
             feature = "executable-memory"
         )
     ),
@@ -65,7 +72,13 @@
     )
 ))]
 
-#[cfg(any(feature = "sd-card", feature = "usb-human-interface"))]
+#[cfg(any(
+    feature = "adc",
+    feature = "pwm",
+    feature = "sd-card",
+    feature = "speaker",
+    feature = "usb-human-interface",
+))]
 extern crate alloc;
 
 const SELECTED_CHIPS: u8 = cfg!(feature = "esp32") as u8
@@ -90,7 +103,25 @@ const _: () = assert!(
     "the usb-human-interface feature requires the esp32s3 chip feature: only the ESP32-S3 has the USB OTG controller this driver uses"
 );
 
-#[cfg(feature = "esp32")]
+// The compare-and-set instruction is not supported on PSRAM. Every ESP32 board
+// adds PSRAM to the heap, so every build of the chip must disable the
+// instruction: `.cargo/config.toml` does. On the ESP32-S3, only the boards
+// that add PSRAM to the heap must disable it, and they do so in the board
+// build (`tools/dev/build_espressif_image.sh`), which keeps the interrupt
+// context of `xtensa-lx-rt` compatible with the precompiled Wi-Fi library
+// (platforms#208). Without the flag the compiler emits the instruction
+// inline, for PSRAM addresses too, and never calls the functions of the
+// module below.
+#[cfg(all(feature = "esp32", target_feature = "s32c1i"))]
+compile_error!(
+    "build ESP32 firmware with `-C target-feature=-s32c1i` (see .cargo/config.toml): \
+     the compare-and-set instruction is not supported on PSRAM"
+);
+
+#[cfg(any(
+    feature = "esp32",
+    all(feature = "esp32s3", not(target_feature = "s32c1i")),
+))]
 pub mod atomics;
 pub mod chips;
 #[cfg(feature = "console")]
@@ -125,6 +156,8 @@ pub mod real_time_clock;
 pub mod rom_memory;
 #[cfg(all(feature = "sd-card", feature = "esp32s3"))]
 pub mod sd_card;
+#[cfg(feature = "speaker")]
+pub mod speaker;
 #[cfg(all(feature = "spi-display", feature = "esp32"))]
 pub mod spi_display;
 #[cfg(feature = "time")]
@@ -136,6 +169,9 @@ pub mod shared;
 pub mod peripherals;
 
 pub extern crate memory as memory_exported;
+
+#[cfg(feature = "watchdog")]
+pub mod watchdog;
 
 #[cfg(feature = "wifi")]
 pub mod wifi;

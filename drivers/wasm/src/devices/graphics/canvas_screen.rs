@@ -2,6 +2,7 @@ use core::slice;
 
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
 use device::screen::{Area, GET_RESOLUTION, Point, SET_DRAWING_AREA, WAS_RESIZED};
+use drivers_shared::devices::screen::check_area;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectCharacterDevice,
@@ -89,11 +90,8 @@ impl Inner {
         Ok(canvas_screen)
     }
 
-    fn get_resolution(&self) -> Result<Point, String> {
-        Ok(Point::new(
-            self.canvas.width() as _,
-            self.canvas.height() as _,
-        ))
+    fn get_resolution(&self) -> Point {
+        Point::new(self.canvas.width() as _, self.canvas.height() as _)
     }
 
     #[target_feature(enable = "simd128")]
@@ -259,6 +257,7 @@ impl DirectBaseOperations for CanvasScreenDevice {
                     let area = SET_DRAWING_AREA::cast_input(input)?;
 
                     let mut inner = block_on(self.0.write());
+                    check_area(area, &inner.get_resolution())?;
                     inner.area = *area;
                 }
                 GET_RESOLUTION::IDENTIFIER => {
@@ -266,11 +265,7 @@ impl DirectBaseOperations for CanvasScreenDevice {
 
                     let inner = block_on(self.0.read());
 
-                    let resolution = inner
-                        .get_resolution()
-                        .map_err(|_| io_error::Kind::InputOutput)?;
-
-                    *point = resolution;
+                    *point = inner.get_resolution();
                 }
                 WAS_RESIZED::IDENTIFIER => {
                     let was_resized = WAS_RESIZED::cast_output(output)?;
@@ -301,8 +296,9 @@ mod color_conversion_tests {
     wasm_bindgen_test_configure!(run_in_browser);
 
     fn scalar_swap(source: &[u8]) -> Vec<u8> {
-        source
-            .chunks_exact(4)
+        let (pixels, _) = source.as_chunks::<4>();
+        pixels
+            .iter()
             .flat_map(|pixel| [pixel[2], pixel[1], pixel[0], pixel[3]])
             .collect()
     }

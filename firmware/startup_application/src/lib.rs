@@ -5,11 +5,11 @@
 //! application and the account it runs as:
 //!
 //! ```json
-//! { "shortcut": "xila.clock", "user": "administrator" }
+//! { "shortcut": "dev.xila.clock/main", "user": "administrator" }
 //! ```
 //!
 //! `shortcut` is the identifier of an installed shortcut: an application
-//! bundle (`/applications/bundles/<identifier>/shortcut.json`, with its
+//! bundle (`/applications/bundles/<identifier>/shortcuts/<name>.json`, with its
 //! `@bundle/` paths resolved) or a native application shortcut
 //! (`/configuration/shared/applications/shortcuts/<identifier>.json`). Any
 //! installed application can therefore be the startup application. In its
@@ -38,7 +38,7 @@ use core::{fmt, time::Duration};
 pub use configuration::{
     BUNDLES_PATH, CONFIGURATION_PATH, Configuration, ConfigurationError,
     MAXIMUM_CONFIGURATION_SIZE, MAXIMUM_SHORTCUT_SIZE, Program, SHORTCUTS_PATH, ShortcutLocation,
-    ShortcutProgram, is_valid_identifier, parse_shortcut, program_name, shortcut_locations,
+    ShortcutProgram, is_valid_identifier, parse_shortcut, program_name, shortcut_location,
 };
 pub use restart::Restart;
 
@@ -196,7 +196,6 @@ pub async fn load(
         .map_err(|_| Error::UnknownUser)?;
     let group = users_manager
         .get_user_primary_group(user)
-        .await
         .map_err(|_| Error::UnknownUser)?;
 
     let statistics = match virtual_file_system.get_statistics(&command.as_str()).await {
@@ -245,37 +244,38 @@ fn is_written_by_root_only(statistics: &Statistics) -> bool {
                 .contains(Permission::Write))
 }
 
-/// Reads the first shortcut that `identifier` names.
+/// Reads the native or bundle shortcut that `identifier` names.
 async fn read_shortcut(
     virtual_file_system: &VirtualFileSystem,
     task: task::TaskIdentifier,
     identifier: &str,
 ) -> Result<ShortcutProgram, Error> {
-    for location in shortcut_locations(identifier) {
-        let statistics = match virtual_file_system
-            .get_statistics(&location.path.as_str())
-            .await
-        {
-            Ok(statistics) => statistics,
-            Err(xila::io_error::Kind::NotFound) => continue,
-            Err(error) => {
-                return Err(Error::Read {
-                    path: location.path,
-                    error,
-                });
-            }
-        };
-        let text = read_text(
-            virtual_file_system,
-            task,
-            &location.path,
-            &statistics,
-            MAXIMUM_SHORTCUT_SIZE,
-        )
-        .await?;
-        return Ok(parse_shortcut(&text, location.bundle.as_deref())?);
-    }
-    Err(Error::ShortcutNotFound(identifier.into()))
+    let location =
+        shortcut_location(identifier).ok_or_else(|| Error::ShortcutNotFound(identifier.into()))?;
+    let statistics = match virtual_file_system
+        .get_statistics(&location.path.as_str())
+        .await
+    {
+        Ok(statistics) => statistics,
+        Err(xila::io_error::Kind::NotFound) => {
+            return Err(Error::ShortcutNotFound(identifier.into()));
+        }
+        Err(error) => {
+            return Err(Error::Read {
+                path: location.path,
+                error,
+            });
+        }
+    };
+    let text = read_text(
+        virtual_file_system,
+        task,
+        &location.path,
+        &statistics,
+        MAXIMUM_SHORTCUT_SIZE,
+    )
+    .await?;
+    Ok(parse_shortcut(&text, location.bundle.as_deref())?)
 }
 
 async fn read_text(
@@ -320,37 +320,31 @@ pub async fn enter(
     let task_manager = context.task_manager;
     task_manager
         .set_environment_variable(task, "HOME", home.as_str())
-        .await
         .map_err(Error::Identity)?;
     task_manager
         .set_environment_variable(task, "User", &application.user_name)
-        .await
         .map_err(Error::Identity)?;
     task_manager
         .set_group(task, application.group)
-        .await
         .map_err(Error::Identity)?;
     task_manager
         .set_user(task, application.user)
-        .await
         .map_err(Error::Identity)
 }
 
 /// Gives `task` back the root identity that [`enter`] replaced, so that the
 /// graphical shell can start in its place and log a user in.
-pub async fn leave(context: &ExecutableContext, task: task::TaskIdentifier) -> Result<(), Error> {
+pub fn leave(context: &ExecutableContext, task: task::TaskIdentifier) -> Result<(), Error> {
     let task_manager = context.task_manager;
     task_manager
         .set_user(task, UserIdentifier::ROOT)
-        .await
         .map_err(Error::Identity)?;
     task_manager
         .set_group(task, GroupIdentifier::ROOT)
-        .await
         .map_err(Error::Identity)?;
     for name in ["HOME", "User"] {
         // The variable may not exist if `enter` stopped early.
-        let _ = task_manager.remove_environment_variable(task, name).await;
+        let _ = task_manager.remove_environment_variable(task, name);
     }
     Ok(())
 }
@@ -475,7 +469,7 @@ mod tests {
     #[test]
     fn the_log_line_names_the_account_by_identifier() {
         let application = Application {
-            name: "xila.clock".into(),
+            name: "dev.xila.clock".into(),
             command: "/applications/executables/runtime".into(),
             arguments: Vec::new(),
             user_name: "kiosk".into(),
@@ -485,7 +479,7 @@ mod tests {
         let line = describe(&application);
         assert_eq!(
             line,
-            "xila.clock (/applications/executables/runtime) as user 1001"
+            "dev.xila.clock (/applications/executables/runtime) as user 1001"
         );
         assert!(!line.contains("kiosk"));
     }

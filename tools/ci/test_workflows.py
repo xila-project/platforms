@@ -1,4 +1,5 @@
 """Policy checks for platform builds, release gates and seed ownership."""
+from hashlib import sha256
 from pathlib import Path
 import re
 import os
@@ -10,6 +11,7 @@ import unittest
 import yaml
 
 from locked_revision import locked_revision
+from validate_espressif_images import validate_image
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -19,6 +21,50 @@ def read(name):
 
 
 class PlatformWorkflowPolicy(unittest.TestCase):
+    def test_nanoflash_tasks_pass_an_unquoted_port_and_preserve_storage(self):
+        tasks = tomllib.loads(read('mise.toml'))['tasks']
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            executable = directory / 'nanoflash'
+            arguments = directory / 'arguments'
+            executable.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$NANOFLASH_ARGUMENTS"\n')
+            executable.chmod(0o755)
+            environment = os.environ | {
+                'PATH': f'{directory}:{os.environ["PATH"]}',
+                'FLASH_PORT': '/dev/test-port',
+                'NANOFLASH_ARGUMENTS': str(arguments),
+            }
+            for name in sorted(name for name in tasks if name.startswith('flash:')):
+                arguments.unlink(missing_ok=True)
+                subprocess.run(['sh', '-eu', '-c', tasks[name]['run']], check=True,
+                               cwd=ROOT, env=environment)
+                values = arguments.read_text().splitlines()
+                self.assertEqual(values[-2:], ['--port', '/dev/test-port'], name)
+
+        for board in ('wt32-sc01', 'wt32-sc01-plus'):
+            normal = tomllib.loads(read(f'examples/boards/{board}/manifest.toml'))
+            erased = tomllib.loads(read(f'examples/boards/{board}/manifest-erase-storage.toml'))
+            self.assertNotIn('storage', [image['partition'] for image in normal['board'][0]['image']])
+            self.assertIn('storage', [image['partition'] for image in erased['board'][0]['image']])
+
+    def test_committed_espressif_images_have_valid_checksums_and_digests(self):
+        images = sorted((ROOT / 'examples/boards').glob('**/*.bin'))
+        self.assertTrue(images)
+        for image in images:
+            validate_image(image)
+
+    def test_espressif_manifests_pin_bootloaders_and_use_local_firmware(self):
+        for manifest in sorted((ROOT / 'examples/boards').glob('*/manifest*.toml')):
+            for board in tomllib.loads(manifest.read_text())['board']:
+                if board['protocol'] != 'espressif':
+                    continue
+                with self.subTest(manifest=manifest):
+                    images = {image['partition']: image for image in board['image']}
+                    bootloader = images['bootloader']
+                    data = (manifest.parent / bootloader['path']).read_bytes()
+                    self.assertEqual(bootloader['sha256'], sha256(data).hexdigest())
+                    self.assertNotIn('sha256', images['firmware'])
+
     def test_littlefs_configuration_is_owned_by_core(self):
         self.assertFalse((ROOT / 'config/littlefs/little_fs_config.h').exists())
         self.assertNotIn('LITTLEFS_CONFIG', read('.cargo/config.toml'))
@@ -87,6 +133,17 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertIn('needs.deep.outputs.validated-sha', release)
         self.assertIn('ghcr.io/${{ github.repository_owner }}/xila-runtime', release)
         self.assertNotIn("github.event_name == 'pull_request' ||", release)
+
+    def test_runtime_grants_board_report_permissions_to_primary_validation(self):
+        workflow = yaml.safe_load(read('.github/workflows/runtime.yml'))
+        primary = workflow['jobs']['primary']
+        validation = yaml.safe_load(read(primary['uses']))
+        permissions = primary.get('permissions', workflow['permissions'])
+        for name in ('nano-33-ble', 'espressif-boards'):
+            with self.subTest(job=name):
+                self.assertLessEqual(validation['jobs'][name]['permissions'].items(),
+                                     permissions.items())
+        self.assertNotIn('actions', workflow['permissions'])
 
     def test_runtime_core_deep_validation_matches_the_locked_core(self):
         # The release gate runs Core's deep validation at the Core revision the
@@ -258,7 +315,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 output = pathlib.Path(args[args.index('--') + 1])
                 bundles = pathlib.Path(args[args.index('--bundles-dir') + 1])
                 locale = os.environ['EMBEDDED_I18N_LOCALE']
-                assert (bundles / 'xila.calculator/executables/calculator.wasm').read_text() == locale
+                assert (bundles / 'dev.xila.calculator/executables/calculator.wasm').read_text() == locale
                 bundle = args[args.index('--bundle') + 1]
                 with output.open('x') as image:
                     image.write(locale + ':' + bundle)
@@ -281,8 +338,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                     ;;
                   ci:bundle-applications)
                     mkdir "$XILA_BUNDLES_DIR"
-                    mkdir -p "$XILA_BUNDLES_DIR/xila.calculator/executables"
-                    cp "$CARGO_TARGET_DIR/wasm32-wasip1/release-wasm/calculator.wasm" "$XILA_BUNDLES_DIR/xila.calculator/executables/"
+                    mkdir -p "$XILA_BUNDLES_DIR/dev.xila.calculator/executables"
+                    cp "$CARGO_TARGET_DIR/wasm32-wasip1/release-wasm/calculator.wasm" "$XILA_BUNDLES_DIR/dev.xila.calculator/executables/"
                     ;;
                   pages:demo)
                     test "$(cat target/seed/wasm/seed.img)" = "$EMBEDDED_I18N_LOCALE:wasm"
@@ -393,7 +450,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         for task in ('clippy:drivers', 'test:drivers', 'test:seed', 'firmware:test',
                      'ci:profiling', 'ci:profiling-runtime-tests', 'ci:profiling-native-tests',
                      'clippy:browser', 'check:browser', 'test:browser-http', 'test:browser-drivers',
-                     'build:nano-33-ble'):
+                     'release:nano-33-ble'):
             self.assertIn(f'mise run {task}', ci)
         browser_tests = tomllib.loads(read('mise.ci.toml'))['tasks']['ci:browser-node-tests']['run']
         self.assertIn('drivers/wasm/tests/seed.test.mjs', browser_tests)
@@ -445,9 +502,42 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         tasks = [step['run'] for step in job['steps'] if 'run' in step]
         self.assertEqual(tasks, [
             'mise run ci:packages-linker',
-            'mise run build:nano-33-ble',
-            'mise run release:nano-33-ble-image',
+            'mise run release:nano-33-ble',
+            'mise run ci:size-base nano-33-ble target/size-base',
+            'mise run ci:size-report nano-33-ble --base target/size-base',
+            'mise run build:nano-33-ble -- --features watchdog',
         ])
+
+    def test_nano_release_tasks_share_one_rust_toolchain_request(self):
+        mise = tomllib.loads(read('mise.toml'))
+        ci = tomllib.loads(read('mise.ci.toml'))
+        for name in ('build:nano-33-ble', 'release:nano-33-ble-image', 'image:nano-33-ble-seed'):
+            task = (mise['tasks'] | ci['tasks'])[name]
+            self.assertEqual(task['extends'], 'nano-33-ble-rust')
+        rust = mise['task_templates']['nano-33-ble-rust']['tools']['rust']
+        self.assertIn('llvm-tools', rust['components'])
+        self.assertIn('thumbv7em-none-eabihf', rust['targets'])
+
+    def test_board_release_files_reach_the_workspace_collector(self):
+        jobs = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']
+        nano = jobs['nano-33-ble']
+        espressif = jobs['espressif-boards']
+        self.assertEqual(
+            {row['task'] for row in espressif['strategy']['matrix']['include']
+             if row['task'].startswith('release:')},
+            {'release:wt32-sc01', 'release:wt32-sc01-plus'},
+        )
+        for job in (nano, espressif):
+            upload = next(step for step in job['steps']
+                          if step.get('uses', '').startswith('actions/upload-artifact@'))
+            self.assertTrue(upload['with']['name'].startswith('xila-board-'))
+            self.assertEqual(upload['with']['if-no-files-found'], 'error')
+        bundle = jobs['board-release']
+        self.assertCountEqual(bundle['needs'], ['nano-33-ble', 'espressif-boards'])
+        merge = bundle['steps'][0]['with']
+        self.assertEqual(merge['name'], 'xila-nano-33-ble')
+        self.assertEqual(merge['pattern'], 'xila-board-*')
+        self.assertFalse(merge['separate-directories'])
 
     def test_quality_reuses_shared_job_without_weakening_gate(self):
         ci = read('.github/workflows/ci.yml')
@@ -572,7 +662,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         profiles = ROOT / 'tools/fs_image/profiles'
         native = (profiles / 'native.txt').read_text().splitlines()
         browser = (profiles / 'browser.txt').read_text().splitlines()
-        self.assertEqual(native, ['calculator', 'clock', 'digits', 'pixel_painter', 'synth', 'text_editor', 'weather'])
+        self.assertEqual(native, ['calculator', 'clock', 'digits', 'pixel_painter', 'serpent', 'synth', 'text_editor', 'tile_merge', 'weather'])
         self.assertEqual(browser, native)
 
 

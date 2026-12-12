@@ -9,16 +9,16 @@
 
 use alloc::{boxed::Box, format, string::String};
 
+use drivers_espressif::peripherals::pwm::{BACKLIGHT_CHANNEL, BACKLIGHT_TIMER};
 use drivers_shared::devices::display::BacklightScreenDevice;
 use embedded_hal::pwm::{ErrorType, SetDutyCycle};
 use esp_hal::{
     gpio::{DriveMode, interconnect::PeripheralOutput},
     ledc::{
-        LSGlobalClkSource, Ledc, LowSpeed,
+        Ledc, LowSpeed,
         channel::{self, Channel, ChannelIFace},
         timer::{self, TimerIFace},
     },
-    peripherals::LEDC,
     time::Rate,
 };
 
@@ -53,13 +53,11 @@ impl SetDutyCycle for Backlight {
 /// Starts PWM on `pin` with the backlight off, so that the panel can be
 /// cleared before it is lit.
 pub fn start(
-    ledc: LEDC<'static>,
+    ledc: &Ledc<'static>,
     pin: impl PeripheralOutput<'static>,
 ) -> Result<Backlight, String> {
-    let mut ledc = Ledc::new(ledc);
-    ledc.set_global_slow_clock(LSGlobalClkSource::APBClk);
     // The channel borrows its timer for as long as it runs: for ever.
-    let timer = Box::leak(Box::new(ledc.timer::<LowSpeed>(timer::Number::Timer0)));
+    let timer = Box::leak(Box::new(ledc.timer::<LowSpeed>(BACKLIGHT_TIMER)));
     timer
         .configure(timer::config::Config {
             duty: timer::config::Duty::Duty10Bit,
@@ -67,7 +65,7 @@ pub fn start(
             frequency: Rate::from_khz(FREQUENCY_KILOHERTZ),
         })
         .map_err(|error| format!("cannot configure the backlight timer: {error:?}"))?;
-    let mut channel = ledc.channel(channel::Number::Channel0, pin);
+    let mut channel = ledc.channel(BACKLIGHT_CHANNEL, pin);
     channel
         .configure(channel::config::Config {
             timer: timer as &'static dyn TimerIFace<LowSpeed>,

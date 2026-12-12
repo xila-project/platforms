@@ -1,10 +1,10 @@
-//! ESP32-S3 station device and system-owned connection profile.
+//! Espressif station device and system-owned connection profile.
 
 extern crate alloc;
 
 mod allocation;
 mod configuration;
-mod controller;
+pub(crate) mod controller;
 mod device;
 mod layout;
 mod profile;
@@ -26,7 +26,7 @@ use crate::memory::MemoryManager;
 const MINIMUM_FREE_INTERNAL_HEAP: usize = 96 * 1024;
 static INTERNAL_HEAP: OnceLock<&'static MemoryManager> = OnceLock::new();
 
-/// Peripherals reserved by the ESP32-S3 board for Wi-Fi.
+/// Peripherals reserved by the board for Wi-Fi.
 pub struct Peripherals {
     pub radio: WIFI<'static>,
     pub scheduler_timer: TIMG0<'static>,
@@ -106,6 +106,8 @@ pub async fn initialize(
     )
     .await
     .map_err(|_| Kind::InputOutput)?;
+    #[cfg(feature = "improv")]
+    crate::console::improv::initialize(file_system, task).await;
     log::information!("Wi-Fi: wlan0 registered");
     Ok(manager)
 }

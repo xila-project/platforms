@@ -1,10 +1,11 @@
 [vars]
-rust_version = "1.97.0"
+rust_version = "1.100.0"
 espup_version = "0.19.0"
 esp_gcc_version = "16.1.0_20260609"
 littlefs_python_version = "0.19.0"
 esp_qemu_version = "9.2.2_20261109"
 espflash_version = "4.7.0"
+nanoflash_version = "0.1.2"
 node_version = "24.22.0"
 wasm_bindgen_version = "0.2.129"
 taplo_version = "0.10.0"
@@ -16,26 +17,58 @@ pyyaml_version = "6.0.3"
 # Same binaryen release as Applications' build:applications (wasm-opt).
 binaryen_version = "133"
 
+
+[tools."http:nanoflash"]
+version = "{{ vars.nanoflash_version }}"
+[tools."http:nanoflash".platforms]
+linux-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-unknown-linux-musl.tar.gz", checksum = "sha256:dfe499e77534bf3f16b503a5c7c69b7e7daf60c6a18322090b5f3e22d9688dbf", bin_path = "nanoflash-x86_64-unknown-linux-musl" }
+linux-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-unknown-linux-musl.tar.gz", checksum = "sha256:a98e5489a3f9b2765b2b905aa52236abbff6064680c7cde92cd9cbb48f61176e", bin_path = "nanoflash-aarch64-unknown-linux-musl" }
+macos-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-apple-darwin.tar.gz", checksum = "sha256:2a6cb15eb062cdd7ddbf09bb74612dfb4d5cf16779660e78c83ee1dbbf390faf", bin_path = "nanoflash-x86_64-apple-darwin" }
+macos-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-apple-darwin.tar.gz", checksum = "sha256:35d34b137f4b1df2168a0d0a1f42fdbe75b67bad62face5050aaa66abd85aa91", bin_path = "nanoflash-aarch64-apple-darwin" }
+windows-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-pc-windows-msvc.zip", checksum = "sha256:4227051404d5f7c43a6c59a86d43b863e9e09eff3cbb23400e423670402a4715", bin_path = "nanoflash-x86_64-pc-windows-msvc" }
+windows-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-pc-windows-msvc.zip", checksum = "sha256:a94888fc616dfe1b3aee2af95841b82e4f030251634f1590ea65384f574c0244", bin_path = "nanoflash-aarch64-pc-windows-msvc" }
+
+[env]
+# Every build of this repository describes the final firmware, not Core: the
+# short Platforms commit pins every other repository through Cargo.lock, so
+# Core reads it as XILA_BUILD_COMMIT, with a -dirty suffix on local changes.
+XILA_BUILD_COMMIT = "{{ exec(command='tools/dev/build_information.sh commit') }}"
+# Reproducible builds: the commit time of HEAD as SOURCE_DATE_EPOCH, which the
+# firmware build scripts already read for XILA_BUILD_EPOCH, unless the caller
+# set the variable.
+SOURCE_DATE_EPOCH = "{{ env.SOURCE_DATE_EPOCH | default(value=exec(command='tools/dev/build_information.sh epoch')) }}"
+
 [tasks."build:native"]
 description = "Build the native runtime"
 run = "cargo build --locked -p xila-native-example"
 
-[tasks."build:nano-33-ble"]
-description = "Build the Arduino Nano 33 BLE firmware"
-run = "cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf --profile release-embedded"
-tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
+[task_templates."nano-33-ble-rust".tools]
+rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
   "llvm-tools",
 ], targets = [
   "thumbv7em-none-eabihf",
 ] }
 
+[tasks."build:nano-33-ble"]
+description = "Build the Arduino Nano 33 BLE firmware"
+run = """
+set -eu
+# Keep local source paths out of the image (workspace#59).
+path_config=$(python3 tools/dev/path_remapping.py config thumbv7em-none-eabihf)
+# LLVM warns about the registers that the `clobber_abi` of corosensei names but this FPU does not have
+# (platforms#430). No lint attribute reaches a code generation warning. Check the crate first, so that
+# compiler lints still fail a build that denies warnings, then build with warnings allowed.
+cargo check --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf --profile release-embedded \\
+  --config "$path_config"
+CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf \\
+  --profile release-embedded --config "$path_config"
+"""
+extends = "nano-33-ble-rust"
+
 [tasks."release:nano-33-ble-image"]
 description = "Export the built Nano 33 BLE ELF as a raw firmware image"
-tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
-  "llvm-tools",
-], targets = [
-  "thumbv7em-none-eabihf",
-] }
+depends = ["build:nano-33-ble"]
+extends = "nano-33-ble-rust"
 run = """
 set -eu
 system_root="$(rustc --print sysroot)"
@@ -47,12 +80,59 @@ mkdir -p target/release-artifacts
   target/release-artifacts/nano-33-ble.bin
 """
 
+[tasks."image:nano-33-ble"]
+description = "Create an erased LittleFS storage image for the Nano 33 BLE"
+run = '''
+set -eu
+output=target/seed/nano-33-ble/storage.img
+mkdir -p "${output%/*}"
+python3 - "$output" <<'PYTHON'
+import sys
+with open(sys.argv[1], "wb") as image:
+    block = b"\xff" * 4096
+    for _ in range(128):
+        image.write(block)
+PYTHON
+'''
+
 [tasks."flash:nano-33-ble"]
-description = "Build the Arduino Nano 33 BLE firmware and flash it through the Arduino bootloader"
-depends = ["build:nano-33-ble"]
-# Arduino's fork of bossac: the mainline one does not know the nRF52840.
-tools."http:bossac" = { version = "1.9.1-arduino2", bin_path = "bin", platforms = { linux-x64 = { url = "https://downloads.arduino.cc/tools/bossac-1.9.1-arduino2-linux64.tar.gz" }, linux-arm64 = { url = "https://downloads.arduino.cc/tools/bossac-1.9.1-arduino2-linuxaarch64.tar.gz" }, macos-x64 = { url = "https://downloads.arduino.cc/tools/bossac-1.9.1-arduino2-osx.tar.gz" }, macos-arm64 = { url = "https://downloads.arduino.cc/tools/bossac-1.9.1-arduino2-osx.tar.gz" } } }
-run = "examples/nano_33_ble/flash.sh target/thumbv7em-none-eabihf/release-embedded/nano_33_ble_example"
+description = "Build and flash only the Arduino Nano 33 BLE firmware"
+depends = ["build:nano-33-ble", "release:nano-33-ble-image"]
+run = 'nanoflash flash --board examples/nano_33_ble/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}"'
+
+[tasks."flash:nano-33-ble-erase-storage"]
+description = "Erase the Nano 33 BLE file system by writing a blank storage image"
+depends = [
+  "build:nano-33-ble",
+  "release:nano-33-ble-image",
+  "image:nano-33-ble",
+]
+run = 'nanoflash flash --board examples/nano_33_ble/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}"'
+
+[tasks."flash:wt32-sc01"]
+description = "Build and flash the WT32-SC01 firmware with nanoflash"
+depends = ["build:wt32-sc01-application"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 port}"'
+
+[tasks."flash:wt32-sc01-erase-storage"]
+description = "Erase WT32-SC01 storage and delete all files"
+depends = ["build:wt32-sc01-application", "image:wt32-sc01"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 port}"'
+
+[tasks."flash:wt32-sc01-plus"]
+description = "Build and flash the WT32-SC01 Plus firmware with nanoflash"
+depends = ["build:wt32-sc01-plus-application"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+
+[tasks."flash:wt32-sc01-plus-erase-storage"]
+description = "Erase WT32-SC01 Plus storage and delete all files"
+depends = ["build:wt32-sc01-plus-application", "image:wt32-sc01-plus"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+
+[tasks."flash:wt32-sc01-plus-usb-human-interface"]
+description = "Flash the WT32-SC01 Plus firmware with the USB human interface feature"
+depends = ["build:wt32-sc01-plus-usb-human-interface-application"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-human-interface.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
 
 [tasks."check:browser"]
 description = "Check the browser runtime and driver tests"
@@ -75,7 +155,7 @@ set -eu
 if [ -z "${CHROMEDRIVER:-}" ] && [ -n "${CHROMEWEBDRIVER:-}" ]; then
   export CHROMEDRIVER="$CHROMEWEBDRIVER/chromedriver"
 fi
-cargo test --locked -p xila-drivers-wasm --features audio --target wasm32-unknown-unknown --lib --test browser_input
+cargo test --locked -p xila-drivers-wasm --features audio,task_metrics --target wasm32-unknown-unknown --lib --test browser_input --test executor
 """
 
 [tasks."test:seed"]
@@ -86,7 +166,7 @@ set -eu
 cargo nextest run --locked -p xila-fs-image -p xila-prepare-applications -p xila-startup-application
 cargo test --locked -p xila-fs-image -p xila-prepare-applications -p xila-startup-application --doc
 cargo clippy --locked -p xila-startup-application --all-targets -- -D warnings
-cargo nextest run --locked -p xila-native-example --test startup_application
+cargo nextest run --locked -p xila-native-example --test startup_application --test wasm_task_metrics
 """
 
 [tasks."image:native"]
@@ -122,15 +202,11 @@ cargo run --locked -p xila-fs-image -- target/seed/browser/seed.img 16777216 --b
 '''
 
 [tasks."image:wt32-sc01"]
-description = "Create a raw LittleFS storage image with native shortcuts for the WT32-SC01"
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
+description = "Create a raw LittleFS storage image for the WT32-SC01 from signed bundles, or from XILA_BUNDLES_DIR"
 run = '''
 set -eu
-partition_size=$(awk -F ',' '$1 == "storage" { print $5 }' examples/boards/wt32-sc01/partitions.csv)
-if [ -z "$partition_size" ]; then
-  echo "Missing storage partition size in partitions.csv" >&2
-  exit 1
-fi
+partition_size=$(nanoflash layout check examples/boards/wt32-sc01/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
 output=target/seed/wt32-sc01
 if [ -L target/seed ] || [ -L "$output" ]; then
   echo "Refusing a symbolic link in the seed output path" >&2
@@ -139,8 +215,16 @@ fi
 mkdir -p "$output"
 staging=$(mktemp -d "$output/.image.XXXXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
+if [ -n "${XILA_BUNDLES_DIR:-}" ]; then
+  bundles=$XILA_BUNDLES_DIR
+else
+  cargo build --locked -p xila-prepare-applications
+  bundles="$staging/bundles"
+  python3 tools/prepare_seed.py --profile wt32-sc01 --output "$bundles" \
+    --tool "${CARGO_TARGET_DIR:-target}/debug/xila-prepare-applications"
+fi
 cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
-  --layout raw --block-size 4096 --bundle wt32-sc01 --bundles-dir "$staging"
+  --layout raw --block-size 4096 --bundle wt32-sc01 --bundles-dir "$bundles"
 python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''
@@ -157,11 +241,7 @@ case "$profile" in
     exit 1
     ;;
 esac
-partition_size=$(awk -F ',' '$1 == "storage" { print $5 }' examples/boards/wt32-sc01-plus/partitions.csv)
-if [ -z "$partition_size" ]; then
-  echo "Missing storage partition size in partitions.csv" >&2
-  exit 1
-fi
+partition_size=$(nanoflash layout check examples/boards/wt32-sc01-plus/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
 output="target/seed/$profile"
 if [ -L target/seed ] || [ -L "$output" ]; then
   echo "Refusing a symbolic link in the seed output path" >&2
@@ -202,17 +282,18 @@ description = "Test native and common platform drivers"
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
 run = """
 set -eu
-cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336
-cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336 --doc
+cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv
+cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv --doc
+cargo test --locked -p xila-drivers-shared --features transport_layer_security --test https -- --ignored
 """
 
 [tasks."clippy:drivers"]
 description = "Lint native and common platform drivers"
-run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --all-targets --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336 -- -D warnings"
+run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --all-targets --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv -- -D warnings"
 
 [tasks."clippy:browser"]
 description = "Lint browser drivers"
-run = "cargo clippy --locked --lib --tests -p xila-drivers-wasm --target wasm32-unknown-unknown --features audio -- -D warnings"
+run = "cargo clippy --locked --lib --tests -p xila-drivers-wasm --target wasm32-unknown-unknown --features audio,task_metrics -- -D warnings"
 
 [tasks."build:profiling"]
 description = "Build the native profiling runtime"
@@ -276,25 +357,79 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets
 ] }
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-p4-function-ev-board"
 
+[tasks."check:esp32-p4-function-ev-board-watchdog"]
+description = "Build the ESP32-P4 Function EV Board firmware with watchdog supervision"
+tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets = [
+  "riscv32imafc-unknown-none-elf",
+] }
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-p4-function-ev-board elf --features watchdog"
+
 [tasks."build:wt32-sc01"]
 description = "Build the WT32-SC01 firmware and merge it into a 4 MiB flash image"
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01"
 
 [tasks."build:wt32-sc01-plus"]
+tools.node = "{{ vars.node_version }}"
 description = "Build the WT32-SC01 Plus firmware (examples/boards/wt32-sc01-plus) and merge it into a 16 MiB flash image"
 depends = ["setup:espflash"]
-tools.node = "{{ vars.node_version }}"
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus"
 
 [tasks."build:wt32-sc01-plus-elf"]
 description = "Build the WT32-SC01 Plus firmware ELF"
+depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf"
+
+[tasks."build:wt32-sc01-elf"]
+description = "Build the WT32-SC01 firmware ELF"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf"
+
+[tasks."build:wt32-sc01-application"]
+tools.node = "{{ vars.node_version }}"
+description = "Build the WT32-SC01 application image with its flash settings"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 application"
+
+[tasks."check:wt32-sc01-wifi"]
+env.XILA_ESP32_RADIO_BUILD = "1"
+description = "Check the WT32-SC01 Wi-Fi-only firmware without WebAssembly or the neural-network loader"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --no-default-features --features wifi"
+
+[tasks."build:wt32-sc01-plus-application"]
+tools.node = "{{ vars.node_version }}"
+description = "Build the WT32-SC01 Plus application image with its flash settings"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus application"
+
+[tasks."build:wt32-sc01-plus-usb-human-interface-application"]
+description = "Build the WT32-SC01 Plus USB human interface application image"
+depends = ["setup:espflash"]
+run = '''
+bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus application --features usb-human-interface
+mv target/espressif-emulator/wt32-sc01-plus-application.bin target/espressif-emulator/wt32-sc01-plus-application-usb-human-interface.bin
+'''
 
 [tasks."check:wt32-sc01-plus-usb-human-interface"]
 description = "Check the WT32-SC01 Plus firmware built with the usb-human-interface feature (ELF only, no flash image)"
 tools.node = "{{ vars.node_version }}"
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features usb-human-interface"
+
+[tasks."check:wt32-sc01-plus-improv"]
+description = "Build the WT32-SC01 Plus firmware with Improv on the USB console"
+tools.node = "{{ vars.node_version }}"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features improv,wifi-command,usb-human-interface"
+
+[tasks."test:serial-provisioning"]
+description = "Test the serial provisioning helper with simulated console prompts"
+env.PYTHONDONTWRITEBYTECODE = "1"
+run = "python3 -m unittest discover -s tools/dev -p test_provision_wifi.py"
+
+[tasks."check:wt32-sc01-plus-native-linked"]
+description = "Check the WT32-SC01 Plus firmware built with the native-linked feature (ELF only, no flash image); needs the native SDK packages from ci:packages-espressif-sdk"
+tools.node = "{{ vars.node_version }}"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features native-linked"
 
 [tasks."test:esp32-s3-qemu"]
 description = "Check ESP32-S3 QEMU boot, serial login, hexdump output, its stack use and the Wi-Fi profile"
@@ -313,8 +448,12 @@ bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.r
 uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py --crash-elf target/espressif-emulator/esp32-s3-qemu.elf target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs
 """
 
+[tasks."build:esp32-c6-qemu-sdk-images"]
+description = "Build the native SDK example images that the ESP32-C6 QEMU smoke test loads and refuses"
+run = "bash tools/dev/build_esp32c6_sdk_images.sh"
+
 [tasks."test:esp32-c6-qemu"]
-description = "Boot the ESP32-C6 QEMU board headless in Espressif QEMU and check LittleFS, the heap and the shell login prompt"
-depends = ["build:esp32-c6-qemu"]
+description = "Boot the ESP32-C6 QEMU board headless in Espressif QEMU, check LittleFS, the heap, the shell login prompt and the native SDK images"
+depends = ["build:esp32-c6-qemu", "build:esp32-c6-qemu-sdk-images"]
 tools.uv = "{{ vars.uv_version }}"
-run = "uv run --no-project python -I tools/dev/espressif_smoke.py --chip esp32c6 target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c6-qemu-flash.bin target/espressif-emulator/runs"
+run = "uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py --chip esp32c6 target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c6-qemu-flash.bin target/espressif-emulator/runs --sdk-image target/espressif-emulator/esp32-c6-qemu-sdk-images/hello.elf --refused-image target/espressif-emulator/esp32-c6-qemu-sdk-images/hello-zbb.elf"

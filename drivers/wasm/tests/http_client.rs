@@ -165,6 +165,25 @@ async fn weather_style_get_streams_head_then_body_and_ends_with_zero() {
 }
 
 #[wasm_bindgen_test]
+async fn https_fetch_rejects_redirects() {
+    let mock = mock();
+    handler(
+        &mock,
+        r#"(_, options) => {
+            if (options.redirect === 'error') throw new TypeError('redirect rejected');
+            return mock.stream(['followed'], 200, {});
+        }"#,
+    );
+    let device = HttpClientDevice::HTTPS;
+    let mut context = open(&device);
+    assert_eq!(write(&device, &mut context, GET), Ok(GET.len()));
+    assert_eq!(
+        read(&device, &mut context, &mut [0; 256]).await,
+        Err(Kind::InputOutput)
+    );
+}
+
+#[wasm_bindgen_test]
 async fn the_head_can_be_read_in_pieces() {
     let mock = mock();
     handler(&mock, "() => mock.stream(['ok'], 200, { 'x-a': '1' })");

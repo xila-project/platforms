@@ -6,6 +6,7 @@ use std::marker::PhantomData;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Condvar, Mutex};
 use task::SpawnerIdentifier;
+use task::metrics::ExecutorActivity;
 
 /// Single-threaded std-based executor.
 pub struct Executor {
@@ -70,33 +71,38 @@ impl Executor {
     ///
     /// This function never returns.
     pub fn run(&'static self, init: impl FnOnce(Spawner, &'static Self)) {
+        let spawner = self.spawner();
+        let activity = ExecutorActivity::new(spawner);
         drivers_shared::executor::run_until_stopped(
             &self.stop,
-            || init(self.inner.spawner(), self),
-            || self.poll_and_wait(),
+            || init(spawner, self),
+            || self.poll_and_wait(&activity),
         );
     }
 
     #[inline(always)]
-    fn poll_and_wait(&'static self) {
+    fn poll_and_wait(&'static self, activity: &ExecutorActivity) {
         #[cfg(all(feature = "profiling", target_os = "linux"))]
         {
             self.profiling.poll(|| unsafe { self.inner.poll() });
-            self.profiling.wait(|| self.signaler.wait());
+            self.profiling
+                .wait(|| activity.measure_idle(|| self.signaler.wait()));
         }
         #[cfg(not(all(feature = "profiling", target_os = "linux")))]
         {
             unsafe { self.inner.poll() };
-            self.signaler.wait();
+            activity.measure_idle(|| self.signaler.wait());
         }
     }
 
     pub fn start(&'static mut self, init: impl FnOnce(Spawner)) -> ! {
         let executor: &'static Self = self;
+        let spawner = executor.spawner();
+        let activity = ExecutorActivity::new(spawner);
 
         drivers_shared::executor::run_forever(
-            || init(executor.inner.spawner()),
-            || executor.poll_and_wait(),
+            || init(spawner),
+            || executor.poll_and_wait(&activity),
         )
     }
 }
@@ -176,7 +182,7 @@ pub async fn new_thread_executor(task_manager: &'static task::Manager) -> Spawne
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     static STEPS: AtomicUsize = AtomicUsize::new(0);
     static WAKE: Signal<CriticalSectionRawMutex, ()> = Signal::new();
@@ -193,21 +199,41 @@ mod tests {
     }
 
     /// Initial work runs, the executor then idles without progress, a wake-up
-    /// resumes it, and `stop` ends `run`.
+    /// resumes it, and `stop` ends `run`. Idle time grows between wake-ups.
     #[test]
     fn runs_initial_work_idles_wakes_and_stops() {
+        static MANAGER: task::Manager = task::Manager::new();
+
         // The executor is not `Send`: it is created on the thread that runs it.
         let thread = std::thread::spawn(|| {
-            Executor::new_static()
-                .run(|spawner, executor| spawner.spawn(worker(executor).unwrap()));
+            Executor::new_static().run(|spawner, executor| {
+                MANAGER.register_spawner(spawner).unwrap();
+                spawner.spawn(worker(executor).unwrap());
+            });
         });
 
+        let deadline = Instant::now() + Duration::from_secs(5);
         while STEPS.load(Ordering::SeqCst) < 1 {
+            assert!(
+                Instant::now() < deadline,
+                "executor did not poll the worker"
+            );
             std::thread::sleep(Duration::from_millis(1));
         }
 
+        let idle_nanoseconds = || {
+            let mut executors = [task::metrics::ExecutorMetricsSlot::default()];
+            MANAGER.sample_metrics(&mut executors, &mut []).unwrap();
+            executors[0].metrics().unwrap().idle_nanoseconds.unwrap()
+        };
+        let first = idle_nanoseconds();
+
         // Idle: nothing wakes the task, so it makes no further progress.
-        std::thread::sleep(Duration::from_millis(50));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while idle_nanoseconds().saturating_sub(first) < 1_000_000 {
+            assert!(Instant::now() < deadline, "executor idle time did not grow");
+            std::thread::sleep(Duration::from_millis(1));
+        }
         assert_eq!(STEPS.load(Ordering::SeqCst), 1);
         assert!(!thread.is_finished());
 

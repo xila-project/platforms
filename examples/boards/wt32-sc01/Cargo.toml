@@ -5,6 +5,9 @@ edition = "2024"
 rust-version.workspace = true
 description = "Wireless-Tag's WT32-SC01 (ESP32, 4 MB flash, 8 MB PSRAM)."
 
+[lints]
+workspace = true
+
 # The board selects the chip: exactly one chip feature of each Espressif crate.
 [target.'cfg(all(target_os = "none", target_arch = "xtensa"))'.dependencies]
 drivers_espressif = { package = "xila-drivers-espressif", path = "../../../drivers/espressif", default-features = false, features = [
@@ -14,7 +17,7 @@ drivers_espressif = { package = "xila-drivers-espressif", path = "../../../drive
 ] }
 critical-section = { workspace = true }
 esp-bootloader-esp-idf = { version = "0.6", features = ["esp32"] }
-esp-hal = { version = "=1.2.2", features = ["esp32", "unstable"] }
+esp-hal = { version = "=1.2.3", features = ["esp32", "unstable"] }
 esp-storage = { version = "0.10", features = ["esp32"] }
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "graphics",
@@ -24,15 +27,43 @@ esp-println = { version = "0.18", default-features = false, features = [
   "uart",
 ] }
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
+settings = { workspace = true, default-features = false, optional = true }
 static_cell = "2"
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
+xila = { workspace = true, default-features = false }
 
 [features]
-# Time zone features of Settings and the shell, passed to the firmware. The
-# default is the UTC offset form only: no zone names and no `time_zone` shell
-# command, to keep the 2.25 MiB application partition for code. See
+watchdog = ["firmware/watchdog"]
+# Reserve two expansion pins for a CAN transceiver.
+can = ["firmware/can"]
+# Use the same pins with a TX-to-RX jumper and no transceiver.
+can-loopback = ["can"]
+one_wire = ["firmware/one_wire"]
+# The classic image enables WebAssembly, the neural-network loader and the
+# package installer. Wi-Fi is an opt-in build feature because it does not link
+# with the default features on this chip. The time zone features of Settings and
+# the shell are passed to the firmware. The default is the UTC offset form
+# only: no zone names and no `time_zone` shell command. See
 # examples/boards/README.md for the flash cost of each.
-default = ["time-zone-offset-form"]
+default = [
+  "wasm-engine-wasmi",
+  "neural-network",
+  "time-zone-offset-form",
+  "package-installer",
+  "screen-idle",
+  "watchdog",
+]
+# Dim, then turn off the backlight after inactivity, and wake on the first
+# input, which does not reach the application (core#1095, platforms#358).
+# The timeouts are in the Settings appearance section.
+screen-idle = ["xila/screen_idle", "settings/screen_idle"]
+wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
+# Select WAMR with default features disabled.
+wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
+# The on-device package installer. The seed contains extracted applications.
+# See examples/boards/README.md and platforms#375.
+package-installer = ["firmware/package-installer"]
+neural-network = ["firmware/neural-network"]
+wifi = ["firmware/wifi", "firmware/network-settings"]
 time-zone-command = ["firmware/time-zone-command"]
 time-zone-offset-form = ["firmware/time-zone-offset-form"]
 time-zone-names-africa = ["firmware/time-zone-names-africa"]
@@ -59,3 +90,6 @@ hardware-atomics-probe = []
 [[bin]]
 name = "wt32_sc01"
 path = "src/main.rs"
+
+[build-dependencies]
+nanoflash = { version = "0.1.1", features = ["build"] }

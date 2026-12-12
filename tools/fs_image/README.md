@@ -16,9 +16,11 @@ mounts them. This crate keeps Platforms' seed data (`profiles/`, `shortcuts/`,
 cargo run -p xila-fs-image -- empty.img
 # Import a directory; host ownership and timestamps are deliberately ignored.
 cargo run -p xila-fs-image -- populated.img 16777216 --root ./root
-# Seed a profile from verified application bundle directories (xila.clock/, ...).
+# Seed a profile from verified application bundle directories (dev.xila.clock/, ...).
 cargo run -p xila-fs-image -- native.img 16777216 --bundle native --bundles-dir bundles
 cargo run -p xila-fs-image -- browser.img 16777216 --bundle wasm --bundles-dir bundles
+# Seed the Nano 33 BLE storage partition for a release.
+mise -E ci run image:nano-33-ble-seed
 # Seed the classic WT32-SC01 storage partition with native shortcuts.
 mise run image:wt32-sc01
 # Seed the WT32-SC01 Plus storage partition with locally built bundles.
@@ -36,24 +38,24 @@ The official package registry is seeded as the `xila` repository
 ([`repositories/xila.json`](repositories/xila.json), in
 `/configuration/system/packages/repositories/`), pinned to its root key
 `AJEDFQ2MPtUO0vu/BnC7xX5Ag8sBuq6DF5+ShKfCQgU=` (fingerprint
-`f0df 8609 b382 1414 7e39 51c0 b40b c2ea`), so `package install <name>` needs no
+`f0df 8609 b382 1414 7e39 51c0 b40b c2ea`), so `sudo package install <name>` needs no
 trust prompt.
 
 Each application is seeded as a self-contained bundle at
 `/applications/bundles/<package-id>/` (`.xila/manifest.json`, `executables/`,
-`shortcut.json`, ...), exactly as an installed package. Bundle directories come
+`shortcuts/`, ...), exactly as an installed package. Bundle directories come
 from either source:
 
 - **Released bundles** (official images): `tools/prepare_seed.py` downloads the
   archives pinned in [`profiles/bundles.lock.json`](profiles/bundles.lock.json)
   (URL, version, SHA-256), verifies their identity, Xila version compatibility,
-  file hashes and publisher signature (`publisher_key`), and extracts complete
-  bundles.
+  file hashes and publisher signature against each entry's `publisher_key`,
+  and extracts complete bundles.
 - **Locally built guests** (Pages demos, Docker, development): translations are
   compiled into each guest, so locale-specific images bundle their own build with
   `tools/bundle_applications.sh <applications-source> <wasm-dir> <output>`, which
   runs `xila-package bundle build` (unsigned) with each application's
-  `packaging/<app>.json` and `shortcut.json`.
+  `packaging/<app>.json` and descriptors under `executables/<app>/shortcuts/`.
 
 Native applications are linked into the runtime; only their shortcuts
 ([`shortcuts/`](shortcuts)) are seeded, in
@@ -74,16 +76,19 @@ applications keep their data per user. Repeating a build with identical
 inputs and tool versions produces identical bytes; host file permissions and
 modification times do not enter the image.
 
-The native and browser profiles both contain Calculator, Clock, Digits, Pixel Painter, Synth, Text Editor and
-Weather. In the browser, Weather and `web_request` reach the network through the `fetch`-backed
+The native and browser profiles both contain Calculator, Clock, Digits, Pixel
+Painter, Serpent, Synth, Text Editor, Tile Merge and Weather. In the browser, Weather and `web_request` reach the network through the `fetch`-backed
 `https_client` device, so they only work against servers that allow cross-origin requests.
-Both include native application shortcuts. The `wt32-sc01` and `wt32-sc01-plus`
+Both include native application shortcuts. The `nano-33-ble` profile seeds
+the file system, the account initialization marker and the UTC time zone.
+The `wt32-sc01` and `wt32-sc01-plus`
 profiles share the Activity, File Manager, Settings and Terminal shortcuts and
-seed the official registry. The Plus profile also includes the same seven Wasm
-applications. Each board task writes a raw 4096-byte-block LittleFS image to
-`target/seed/<board>/storage.img`, sized to the `storage` partition in the
-board's partition table ([`wt32-sc01`](../../examples/boards/wt32-sc01/partitions.csv),
-[`wt32-sc01-plus`](../../examples/boards/wt32-sc01-plus/partitions.csv)).
+seed the official registry. The Plus profile also includes the same nine Wasm
+applications. The classic `wt32-sc01` profile includes Calculator and Digits. Each board task writes a raw 4096-byte-block LittleFS image to
+`target/seed/<board>/storage.img` (`seed.img` for the Nano 33 BLE), sized to
+the `storage` partition in the board's nanoflash layout
+([`nano-33-ble`](../../examples/nano_33_ble/layout.toml), [`wt32-sc01`](../../examples/boards/wt32-sc01/layout.toml),
+[`wt32-sc01-plus`](../../examples/boards/wt32-sc01-plus/layout.toml)).
 Set `EMBEDDED_I18N_LOCALE=en`, `fr`, `es`, `de`, `pt-BR`, `it`, `pl`, `ja` or `zh-CN`
 while building both guests and images. No passwords or random salts are included.
 An explicit pending marker allows runtime account initialization to finish after

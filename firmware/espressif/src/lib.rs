@@ -4,8 +4,8 @@
 //! [`run`]. The firmware then starts Xila: the console, the memory report, the
 //! subsystems, LittleFS on the board's storage partition, the devices, the
 //! accounts, the executables and the sessions, and finally the lifecycle
-//! supervisor. Everything that differs between boards comes from the
-//! description, so this crate has no chip or board branches.
+//! supervisor. The board description provides board-specific devices and
+//! services.
 //!
 //! The board crate selects the chip: it enables exactly one chip feature of
 //! esp-hal, `xila-drivers-espressif`, esp-storage and the bootloader crate.
@@ -18,7 +18,12 @@
 
 extern crate alloc;
 
-#[cfg(any(feature = "graphics", feature = "wasm", feature = "native-linked"))]
+#[cfg(any(
+    feature = "graphics",
+    feature = "wasm-engine-wasmi",
+    feature = "wasm-engine-wamr",
+    feature = "native-linked"
+))]
 mod applications;
 #[cfg(feature = "display")]
 pub mod backlight;
@@ -56,9 +61,15 @@ use xila::{
 
 #[cfg(feature = "display")]
 pub use board::AsynchronousFlush;
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+pub use board::WasmRunner;
+#[cfg(feature = "can")]
+pub use board::can_controller;
 pub use board::{Board, Display, ExternalMemory, MemoryReport, StoragePartition, parse_decimal};
 pub use drivers_espressif;
 pub use sd_card::{OpenedSdCard, SdCardSlot};
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+pub use wasm;
 
 /// The static internal heap reservation.
 #[cfg(not(feature = "wifi"))]
@@ -68,6 +79,32 @@ pub const HEAP_SIZE: usize = 256 * 1024;
 #[cfg(feature = "wifi")]
 pub const HEAP_SIZE: usize = 188 * 1024;
 static mut HEAP: [MaybeUninit<u8>; HEAP_SIZE] = [MaybeUninit::uninit(); HEAP_SIZE];
+
+// The esp-hal 1.2.3 linker scripts define these limits. Keep the existing
+// 96 KiB reservation on the classic ESP32.
+const RECLAIMED_HEAP_SIZE: usize = {
+    let size = match esp_hal::chip!().as_bytes() {
+        b"esp32" => 96 * 1024,
+        b"esp32c6" => 64 * 1024,
+        b"esp32p4" => 68 * 1024,
+        b"esp32s3" => 0x3FCED710 - 0x3FCDB700,
+        _ => 0,
+    };
+    #[cfg(feature = "native-dev")]
+    let size = if size == 0 {
+        0
+    } else {
+        assert!(size >= native::ARENA_SIZE);
+        size - native::ARENA_SIZE
+    };
+    size
+};
+
+// The linker places this buffer and the native executable arena in separate
+// ranges within the same section. It rejects a reservation that exceeds DRAM2.
+#[esp_hal::ram(reclaimed)]
+static mut RECLAIMED_HEAP: [MaybeUninit<u8>; RECLAIMED_HEAP_SIZE] =
+    [MaybeUninit::uninit(); RECLAIMED_HEAP_SIZE];
 
 /// LittleFS cache: a divisor of the 4096-byte flash page.
 const CACHE_SIZE: usize = 256;
@@ -91,7 +128,8 @@ pub const SHELL_PATH: &str = "/system/executables/command_line_shell";
 /// The graphical shell, mounted when the firmware has the `graphics` feature.
 pub const GRAPHICAL_SHELL_PATH: &str = "/system/executables/graphical_shell";
 
-/// The WebAssembly runtime, mounted when the firmware has the `wasm` feature.
+/// The WebAssembly runtime, mounted when the firmware has the `wasm-engine-wasmi` or
+/// `wasm-engine-wamr` feature.
 pub const WASM_PATH: &str = "/applications/executables/wasm";
 
 /// How long the startup task waits for the boot report to reach the console
@@ -116,8 +154,8 @@ drivers_espressif::instantiate_global_allocator!(&__DRIVERS_ESPRESSIF_MEMORY_ALL
 
 static BOARD: Mutex<RefCell<Option<Board>>> = Mutex::new(RefCell::new(None));
 
-/// Hands the static internal heap reservation to the allocator and returns the
-/// allocator, for the board to add its PSRAM. Call it first, once.
+/// Registers the static and reclaimed internal heap reservations. Returns the
+/// allocator so the board can add PSRAM. Call once after the bootloader handoff.
 pub fn initialize_heap() -> &'static MemoryManager {
     console::paint_main_stack();
     let heap = heap();
@@ -127,6 +165,7 @@ pub fn initialize_heap() -> &'static MemoryManager {
         unsafe { heap.init_internal(addr_of_mut!(HEAP).cast(), HEAP_SIZE) },
         "The heap was already initialized"
     );
+    initialize_reclaimed_heap(heap);
     heap
 }
 
@@ -135,7 +174,7 @@ pub fn initialize_heap() -> &'static MemoryManager {
 /// # Safety
 ///
 /// The reservation must be in DMA-capable internal data SRAM that remains
-/// accessible during flash operations. Call once, before starting firmware.
+/// accessible during flash operations. Call once after the bootloader handoff.
 pub unsafe fn initialize_heap_from_slice(
     reservation: &'static mut [MaybeUninit<u8>],
 ) -> &'static MemoryManager {
@@ -145,7 +184,19 @@ pub unsafe fn initialize_heap_from_slice(
         unsafe { heap.init_internal_from_slice(reservation) },
         "Could not initialize the internal heap"
     );
+    initialize_reclaimed_heap(heap);
     heap
+}
+
+fn initialize_reclaimed_heap(heap: &MemoryManager) {
+    if RECLAIMED_HEAP_SIZE != 0 {
+        // SAFETY: The linker reserves this exclusive range in reclaimed SRAM.
+        // Each caller initializes the main region first, which rejects a second call.
+        assert!(
+            unsafe { heap.init_reclaimed_internal(&mut *(&raw mut RECLAIMED_HEAP)) },
+            "Could not register reclaimed internal SRAM"
+        );
+    }
 }
 
 /// The allocator behind the global heap.
@@ -180,7 +231,7 @@ unsafe fn deallocate_stack(ptr: *mut u8, layout: core::alloc::Layout) {
 static WIFI: Mutex<RefCell<Option<drivers_espressif::wifi::Hardware>>> =
     Mutex::new(RefCell::new(None));
 
-/// Starts Xila and makes the board's optional ESP32-S3 radio available after mounting storage.
+/// Starts Xila and makes the board's optional Espressif radio available after mounting storage.
 #[cfg(feature = "wifi")]
 pub fn run_with_wifi(board: Board, radio: drivers_espressif::wifi::Hardware) -> ! {
     critical_section::with(|section| WIFI.borrow(section).replace(Some(radio)));
@@ -220,14 +271,27 @@ async fn start(task_manager: &'static task::Manager) {
         has_entropy_source,
         check_random_device,
         memory,
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+        wasm_runner,
         memory_check,
         system_check,
         sd_card,
+        #[cfg(feature = "speaker")]
+        speaker,
         display,
         gpio,
+        #[cfg(feature = "can")]
+        can,
+        adc,
+        #[cfg(feature = "pwm")]
+        pwm,
+        #[cfg(feature = "one_wire")]
+        one_wire,
         real_time_clock,
         #[cfg(feature = "usb-human-interface")]
         human_interface,
+        #[cfg(feature = "watchdog")]
+        watchdog,
         sessions,
     } = board;
 
@@ -245,6 +309,25 @@ async fn start(task_manager: &'static task::Manager) {
 
     log::information!("Xila ESP32 startup");
     log::information!("Xila: board {name}");
+    #[cfg(feature = "watchdog")]
+    {
+        log::information!("Xila: reset reason {:?}", esp_hal::system::reset_reason());
+        let (controller, timeout) = watchdog;
+        use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+
+        static SUPERVISOR_STARTED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+        task_manager
+            .spawn(task, "Watchdog", None, async move |_| {
+                SUPERVISOR_STARTED.signal(());
+                let Err(error) = task::watchdog::supervise(controller, timeout).await;
+                log::error!("Xila: the watchdog did not start: {error}");
+            })
+            .await
+            .expect("Failed to spawn the watchdog supervisor");
+        // Both tasks run on this executor. Wait for the supervisor's first poll
+        // to arm the watchdog before storage or device setup can block.
+        SUPERVISOR_STARTED.wait().await;
+    }
     #[cfg(any(feature = "native-dev", feature = "native-linked"))]
     {
         // SAFETY: called once at start-up before any stackful coroutine is active;
@@ -441,6 +524,16 @@ async fn start(task_manager: &'static task::Manager) {
     .await
     .expect("Failed to mount the power device");
 
+    #[cfg(feature = "watchdog")]
+    drivers_peripherals::mount_peripheral(
+        virtual_file_system,
+        task,
+        device::watchdog::WATCHDOG_PATH,
+        drivers_peripherals::watchdog::WatchdogHandle::new(),
+    )
+    .await
+    .expect("Failed to mount the watchdog device");
+
     // - Real-time clock: the device node, and the write-back task that stores
     // UTC in the clock when it is known to be good (system to hardware clock,
     // like Linux `systohc`). The task runs outside the clock manager, because
@@ -473,6 +566,45 @@ async fn start(task_manager: &'static task::Manager) {
         drivers_espressif::shared::mount_pin_devices(virtual_file_system, task, gpio)
             .await
             .expect("Failed to mount the GPIO devices");
+    }
+
+    #[cfg(feature = "can")]
+    if let Some(controller) = can {
+        let configuration = controller.configuration();
+        drivers_peripherals::can::mount_can(
+            virtual_file_system,
+            task,
+            "can0",
+            controller,
+            configuration,
+        )
+        .await
+        .expect("Failed to mount the CAN device");
+    }
+
+    if let Some(adc) = adc {
+        drivers_peripherals::adc::mount_adc(virtual_file_system, task, "main", adc)
+            .await
+            .expect("Failed to mount the ADC device");
+    }
+    #[cfg(feature = "pwm")]
+    if let Some(pwm) = pwm {
+        drivers_peripherals::pwm::mount_pwm(
+            virtual_file_system,
+            task,
+            "main",
+            pwm,
+            peripherals::pwm::ChannelId::new(0),
+        )
+        .await
+        .expect("Failed to mount the PWM device");
+    }
+
+    #[cfg(feature = "one_wire")]
+    if let Some(bus) = one_wire {
+        drivers_peripherals::one_wire::mount_one_wire(virtual_file_system, task, "one_wire0", bus)
+            .await
+            .expect("Failed to mount the 1-Wire bus");
     }
 
     // - Human interface emulation, on boards that provide a controller (the
@@ -621,30 +753,40 @@ async fn start(task_manager: &'static task::Manager) {
             manager,
             task_manager,
         )));
-        let https_client = Box::leak(Box::new(drivers_shared::devices::HttpsClientDevice::new(
-            random_device,
-            manager,
-            task_manager,
-        )));
-        // The PSRAM-first global allocator also serves the TLS record buffers.
         mount_static!(
             virtual_file_system,
             task,
-            &[
-                (
-                    &"/devices/network/http_client",
-                    CharacterDevice,
-                    *http_client
-                ),
-                (
-                    &"/devices/network/https_client",
-                    CharacterDevice,
-                    *https_client
-                ),
-            ]
+            &[(
+                &"/devices/network/http_client",
+                CharacterDevice,
+                *http_client
+            )]
         )
         .await
-        .expect("Failed to mount HTTP client devices");
+        .expect("Failed to mount HTTP client device");
+
+        #[cfg(feature = "transport_layer_security")]
+        if let Some(publisher_key) = option_env!("XILA_TLS_ANCHOR_PUBLIC_KEY") {
+            match drivers_shared::devices::HttpsClientDevice::configure(
+                manager,
+                task_manager,
+                publisher_key,
+                Some(BUILD_EPOCH),
+                core::num::NonZeroUsize::new(2).unwrap(),
+            ) {
+                Ok(device) => {
+                    let device = Box::leak(Box::new(device));
+                    mount_static!(
+                        virtual_file_system,
+                        task,
+                        &[(&"/devices/network/https_client", CharacterDevice, *device)]
+                    )
+                    .await
+                    .expect("Failed to mount HTTPS client device");
+                }
+                Err(error) => log::warning!("HTTPS: cannot configure the trust store ({error})"),
+            }
+        }
 
         // Set UTC from the network once Wi-Fi is up. The build date stays the
         // initial value until the first successful synchronization, and is
@@ -706,20 +848,38 @@ async fn start(task_manager: &'static task::Manager) {
     if let Err(error) = mounted {
         log::error!("Xila: cannot mount the shells: {error}");
     }
-    #[cfg(any(feature = "graphics", feature = "wasm", feature = "native-linked"))]
-    applications::mount(executable_context, virtual_file_system, task).await;
+    #[cfg(any(
+        feature = "graphics",
+        feature = "wasm-engine-wasmi",
+        feature = "wasm-engine-wamr",
+        feature = "native-linked"
+    ))]
+    applications::mount(
+        executable_context,
+        virtual_file_system,
+        task,
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+        wasm_runner,
+    )
+    .await;
+
+    #[cfg(feature = "speaker")]
+    match drivers_espressif::speaker::mount(speaker(), virtual_file_system, task_manager, task)
+        .await
+    {
+        Ok(()) => log::information!("Xila: speaker mounted at /devices/audio/playback"),
+        Err(error) => log::error!("Xila: speaker setup failed: {error:?}"),
+    }
 
     task_manager
         .set_environment_variable(
             task,
-            "Paths",
+            "PATH",
             "/system/executables:/applications/executables",
         )
-        .await
         .expect("Failed to set the environment");
     task_manager
         .set_environment_variable(task, "Host", "xila")
-        .await
         .expect("Failed to set the environment");
 
     // - - Time zone: the stored setting becomes `TZ` in this task and in the
@@ -727,14 +887,14 @@ async fn start(task_manager: &'static task::Manager) {
     // A missing or invalid setting gives UTC with one warning.
     xila::local_time::initialize(task_manager, virtual_file_system, task).await;
 
-    // Root and the administrator group may use the power device, and
-    // therefore request a restart through the lifecycle subsystem.
+    // Root and the sudo group may use the power device, and therefore
+    // request a restart through the lifecycle subsystem.
     virtual_file_system
         .set_ownership(
             task,
             xila::lifecycle::POWER_DEVICE_PATH,
             None,
-            Some(users::GroupIdentifier::new(1000)),
+            Some(users::names::SUDO_GROUP_IDENTIFIER),
         )
         .await
         .expect("Failed to delegate the power device");
@@ -816,7 +976,7 @@ async fn start(task_manager: &'static task::Manager) {
 
     // - Sessions. Everything already running is a runtime service; the
     // sessions and what they launch are stopped by the lifecycle pipeline.
-    let services = task_manager.get_children(task).await.unwrap_or_default();
+    let services = task_manager.get_children(task).unwrap_or_default();
     // Let the boot report reach the console before the login prompt, unless
     // nobody reads the port yet (a USB host that has not opened it).
     for _ in 0..BOOT_REPORT_DRAIN_ATTEMPTS {

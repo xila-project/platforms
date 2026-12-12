@@ -39,9 +39,10 @@ use esp_hal::{
         LcdCam,
         lcd::i8080::{Config as I8080Configuration, I8080},
     },
+    ledc::Ledc,
     peripherals::{
         DMA_CH0, GPIO0, GPIO3, GPIO4, GPIO5, GPIO6, GPIO8, GPIO9, GPIO15, GPIO16, GPIO17, GPIO18,
-        GPIO45, GPIO46, GPIO47, I2C0, LCD_CAM, LEDC,
+        GPIO45, GPIO46, GPIO47, I2C0, LCD_CAM,
     },
     time::Rate,
 };
@@ -88,7 +89,6 @@ pub(super) struct Pins {
     pub command_data: GPIO0<'static>,
     pub reset: GPIO4<'static>,
     pub backlight: GPIO45<'static>,
-    pub ledc: LEDC<'static>,
     pub i2c: I2C0<'static>,
     pub touch_data: GPIO6<'static>,
     pub touch_clock: GPIO5<'static>,
@@ -97,8 +97,8 @@ pub(super) struct Pins {
 /// Initialises the panel, clears it, turns the dimmable backlight on and
 /// starts the touch controller. On failure, the board runs without its screen:
 /// [`log_report`] logs why.
-pub(super) fn start(pins: Pins) -> Option<Display> {
-    match try_start(pins) {
+pub(super) fn start(pins: Pins, ledc: &Ledc<'static>) -> Option<Display> {
+    match try_start(pins, ledc) {
         Ok(display) => Some(display),
         Err(failure) => {
             critical_section::with(|section| {
@@ -112,9 +112,9 @@ pub(super) fn start(pins: Pins) -> Option<Display> {
 /// Starts the panel and the touch controller, then turns the backlight on.
 /// The graphical login needs touch, so a touch controller that does not answer
 /// is a failure too: the backlight stays off and the board runs headless.
-fn try_start(pins: Pins) -> Result<Display, String> {
+fn try_start(pins: Pins, ledc: &Ledc<'static>) -> Result<Display, String> {
     // Dark until everything works and the panel holds a black frame.
-    let backlight = backlight::start(pins.ledc, pins.backlight)?;
+    let backlight = backlight::start(ledc, pins.backlight)?;
     let reset = Output::new(pins.reset, Level::High, OutputConfig::default());
 
     let lcd_cam = LcdCam::new(pins.lcd_cam);

@@ -1,0 +1,17 @@
+[[board]]
+identifier = "wt32-sc01-plus"
+name = "WT32-SC01 Plus"
+protocol = "espressif"
+chip = "esp32-s3"
+layout = "layout.toml"
+reset = "espressif-usb-serial-jtag"
+application-devices = [{ vendor = 0x303a, product = 0x1001 }]
+
+[[board.image]]
+partition = "bootloader"
+path = "bootloader.bin"
+sha256 = "c8f834525d9a70daa37c990c662371cb3457ef1de55037d38d7be7061ba2dfe2"
+
+[[board.image]]
+partition = "firmware"
+path = "../../../target/espressif-emulator/wt32-sc01-plus-application.bin"

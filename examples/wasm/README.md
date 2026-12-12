@@ -23,27 +23,33 @@ Serve the example over localhost or HTTPS. Saved disks require support for
 the origin-private file system, `FileSystemFileHandle.createWritable`, and
 Web Locks.
 
+The example enables `xila-drivers-wasm/task_metrics`. It reports task poll time
+and the time the browser executor waits between polls.
+
 ## Running guest WebAssembly applications
 
-Calculator, Clock, Pixel Painter, Text Editor and Synth are provisioned in
+Calculator, Clock, Digits, Pixel Painter, Serpent, Synth, Text Editor, Tile Merge
+and Weather are provisioned in
 `seed.img` at build time, along with their shortcuts. Memory starts with that
 image on every page load. A new saved disk starts with the same image and
 commits it after mounting LittleFS and initializing accounts.
 
 Clock's settings directory is provisioned per user at
 `<home>/applications/clock/configuration`, in the home recorded in the account
-(`/users/administrator` for the seeded account). Its saved preferences and
+(`/users/alice` for an account named `alice`). Its saved preferences and
 alarm follow the persistence limits of the selected disk. Accounts saved
 before homes were recorded keep their numeric home: on such a saved disk the
 administrator's home stays `/users/1000`, so Clock and other application
 settings remain there. Loading accounts never rewrites the saved records; use
-a new saved disk to get the named home. Clock alerts require the application to stay
+a new saved disk to get the named home. A saved disk made before Core derived
+passwords with PBKDF2 ([core#1166](https://github.com/xila-project/core/pull/1166))
+keeps SHA-512 credentials, and its accounts cannot log in. Create a new saved
+disk for them. Clock alerts require the application to stay
 open; browser background-tab throttling can delay them.
 
-On a fresh disk, enter **administrator** and leave the password field empty.
-Set and confirm a new password when the shell asks. On a disk with a
-password, use your saved credentials. Select an application on the desk, such as
-**Calculator**, **Clock**, **Pixel Painter**, **Text Editor** or **Synth**. Text Editor uses a temporary on-disk working copy and edits UTF-8-safe 4 KiB pages. They can also be launched from Xila's terminal:
+On a fresh disk, choose a user name and enter and confirm a password. On a
+disk with an existing account, use your saved credentials. Select an application on the desk, such as
+**Calculator**, **Clock**, **Pixel Painter**, **Text Editor**, **Synth**, **Tile Merge** or **Serpent**. Text Editor uses a temporary on-disk working copy and edits UTF-8-safe 4 KiB pages. They can also be launched from Xila's terminal:
 
 ```text
 /applications/executables/wasm /applications/executables/calculator
@@ -127,11 +133,14 @@ The OS canvas still uses the existing localized LVGL Montserrat Regular subsets 
   raw HTTP/1.1 request written, then the response head and the decoded body
   read) on top of Fetch, so Weather and the shell's `web_request` work against
   servers that allow cross-origin requests (for example Open-Meteo). The
-  browser owns the connection: `Host`, `Connection`, `User-Agent`,
+  default `transport_layer_security` feature mounts the HTTPS device. The
+  browser verifies HTTPS certificates against its own trust store. It owns
+  the connection: `Host`, `Connection`, `User-Agent`,
   `Accept-Encoding` and other headers pages may not set are dropped (the browser
-  sets them; `User-Agent` is not CORS-safelisted either), redirects are followed by the
-  browser, failures are all reported as an I/O error, and raw sockets and
-  `dns_resolve` are unavailable. Plain `http` only works from an `http` page.
+  sets them; `User-Agent` is not CORS-safelisted either). The browser rejects
+  HTTPS redirects and follows HTTP redirects. Failures are reported as I/O
+  errors. Raw sockets and `dns_resolve` are unavailable. Plain `http` only works
+  from an `http` page.
   The body is read from the browser one chunk at a time, so large responses do
   not accumulate in WebAssembly memory.
 - The `package` installer is mounted at `/applications/executables/package` and
@@ -139,9 +148,8 @@ The OS canvas still uses the existing localized LVGL Montserrat Regular subsets 
   needs no network and works, and so do the registry lookups behind
   `package search` and `package info`: `registry.xila.dev` answers with
   `access-control-allow-origin: *`. Downloading a package archive from a
-  GitHub release does not work: GitHub answers the redirect to the download
-  without any `access-control-allow-origin` header, so the browser blocks the
-  response.
+  GitHub release does not work because the release URL redirects to the
+  archive.
 - Runtime limitations still apply, including the supported graphics subset,
   clock-only WASI polling, unsupported suspension in WebAssembly start sections,
   and the currently unused stack-size option.

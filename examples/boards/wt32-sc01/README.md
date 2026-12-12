@@ -5,10 +5,39 @@ flash and 8 MB of PSRAM, and a 3.5-inch 480 × 320 touch screen. The build and
 flash steps, the display pins and the memory notes are in the
 [board README](../README.md#build-and-flash-the-wt32-sc01-firmware).
 
+The default firmware leaves the `network-settings` feature off. The Settings
+application omits the Network tab. The Wi-Fi-only check enables it together
+with the firmware Wi-Fi feature.
+
+## WAMR interpreter in instruction RAM
+
+The WT32-SC01 firmware build places WAMR's classic bytecode interpreter
+function (`wasm_interp_call_func_bytecode`) and its Xtensa literal pool in
+instruction RAM (IRAM). This keeps the interpreter's instruction fetches off
+the flash cache that PSRAM accesses share. The default Wasmi build has no
+matching function or literal pool.
+
+The firmware build compiles WAMR with Espressif Clang. In this build, the
+placement uses 21,400 additional bytes of IRAM and leaves 92,440 bytes in the
+linker IRAM region. The flash application image grows by 144 bytes. The heap
+cost is zero. The build script checks after the link that the function is in
+IRAM.
+
+Measurement images with the same placement (issue 425): warm Calculator
+evaluations took 31% fewer CPU cycles with GCC and 39% fewer with Clang. The
+GCC image used 18,048 additional bytes of IRAM.
+
+ESP32-S3 boards omit this placement because their instruction and data regions
+share internal SRAM, so it would take heap. Measure it on an ESP32-S3 before
+enabling it there.
+
+See [Applications issue 425](https://github.com/xila-project/applications/issues/425)
+for the board comparison.
+
 ## GPIO
 
-The firmware mounts a GPIO device for each free pin of the expansion
-connectors, at `/devices/gpio/pin<number>`, where `<number>` is the GPIO number
+The firmware mounts devices on the free pins of the expansion
+connectors. For GPIO devices, `/devices/gpio/pin<number>` uses the GPIO number
 of the ESP32. The pin table is `src/firmware/gpio.rs`. The tracking issue is
 [platforms#221](https://github.com/xila-project/platforms/issues/221), and the
 control commands are in Core's `devices/src/gpio.rs`
@@ -29,7 +58,7 @@ both connectors.
 | `/devices/gpio/pin26` | IO26 (I2S_DSDIN) | |
 | `/devices/gpio/pin27` | IO27 | |
 | `/devices/gpio/pin32` | IO32 | |
-| `/devices/gpio/pin33` | IO33 | |
+| `/devices/pwm/main` | IO33 | |
 | `/devices/gpio/pin34` | IO34 | Input only |
 | `/devices/gpio/pin35` | IO35 (I2S_ASDOUT) | Input only |
 | `/devices/gpio/pin36` | SENSOR_VP | Input only |
@@ -78,7 +107,7 @@ the devices with:
 ls /devices/gpio
 ```
 
-The output lists the twelve devices of the table. Applications use the
+The output lists the GPIO devices for the current firmware features. Applications use the
 `CONFIGURE`, `RELEASE` and `GET_CAPABILITIES` control commands of kind `b'g'` on
 `/devices/gpio/pin<number>`, and then read or write one byte (`0` or `1`). A read
 or write fails with `DeviceUnavailable` until `CONFIGURE` configures the line.
@@ -102,3 +131,9 @@ Design decisions that concern this crate:
 - [0029.  No compare-and-set on PSRAM on Xtensa; cache erratum flags on ESP32](../../../documentation/decisions/0029-xtensa-psram-atomics.md)
 - [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
+- [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
+- [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
+
+## Flashing with nanoflash
+
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.

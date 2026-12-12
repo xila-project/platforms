@@ -1,5 +1,5 @@
 //! The GPIO devices of the WT32-SC01 Plus: `/devices/gpio/pin<number>` for the
-//! six pins of the Extended IO connector.
+//! free pins of the Extended IO connector.
 //!
 //! Source: Wireless-Tag WT32-SC01 Plus datasheet V1.3, table 2 "Extended IO
 //! Interface" (connector J5, EXT_IO1 to EXT_IO6) and the schematic of the same
@@ -24,7 +24,7 @@ use drivers_espressif::{
 };
 
 /// Pins of the Extended IO connector, EXT_IO1 to EXT_IO6.
-const EXPOSED: [u8; 6] = [10, 11, 12, 13, 14, 21];
+const EXPOSED: [u8; 5] = [10, 12, 13, 14, 21];
 
 /// LCD interface, table 5: data 9, 46, 3, 8, 18, 17, 16, 15, write clock 47,
 /// command or data 0 (also the BOOT button), reset 4 (also the touch reset),
@@ -55,8 +55,10 @@ const USB: &[u8] = &[19, 20];
 /// Quad SPI flash and PSRAM of the module.
 const MODULE_MEMORY: &[u8] = &[26, 27, 28, 29, 30, 31, 32];
 
-/// Every pin that a function of the board uses. None of them is on the
-/// Extended IO connector.
+/// PWM output on the expansion connector.
+const PWM: &[u8] = &[11];
+
+/// Pins used by a board function, including PWM on the Extended IO connector.
 const USED_BY_BOARD: u64 = pins_mask(LCD)
     | pins_mask(TOUCH)
     | pins_mask(SD_CARD)
@@ -64,18 +66,30 @@ const USED_BY_BOARD: u64 = pins_mask(LCD)
     | pins_mask(AUDIO)
     | pins_mask(DEBUG_UART)
     | pins_mask(USB)
-    | pins_mask(MODULE_MEMORY);
+    | pins_mask(MODULE_MEMORY)
+    | pins_mask(PWM);
+
+const ONE_WIRE_PINS: u64 = if cfg!(feature = "one_wire") {
+    pins_mask(&[13])
+} else {
+    0
+};
 
 const _: () = assert!(
-    pins_mask(&EXPOSED) & USED_BY_BOARD == 0,
+    pins_mask(&EXPOSED) & USED_BY_BOARD == 0 && ONE_WIRE_PINS & !pins_mask(&EXPOSED) == 0,
     "An exposed GPIO pin is also used by the board"
 );
 
-// SAFETY: the withheld mask is every pin except those of `EXPOSED`, and
-// nothing else of the firmware uses a pin of `EXPOSED`: the display, touch
-// panel, backlight and console take the pins of `USED_BY_BOARD`. The other
-// pins of the chip are withheld.
-static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !pins_mask(&EXPOSED)) };
+const EXPOSED_MASK: u64 = pins_mask(&EXPOSED)
+    & if cfg!(feature = "can") {
+        !pins_mask(&[14, 21])
+    } else {
+        u64::MAX
+    };
+
+// SAFETY: the mask excludes pins outside `EXPOSED` and reserves the pins
+// used by CAN and 1-Wire when their features are enabled.
+static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !EXPOSED_MASK | ONE_WIRE_PINS) };
 
 /// The controller of the Extended IO pins.
 pub(super) fn controller() -> &'static Gpio {

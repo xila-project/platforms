@@ -5,6 +5,9 @@ edition = "2024"
 rust-version.workspace = true
 description = "Wireless-Tag's WT32-SC01 Plus (ESP32-S3, 16 MB flash, 2 MB PSRAM, 3.5-inch touch screen)."
 
+[lints]
+workspace = true
+
 # The board selects the chip: exactly one chip feature of each Espressif crate.
 [target.'cfg(all(target_os = "none", target_arch = "xtensa"))'.dependencies]
 critical-section = { workspace = true }
@@ -14,33 +17,76 @@ drivers_espressif = { package = "xila-drivers-espressif", path = "../../../drive
   "lcd-i8080",
   "sd-card",
 ] }
-drivers_shared = { package = "xila-drivers-shared", path = "../../../drivers/shared", default-features = false, features = [
+drivers_shared = { workspace = true, default-features = false, features = [
   "display-mipidsi",
 ] }
 esp-bootloader-esp-idf = { version = "0.6", features = ["esp32s3"] }
-esp-hal = { version = "=1.2.2", features = ["esp32s3", "unstable"] }
+esp-hal = { version = "=1.2.3", features = ["esp32s3", "unstable"] }
 esp-storage = { version = "0.10", features = ["esp32s3"] }
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
-  "crash",
   "graphics",
   "neural-network",
-  "wasm",
   "wifi",
+  "network-settings",
 ] }
 # `Display::set_pixels_raw` (almindor/mipidsi#205) is not released yet: switch
 # to the next crates.io release once it is out.
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
-xila = { git = "https://github.com/xila-project/core", branch = "main", default-features = false, features = [
+settings = { workspace = true, default-features = false, optional = true }
+xila = { workspace = true, default-features = false, features = [
   "graphics_rendering_rgb565",
 ] }
 
 [features]
+# Retain crash reports in RTC slow memory across a reset and import them at
+# boot. Off by default: the feature costs about 60 KB of flash on this board
+# (xila-project/core#900).
+crash = ["firmware/crash"]
+watchdog = ["firmware/watchdog"]
+wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
+# Reserve two expansion pins for a CAN transceiver.
+can = ["firmware/can"]
+# Use the same pins with a TX-to-RX jumper and no transceiver.
+can-loopback = ["can"]
+one_wire = ["firmware/one_wire"]
 # Time zone features of Settings and the shell, passed to the firmware. The
 # default is all zone names: the board ships the whole IANA table and the raw
 # TZ string editor, so the UTC offset form stays opt-in through its own
 # feature. The `time_zone` shell command is off because Settings covers it.
 # See examples/boards/README.md for the flash cost of each.
-default = ["time-zone-names-all"]
+default = [
+  "latin-glyphs",
+  "package-installer",
+  "screen-idle",
+  "speaker",
+  "storage-format",
+  "time-zone-names-all",
+  "watchdog",
+  "wasm-engine-wasmi",
+]
+# Dim, then turn off the backlight after inactivity, and wake on the first
+# input, which does not reach the application (core#1095, platforms#358).
+# The timeouts are in the Settings appearance section.
+screen-idle = ["xila/screen_idle", "settings/screen_idle"]
+# Font glyphs for French, German, Spanish, Italian, Portuguese and Polish text,
+# such as file and network names. A build of one locale has its alphabet
+# without this feature.
+latin-glyphs = [
+  "xila/graphics_glyphs_french",
+  "xila/graphics_glyphs_german",
+  "xila/graphics_glyphs_spanish",
+  "xila/graphics_glyphs_italian",
+  "xila/graphics_glyphs_portuguese",
+  "xila/graphics_glyphs_polish",
+]
+# Install WebAssembly applications from packages.
+package-installer = ["firmware/package-installer"]
+# PCM playback through the NS4168 amplifier at `/devices/audio/playback`.
+speaker = ["firmware/speaker"]
+storage-format = ["firmware/storage-format"]
+transport_layer_security = ["firmware/transport_layer_security"]
+improv = ["firmware/improv"]
+wifi-command = ["firmware/wifi-command"]
 time-zone-command = ["firmware/time-zone-command"]
 time-zone-offset-form = ["firmware/time-zone-offset-form"]
 time-zone-names-africa = ["firmware/time-zone-names-africa"]
@@ -80,3 +126,6 @@ usb-human-interface = [
 [[bin]]
 name = "wt32_sc01_plus"
 path = "src/main.rs"
+
+[build-dependencies]
+nanoflash = { version = "0.1.1", features = ["build"] }

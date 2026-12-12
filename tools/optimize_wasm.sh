@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Size-optimize the seven Applications WASI guests in place, as Applications'
+# Size-optimize the nine Applications WASI guests in place, as Applications'
 # own `build:applications` task does for its released bundles.
 #
 # usage: tools/optimize_wasm.sh <release-wasm-directory>
@@ -8,7 +8,7 @@
 set -euo pipefail
 
 directory="${1:?usage: optimize_wasm.sh <release-wasm-directory>}"
-for application in calculator clock weather pixel_painter text_editor synth digits; do
+for application in calculator clock weather pixel_painter text_editor synth digits tile_merge serpent; do
   module="$directory/$application.wasm"
   # The enabled proposals are exactly those the host accepts: keep them in
   # sync with xila-project/applications executables/wasm/src/host/engine.rs

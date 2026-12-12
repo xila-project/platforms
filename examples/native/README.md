@@ -28,13 +28,19 @@ A mount error requires inspecting or restoring that disk; to start another
 installation, choose a different disk path. Do not delete a disk that contains
 data you want to keep.
 
-A new installation creates **administrator** without a password. Its first
-login asks for a new password and its confirmation before the session starts.
-Existing accounts and passwords load on subsequent starts. Explicit pending installation
+A new installation has no account. The first login asks for a user name, a
+password and its confirmation, then creates that account in the `sudo` group
+and starts its session.
+Existing accounts and passwords load on subsequent starts, except on disks made
+before Core derived passwords with PBKDF2
+([core#1166](https://github.com/xila-project/core/pull/1166)). Accounts on such a
+disk keep SHA-512 credentials and cannot log in. Choose a new disk path, or move
+the old disk away, to start again from the seed image. Explicit pending installation
 state permits completion after interruption without resetting saved credentials.
 Applications and shortcuts are already in the image; startup performs no guest
 compilation or bundled application installation. The native bundle includes
-Calculator, Clock, Pixel Painter, Synth and Weather. Updating the reference image does
+Calculator, Clock, Digits, Pixel Painter, Serpent, Synth, Text Editor, Tile
+Merge and Weather. Updating the reference image does
 not replace applications on existing disks.
 
 See the [profiling guide](../../tools/profiling/README.md) to prepare and select
@@ -119,7 +125,26 @@ events still expose only an 8-bit character and guest window events do not expos
 key data. Applications that consume those events cannot reliably receive Unicode;
 verify the destination widget before sending text.
 
-### Selecting controls and waiting for state
+### Verified HTTPS
+
+The default `transport_layer_security` feature enables the native HTTPS
+client. Set `XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's
+64-digit hexadecimal Ed25519 public key before starting the example.
+The example mounts `/devices/network/https_client` only when it has a valid
+publisher key. When networking is enabled, the example starts the Simple
+Network Time Protocol (SNTP) service. HTTPS requires the first successful
+network time synchronization. Both HTTPS and SNTP reject time before the
+build date. The build reads `SOURCE_DATE_EPOCH` in Unix seconds. Mise
+defaults it to the commit time. Direct Cargo builds use the current time
+when the variable is unset.
+
+Set `XILA_TRUST_ANCHORS_DIRECTORY` to a directory of signed anchor files
+before running `mise run image:native`. For an existing disk, install the
+signed files in `/system/trust/anchors` as root. See the
+[Core trust store format](https://github.com/xila-project/core/tree/main/subsystems/network#trust-store)
+for the file layout and permissions.
+
+## Selecting controls and waiting for state
 
 Inspect `capabilities` first to discover the protocol version, operations and limits.
 The tree covers the active screen and top/system layers after layout, including
@@ -294,7 +319,7 @@ The `neural-network` default feature mounts a runtime CPU model loader at
 TFLite model to that node and send the `LOAD` control command; the Digits model
 and guest belong to Applications, while this runtime selects the portable NN
 backend.
-Both reference image profiles include the signed `xila.digits` release. Build
+Both reference image profiles include the signed `dev.xila.digits` release. Build
 `mise run image:native` or `mise run image:browser`, then use a new disk to import
 the updated seed and open **Digits** from the launcher. Existing disks keep their
 installed applications.
@@ -309,7 +334,8 @@ python3 repositories/platforms/tools/dev/local_overrides.py \
 cd repositories/applications
 cargo build --config /tmp/xila-local.toml --target wasm32-wasip1 \
   --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather \
-  -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits
+  -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits \
+  -p xila-tile-merge -p xila-serpent
 cd ../platforms
 tools/bundle_applications.sh ../applications \
   ../applications/target/wasm32-wasip1/release-wasm target/digits-bundles
@@ -350,9 +376,9 @@ Leaving the shell (`exit`, end of input), the `poweroff` command and SIGINT or
 SIGTERM all run Core's lifecycle pipeline and end this Xila process; the host
 is never powered off or rebooted. `poweroff` and `reboot` call the lifecycle
 API, which accepts a request only from users allowed to use the power device
-`/devices/power` (root and the provisioned administrator group 1000, mode
-0660). Its native implementation exits the process; `reboot` reports that
-restart is unsupported.
+`/devices/power` (root and the sudo group, mode 0660). Its native
+implementation exits the process; `reboot` reports that restart is
+unsupported.
 
 The pipeline signals the shell and every application task it launched, waits
 up to 5 seconds for them to finish, refuses to continue while files are still
@@ -393,3 +419,4 @@ Design decisions that concern this crate:
 - [0030.  Boot directly into one startup application](../../documentation/decisions/0030-startup-application.md)
 - [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
+- [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)

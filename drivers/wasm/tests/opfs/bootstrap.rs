@@ -76,16 +76,13 @@ async fn check_saved_accounts(completion: &'static Completion) {
     // SAFETY: called from an Embassy task polled by the executor it returns.
     let local = unsafe { embassy_executor::Spawner::for_current_executor() }.await;
     let result = match task_manager.register_spawner(local) {
-        Ok(spawner) => match task_manager
-            .spawn_on(
-                local,
-                xila::task::Manager::ROOT_TASK_IDENTIFIER,
-                "Saved accounts fixture",
-                Some(spawner),
-                move |_| saved_accounts_fixture(task_manager),
-            )
-            .await
-        {
+        Ok(spawner) => match task_manager.spawn_on(
+            local,
+            xila::task::Manager::ROOT_TASK_IDENTIFIER,
+            "Saved accounts fixture",
+            Some(spawner),
+            move |_| saved_accounts_fixture(task_manager),
+        ) {
             Ok((join, _)) => join.join().await,
             Err(error) => Err(format!("{error:?}")),
         },
@@ -133,15 +130,10 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
     virtual_file_system::hierarchy::create_default_hierarchy(&vfs, task)
         .await
         .map_err(|e| e.to_string())?;
-    for directory in ["/system/accounts/groups", "/system/accounts/users"] {
-        vfs.create_directory(task, &directory)
-            .await
-            .map_err(|e| e.to_string())?;
-    }
-    let group = br#"{"identifier":1000,"name":"administrator","users":[42]}"#;
+    let group = br#"{"identifier":1000,"name":"staff","users":[42]}"#;
     let user = br#"{"identifier":42,"name":"bob","primary_group":1000,"hash":"saved-hash","salt":"saved-salt"}"#;
     for (path, bytes) in [
-        ("/system/accounts/groups/administrator", group.as_slice()),
+        ("/system/accounts/groups/staff", group.as_slice()),
         ("/system/accounts/users/bob", user.as_slice()),
     ] {
         virtual_file_system::File::write_to_path(&vfs, task, &path, bytes)
@@ -175,7 +167,7 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
     // Loading accounts never writes to storage: both saved records, including
     // the user record without a home, are read back byte for byte.
     for (path, saved) in [
-        ("/system/accounts/groups/administrator", group.as_slice()),
+        ("/system/accounts/groups/staff", group.as_slice()),
         ("/system/accounts/users/bob", user.as_slice()),
     ] {
         let mut bytes = Vec::new();
@@ -195,7 +187,7 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
 }
 
 #[wasm_bindgen_test]
-async fn saved_accounts_are_loaded_even_without_an_administrator_file() {
+async fn saved_accounts_are_loaded_without_a_sudo_group() {
     let completion = Box::leak(Box::new(Completion::new()));
     let executor = Box::leak(Box::new(drivers_wasm::executor::Executor::new()));
     executor.start(|spawner| spawner.spawn(check_saved_accounts(completion).unwrap()));

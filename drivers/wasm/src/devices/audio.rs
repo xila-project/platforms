@@ -488,6 +488,7 @@ impl WebAudioDevice {
                 return Err(error);
             }
             None => {
+                // Dropping the timed-out open future leaks the AudioContext until the page closes: https://github.com/xila-project/platforms/issues/134
                 log::error!("Browser audio: {}", StartError::OpenTimedOut);
                 return Err(StartError::OpenTimedOut);
             }

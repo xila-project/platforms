@@ -5,7 +5,7 @@
 #   tools/dev/check_espressif.sh esp32s3 …  # selected chips
 #
 # Every chip is checked with the `esp` rustup toolchain (`espup install`). It is
-# based on Rust 1.97, the version Xila declares as its MSRV, so the matrix does
+# based on Rust 1.100, the version Xila declares as its MSRV, so the matrix does
 # not compile with a newer compiler. Xtensa chips take rustc/clippy-driver from
 # ESP_TOOLCHAIN and Cargo from RISCV_TOOLCHAIN; both default to `esp`.
 # Environment: ESP_TOOLCHAIN (default `esp`), RISCV_TOOLCHAIN (default
@@ -80,19 +80,19 @@ cargo_for() {
     --locked
     --target "$target"
   )
+  local build_std=("-Zbuild-std=core,alloc" "-Zbuild-std-features=optimize_for_size")
   if [[ "$architecture" == "xtensa" ]]; then
     if [[ "$subcommand" == "clippy" ]]; then
       RUSTC="$ESP_RUSTC" RUSTC_WORKSPACE_WRAPPER="$ESP_CLIPPY_DRIVER" \
-        cargo "+$RISCV_TOOLCHAIN" rustc "${common[@]}" -Zbuild-std=core,alloc "$@" \
+        cargo "+$RISCV_TOOLCHAIN" rustc "${common[@]}" "${build_std[@]}" "$@" \
         -- -D warnings
     else
       RUSTC="$ESP_RUSTC" \
-        cargo "+$RISCV_TOOLCHAIN" check "${common[@]}" -Zbuild-std=core,alloc "$@"
+        cargo "+$RISCV_TOOLCHAIN" check "${common[@]}" "${build_std[@]}" "$@"
     fi
   else
-    local build_std=()
-    if ! grep -qx "$target" <<<"$INSTALLED_TARGETS"; then
-      build_std=("-Zbuild-std=core,alloc")
+    if grep -qx "$target" <<<"$INSTALLED_TARGETS"; then
+      build_std=()
     fi
     if [[ "$subcommand" == "clippy" ]]; then
       env -u RUSTC -u RUSTC_WORKSPACE_WRAPPER \

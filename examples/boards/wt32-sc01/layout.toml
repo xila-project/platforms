@@ -1,0 +1,30 @@
+[flash]
+size = "4 MiB"
+alignment = "4 KiB"
+base-address = 0x0
+
+[[partition]]
+name = "bootloader"
+role = "bootloader"
+offset = 0x1000
+size = "28 KiB"
+
+[[partition]]
+name = "partition-table"
+role = "partition-table"
+offset = 0x8000
+size = "4 KiB"
+
+[[partition]]
+name = "firmware"
+role = "firmware"
+offset = 0x10000
+size = "0x320000"
+alignment = "64 KiB"
+
+[[partition]]
+name = "storage"
+role = "storage"
+offset = 0x330000
+size = "0xD0000"
+filesystem = "littlefs"

@@ -1,10 +1,13 @@
-# WT32-SC01 Plus Wi-Fi
+# WT32-SC01 Plus
+
+## Wi-Fi
 
 The board starts its ESP32-S3 station in 2.4 GHz mode and exposes
 `/devices/network/wlan0`. It can scan and associate with open and WPA2 Personal
 networks. The Settings Wi-Fi panel can turn the radio on and off, scan, connect
 and disconnect when the graphical firmware includes Settings. Core owns
-Ethernet frame processing, IP addressing and DNS.
+Ethernet frame processing, IP addressing and DNS. The board selects the
+firmware `network-settings` feature to include the Settings Network tab.
 
 ## Linked C programs
 
@@ -18,6 +21,75 @@ application partition (about 1%).
 export XILA_SDK_DIRECTORY="$(mise run --quiet setup:native-sdk xtensa-esp32s3-elf)"
 mise run build:wt32-sc01-plus -- --features native-linked
 ```
+## Speaker output
+
+The default `speaker` Cargo feature mounts `/devices/audio/playback`. To
+build without speaker playback, disable the default features and name the
+other ones:
+
+```sh
+mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,package-installer,storage-format,time-zone-names-all,wasm-engine-wasmi
+```
+
+The NS4168 mono amplifier drives the two-pin speaker connector. Connect a
+4-ohm speaker rated for at least 2.5 W across SPK+ and SPK-. Both terminals
+are driven. Keep both isolated from ground. The amplifier delivers a typical
+2.5 W into 4 ohms at 5 V and 10% total harmonic distortion plus noise.
+[NS4168 datasheet, electrical characteristics](https://pdf.data.kynix.com/r/datasheets/04aba3168248e67c38dd0a24fbd44cbd.pdf)
+
+| Signal | Connection |
+| --- | --- |
+| Word select (LRCK) | GPIO 35 |
+| Bit clock (BCLK) | GPIO 36 |
+| Data out (DOUT) | GPIO 37 |
+| Amplifier enable and channel select (CTRL) | R9 pulls CTRL to 3.3 V |
+
+The board has no amplifier enable or mute GPIO. The schematic and both pin
+tables give the same I2S assignments.
+[Wireless-Tag datasheet V1.9, table 7 and AUDIO schematic](https://img03.71360.com/w3/77q677/20241031/bf724a7a164740edb1896e09c5ea50d5.pdf)
+[ESPBoards pin table](https://www.espboards.dev/esp32/wt32-sc01-plus/)
+
+Open `/devices/audio/playback` to write 48 kHz stereo PCM as interleaved
+little-endian 32-bit floating-point samples. Each open stream starts paused
+at 100% volume. Start the stream before draining it. Stop pauses mixing and
+retains the stream's queued samples. Samples already in the DMA buffer can
+still play for up to 43 ms. Set volume from 0 to 100%. The driver averages
+the mixed channels and sends the same signed 16-bit sample in both Philips
+I2S slots.
+
+The eight DMA descriptors hold 42.7 ms of audio, and the refill task shares
+the single-core executor with the graphics loop, so a slow LVGL frame can
+outlast the buffer. A DMA underrun is then recovered: the driver stops the
+transfer, refills the DMA buffer with silence plus the next mixed block,
+restarts the DMA and counts the underrun. Read the count with the
+`GET_UNDERRUNS` control command of kind `b'A'`, number `0x08`, which returns
+a `u32`; an underrun is also logged at most once per second. Each extra
+descriptor would cost 1036 bytes of internal SRAM for 5.3 ms more, and
+covering the measured 130 ms worst-case frame would take 25 descriptors
+(25.3 KiB, against 8.1 KiB today), so underruns are recovered in software
+instead of enlarging the buffer. Only a failure that a restart cannot fix,
+such as a restart that fails eight times in a row or a mixer error, makes
+the device report `DeviceUnavailable` until reboot.
+
+### Tone smoke test
+
+1. Connect the speaker with the board powered off. Flash the Plus firmware
+   using the [WT32-SC01 Plus build and flash steps](../README.md#build-and-flash-the-wt32-sc01-plus-firmware).
+2. Boot with the full Plus storage image, which includes Synth. Sign in on
+   the console. On an existing installation with the Xila package repository
+   and a network connection, install Synth with `sudo package install xila.synth`.
+3. Run these commands in the Xila shell.
+
+   ```text
+   ls /devices/audio
+   /applications/executables/wasm /applications/bundles/xila.synth/executables/synth.wasm
+   ```
+
+4. Check that `ls` lists `playback` and that Synth shows **Audio ready**.
+   Select **Sine**, lower the volume, then hold a note. Listen for a tone.
+   Release the note and check that playback returns to silence.
+5. Change the volume and play the same note again. Close Synth, run the
+   command again, and check that a new stream plays.
 
 ## USB console and human interface emulation
 
@@ -49,28 +121,25 @@ Or build the firmware ELF only (as CI does):
 mise run check:wt32-sc01-plus-usb-human-interface
 ```
 
-Flashing a firmware built with the feature needs the BOOT button: hold BOOT,
-press and release RESET, then release BOOT. espflash enters download mode over
-the USB Serial/JTAG controller, and that controller no longer answers while
-this firmware runs, so the automatic reset-into-download-mode does not work.
-Then flash the ELF with the board's partition table, like any other WT32-SC01
-Plus firmware (see [the board README](../README.md)); the ELF writes the boot
-loader, the partition table and the application, never the `storage` partition,
-so the accounts and files survive the update:
+The USB Serial/JTAG controller cannot reset the board into download mode
+while this firmware runs. To enter download mode, hold BOOT, press and release
+RESET, then release BOOT.
+
+Set `FLASH_PORT` to the port that appears in download mode. The task builds
+the USB human interface application image. It writes the bootloader, the
+partition table and the application image. It preserves the `storage`
+partition.
 
 ```sh
-export FLASH_PORT=/dev/ttyACM0   # the port the board's USB-C shows as, in download mode
-mise run run:espflash -- flash --chip esp32s3 --port "$FLASH_PORT" \
-  --flash-size 16mb --flash-mode qio --flash-freq 80mhz \
-  --partition-table examples/boards/wt32-sc01-plus/partitions.csv --partition-table-offset 0x8000 \
-  --monitor target/espressif-emulator/wt32-sc01-plus.elf
+export FLASH_PORT=/dev/ttyACM0
+mise run flash:wt32-sc01-plus-usb-human-interface
 ```
 
-Do not flash the merged `wt32-sc01-plus-flash.bin` at offset zero on a board
-that already has data: it spans the whole flash and replaces the `storage`
-partition. To go back to the default firmware, flash it the same way (BOOT held
-at reset); the USB Serial/JTAG controller answers again and espflash's
-auto-reset works, and the host sees `303a:1001` again.
+Writing the merged `wt32-sc01-plus-flash.bin` at offset zero replaces the
+`storage` partition. To restore the default firmware, enter download mode
+with BOOT and RESET, then run `mise run flash:wt32-sc01-plus`. The USB
+Serial/JTAG controller can reset the board again and the host sees
+`303a:1001`.
 
 The USB identifiers of the composite device are the test pair of pid.codes
 (`1209:0001`), the same as the Nordic USB console, with manufacturer `Xila`
@@ -161,13 +230,54 @@ five-line profile for the desired network and reboot. The firmware reads the
 profile's address settings at startup. Returning to the network through
 Settings continues to use DHCP.
 
+## Verified HTTPS
+
+The default firmware includes Wi-Fi. Verified HTTPS is off by default. To
+include it in an experimental build, pass `--features transport_layer_security`.
+For the USB human interface variant, pass
+`--features transport_layer_security,usb-human-interface`.
+
+The factory application partition holds 4,194,304 bytes. Espressif Rust
+1.97.0.0 can fail with `Cannot select: XtensaISD::PCREL_WRAPPER` on a build
+with TLS. This was not tested again with 1.100.0.0. The experimental builds below use Rustls at `opt-level = "s"`
+and disable LLVM's DAG combiner during the final build. Image creation
+rejects both TLS variants because they exceed the partition capacity.
+See [LLVM #227826](https://github.com/llvm/llvm-project/issues/227826) and
+[Platforms #186](https://github.com/xila-project/platforms/issues/186).
+
+| Build | Application bytes | Main stack bytes |
+|---|---:|---:|
+| Default | 3,763,408 | 46,856 |
+| USB human interface | 3,801,200 | 45,040 |
+| Experimental TLS | 5,007,904 | 42,656 |
+| Experimental TLS and USB human interface | 5,052,672 | 44,960 |
+
+For an experimental build, set
+`XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's 64-digit
+hexadecimal Ed25519 public key when you build the firmware. The firmware
+mounts `/devices/network/https_client` only when it has a valid publisher
+key.
+
+Set `XILA_TRUST_ANCHORS_DIRECTORY` to the directory of signed anchor files
+when you build the seed image. To update an existing device, install new
+signed files in `/system/trust/anchors` as root. The browser example uses
+its browser's trust store. See the
+[Core trust store format](https://github.com/xila-project/core/tree/main/subsystems/network#trust-store)
+for the file layout and permissions.
+
+The board allows two concurrent TLS connections. A missing or invalid
+anchor prevents the connection. HTTPS requires a successful network time
+synchronization. The client rejects UTC before the firmware build date or
+before the latest time already observed by TLS.
+
 ## Time synchronization
 
 When Wi-Fi is enabled, the firmware sets the UTC clock from the network with
 SNTP (UDP port 123) once an interface has an address, then resynchronizes
 every hour. Until the first success, the clock starts from the build date, and
-answers before the build date are rejected. Native and browser builds keep
-taking UTC from the host.
+answers before the build date are rejected. The native example takes its
+initial time from the host and synchronizes over the network when HTTPS and
+networking are configured. The browser uses host time.
 
 The servers come from `/configuration/system/sntp.json`, a JSON object written
 by root only (root ownership, and neither the group nor others may write it),
@@ -222,16 +332,21 @@ and reaches login.
 
 ## Internal SRAM
 
-esp-radio 1.0.0-beta.1 and esp-rtos 0.4.0 use esp-hal 1.2.2. The scheduler uses
+esp-radio 1.0.0-beta.1 and esp-rtos 0.4.0 use esp-hal 1.2.3. The scheduler uses
 TIMG0 timer 0 and software interrupt 0. The Xila executor remains on the first
 core and keeps SYSTIMER alarm 0. The radio's C hooks and scheduler task stacks
 require cache-accessible internal SRAM. Rust allocations made by radio
 threads, interrupts and calls into the radio library also use internal SRAM.
 Normal Xila thread allocations prefer the 2 MiB PSRAM when it is available.
 
-The Wi-Fi firmware reserves 188 KiB (192,512 bytes) for the internal heap.
-The board linker enforces a 40 KiB main stack. LittleFS copies flash transfers
-through an internal SRAM buffer so the ROM can access them with caches suspended.
+The linker enforces a 40 KiB minimum main stack. The Wi-Fi firmware reserves
+188 KiB (192,512 bytes) for the internal heap. When `usb-human-interface` and
+`transport_layer_security` are both enabled, the firmware reserves 184 KiB
+(188,416 bytes) for the internal heap to leave room for the stack. With the
+`speaker` feature, the speaker DMA buffer and its descriptors (8,288 bytes)
+come out of each of these heap reservations. LittleFS copies flash transfers
+through an internal SRAM buffer so the ROM can access them with caches
+suspended.
 The radio caps frame buffers at six static receive, twelve dynamic receive
 and eight dynamic transmit. At about 1.6 KB per frame they can account for
 roughly 42 KB, plus scheduler stacks, management frames and WPA state.
@@ -297,29 +412,23 @@ measured.
 
 ### Format
 
-The firmware never formats a card by itself. To format the card with LittleFS,
-write a request file as root and restart. Only root and the members of its
-group can write to `/configuration/system`. The `administrator` account
-cannot.
+The default `storage-format` feature installs the native `format` command.
+To erase a card and mount a new LittleFS file system, run this command as
+root.
 
-`sudo` runs external commands only, and `echo` is a command of the shell, so
-start a root shell first. In the command-line shell (the console, or the
-Terminal application), type:
-
-```
-sudo command_line_shell
-echo erase > /configuration/system/format_sd_card
-reboot
+```text
+format /devices/storage/sd_card
 ```
 
-At the next boot, the firmware removes the file and formats the card, whatever
-it holds. A file that does not contain the text `erase` is removed without
-effect. A format request is for one boot: with no card in the slot, the
-firmware discards it. If the firmware cannot remove the file, it does not
-format the card, so that a request cannot repeat at each boot. If the format
-fails, the card stays unmounted: write the request again to retry.
+Type `/devices/storage/sd_card` again at the prompt. The command erases the
+card and mounts it at `/media/sd_card` without a reboot. If the command
+reports that the resource is busy, close files, directory handles, and raw
+device handles for the card before you retry. The new file system is a shared
+directory.
 
-This file is temporary. platforms#219 tracks a shell command that replaces it.
+Use `format --yes /devices/storage/sd_card` only when the calling script has
+already confirmed that the card can be erased. The firmware mounts existing
+LittleFS cards at boot. It formats a card only through the command.
 
 ### Test
 
@@ -356,9 +465,9 @@ back in … ms`, or the reason for the failure. The firmware removes the file
 
 ## GPIO
 
-The firmware mounts a GPIO device for each pin of the Extended IO connector
-(J5), at `/devices/gpio/pin<number>`, where `<number>` is the GPIO number of
-the ESP32-S3. The pin table is `src/firmware/gpio.rs`. The tracking issue is
+The firmware mounts devices on the pins of the Extended IO connector (J5).
+For GPIO devices, `/devices/gpio/pin<number>` uses the GPIO number of the
+ESP32-S3. The pin table is `src/firmware/gpio.rs`. The tracking issue is
 [platforms#221](https://github.com/xila-project/platforms/issues/221), and the
 control commands are in Core's `devices/src/gpio.rs`
 ([core#384](https://github.com/xila-project/core/issues/384)).
@@ -369,7 +478,7 @@ Interface", and the schematic of the same document.
 | Connector pin | Signal | GPIO | Device |
 |---|---|---|---|
 | 3 | EXT_IO1 | 10 | `/devices/gpio/pin10` |
-| 4 | EXT_IO2 | 11 | `/devices/gpio/pin11` |
+| 4 | EXT_IO2 | 11 | `/devices/pwm/main` |
 | 5 | EXT_IO3 | 12 | `/devices/gpio/pin12` |
 | 6 | EXT_IO4 | 13 | `/devices/gpio/pin13` |
 | 7 | EXT_IO5 | 14 | `/devices/gpio/pin14` |
@@ -417,7 +526,7 @@ the devices with:
 ls /devices/gpio
 ```
 
-The output lists `pin10`, `pin11`, `pin12`, `pin13`, `pin14` and `pin21`.
+The output lists the GPIO devices for the current firmware features.
 Applications use the `CONFIGURE`, `RELEASE` and `GET_CAPABILITIES` control
 commands of kind `b'g'` on `/devices/gpio/pin<number>`, and then read or write
 one byte (`0` or `1`). A read or write fails with `DeviceUnavailable` until
@@ -444,3 +553,9 @@ Design decisions that concern this crate:
 - [0031.  microSD card support on the WT32-SC01 Plus](../../../documentation/decisions/0031-microsd-wt32-sc01-plus.md)
 - [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
+- [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
+- [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
+
+## Flashing with nanoflash
+
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01-plus`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-plus-erase-storage`.
