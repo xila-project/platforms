@@ -26,12 +26,12 @@ use crate::board;
 const CACHE_SIZE: usize = 256;
 
 /// When the firmware was built, in seconds since the Unix epoch.
-const BUILD_EPOCH: u64 = {
+const BUILD_EPOCH: i64 = {
     let digits = env!("XILA_BUILD_EPOCH").as_bytes();
     let mut value = 0;
     let mut index = 0;
     while index < digits.len() {
-        value = value * 10 + (digits[index] - b'0') as u64;
+        value = value * 10 + (digits[index] - b'0') as i64;
         index += 1;
     }
     value
@@ -218,7 +218,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
         Box::leak(Box::new(time::Manager::unsynchronized()));
     time_manager
         .set_realtime(time::RealtimeSample {
-            timestamp: time::Timestamp::from(Duration::from_secs(BUILD_EPOCH)),
+            timestamp: time::Timestamp::from_seconds(BUILD_EPOCH),
             source: time::ClockSource::BuildDate,
             resolution: Duration::from_secs(1),
             accuracy: None,

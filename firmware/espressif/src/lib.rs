@@ -119,7 +119,9 @@ pub const BUILD_EPOCH: u64 = parse_decimal(env!("XILA_BUILD_EPOCH"));
 /// floor for real-time clock readings that may seed UTC, and the floor for
 /// answers from the network.
 fn build_date() -> time::Timestamp {
-    time::Timestamp::from(Duration::from_secs(BUILD_EPOCH))
+    time::Timestamp::from_seconds(
+        i64::try_from(BUILD_EPOCH).expect("the build epoch fits in an i64"),
+    )
 }
 
 /// The command-line shell, which every board mounts.
