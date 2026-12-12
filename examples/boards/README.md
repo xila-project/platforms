@@ -108,11 +108,11 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle` | 3,502,192 bytes (4 MiB, 16.5 % free) |
-| `wt32-sc01` | `wasm-engine-wasmi`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,833,632 bytes (3.125 MiB, 13.5 % free) |
-| `esp32-s3-qemu` | `time-zone-command` | 2,059,744 bytes (3.3125 MiB, 40.7 % free) |
-| `esp32-c6-qemu` | `time-zone-command` | 811,888 bytes (2 MiB, 61.3 % free) |
-| `esp32-p4-function-ev-board` | `time-zone-command` | 709,776 bytes (3 MiB, 77.4 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,833,584 bytes (4 MiB, 32.4 % free) |
+| `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,128,992 bytes (3.125 MiB, 35.0 % free) |
+| `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,187,856 bytes (3.3125 MiB, 37.0 % free) |
+| `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |
+| `esp32-p4-function-ev-board` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 709,776 bytes (3 MiB, 77.4 % free) |
 
 System changes such as the time zone need root. Settings shows the time zone
 read-only to a user that is not root. The boards with Settings leave the
@@ -247,9 +247,9 @@ FT6336U touch panel is polled over I²C, and the backlight is on GPIO45,
 dimmed by a 25 kHz LEDC PWM signal (see "Backlight brightness" below). Two
 sessions run side by side, each with its own login: the graphical shell on the
 screen and the command-line shell on the USB console. The firmware mounts the
-WebAssembly runtime at `/applications/executables/wasm` with lazy function
-translation by default. The pins come from Wireless-Tag's datasheet and are
-listed in `src/firmware/screen.rs`.
+WebAssembly runtime at `/applications/executables/wasm` with the WAMR classic
+interpreter by default (applications decision 0047). The pins come from
+Wireless-Tag's datasheet and are listed in `src/firmware/screen.rs`.
 
 **Font glyphs.** The default `latin-glyphs` feature adds the French, German,
 Spanish, Italian, Portuguese and Polish alphabets to the fonts, so that file
@@ -433,7 +433,7 @@ through the CP210x bridge and starts the graphical shell when the display
 initializes.
 The 192 KiB runtime heap comprises 96 KiB in primary DRAM and 96 KiB in
 DRAM2 reclaimed after ESP-IDF bootloader handoff. The rest of primary DRAM
-holds static data and the main stack (62,584 bytes in the default build; the
+holds static data and the main stack (90,208 bytes in the default build; the
 link fails below 40 KiB, see [main_stack.x](wt32-sc01/main_stack.x)). The ESP32
 can directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
 mapping to the heap as region 2: allocations of 4 KiB or more go there first,
@@ -554,15 +554,20 @@ export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:wt32-sc01
 ```
 
-The default board profile uses Wasmi for WebAssembly. It also enables the
-neural-network loader and the `package` installer.
+The default board profile runs WebAssembly with the WAMR classic interpreter
+([applications decision 0047](https://github.com/xila-project/applications/blob/main/documentation/decisions/0047-run-guests-with-wamr-classic-by-default.md),
+[applications#403](https://github.com/xila-project/applications/issues/403)).
+It also enables the neural-network loader and the `package` installer.
 
-The WAMR-only prototype requires CMake and the full Espressif Clang
-toolchain. Set `WAMR_ESP_CLANG` to the path of its `clang` executable, then
-build with `mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wamr`.
-This profile omits the package installer. To include it without Wasmi, use
-`--features wasm-engine-wamr,package-installer`. The default profile still
-uses Wasmi when both engine features are enabled.
+The build compiles WAMR with Espressif Clang: `tools/dev/build_espressif_image.sh`
+defaults `WAMR_ESP_CLANG` to the clang of the pinned `esp` toolchain. To build
+the same profile with Wasmi instead, disable the default features and name
+the default ones again with the engine swapped:
+`mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,screen-idle,watchdog`.
+When both engine features are enabled, the build selects WAMR.
+The `host.xila_task_metrics` guest import exists on the Wasmi host only: the
+WAMR host registers just `host.xila_graphics_call_retry` and `host.hello`
+(applications#496).
 The signed format 3 seed contains Calculator and Digits. It also contains named
 shortcuts for Activity, File Manager, Settings and Terminal. Set
 `XILA_BUNDLES_DIR` only when testing locally built bundles. The second command
@@ -573,8 +578,10 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,829,872 bytes and leaves 446,928 bytes
-free in the factory partition. The two signed bundles have 244,122 bytes of
+The default application image uses 2,128,992 bytes and leaves 1,147,808 bytes
+free in the factory partition (measured 2026-12-12 with the WAMR classic engine
+as the default; the Wasmi fallback build of the same features uses 2,824,784
+bytes). The two signed bundles have 244,122 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
 fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
 Merge would use 21 of them and Serpent 24. Both games together do not fit, so
@@ -728,6 +735,11 @@ for the frame format and control commands.
 
 The board selects the source limit, linear memory limit, growth allowance
 and table element limit when it mounts the runner. See [decision 0043](../../documentation/decisions/0043-bound-webassembly-launch-memory.md)
-for the values. The WT32-SC01 and WT32-SC01 Plus enable the `wasm-engine-wasmi` Cargo
-feature by default. Calculator and Digits on the WT32-SC01 require registered
+for the values. The WT32-SC01, WT32-SC01 Plus and ESP32-S3 QEMU boards enable the
+`wasm-engine-wamr` Cargo feature by default. The RISC-V boards (ESP32-C6 QEMU,
+ESP32-P4) keep `wasm-engine-wasmi`, because the WAMR interpreter profile of the
+pinned SDK does not build for riscv32 bare-metal targets (applications#403).
+The `host.xila_task_metrics` import is served by the Wasmi host only
+(applications#496): the WAMR host registers just `host.xila_graphics_call_retry`
+and `host.hello`. Calculator and Digits on the WT32-SC01 require registered
 PSRAM. Other Espressif boards can enable the runner explicitly.

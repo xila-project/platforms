@@ -43,7 +43,11 @@ xila = { workspace = true, default-features = false, features = [
 # (xila-project/core#900).
 crash = ["firmware/crash"]
 watchdog = ["firmware/watchdog"]
+# Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
+# The default engine: WAMR classic with default features disabled
+# (applications decision 0047).
+wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
@@ -62,7 +66,7 @@ default = [
   "storage-format",
   "time-zone-names-all",
   "watchdog",
-  "wasm-engine-wasmi",
+  "wasm-engine-wamr",
 ]
 # Dim, then turn off the backlight after inactivity, and wake on the first
 # input, which does not reach the application (core#1095, platforms#358).

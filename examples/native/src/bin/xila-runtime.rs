@@ -436,10 +436,16 @@ async fn run_runtime(
         formats: native_executables::FORMATS,
         time_manager,
     }));
-    wasm::WasmExecutable::new(wasm::WasmiEngine::DEFAULT)
-        .mount(context, task, "/applications/executables/wasm")
-        .await
-        .map_err(|error| format!("cannot mount WASM executable: {error:?}"))?;
+    wasm::WasmExecutable::new({
+        #[cfg(feature = "wasm-engine-wamr")]
+        let engine = wasm::WamrEngine::DEFAULT;
+        #[cfg(not(feature = "wasm-engine-wamr"))]
+        let engine = wasm::WasmiEngine::DEFAULT;
+        engine
+    })
+    .mount(context, task, "/applications/executables/wasm")
+    .await
+    .map_err(|error| format!("cannot mount WASM executable: {error:?}"))?;
     xila::executable::mount_executables!(
         context,
         vfs,

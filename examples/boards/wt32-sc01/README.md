@@ -14,8 +14,8 @@ with the firmware Wi-Fi feature.
 The WT32-SC01 firmware build places WAMR's classic bytecode interpreter
 function (`wasm_interp_call_func_bytecode`) and its Xtensa literal pool in
 instruction RAM (IRAM). This keeps the interpreter's instruction fetches off
-the flash cache that PSRAM accesses share. The default Wasmi build has no
-matching function or literal pool.
+the flash cache that PSRAM accesses share. A Wasmi build has no matching
+function or literal pool.
 
 The firmware build compiles WAMR with Espressif Clang. In this build, the
 placement uses 21,400 additional bytes of IRAM and leaves 92,440 bytes in the

@@ -49,7 +49,7 @@ one_wire = ["firmware/one_wire"]
 # only: no zone names and no `time_zone` shell command. See
 # examples/boards/README.md for the flash cost of each.
 default = [
-  "wasm-engine-wasmi",
+  "wasm-engine-wamr",
   "neural-network",
   "time-zone-offset-form",
   "package-installer",
@@ -60,8 +60,10 @@ default = [
 # input, which does not reach the application (core#1095, platforms#358).
 # The timeouts are in the Settings appearance section.
 screen-idle = ["xila/screen_idle", "settings/screen_idle"]
+# Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
-# Select WAMR with default features disabled.
+# The default engine: WAMR classic with default features disabled
+# (applications decision 0047).
 wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 # The on-device package installer. The seed contains extracted applications.
 # See examples/boards/README.md and platforms#375.

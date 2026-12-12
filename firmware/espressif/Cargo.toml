@@ -65,7 +65,6 @@ terminal = { workspace = true, optional = true }
 wasm = { workspace = true, optional = true, features = [
   "memory_32",
   "lazy_translation",
-  "task_metrics",
 ] }
 # Package installer (`package-installer` feature). It installs packages that
 # contain WebAssembly applications. Each board selects the runtime.
@@ -113,7 +112,11 @@ graphics = [
 # with `graphics`, guests also receive the LVGL graphics host import. At each
 # launch, the runtime checks the size and SHA-256 of the executable against the
 # manifest in its bundle. It does not need the installer.
-wasm-engine-wasmi = ["dep:wasm", "wasm/engine_wasmi"]
+# The `task_metrics` feature serves the `host.xila_task_metrics` guest import,
+# which only the Wasmi host registers (applications#496), so it stays with the
+# Wasmi engine. Core's own `task_metrics` feature above covers the native
+# applications.
+wasm-engine-wasmi = ["dep:wasm", "wasm/engine_wasmi", "wasm/task_metrics"]
 wasm-engine-wamr = ["dep:wasm", "wasm/engine_wamr"]
 # The on-device package installer, mounted at
 # `/applications/executables/package`. Without it, a board runs only the

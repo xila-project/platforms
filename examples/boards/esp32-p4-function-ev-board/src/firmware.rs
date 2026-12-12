@@ -69,20 +69,25 @@ fn main() -> ! {
                 registered,
             }),
         },
-        #[cfg(feature = "wasm-engine-wasmi")]
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner: firmware::WasmRunner::new(
-            firmware::wasm::WasmExecutable::new(firmware::wasm::WasmiEngine::DEFAULT).with_options(
-                if registered {
-                    firmware::wasm::LaunchOptions::with_limits(
-                        2 * 1024 * 1024,
-                        4 * 1024 * 1024,
-                        256 * 1024,
-                        16384,
-                    )
-                } else {
-                    firmware::WasmRunner::INTERNAL_LIMITS
-                },
-            ),
+            firmware::wasm::WasmExecutable::new({
+                #[cfg(feature = "wasm-engine-wamr")]
+                let engine = firmware::wasm::WamrEngine::DEFAULT;
+                #[cfg(not(feature = "wasm-engine-wamr"))]
+                let engine = firmware::wasm::WasmiEngine::DEFAULT;
+                engine
+            })
+            .with_options(if registered {
+                firmware::wasm::LaunchOptions::with_limits(
+                    2 * 1024 * 1024,
+                    4 * 1024 * 1024,
+                    256 * 1024,
+                    16384,
+                )
+            } else {
+                firmware::WasmRunner::INTERNAL_LIMITS
+            }),
         ),
         memory_check: None,
         system_check: None,

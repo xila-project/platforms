@@ -166,10 +166,10 @@ fn main() -> ! {
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner: firmware::WasmRunner::new(
             firmware::wasm::WasmExecutable::new({
-                #[cfg(feature = "wasm-engine-wasmi")]
-                let engine = firmware::wasm::WasmiEngine::DEFAULT;
-                #[cfg(not(feature = "wasm-engine-wasmi"))]
+                #[cfg(feature = "wasm-engine-wamr")]
                 let engine = firmware::wasm::WamrEngine::DEFAULT;
+                #[cfg(not(feature = "wasm-engine-wamr"))]
+                let engine = firmware::wasm::WasmiEngine::DEFAULT;
                 engine
             })
             .with_options(if external.is_some_and(|memory| memory.registered) {

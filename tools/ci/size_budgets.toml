@@ -40,9 +40,9 @@ partition = "firmware"
 ram_bytes = 196608
 ram_source = "The dram_seg of esp-hal 1.2.3 ld/esp32/memory.x without the Bluetooth reservation: 192 KiB."
 flash_budget_bytes = 2949120
-flash_reason = "Measured 2,824,784 bytes on 2026-12-12 with Applications 248e64ee, Core 56d32ab2 and wasmi 2.0.6 (this relock) against 2,833,632 bytes on main (Applications 26ab22b, Core f42b8c9, wasmi 2.0.2): -8,848 bytes. Attribution: applications#478 native packages about +0.8 KB, applications#479/#480 engine-neutral WASI host about -1.5 KB on the Wasmi build, applications#485 0 bytes (its wamr-rust-sdk tag xila-integration-2026-12-12-shared-c-library is not compiled into Wasmi images), applications#482 wasmi 2.0.6 -12,816 bytes here, core#1220 C formatter about +2.6 KB, core#1216 LVGL allocation reserve about +0.5 KB, core#1222 0 bytes. Static RAM (108,224) and the main stack (88,384) are unchanged. 124,336 bytes remain below the budget. See decision 0041."
-static_ram_budget_bytes = 143360
-static_ram_reason = "Measured 135,212 bytes on 2026-12-08 with the package installer enabled by default (platforms#375; 908 bytes more than without it), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the main stack, and RAM is the first design priority. platforms#359 tracks 25,912 bytes of constants that esp-hal copies to RAM."
+flash_reason = "Measured 2,128,992 bytes on 2026-12-12 with the WAMR classic engine as the default (wasm-engine-wamr, applications decision 0047) on the relocked Applications 248e64ee, Core 56d32ab2 and wasmi 2.0.6 (platforms#447); the Wasmi fallback build of the same features measured 2,824,784 bytes the same day, and this budget still covers it. See decision 0041."
+static_ram_budget_bytes = 110592
+static_ram_reason = "Measured 106,396 bytes on 2026-12-12 with the WAMR classic engine as the default (the Wasmi fallback build measured 108,224 bytes the same day), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the main stack, and RAM is the first design priority. platforms#359 tracks 25,912 bytes of constants that esp-hal copies to RAM."
 
 [board."wt32-sc01-plus"]
 name = "WT32-SC01 Plus"
@@ -53,9 +53,9 @@ partition = "firmware"
 ram_bytes = 341760
 ram_source = "The dram_seg of esp-hal 1.2.3 ld/esp32s3/memory.x: 0x3FC88000 to 0x3FCDB700."
 flash_budget_bytes = 3604480
-flash_reason = "Measured 3,492,272 bytes on 2026-12-12 with Applications 248e64ee, Core 56d32ab2 and wasmi 2.0.6 (this relock) against 3,502,192 bytes on main (Applications 26ab22b, Core f42b8c9, wasmi 2.0.2): -9,920 bytes. Attribution: applications#478 native packages about +0.8 KB, applications#479/#480 engine-neutral WASI host about -1.5 KB on the Wasmi build, applications#485 0 bytes (its wamr-rust-sdk tag is not compiled into Wasmi images), applications#482 wasmi 2.0.6 -9,824 bytes here, core#1220 C formatter about 0 here (the Wi-Fi library provides vsnprintf), core#1216 LVGL allocation reserve about +0.5 KB, core#1222 0 bytes. Static RAM 246,836 (+104) and the main stack 46,640 (-104) move by 104 bytes. 112,208 bytes remain below the budget. See decision 0041."
-static_ram_budget_bytes = 258048
-static_ram_reason = "Measured 253,480 bytes on 2026-12-08 (platforms#385), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
+flash_reason = "Measured 2,833,584 bytes on 2026-12-12 with the WAMR classic engine as the default (wasm-engine-wamr, applications decision 0047) on the relocked Applications 248e64ee, Core 56d32ab2 and wasmi 2.0.6 (platforms#447); the Wasmi fallback build of the same features measured 3,492,272 bytes the same day, and this budget still covers it. See decision 0041."
+static_ram_budget_bytes = 241664
+static_ram_reason = "Measured 235,880 bytes on 2026-12-12 with the WAMR classic engine as the default (the Wasmi fallback build measured 246,836 bytes the same day), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
 
 [board."esp32-p4-function-ev-board"]
 name = "ESP32-P4-Function-EV-Board"

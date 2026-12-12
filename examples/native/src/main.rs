@@ -501,10 +501,16 @@ async fn main(task_manager: &'static xila::task::Manager) {
             time_manager,
         }));
 
-    wasm::WasmExecutable::new(wasm::WasmiEngine::DEFAULT)
-        .mount(executable_context, task, "/applications/executables/wasm")
-        .await
-        .unwrap();
+    wasm::WasmExecutable::new({
+        #[cfg(feature = "wasm-engine-wamr")]
+        let engine = wasm::WamrEngine::DEFAULT;
+        #[cfg(not(feature = "wasm-engine-wamr"))]
+        let engine = wasm::WasmiEngine::DEFAULT;
+        engine
+    })
+    .mount(executable_context, task, "/applications/executables/wasm")
+    .await
+    .unwrap();
     mount_executables!(
         executable_context,
         virtual_file_system,
