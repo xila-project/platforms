@@ -79,6 +79,12 @@ pub struct Board {
     /// (`usb-human-interface` feature). `None` mounts no such device.
     #[cfg(feature = "usb-human-interface")]
     pub human_interface: Option<drivers_espressif::human_interface::UsbHumanInterfaceController>,
+    /// The operating system watchdog and its timeout (`watchdog` feature).
+    #[cfg(feature = "watchdog")]
+    pub watchdog: (
+        drivers_espressif::watchdog::TimerGroupWatchdog,
+        core::time::Duration,
+    ),
     /// The sessions to start, each on its own terminal.
     pub sessions: &'static [Session],
 }

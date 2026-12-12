@@ -29,6 +29,8 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 xila = { workspace = true, default-features = false }
 
 [features]
+default = ["watchdog"]
+watchdog = ["firmware/watchdog"]
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 
 [[bin]]

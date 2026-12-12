@@ -32,6 +32,8 @@ xila = { workspace = true, default-features = false, features = [
 ] }
 
 [features]
+default = ["watchdog"]
+watchdog = ["firmware/watchdog"]
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 
 [[bin]]

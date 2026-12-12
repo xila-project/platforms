@@ -38,6 +38,7 @@ xila = { workspace = true, default-features = false, features = [
 ] }
 
 [features]
+watchdog = ["firmware/watchdog"]
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
@@ -56,6 +57,7 @@ default = [
   "speaker",
   "storage-format",
   "time-zone-names-all",
+  "watchdog",
   "wasm-engine-wasmi",
 ]
 # Dim, then turn off the backlight after inactivity, and wake on the first

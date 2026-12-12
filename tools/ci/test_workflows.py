@@ -505,6 +505,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             'mise run release:nano-33-ble',
             'mise run ci:size-base nano-33-ble target/size-base',
             'mise run ci:size-report nano-33-ble --base target/size-base',
+            'mise run build:nano-33-ble -- --features watchdog',
         ])
 
     def test_nano_release_tasks_share_one_rust_toolchain_request(self):

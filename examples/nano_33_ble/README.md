@@ -18,6 +18,20 @@ the first account when you sign in. The default flash task writes the firmware
 only and keeps the file system. To replace the file system with a blank image, run
 `mise run flash:nano-33-ble-erase-storage`. This deletes all files.
 
+## Watchdog
+
+The `watchdog` feature is off by default. Opening and closing the USB serial
+port at 1200 baud uses a software reset to enter the Arduino bootloader.
+The nRF52840 watchdog keeps running across this reset, and the bootloader
+does not feed it. With executor supervision active before the touch, the
+watchdog can reset the board about 22.5 to 30 seconds later, during a
+firmware write.
+
+Build with `--features watchdog` to test the 30-second watchdog. Read
+`/devices/watchdog` to check its status. The watchdog pauses during a debug
+halt. See [Platforms #363](https://github.com/xila-project/platforms/issues/363)
+for bootloader-safe supervision.
+
 ## Layout
 
 | Region | Flash | Use |
@@ -161,6 +175,7 @@ Design decisions that concern this crate:
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0038. Make the Nano 33 BLE crash report optional](../../documentation/decisions/0038-nano-crash-report-feature.md)
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
+- [0042. Use a hardware watchdog on each embedded board](../../documentation/decisions/0042-watchdogs-on-embedded-boards.md)
 - [0050.  Remap source paths with stable compiler flags](../../documentation/decisions/0050-stable-source-path-remapping.md)
 
 ## Flashing with nanoflash

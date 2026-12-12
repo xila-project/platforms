@@ -149,6 +149,31 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
             log::error!("The previous run crashed: {message}");
         }
     }
+    #[cfg(feature = "watchdog")]
+    {
+        let reset_reason = embassy_nrf::pac::POWER.resetreas();
+        if reset_reason.read().dog() {
+            reset_reason.write(|reason| reason.set_dog(true));
+            log::warning!("The watchdog reset the board");
+        }
+        let controller = drivers_nordic::watchdog::NordicWatchdog::new(peripherals.WDT);
+        let timeout = Duration::from_secs(30);
+        use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+
+        static SUPERVISOR_STARTED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+        task_manager
+            .spawn(task, "Watchdog", None, async move |_| {
+                SUPERVISOR_STARTED.signal(());
+                let Err(error) = task::watchdog::supervise(controller, timeout).await;
+                log::error!("The watchdog did not start: {error}");
+            })
+            .await
+            .expect("Failed to spawn the watchdog supervisor");
+        // Both tasks run on this executor. Wait for the supervisor's first poll
+        // to arm the watchdog before storage or device setup can block.
+        SUPERVISOR_STARTED.wait().await;
+    }
+
     // Let the console send the lines above before the start goes on: what
     // follows may crash before it yields.
     #[cfg(feature = "bring-up")]
@@ -298,6 +323,15 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     )
     .await
     .expect("Failed to mount the power device");
+    #[cfg(feature = "watchdog")]
+    drivers_peripherals::mount_peripheral(
+        virtual_file_system,
+        task,
+        device::watchdog::WATCHDOG_PATH,
+        drivers_peripherals::watchdog::WatchdogHandle::new(),
+    )
+    .await
+    .expect("Failed to mount the watchdog device");
     crate::pins::mount_gpio_pins(virtual_file_system, task)
         .await
         .expect("Failed to mount GPIO pins");

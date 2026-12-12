@@ -1,6 +1,6 @@
 use core::sync::atomic::{AtomicBool, Ordering};
 use embassy_executor::{Spawner, raw};
-use task::metrics::ExecutorActivity;
+use task::{metrics::ExecutorActivity, watchdog::ExecutorHeartbeat};
 
 /// Single-threaded Cortex-M executor using WFE/SEV for power-efficient idle waiting.
 pub struct Executor {
@@ -41,10 +41,11 @@ impl Executor {
     pub fn run(&'static self, init: impl FnOnce(Spawner, &'static Self)) {
         let spawner = self.spawner();
         let activity = ExecutorActivity::new(spawner);
+        let heartbeat = ExecutorHeartbeat::new(spawner);
         drivers_shared::executor::run_until_stopped(
             &self.stop,
             || init(spawner, self),
-            || self.poll_and_wait(&activity),
+            || self.poll_and_wait(&activity, &heartbeat),
         );
     }
 
@@ -55,17 +56,19 @@ impl Executor {
         let executor: &'static Self = self;
         let spawner = executor.spawner();
         let activity = ExecutorActivity::new(spawner);
+        let heartbeat = ExecutorHeartbeat::new(spawner);
 
         drivers_shared::executor::run_forever(
             || init(spawner),
-            || executor.poll_and_wait(&activity),
+            || executor.poll_and_wait(&activity, &heartbeat),
         )
     }
 
     /// Poll the executor, then sleep until an event (`sev` from a wake-up or
     /// from [`Executor::stop`], or an interrupt) arrives.
-    fn poll_and_wait(&'static self, activity: &ExecutorActivity) {
-        unsafe { self.inner.poll() };
+    fn poll_and_wait(&'static self, activity: &ExecutorActivity, heartbeat: &ExecutorHeartbeat) {
+        // SAFETY: this loop owns the executor and never polls it reentrantly.
+        heartbeat.poll(|| unsafe { self.inner.poll() });
         activity.measure_idle(cortex_m::asm::wfe);
     }
 }
