@@ -154,11 +154,32 @@ build_riscv() {
 
 # The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
 # Check for a write to SCOMPARE1 followed by S32C1I. The disassembler can
-# mistake constants between functions for the instruction on its own.
+# mistake constants between functions for the instruction on its own: it
+# decodes data that follows a function, up to the next symbol, as code. The
+# check therefore ignores addresses past the size that the symbol table gives
+# for the function. A symbol without a size (assembly) has no limit.
 check_esp32_atomics() {
-    local elf=$1 allowed=xila_esp32_hardware_compare_and_set offenders
-    offenders=$("$objdump" -d --no-show-raw-insn "$elf" | awk -v allowed="$allowed" '
-        /^[0-9a-f]+ <.*>:$/ { name = substr($2, 2, length($2) - 3); armed = 0; next }
+    local elf=$1 allowed=xila_esp32_hardware_compare_and_set offenders nm=${objdump%objdump}nm
+    offenders=$(awk -v allowed="$allowed" '
+        function hex(text,    value, index_, digit) {
+            value = 0
+            for (index_ = 1; index_ <= length(text); index_++) {
+                digit = index("0123456789abcdef", substr(text, index_, 1)) - 1
+                value = value * 16 + digit
+            }
+            return value
+        }
+        FNR == NR {
+            if (NF == 4 && hex($2) > size[$4]) size[$4] = hex($2)
+            next
+        }
+        /^[0-9a-f]+ <.*>:$/ {
+            name = substr($2, 2, length($2) - 3)
+            armed = 0
+            limit = size[name] ? hex($1) + size[name] : 0
+            next
+        }
+        limit && $1 ~ /^[0-9a-f]+:$/ && hex(substr($1, 1, length($1) - 1)) >= limit { armed = 0; next }
         name == "save_context" && $2 == "rsr.scompare1" { saves = 1 }
         name == "restore_context" && $2 == "wsr.scompare1" { restores = 1 }
         $2 == "wsr.scompare1" || $2 == "xsr.scompare1" { armed = 8; next }
@@ -188,7 +209,7 @@ check_esp32_atomics() {
             }
             if (precompiled && !(saves && restores))
                 print "(interrupt context does not save and restore SCOMPARE1)"
-        }')
+        }' <("$nm" -S "$elf") <("$objdump" -d --no-show-raw-insn "$elf"))
     if [[ -n "$offenders" ]]; then
         echo "Unexpected ESP32 compare-and-set use or context handling:" >&2
         echo "$offenders" >&2
