@@ -50,20 +50,25 @@ PSRAM path reaches the critical section through function pointers in RAM
 
 ## Impact on the design priorities
 
-Measured on 2026-12-12 on the linked firmware of each board, with Rust 1.100.0.
-"Before" is Platforms `fe5c298` (`origin/main`, esp-hal 1.2.3). "After" is this
-change on top of it. Flash is the size of the application image (the size that
-`espflash save-image` reports for the ESP32-P4 and the QEMU boards). Static RAM
-is `.data` plus `.bss`. The main stack is the `.stack` section, which receives
-the RAM that remains. All values are bytes.
+Measured on 2026-12-12 from the linked ELF files, built from clean checkouts of
+both commits, with Rust 1.100.0. "Before" is Platforms `fa563c8` (`origin/main`,
+esp-hal 1.2.3). "After" is this change rebased on it. Flash is the size of the
+application image (the size that `espflash save-image` reports for the ESP32-P4
+and the QEMU boards). Static RAM is `.data` plus `.bss`. The main stack is the
+`.stack` section, which receives the RAM that remains. All values are bytes.
 
 | Board | Flash before | Flash after | Static RAM before | Static RAM after | Main stack before | Main stack after |
 |---|---:|---:|---:|---:|---:|---:|
-| WT32-SC01 | 2,825,024 | 2,836,560 | 108,132 | 108,424 | 88,472 | 88,184 |
-| WT32-SC01 Plus | 3,483,728 | 3,487,968 | 246,476 | 247,136 | 51,048 | 50,376 |
-| ESP32-P4 Function EV Board | 607,696 | 614,208 | 275,780 | 272,524 | 168,776 | 167,956 |
-| ESP32-C6 QEMU | 723,312 | 728,240 | 272,704 | 272,832 | 175,952 | 175,788 |
-| ESP32-S3 QEMU | 1,940,864 | 1,931,056 | 230,228 | 230,724 | 70,704 | 69,744 |
+| WT32-SC01 | 2,828,304 | 2,842,704 | 108,224 | 108,516 | 88,384 | 88,088 |
+| WT32-SC01 Plus | 3,497,200 | 3,499,248 | 246,732 | 247,416 | 46,744 | 47,200 |
+| ESP32-P4 Function EV Board | 608,144 | 614,160 | 275,780 | 272,516 | 168,776 | 167,964 |
+| ESP32-S3 QEMU | 1,948,080 | 1,936,976 | 230,492 | 231,004 | 70,440 | 69,464 |
+
+The ESP32-C6 QEMU image is not measured again on `fa563c8`, because the build
+needs `riscv64-unknown-elf-gcc`, which the measuring machine does not have, and
+CI builds it. Measured before the rebase, with base `fe5c298`: flash 723,312
+before and 728,240 after, static RAM 272,704 before and 272,832 after, main
+stack 175,952 before and 175,788 after.
 
 Every board stays within the budgets of `tools/ci/size_budgets.toml`.
 
