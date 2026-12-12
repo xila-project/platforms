@@ -209,6 +209,10 @@ description = "Build and validate the default WT32-SC01 Plus release files"
 depends = ["build:wt32-sc01-plus-application", "image:wt32-sc01-plus"]
 run = "python3 tools/ci/package_board.py wt32-sc01-plus"
 
+[tasks."release:development-publish"]
+description = "Publish the combined board bundle of XILA_DEVELOPMENT_DIRECTORY as an immutable development pre-release of XILA_DEVELOPMENT_COMMIT"
+run = "python3 tools/ci/publish_development.py"
+
 [tasks."ci:size-base"]
 description = "Download the size report of a board from the latest runs on the base branch (arguments: BOARD DIRECTORY); never fails"
 run = "python3 tools/ci/size_report.py fetch-base"

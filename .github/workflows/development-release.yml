@@ -1,0 +1,138 @@
+name: Development board release
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Platforms commit on main whose board bundles to publish"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: development-board-release
+  cancel-in-progress: false
+
+env:
+  MISE_ENV: ci
+  CARGO_BUILD_WARNINGS: deny
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: "Build / ${{ matrix.name }} board bundle"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: nano-33-ble
+            name: Arduino Nano 33 BLE
+            task: release:nano-33-ble
+            packages: ci:packages-linker
+            rust-action: true
+            xtensa: false
+            graphics: false
+          - board: wt32-sc01
+            name: WT32-SC01
+            task: release:wt32-sc01
+            packages: ci:packages-espressif
+            rust-action: false
+            xtensa: true
+            graphics: true
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus
+            task: release:wt32-sc01-plus
+            packages: ci:packages-espressif
+            rust-action: false
+            xtensa: true
+            graphics: true
+    steps:
+      - name: "Setup | Checkout the selected commit"
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: "Validate | The selected commit is on main"
+        run: |
+          set -eu
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "${{ inputs.commit }}" FETCH_HEAD
+      - name: "Setup | Rust toolchain and build cache"
+        if: matrix.rust-action
+        uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
+        with:
+          cache-mode: target
+          cache-generation: v1-platforms-development-release
+          save-on-workflow-dispatch: "true"
+      - name: "Setup | Activate mise"
+        if: ${{ !matrix.rust-action }}
+        uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
+      - name: "Setup | Native build and flasher dependencies"
+        run: mise run ${{ matrix.packages }}
+      - name: "Setup | Espressif Rust and GCC toolchain"
+        if: matrix.xtensa
+        run: mise run setup:espressif-rust
+      - name: "Setup | Locked npm dependencies"
+        # Xila's graphics converts its fonts with the locked `lv_font_conv`.
+        if: matrix.graphics
+        run: mise run ci:deps-npm
+      - name: "Build | Board bundle of the selected commit"
+        run: mise run ${{ matrix.task }}
+      - name: "Report | Upload the board bundle"
+        uses: actions/upload-artifact@v7
+        with:
+          name: xila-board-${{ matrix.board }}
+          path: target/board-release/${{ matrix.board }}/
+          if-no-files-found: error
+  combine:
+    name: "Collect / Combined board bundle"
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: "Collect | Combine the board bundles"
+        uses: actions/upload-artifact/merge@v7
+        with:
+          name: xila-board-development
+          pattern: xila-board-*
+          separate-directories: false
+  publish:
+    name: "Publish / Development pre-release"
+    needs: [combine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: "Setup | Checkout the selected commit"
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: "Setup | Activate mise"
+        uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
+      - name: "Publish | Download the combined board bundle"
+        uses: actions/download-artifact@v7
+        with:
+          name: xila-board-development
+          path: target/board-release-development
+      - name: "Publish | Create the immutable development pre-release"
+        env:
+          XILA_DEVELOPMENT_COMMIT: ${{ inputs.commit }}
+          XILA_DEVELOPMENT_DIRECTORY: target/board-release-development
+        run: mise run release:development-publish
