@@ -251,7 +251,7 @@ fn write_frames(sink: &mut impl FrameSink, registers: &Registers, bounds: &Range
 
 fn stack_bounds(core: usize, pointer: usize) -> Range<usize> {
     #[cfg(any(feature = "native-dev", feature = "native-linked"))]
-    if let Some(bounds) = xila::executable::stackful::current_stack_bounds(core)
+    if let Some(bounds) = stackful::current_stack_bounds(core)
         && (bounds.start..bounds.end).contains(&pointer)
     {
         return bounds.start..bounds.end;
