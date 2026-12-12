@@ -1,0 +1,13 @@
+
+size_zero.o:     file format elf32-xtensa-le
+
+SYMBOL TABLE:
+00000000 l    d  .text	00000000 .text
+00000000 l    d  .data	00000000 .data
+00000000 l    d  .bss	00000000 .bss
+00000000 l    d  .xtensa.info	00000000 .xtensa.info
+00000000 l    d  .xt.prop	00000000 .xt.prop
+00000000 g     F .text	00000000 unsized_compare_and_set
+0000000c g     F .text	0000000b xila_esp32_hardware_compare_and_set
+
+

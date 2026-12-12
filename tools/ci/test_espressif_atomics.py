@@ -98,6 +98,14 @@ class Esp32Atomics(unittest.TestCase):
         # check finds no offender at all.
         self.assertEqual(output.splitlines(), [])
 
+    def test_a_function_without_a_size_is_reported(self):
+        output, disassembly = self.filter("size_zero")
+        # The symbol table gives the size 0: the size is unknown, so every
+        # byte of the function's run counts as code.
+        self.assertIn("s32c1i\ta4, a2, 40", disassembly)
+        self.assertIn("unsized_compare_and_set", output.splitlines())
+        self.assertNotIn(ALLOWED, output)
+
 
 if __name__ == "__main__":
     unittest.main()

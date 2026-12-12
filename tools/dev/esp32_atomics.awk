@@ -32,12 +32,15 @@ function hex_number(text,    index_, digit, value) {
 # VALUE FLAGS F SECTION SIZE NAME, for example
 # 40080000 g     F .text  0000002a some_function
 # Key the code end by address, so that aliases of one function merge and two
-# functions that share a name cannot extend each other's range.
+# functions that share a name cannot extend each other's range. A size of 0
+# means that the size is unknown (an assembly function without `.size`, an
+# interrupt vector): such a function gets no code end, so every byte of its
+# run counts as code.
 FNR == NR {
     if ($3 == "F" && NF >= 6) {
         address = hex_number($1)
         size = hex_number($5)
-        if (address >= 0 && size >= 0 && (!(address in code_end) || address + size > code_end[address]))
+        if (address >= 0 && size > 0 && (!(address in code_end) || address + size > code_end[address]))
             code_end[address] = address + size
     }
     next
