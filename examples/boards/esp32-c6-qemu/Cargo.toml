@@ -29,11 +29,11 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 xila = { workspace = true, default-features = false }
 
 [features]
-# The engine of this RISC-V board stays Wasmi: the WAMR interpreter profile
-# of the pinned SDK does not support riscv32 bare-metal targets
-# (applications#403), so WAMR is not the default here.
-default = ["watchdog", "wasm-engine-wasmi"]
+default = ["watchdog"]
 watchdog = ["firmware/watchdog"]
+# The engine of this RISC-V board stays Wasmi: the WAMR interpreter profile of
+# the pinned SDK does not build for riscv32 bare-metal targets
+# (applications#403).
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # Not buildable on this chip; kept so the engine choice stays explicit.
 wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
