@@ -1,4 +1,4 @@
-//! Crash report retention for ESP32-S3.
+//! Crash report retention for the ESP32 and the ESP32-S3.
 
 use core::{
     arch::asm,
@@ -8,10 +8,13 @@ use core::{
 };
 
 use ::crash::{BOOT_GUARD_SIZE, BootGuard, ESPRESSIF_RECORD_CAPACITY};
+#[cfg(feature = "esp32")]
+use esp_hal::time::Instant;
+#[cfg(not(feature = "esp32"))]
+use esp_hal::timer::systimer::{SystemTimer, Unit};
 use esp_hal::{
     rtc_cntl::SocResetReason,
     system::{Cpu, reset_reason},
-    timer::systimer::{SystemTimer, Unit},
 };
 
 #[esp_hal::ram(unstable(rtc_slow, persistent))]
@@ -186,9 +189,30 @@ pub fn secondary_core_started() -> bool {
     SECONDARY_CORE_STARTED.load(Ordering::Acquire)
 }
 
+/// The architecture of the built chip, for the crash record header.
+pub fn architecture() -> ::crash::Architecture {
+    #[cfg(feature = "esp32")]
+    {
+        ::crash::Architecture::XtensaEsp32
+    }
+    #[cfg(not(feature = "esp32"))]
+    {
+        ::crash::Architecture::XtensaEsp32S3
+    }
+}
+
 pub fn uptime_microseconds() -> u64 {
-    // ESP32-S3's 40 MHz crystal clocks the system timer at 16 MHz.
-    SystemTimer::unit_value(Unit::Unit0) / 16
+    #[cfg(feature = "esp32")]
+    {
+        // The ESP32 has no system timer: esp-hal converts its 64-bit,
+        // 16-megahertz counter to microseconds without a lock.
+        Instant::now().duration_since_epoch().as_micros()
+    }
+    #[cfg(not(feature = "esp32"))]
+    {
+        // ESP32-S3's 40 MHz crystal clocks the system timer at 16 MHz.
+        SystemTimer::unit_value(Unit::Unit0) / 16
+    }
 }
 
 pub fn current_reset_reason() -> (::crash::ResetReason, u32) {
@@ -196,17 +220,24 @@ pub fn current_reset_reason() -> (::crash::ResetReason, u32) {
     let reason = reset_reason();
     let normalized = match reason {
         Some(SocResetReason::ChipPowerOn) => ResetReason::PowerOn,
-        Some(SocResetReason::CoreSw | SocResetReason::CpuSw) => ResetReason::SoftwareReset,
-        Some(
-            SocResetReason::CoreMwdt0
-            | SocResetReason::CoreMwdt1
-            | SocResetReason::CoreRtcWdt
-            | SocResetReason::CpuMwdt0
-            | SocResetReason::CpuMwdt1
-            | SocResetReason::CpuRtcWdt
-            | SocResetReason::SysRtcWdt
-            | SocResetReason::SysSuperWdt,
-        ) => ResetReason::Watchdog,
+        Some(SocResetReason::CoreSw) => ResetReason::SoftwareReset,
+        #[cfg(feature = "esp32")]
+        Some(SocResetReason::Cpu0Sw) => ResetReason::SoftwareReset,
+        #[cfg(not(feature = "esp32"))]
+        Some(SocResetReason::CpuSw) => ResetReason::SoftwareReset,
+        Some(SocResetReason::CoreMwdt0) => ResetReason::Watchdog,
+        Some(SocResetReason::CoreMwdt1) => ResetReason::Watchdog,
+        Some(SocResetReason::CoreRtcWdt) => ResetReason::Watchdog,
+        Some(SocResetReason::CpuMwdt0) => ResetReason::Watchdog,
+        #[cfg(feature = "esp32")]
+        Some(SocResetReason::Cpu0RtcWdt) => ResetReason::Watchdog,
+        #[cfg(not(feature = "esp32"))]
+        Some(SocResetReason::CpuMwdt1) => ResetReason::Watchdog,
+        #[cfg(not(feature = "esp32"))]
+        Some(SocResetReason::CpuRtcWdt) => ResetReason::Watchdog,
+        Some(SocResetReason::SysRtcWdt) => ResetReason::Watchdog,
+        #[cfg(not(feature = "esp32"))]
+        Some(SocResetReason::SysSuperWdt) => ResetReason::Watchdog,
         Some(SocResetReason::SysBrownOut) => ResetReason::BrownOut,
         _ => ResetReason::Unknown,
     };

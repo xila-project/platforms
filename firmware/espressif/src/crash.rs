@@ -7,8 +7,8 @@ use drivers_espressif::crash::{self as retention, Registers};
 use esp_hal::system::{Cpu, software_reset};
 use xila::{
     crash::{
-        Architecture, BuildIdentifier, CRASH_LOOP_LIMIT, ESPRESSIF_RECORD_CAPACITY, Header, Limits,
-        RawWriter, RecordKind, ResetReason, SECONDARY_CORE_UNHALTED, Writer, complete_reset_reason,
+        BuildIdentifier, CRASH_LOOP_LIMIT, ESPRESSIF_RECORD_CAPACITY, Header, Limits, RawWriter,
+        RecordKind, ResetReason, SECONDARY_CORE_UNHALTED, Writer, complete_reset_reason,
         invalidate,
     },
     log, task,
@@ -35,7 +35,7 @@ impl Metadata {
             firmware_version: self.firmware_version,
             build_epoch: crate::BUILD_EPOCH,
             build_identifier,
-            ..Header::new(kind, Architecture::XtensaEsp32S3)
+            ..Header::new(kind, retention::architecture())
         }
     }
 }

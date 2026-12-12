@@ -176,5 +176,5 @@ pub mod watchdog;
 #[cfg(feature = "wifi")]
 pub mod wifi;
 
-#[cfg(all(feature = "crash", feature = "esp32s3"))]
+#[cfg(all(feature = "crash", any(feature = "esp32", feature = "esp32s3")))]
 pub mod crash;
