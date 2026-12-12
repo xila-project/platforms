@@ -433,7 +433,7 @@ through the CP210x bridge and starts the graphical shell when the display
 initializes.
 The 192 KiB runtime heap comprises 96 KiB in primary DRAM and 96 KiB in
 DRAM2 reclaimed after ESP-IDF bootloader handoff. The rest of primary DRAM
-holds static data and the main stack (62,584 bytes in the default build; the
+holds static data and the main stack (90,208 bytes in the default build; the
 link fails below 40 KiB, see [main_stack.x](wt32-sc01/main_stack.x)). The ESP32
 can directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
 mapping to the heap as region 2: allocations of 4 KiB or more go there first,
@@ -561,10 +561,13 @@ It also enables the neural-network loader and the `package` installer.
 
 The build compiles WAMR with Espressif Clang: `tools/dev/build_espressif_image.sh`
 defaults `WAMR_ESP_CLANG` to the clang of the pinned `esp` toolchain. To build
-with Wasmi instead, disable the default features and name the other ones,
-ending with `wasm-engine-wasmi`:
-`mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wasmi`.
+the same profile with Wasmi instead, disable the default features and name
+the default ones again with the engine swapped:
+`mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,screen-idle,watchdog`.
 When both engine features are enabled, the build selects WAMR.
+The `host.xila_task_metrics` guest import exists on the Wasmi host only: the
+WAMR host registers just `host.xila_graphics_call_retry` and `host.hello`
+(applications#496).
 The signed format 3 seed contains Calculator and Digits. It also contains named
 shortcuts for Activity, File Manager, Settings and Terminal. Set
 `XILA_BUNDLES_DIR` only when testing locally built bundles. The second command
@@ -736,5 +739,7 @@ for the values. The WT32-SC01, WT32-SC01 Plus and ESP32-S3 QEMU boards enable th
 `wasm-engine-wamr` Cargo feature by default. The RISC-V boards (ESP32-C6 QEMU,
 ESP32-P4) keep `wasm-engine-wasmi`, because the WAMR interpreter profile of the
 pinned SDK does not build for riscv32 bare-metal targets (applications#403).
-Calculator and Digits on the WT32-SC01 require registered PSRAM. Other
-Espressif boards can enable the runner explicitly.
+The `host.xila_task_metrics` import is served by the Wasmi host only
+(applications#496): the WAMR host registers just `host.xila_graphics_call_retry`
+and `host.hello`. Calculator and Digits on the WT32-SC01 require registered
+PSRAM. Other Espressif boards can enable the runner explicitly.
