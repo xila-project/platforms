@@ -108,7 +108,7 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle` | 3,502,208 bytes (4 MiB, 16.5 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle` | 3,502,192 bytes (4 MiB, 16.5 % free) |
 | `wt32-sc01` | `wasm-engine-wasmi`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,833,632 bytes (3.125 MiB, 13.5 % free) |
 | `esp32-s3-qemu` | `time-zone-command` | 2,059,744 bytes (3.3125 MiB, 40.7 % free) |
 | `esp32-c6-qemu` | `time-zone-command` | 811,888 bytes (2 MiB, 61.3 % free) |
