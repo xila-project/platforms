@@ -67,4 +67,7 @@ manifest only on a device with the published layout.
 
 Platforms CI publishes the combined board files under the existing
 `xila-nano-33-ble` artifact name. The workspace release workflow collects that
-artifact from the validated Platforms revision.
+artifact from the validated Platforms revision. Until the first Xila release,
+the `Development board release` workflow publishes the same bundle as an
+immutable pre-release tagged `development-<YYYY-MM-DD>-<short commit>` (see
+the README, "Development pre-releases"); the website pins one such tag.

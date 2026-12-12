@@ -64,6 +64,18 @@ that the device already uses the published layout. The release uses the
 default configuration of each board. HTTPS is disabled on the WT32-SC01 Plus
 because the image with TLS exceeds the 4 MiB firmware partition.
 
+### Development pre-releases
+
+Before the first Xila release, the website flasher uses development builds.
+Run the **Development board release** workflow from the Actions tab with a
+Platforms commit on `main`. The workflow builds the board bundles of that
+commit with the same `release:*` tasks as CI, combines them, and publishes
+them as a GitHub pre-release tagged `development-<YYYY-MM-DD>-<short commit>`
+(date in UTC). The pre-release is immutable: the workflow refuses to run when
+the tag already exists, and no tag or release is ever edited, moved or deleted.
+The website pins one such tag in its configuration and copies the files at
+build time; at the 0.1 release it pins the `v0.1.0` release files instead.
+
 The ESP32-P4X-Function-EV-Board is a build-only target. See the
 [board portfolio decision](documentation/decisions/0005-board-portfolio.md).
 
