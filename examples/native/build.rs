@@ -5,6 +5,11 @@ use std::{
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        // The crash report backend reads the GNU build identifier of the host
+        // executable, so the linker writes one.
+        println!("cargo:rustc-link-arg-bin=native_example=-Wl,--build-id=sha1");
+    }
     if env::var_os("CARGO_FEATURE_TRANSPORT_LAYER_SECURITY").is_none() {
         return;
     }

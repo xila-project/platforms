@@ -670,6 +670,31 @@ bytes on the WT32-SC01 Plus, and static RAM grows by 16 bytes on both boards.
 With the feature off, both boards build to the same sizes as `main` (the
 image within 96 bytes), so it adds no code when disabled.
 
+## Crash reports
+
+The `crash` board feature retains crash reports across a reset
+([core#900](https://github.com/xila-project/core/issues/900),
+platforms#248): a panic, a watchdog reset or a brownout writes an `XCR1`
+report into 4,112 bytes of RTC slow memory, and the next boot imports it
+into `/system/crashes` before the login prompt. After ten seconds of
+stable uptime the firmware clears the crash-loop guard, and after three
+consecutive crashes it stops writing reports. Use the shell `crash`
+command (applications#228) to list, show and export reports.
+
+The feature is off by default on every board: flash is the first design
+priority, and a default build links no crash code. Measured on
+2026-12-12 with the pinned Espressif Rust 1.100.0.0 toolchain against the
+same build without the feature: the application image grows by 43,952
+bytes on the WT32-SC01 Plus, 44,368 bytes on the ESP32-S3 QEMU board and
+47,776 bytes on the WT32-SC01. Static internal RAM (`.data` plus `.bss`)
+grows by 352 bytes on the WT32-SC01 Plus, 384 bytes on the ESP32-S3 QEMU
+board and 104 bytes on the WT32-SC01. The retained record lives in RTC
+slow memory and costs no primary DRAM. Build a board with
+`--features crash` to turn it on; the crash smoke test of the ESP32-S3
+QEMU board builds this way. Real-time clock memory does not survive
+power loss: a power cycle after a crash and before the next boot keeps
+no report.
+
 ## Flashing with nanoflash
 
 The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.

@@ -32,6 +32,10 @@ xila = { workspace = true, default-features = false, features = [
 ] }
 
 [features]
+# Retain crash reports in RTC slow memory across a reset and import them at
+# boot. Off by default; the crash smoke test turns it on.
+crash = ["firmware/crash"]
+crash-smoke-test = ["crash"]
 default = ["watchdog"]
 watchdog = ["firmware/watchdog"]
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]

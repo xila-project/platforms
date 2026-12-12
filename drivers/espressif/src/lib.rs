@@ -37,14 +37,16 @@
 //!   `portable-atomic/critical-section` (which `portable-atomic` rejects when
 //!   combined with `unsafe-assume-single-core`).
 #![no_std]
-// The console, the executor, the executable memory barrier and the ESP32 and
-// ESP32-S3 atomic operations use Xtensa inline assembly, which is still
-// unstable; the `esp` toolchain allows it, as for esp-hal and esp-sync.
+// The console, the crash backtrace, the executor, the executable memory
+// barrier and the ESP32 and ESP32-S3 atomic operations use Xtensa inline
+// assembly, which is still unstable; the `esp` toolchain allows it, as for
+// esp-hal and esp-sync.
 #![cfg_attr(
     all(
         target_arch = "xtensa",
         any(
             feature = "console",
+            feature = "crash",
             feature = "esp32",
             feature = "esp32s3",
             feature = "executor",
@@ -173,3 +175,6 @@ pub mod watchdog;
 
 #[cfg(feature = "wifi")]
 pub mod wifi;
+
+#[cfg(all(feature = "crash", any(feature = "esp32", feature = "esp32s3")))]
+pub mod crash;

@@ -76,6 +76,12 @@ hexdump = { workspace = true, optional = true }
 storage_format = { workspace = true, optional = true }
 
 [features]
+crash = [
+  "xila/crash",
+  "stackful?/crash",
+  "drivers_espressif/crash",
+  "command_line_shell/crash-command",
+]
 can = ["drivers_espressif/can", "drivers_peripherals/can"]
 # LEDC output on chips supported by esp-hal.
 pwm = ["drivers_espressif/pwm", "drivers_peripherals/pwm"]

@@ -52,6 +52,9 @@ getargs = { version = "0.5" }
 getargs-derive = { workspace = true }
 
 [features]
+# Retain crash reports on the host: panic hook, pending host file and import
+# into LittleFS at the next start, plus the shell crash command.
+crash = ["drivers_std/crash", "command_line_shell/crash-command"]
 neural-network = ["drivers_shared/neural-network"]
 # Host audio and the portable NN demo are available in the default runtime.
 default = [

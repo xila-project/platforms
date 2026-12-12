@@ -24,6 +24,15 @@ use static_cell::StaticCell;
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
+#[cfg(feature = "crash")]
+fn crash_metadata() -> firmware::crash::Metadata {
+    firmware::crash::Metadata {
+        target: "wt32-sc01",
+        firmware_version: env!("CARGO_PKG_VERSION"),
+        image_identifier: ESP_APP_DESC.app_elf_sha256(),
+    }
+}
+
 const STORAGE: StoragePartition = StoragePartition {
     offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
     length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
@@ -47,6 +56,8 @@ fn main() -> ! {
     let reservation = INTERNAL_HEAP.init_with(|| [MaybeUninit::uninit(); INTERNAL_HEAP_SIZE]);
     // SAFETY: the reservation is exclusive and linked into internal data SRAM.
     let heap = unsafe { firmware::initialize_heap_from_slice(reservation) };
+    #[cfg(feature = "crash")]
+    let pending_crash = firmware::crash::early_boot(crash_metadata());
 
     // The Wi-Fi scheduler and its startup watchdog use timer group 0. The
     // ESP32 has no system timer, so with Wi-Fi on, the system time shares
@@ -139,6 +150,8 @@ fn main() -> ! {
     };
 
     let board = Board {
+        #[cfg(feature = "crash")]
+        pending_crash,
         name: "WT32-SC01",
         console: serial.into(),
         flash_storage: FlashStorage::new(peripherals.FLASH),
@@ -275,8 +288,17 @@ fn probe_hardware_atomics(report: &MemoryReport) {
 
 #[panic_handler]
 fn panic(information: &PanicInfo<'_>) -> ! {
-    esp_println::println!("Xila panic: {information}");
-    loop {
-        core::hint::spin_loop();
+    #[cfg(feature = "crash")]
+    {
+        firmware::crash::panic(information, crash_metadata(), || {
+            esp_println::println!("Xila panic: report captured");
+        })
+    }
+    #[cfg(not(feature = "crash"))]
+    {
+        esp_println::println!("Xila panic: {information}");
+        loop {
+            core::hint::spin_loop();
+        }
     }
 }
