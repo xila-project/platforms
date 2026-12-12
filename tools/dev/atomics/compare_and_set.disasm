@@ -1,0 +1,18 @@
+
+compare_and_set.o:     file format elf32-xtensa-le
+
+
+Disassembly of section .text:
+
+00000000 <real_compare_and_set>:
+   0:	entry	a1, 32
+   3:	wsr.scompare1	a2
+   6:	s32c1i	a4, a2, 40
+   9:	ret.n
+	...
+
+0000000c <xila_esp32_hardware_compare_and_set>:
+   c:	entry	a1, 32
+   f:	wsr.scompare1	a3
+  12:	s32c1i	a5, a3, 0x3fc
+  15:	ret.n

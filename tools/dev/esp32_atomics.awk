@@ -1,0 +1,90 @@
+# Atomics filter of tools/dev/build_espressif_image.sh, run as
+#   awk -v allowed=NAME -f esp32_atomics.awk SYMBOLS DISASSEMBLY
+# where SYMBOLS is the `objdump -t` output and DISASSEMBLY the
+# `objdump -d --no-show-raw-insn` output of one firmware ELF.
+#
+# It prints the functions that arm SCOMPARE1 (WSR.SCOMPARE1 or XSR.SCOMPARE1)
+# and then use the ESP32 compare-and-set instruction S32C1I within the next
+# eight instructions, except the function named by `allowed`.
+#
+# The disassembler also reads the literal pools that the linker places after
+# the code of each function, and pool bytes can decode as these instructions
+# on their own. The symbol table gives the address and the size of every
+# function, so only instructions inside that range count as code: bytes
+# past the end belong to the pool of the function. The third operand of
+# S32C1I is the byte offset of the access (0 to 1020, in steps of 4), not a
+# shift, so the operand value cannot tell a real use from a mis-decoded pool
+# constant.
+
+# Parse a hexadecimal number; return -1 when the text is not all hex digits.
+function hex_number(text,    index_, digit, value) {
+    value = 0
+    text = tolower(text)
+    for (index_ = 1; index_ <= length(text); index_++) {
+        digit = index("0123456789abcdef", substr(text, index_, 1))
+        if (digit == 0) return -1
+        value = value * 16 + digit - 1
+    }
+    return value
+}
+
+# First file: the symbol table of `objdump -t`. A function symbol is
+# VALUE FLAGS F SECTION SIZE NAME, for example
+# 40080000 g     F .text  0000002a some_function
+# Key the code end by address, so that aliases of one function merge and two
+# functions that share a name cannot extend each other's range. A size of 0
+# means that the size is unknown (an assembly function without `.size`, an
+# interrupt vector): such a function gets no code end, so every byte of its
+# run counts as code.
+FNR == NR {
+    if ($3 == "F" && NF >= 6) {
+        address = hex_number($1)
+        size = hex_number($5)
+        if (address >= 0 && size > 0 && (!(address in code_end) || address + size > code_end[address]))
+            code_end[address] = address + size
+    }
+    next
+}
+
+# Second file: the disassembly. A label line opens a function.
+/^[0-9a-f]+ <.*>:$/ {
+    name = substr($2, 2, length($2) - 3)
+    start = hex_number($1)
+    armed = 0
+    next
+}
+{
+    address = hex_number(substr($1, 1, length($1) - 1))
+    # Without a size for the function, every byte of its run counts as code.
+    in_code = (start in code_end) ? address < code_end[start] : 1
+    if (name == "save_context" && $2 == "rsr.scompare1") saves = 1
+    if (name == "restore_context" && $2 == "wsr.scompare1") restores = 1
+    if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) { armed = 8; next }
+    if ($2 == "s32c1i" && armed > 0 && in_code) count[name]++
+    if (armed > 0) armed--
+}
+END {
+    if (!(allowed in count)) print "(no use in " allowed ")"
+    for (name in count) {
+        if (name == allowed) continue
+        # Precompiled code: an interrupt that splits the
+        # compare-and-set pair of any of these functions needs the
+        # interrupt context to preserve SCOMPARE1.
+        # The eloop functions of libwpa_supplicant use static data
+        # or allocations from the internal Wi-Fi heap (platforms#208).
+        # The stdio functions of the native SDK lock the FILE that
+        # the caller passes: the linked C programs use the static
+        # standard streams in internal memory, but a FILE from
+        # fopen can reach PSRAM through the native heap, so the SDK
+        # must take software atomics to remove them (platforms#209,
+        # core#1217).
+        if (name ~ /^eloop_(destroy|lifecycle_lock|register_timeout_blocking|run|timeout_put)$/ ||
+            name ~ /^(getc|getwc|ungetc|ungetwc)_unlocked$/) {
+            precompiled = 1
+        } else {
+            print name
+        }
+    }
+    if (precompiled && !(saves && restores))
+        print "(interrupt context does not save and restore SCOMPARE1)"
+}
