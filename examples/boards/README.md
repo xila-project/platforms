@@ -108,9 +108,9 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,833,584 bytes (4 MiB, 32.4 % free) |
-| `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,128,992 bytes (3.125 MiB, 35.0 % free) |
-| `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,187,856 bytes (3.3125 MiB, 37.0 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,819,568 bytes (4 MiB, 32.8 % free) |
+| `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,111,504 bytes (3.125 MiB, 35.6 % free) |
+| `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,180,480 bytes (3.3125 MiB, 37.2 % free) |
 | `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 709,776 bytes (3 MiB, 77.4 % free) |
 
@@ -578,9 +578,10 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,128,992 bytes and leaves 1,147,808 bytes
+The default application image uses 2,111,504 bytes and leaves 1,165,296 bytes
 free in the factory partition (measured 2026-12-12 with the WAMR classic engine
-as the default; the Wasmi fallback build of the same features uses 2,824,784
+as the default on the relock of platforms#453, Core 168409e9 and Applications
+c130b25d; the Wasmi fallback build of the same features uses 2,808,304
 bytes). The two signed bundles have 244,122 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
 fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
