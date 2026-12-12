@@ -7,14 +7,17 @@
 # and then use the ESP32 compare-and-set instruction S32C1I within the next
 # eight instructions, except the function named by `allowed`.
 #
-# The disassembler also reads the literal pools that the linker places after
-# the code of each function, and pool bytes can decode as these instructions
-# on their own. The symbol table gives the address and the size of every
-# function, so only instructions inside that range count as code: bytes
-# past the end belong to the pool of the function. The third operand of
-# S32C1I is the byte offset of the access (0 to 1020, in steps of 4), not a
-# shift, so the operand value cannot tell a real use from a mis-decoded pool
-# constant.
+# The disassembler also reads the literal pools and the data that the linker
+# places after the code of a Rust function, and these bytes can decode as the
+# instructions on their own. The symbol table gives the address and the size
+# of every function, so only instructions inside that range count as code for
+# a Rust function (a symbol that starts with `_R`, the v0 mangling): bytes
+# past the end belong to its pool or its data. The range does not apply to
+# other symbols. The precompiled C libraries of Espressif (Wi-Fi and PHY) have
+# static functions without symbols, and the code of such a function follows
+# the symbol that comes before it. The third operand of S32C1I is the byte
+# offset of the access (0 to 1020, in steps of 4), not a shift, so the operand
+# value cannot tell a real use from a mis-decoded pool constant.
 
 # Parse a hexadecimal number; return -1 when the text is not all hex digits.
 function hex_number(text,    index_, digit, value) {
@@ -50,13 +53,15 @@ FNR == NR {
 /^[0-9a-f]+ <.*>:$/ {
     name = substr($2, 2, length($2) - 3)
     start = hex_number($1)
+    rust = (name ~ /^_R/)
     armed = 0
     next
 }
 {
     address = hex_number(substr($1, 1, length($1) - 1))
-    # Without a size for the function, every byte of its run counts as code.
-    in_code = (start in code_end) ? address < code_end[start] : 1
+    # Without a size, or for a symbol that is not Rust, every byte of the run
+    # counts as code.
+    in_code = (rust && (start in code_end)) ? address < code_end[start] : 1
     if (name == "save_context" && $2 == "rsr.scompare1") saves = 1
     if (name == "restore_context" && $2 == "wsr.scompare1") restores = 1
     if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) { armed = 8; next }

@@ -11,7 +11,7 @@ Disassembly of section .text:
    9:	ret.n
 	...
 
-0000000c <pool_owner>:
+0000000c <_RNvCs1_4pool5owner>:
    c:	entry	a1, 32
    f:	ret.n
   11:	ill
