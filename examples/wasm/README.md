@@ -60,7 +60,9 @@ disk with an existing account, use your saved credentials. Select an application
 ```
 
 The example mounts the Wasmi-backed runtime at `/applications/executables/wasm`, with the same
-graphics bindings as the native example. For other guests that are already
+graphics bindings as the native example. The browser keeps Wasmi because the WAMR C engine cannot
+build for the `wasm32` target; the board firmware defaults to the WAMR classic interpreter
+([applications#403](https://github.com/xila-project/applications/issues/403)). For other guests that are already
 present in Xila's virtual filesystem and are not part of an installed package, pass
 `--developer-mode`; without it the runtime refuses executables that are not
 verified against an installed package manifest. Never pass it for installed
