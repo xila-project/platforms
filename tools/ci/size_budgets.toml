@@ -11,9 +11,9 @@
 #   the `espflash save-image` log that reports the application size.
 # - `layout` or `partition_table`, and `partition`: the partition that holds
 #   the application image. Its size is the flash capacity.
-# - `ram_bytes` and `ram_source`: the RAM that holds `.data` and `.bss`.
+# - `ram_bytes` and `ram_source`: the RAM that holds static data and code.
 # - `flash_budget_bytes`: the largest application image, in bytes.
-# - `static_ram_budget_bytes`: the largest `.data` + `.bss`, in bytes.
+# - `static_ram_budget_bytes`: the largest static RAM use, in bytes.
 #
 # A flash budget must not exceed its partition. A static RAM budget must not
 # exceed `ram_bytes`. The tests of `size_report.py` check both.
@@ -80,8 +80,8 @@ ram_bytes = 320512
 ram_source = "The DRAM region of esp-bootloader-esp-idf 0.7.0 ld/esp32c3/memory.x: 0x3FC80000 to 0x3FCCE400, 313 KiB."
 flash_budget_bytes = 720896
 flash_reason = "Measured 623,232 bytes with esp-hal 1.3.0 on 2026-12-13 (platforms#455). Round up to the next 64 KiB, then allow one more 64 KiB page."
-static_ram_budget_bytes = 278528
-static_ram_reason = "Measured 270,984 bytes on 2026-12-13 (platforms#455). Static RAM is `.data` plus `.bss`: it includes the 256 KiB heap reservation `firmware_espressif::HEAP` and excludes the code in RAM, `.trap` and `.rwtext*` (3,284 bytes here). Round up to the next 4 KiB, then allow 4 KiB of growth. Counting `.trap` and `.rwtext*` as static RAM on the RISC-V boards is platforms#472."
+static_ram_budget_bytes = 281812
+static_ram_reason = "The 278,528-byte budget plus 3,284 bytes of `.trap` and `.rwtext*`, measured on the ESP32-C3 QEMU ELF on 2026-12-13 (platforms#455, platforms#472). Static RAM includes the 256 KiB heap reservation `firmware_espressif::HEAP`."
 
 [board."esp32-c3-devkitm-1"]
 name = "ESP32-C3-DevKitM-1"
@@ -93,8 +93,8 @@ ram_bytes = 320512
 ram_source = "The DRAM region of esp-bootloader-esp-idf 0.7.0 ld/esp32c3/memory.x: 0x3FC80000 to 0x3FCCE400, 313 KiB."
 flash_budget_bytes = 1376256
 flash_reason = "Measured 1,318,864 bytes with Wi-Fi and esp-hal 1.3.0 on 2026-12-13 (platforms#455, UART0 console). Round up to the next 64 KiB and keep at least 50% headroom in the partition."
-static_ram_budget_bytes = 229376
-static_ram_reason = "Measured 223,816 bytes with Wi-Fi on 2026-12-13 (platforms#455). Static RAM is `.data` plus `.bss`: it includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi (256 KiB without) and excludes the code in RAM, `.trap` and `.rwtext*` (36,724 bytes with Wi-Fi, 3,284 bytes without). Round up to the next 4 KiB, then allow 4 KiB of growth. Counting `.trap` and `.rwtext*` as static RAM on the RISC-V boards is platforms#472."
+static_ram_budget_bytes = 266100
+static_ram_reason = "The 229,376-byte budget plus 36,724 bytes of `.trap` and `.rwtext*`, measured with Wi-Fi on the ESP32-C3-DevKitM-1 ELF on 2026-12-13 (platforms#455, platforms#472). Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi (256 KiB without)."
 
 [board."esp32-p4-function-ev-board"]
 name = "ESP32-P4-Function-EV-Board"
@@ -106,8 +106,8 @@ ram_bytes = 450496
 ram_source = "The RAM region of esp-bootloader-esp-idf 0.7.0 ld/esp32p4/memory.x with its default 256 KB L2 cache: 0xADFC0 minus 0x40000."
 flash_budget_bytes = 2097152
 flash_reason = "Two thirds of the 3 MiB factory partition: decision 0023 keeps at least 50% headroom. Measured 770,160 bytes on 2026-12-06 (24.5% of the partition)."
-static_ram_budget_bytes = 282624
-static_ram_reason = "Measured 278,180 bytes on 2026-12-06 (Platforms 34cc93f), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
+static_ram_budget_bytes = 292640
+static_ram_reason = "The 282,624-byte budget plus 10,016 bytes of `.trap` and `.rwtext*`, measured from a local ESP32-P4 ELF build on 2026-12-13 at Platforms a0b7cff8 (2,900 bytes in `.trap`, 7,116 bytes in `.rwtext*`). Static RAM includes code placed in data RAM."
 
 [board."raspberry-pi-pico-2-w"]
 name = "Raspberry Pi Pico 2 W"

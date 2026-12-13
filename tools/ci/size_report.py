@@ -33,7 +33,15 @@ SECTION_PREFIXES = (
     (".data", "data"),
     (".bss", "bss"),
 )
-SECTIONS = ("text", "rodata", "data", "bss")
+RISCV_SECTION_PREFIXES = (
+    (".text", "text"),
+    (".trap", "ram_code"),
+    (".rwtext", "ram_code"),
+    (".rodata", "rodata"),
+    (".data", "data"),
+    (".bss", "bss"),
+)
+SECTIONS = ("text", "rodata", "data", "bss", "ram_code")
 UNITS = {"KiB": 1024, "MiB": 1024 * 1024, "GiB": 1024 * 1024 * 1024}
 REQUIRED_KEYS = (
     "name", "elf", "partition", "ram_bytes", "ram_source",
@@ -57,16 +65,18 @@ def parse_size(value):
 
 
 def elf_section_sizes(path):
-    """Return the bytes of the text, rodata, data and bss sections of a little-endian ELF."""
+    """Return the section sizes of a little-endian ELF."""
     data = Path(path).read_bytes()
     if data[:4] != b"\x7fELF" or len(data) < 64 or data[5] != 1:
         raise BudgetError(f"{path}: not a little-endian ELF file")
     if data[4] == 1:
         (table,) = struct.unpack_from("<I", data, 0x20)
+        (machine,) = struct.unpack_from("<H", data, 0x12)
         entry_size, count, names_index = struct.unpack_from("<HHH", data, 0x2E)
         section_format = "<IIIIIIIIII"
     elif data[4] == 2:
         (table,) = struct.unpack_from("<Q", data, 0x28)
+        (machine,) = struct.unpack_from("<H", data, 0x12)
         entry_size, count, names_index = struct.unpack_from("<HHH", data, 0x3A)
         section_format = "<IIQQQQIIQQ"
     else:
@@ -77,11 +87,12 @@ def elf_section_sizes(path):
         for index in range(count)
     ]
     names_offset = sections[names_index][4]
+    prefixes = RISCV_SECTION_PREFIXES if machine == 243 else SECTION_PREFIXES
     sizes = dict.fromkeys(SECTIONS, 0)
     for name_index, _kind, _flags, _address, _offset, size in sections:
         start = names_offset + name_index
         name = data[start:data.index(b"\0", start)].decode("ascii", "replace")
-        for prefix, section_class in SECTION_PREFIXES:
+        for prefix, section_class in prefixes:
             if name.startswith(prefix):
                 sizes[section_class] += size
                 break
@@ -159,7 +170,7 @@ def measure(identifier, board, cargo_target):
         "board": identifier,
         "image": image_size(board),
         **sections,
-        "static_ram": sections["data"] + sections["bss"],
+        "static_ram": sections["data"] + sections["bss"] + sections["ram_code"],
         "partition": partition_capacity(board),
         "ram": board["ram_bytes"],
         "image_budget": board["flash_budget_bytes"],
@@ -174,6 +185,7 @@ ROWS = (
     (".rodata", "rodata", None, None),
     (".data", "data", None, None),
     (".bss", "bss", None, None),
+    ("RAM code", "ram_code", None, None),
     ("Static RAM", "static_ram", "static_ram_budget", "ram"),
 )
 HEADER = (
