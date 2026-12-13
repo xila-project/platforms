@@ -29,7 +29,13 @@ the linked ELF file of the build.
 - The script reads the frame from the prologue in the disassembly. `entry`
   gives a frame of 32,760 bytes at most. For a larger frame, the compiler
   allocates a small one and then moves the stack pointer with `movsp`. The
-  script follows this computation. It fails when it cannot follow it.
+  script follows this computation.
+- A variable length array also uses `movsp`, sometimes before the first branch
+  or call. Its size is known only at run time. When the script cannot follow a
+  `movsp`, it checks the frame of `entry`, lists the function as
+  `Dynamic frame, not checked` and does not fail.
+- The script prints the number of symbols that do not start with `entry`, such
+  as interrupt vectors and other assembly code. It does not check them.
 - `tools/ci/stack_frames.toml` lists the known frames above the limit. Each
   entry names the boards, a part of the function name, the largest size, an
   issue and a reason.
@@ -70,6 +76,9 @@ stability of the boot.
 - The check reads single frames. A chain of smaller frames can overflow the
   stack and pass the check.
 - The check does not count an allocation whose size is known only at run time.
+- A compiler could compute a large static frame in a way that the script does
+  not follow. The function would then appear in the dynamic list and would not
+  fail the check. Read this list after a toolchain update.
 - The check covers the default build of each board, not the other features.
 - The `Build / BOARD firmware` jobs are not part of the `required` job. A
   failure is visible on the pull request but does not block the merge.

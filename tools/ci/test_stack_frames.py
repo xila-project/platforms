@@ -29,9 +29,14 @@ def disassembly(*functions):
     return lines
 
 
+def parse(*instructions):
+    """Return `(frames, dynamic, skipped)` for one function."""
+    return stack_frames.parse_frames(disassembly(("function", instructions)))
+
+
 def frames(*instructions):
     """Return the frame size that the parser reads for one function."""
-    parsed = stack_frames.parse_frames(disassembly(("function", instructions)))
+    parsed, _, _ = parse(*instructions)
     return parsed[0][0] if parsed else None
 
 
@@ -95,28 +100,41 @@ class Prologue(unittest.TestCase):
             "movsp a1, a8",
         ), 132)
 
-    def test_alloca_after_the_prologue_is_not_the_frame(self):
-        # A variable length array takes its size at run time, after a branch or
-        # a call. It is not part of the static frame.
-        self.assertEqual(frames(
+    def test_alloca_after_a_branch_is_not_the_frame(self):
+        parsed, dynamic, _ = parse(
             "entry a1, 48",
             "beqz a2, 42000010 <function+0x10>",
             "sub a3, a1, a2",
             "movsp a1, a3",
-        ), 48)
+        )
+        self.assertEqual([size for size, _, _ in parsed], [48])
+        self.assertEqual(dynamic, [])
 
-    def test_unknown_stack_adjustment_fails(self):
-        with self.assertRaisesRegex(stack_frames.StackError, "Cannot read the stack frame"):
-            frames("entry a1, 32", "sub a8, a1, a2", "movsp a1, a8")
+    def test_alloca_in_the_prologue_keeps_the_entry_frame(self):
+        # A variable length array before any branch or call, as GCC compiles
+        # `soc_get_available_memory_regions` of ESP-IDF 5.3.2.
+        parsed, dynamic, _ = parse(
+            "entry a1, 48",
+            "l32r a3, 400d0020 <_stext> (3ffb0000 <_data_start>)",
+            "l32i.n a5, a3, 0",
+            "slli a3, a5, 4",
+            "srli a3, a3, 4",
+            "sub a3, a1, a3",
+            "movsp a1, a3",
+        )
+        self.assertEqual([size for size, _, _ in parsed], [48])
+        self.assertEqual(dynamic, parsed)
 
     def test_only_functions_that_start_with_entry_have_a_frame(self):
-        parsed = stack_frames.parse_frames(disassembly(
+        parsed, dynamic, skipped = stack_frames.parse_frames(disassembly(
             ("handler", ["wsr.excsave1 a0", "entry a1, 64"]),
             ("literal_pool", [".byte 36"]),
+            ("empty", []),
             ("first", ["entry a1, 16", "retw.n"]),
             ("second", ["entry a1, 32", "retw.n"]),
         ))
         self.assertEqual([(size, name) for size, _, name in parsed], [(16, "first"), (32, "second")])
+        self.assertEqual((dynamic, skipped), ([], 3))
 
 
 class MainStack(unittest.TestCase):
@@ -143,14 +161,20 @@ class Report(unittest.TestCase):
             "maximum_bytes": 20_000, "issue": "https://example.org/1", "reason": "test",
         } | changes
 
-    def check(self, frames, allowed=()):
-        lines, failed = stack_frames.check(frames, self.names, self.stack, list(allowed))
+    def check(self, frames, allowed=(), dynamic=()):
+        lines, failed = stack_frames.check(
+            frames, list(dynamic), self.names, self.stack, list(allowed))
         return "\n".join(lines), failed
 
     def test_frames_within_the_limit_pass_and_show_the_largest(self):
         text, failed = self.check([(10_000, 1, "a")])
         self.assertFalse(failed)
         self.assertIn("10,000  ok", text)
+
+    def test_dynamic_frame_is_listed_and_does_not_fail(self):
+        text, failed = self.check([(48, 1, "c")], dynamic=[(48, 1, "c")])
+        self.assertFalse(failed)
+        self.assertIn("Dynamic frame, not checked: shell::main", text)
 
     def test_large_frame_fails_with_its_name_and_the_remedy(self):
         text, failed = self.check([(10_016, 1, "a"), (16, 2, "c")])
@@ -193,7 +217,10 @@ class Command(unittest.TestCase):
     def run_check(self, frame):
         outputs = {
             "nm": "3fc00000 A _stack_end\n3fc0a000 A _stack_start\n",  # 40,960 bytes.
-            "objdump": "\n".join(disassembly(("large", [f"entry a1, {frame}"]))),
+            "objdump": "\n".join(disassembly(
+                ("large", [f"entry a1, {frame}"]),
+                ("vector", ["rfe"]),
+            )),
             "c++filt": "firmware::large\n",
         }
         text = io.StringIO()
@@ -208,6 +235,7 @@ class Command(unittest.TestCase):
     def test_exit_status_follows_the_limit(self):
         status, text = self.run_check(10240)
         self.assertEqual(status, 0, text)
+        self.assertIn("1 functions read, 1 symbols without `entry` skipped", text)
         status, text = self.run_check(10256)
         self.assertEqual(status, 1)
         self.assertIn("firmware::large", text)

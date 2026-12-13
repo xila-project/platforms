@@ -41,7 +41,7 @@ END_OF_PROLOGUE = re.compile(r"(call|j|b|ret|loop)")
 
 
 class StackError(Exception):
-    """The allow list, the firmware or a prologue is not usable."""
+    """The allow list or the firmware is not usable."""
 
 
 def signed(value):
@@ -96,14 +96,26 @@ def step(registers, mnemonic, operands):
 
 
 def parse_frames(lines):
-    """Return `(bytes, address, symbol)` for each function with a stack frame.
+    """Return `(frames, dynamic, skipped)`.
 
-    `lines` is the output of `objdump -d --no-show-raw-insn`. A windowed Xtensa
-    function starts with `entry a1, N`. `entry` can allocate at most 32,760
-    bytes. For a larger frame, the compiler allocates a small one, computes the
-    new stack pointer in a register and sets it with `movsp a1, aX`.
+    `lines` is the output of `objdump -d --no-show-raw-insn`. `frames` holds
+    `(bytes, address, symbol)` for each function with a stack frame. A windowed
+    Xtensa function starts with `entry a1, N`. `entry` can allocate at most
+    32,760 bytes. For a larger frame, the compiler allocates a small one,
+    computes the new stack pointer in a register and sets it with
+    `movsp a1, aX`.
+
+    A variable length array also uses `movsp`, with a size that is known only
+    at run time. It can come before the first branch or call. `dynamic` holds
+    the frames where this script cannot follow the value. They keep the size
+    of `entry`.
+
+    `skipped` is the number of symbols that do not start with `entry`: call0
+    functions, interrupt vectors and other assembly code.
     """
     frames = []
+    dynamic = []
+    symbols = 0
     function = None  # The function whose prologue is being read.
 
     def close():
@@ -116,6 +128,7 @@ def parse_frames(lines):
         header = FUNCTION.match(line)
         if header:
             close()
+            symbols += 1
             function = {
                 "address": int(header[1], 16), "symbol": header[2], "bytes": None,
                 "registers": {"a1": (True, 0)},
@@ -135,19 +148,17 @@ def parse_frames(lines):
                 function = None
         elif mnemonic == "movsp" and operands.startswith("a1,"):
             value = function["registers"].get(operands.split(",")[1].strip())
-            if not value or not value[0] or value[1] > 0:
-                raise StackError(
-                    f"Cannot read the stack frame of {function['symbol']}: "
-                    f"`movsp {operands}` uses a value that this script does not follow"
-                )
-            function["bytes"] -= value[1]
+            if value and value[0] and value[1] <= 0:
+                function["bytes"] -= value[1]
+            else:
+                dynamic.append((function["bytes"], function["address"], function["symbol"]))
             close()
         elif END_OF_PROLOGUE.match(mnemonic):
             close()
         else:
             step(function["registers"], mnemonic, operands)
     close()
-    return frames
+    return frames, dynamic, symbols - len(frames)
 
 
 def main_stack_size(symbol_table):
@@ -175,12 +186,13 @@ def load_allow_list(path, board):
     return [entry for entry in entries if board in entry["boards"]]
 
 
-def check(frames, names, stack, allowed):
+def check(frames, dynamic, names, stack, allowed):
     """Return `(report_lines, failed)`.
 
     `frames` is sorted by decreasing size. `names` maps a symbol to its
     demangled name. An allow list entry matches a function when the demangled
-    name contains its `function` text.
+    name contains its `function` text. The functions of `dynamic` are listed
+    and do not fail the check.
     """
     limit = stack // LIMIT_DIVISOR
     lines = [
@@ -216,6 +228,11 @@ def check(frames, names, stack, allowed):
                 f"Note: no frame above the limit matches `{entry['function']}`. "
                 "Remove this entry from the allow list."
             )
+    for size, address, symbol in dynamic:
+        lines.append(
+            f"Dynamic frame, not checked: {names.get(symbol, symbol)} at {address:#010x} "
+            f"({size:,} bytes before the run-time allocation)."
+        )
     if failed:
         lines += [
             "",
@@ -257,7 +274,7 @@ def main(arguments=None):
         prefix = toolchain_binaries(options.gcc_version, chip)
         stack = main_stack_size(output(prefix + "nm", str(elf)))
         allowed = load_allow_list(ALLOW_LIST, options.board)
-        frames = parse_frames(
+        frames, dynamic, skipped = parse_frames(
             output(prefix + "objdump", "-d", "--no-show-raw-insn", str(elf)).splitlines()
         )
         if not frames:
@@ -265,13 +282,16 @@ def main(arguments=None):
         frames.sort(key=lambda frame: (-frame[0], frame[1]))
         # Demangle only the names that the report can print.
         count = max(LARGEST_SHOWN, sum(frame[0] > stack // LIMIT_DIVISOR for frame in frames))
-        symbols = [frame[2] for frame in frames[:count]]
+        symbols = [frame[2] for frame in frames[:count] + dynamic]
         demangled = output(prefix + "c++filt", "--no-verbose", input="\n".join(symbols)).splitlines()
-        lines, failed = check(frames, dict(zip(symbols, demangled)), stack, allowed)
+        lines, failed = check(frames, dynamic, dict(zip(symbols, demangled)), stack, allowed)
     except StackError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
-    print(f"{name} stack frames ({len(frames):,} functions read)")
+    print(
+        f"{name} stack frames ({len(frames):,} functions read, "
+        f"{skipped:,} symbols without `entry` skipped)"
+    )
     print("\n".join(lines))
     return 1 if failed else 0
 

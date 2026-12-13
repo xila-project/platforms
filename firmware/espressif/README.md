@@ -66,6 +66,11 @@ issue = "https://github.com/xila-project/platforms/issues/NUMBER"
 reason = "Why the frame stays."
 ```
 
+A `Dynamic frame, not checked` line names a function whose frame size the
+script cannot read, such as a C function with a variable length array. It does
+not fail the check. A new line after a toolchain update can also mean that the
+script must learn a new instruction sequence.
+
 A `GREW` result means that the frame of an entry is now above `maximum_bytes`.
 Reduce the frame, or raise `maximum_bytes` and update the reason. Remove an
 entry when the report says that no frame matches it.
