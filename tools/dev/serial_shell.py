@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """Drive a Xila board's serial command-line shell: log in, then run commands.
 
-Commands are read from standard input, one per line, starting with the login
-(the board asks for a user name, then a password). The line `<empty>` sends
-an empty line, for prompts that take no input. Everything the board prints
-is written to standard output with ANSI escape sequences stripped.
+The tool logs in with the account given by --user and the password read from
+--password-file, then sends the lines read from standard input, one per line.
+The line `<empty>` sends an empty line, for prompts that take no input.
+Everything the board prints is written to standard output with ANSI escape
+sequences stripped; the password is redacted from the transcript, so it is
+never printed.
 
-    python3 tools/dev/serial_shell.py /dev/ttyUSB0 <<'COMMANDS'
-    administrator
-    <account password>
+    python3 tools/dev/serial_shell.py --user alice --password-file alice-password.txt /dev/ttyUSB0 <<'COMMANDS'
     whoami
     COMMANDS
 
-On a fresh image, send a user name, the new password and its confirmation.
-On a device with an existing account, send the user name and its password.
-For Wi-Fi provisioning, use provision_wifi.py to keep the serial transcript
-out of the tool output.
+A fresh image has no account: the console prints `No account exists. Create an
+account.`, then asks `User name: `, `New password: ` and `Confirm the new
+password: `, and the tool answers them with --user and the password file,
+creating the first account in the `sudo` group. On a device with an existing
+account, the console asks `User name: ` and `Password: ` and the tool answers
+those. For Wi-Fi provisioning, use provision_wifi.py to keep the serial
+transcript out of the tool output.
 
 Standard library only, Python 3. The serial device has no default: pass the
 board's console port explicitly.
@@ -29,12 +32,23 @@ import select
 import sys
 import termios
 import time
+from pathlib import Path
 
 BAUD_RATE = termios.B115200
 # Control sequence introducer: parameter bytes (including private markers such
 # as "?"), intermediate bytes, then the final byte.
 ANSI_ESCAPE_SEQUENCE = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
 EMPTY_LINE = "<empty>"
+REDACTED = "********"
+USER_PROMPT = r"User name: "
+LOGIN_PASSWORD = r"(?:^|[\r\n])Password: "
+NEW_PASSWORD = r"(?:^|[\r\n])New password: "
+CONFIRM_PASSWORD = r"Confirm the new password: "
+SHELL_PROMPT = r"[^\r\n]+@[^\r\n]+:[^\r\n]*\$ "
+
+
+class ShellError(Exception):
+    """The device did not reach the expected prompt or state."""
 
 
 @contextlib.contextmanager
@@ -96,19 +110,82 @@ def send(descriptor, line, wait=1.5):
     return read_for(descriptor, wait)
 
 
-def run_commands(port, commands, wait=2.0):
-    """Open the port, send each command line and return the raw transcript."""
-    transcript = b""
-    with open_raw_port(port) as descriptor:
-        transcript = read_for(descriptor, 1.0)
-        for command in commands:
-            transcript += send(descriptor, "" if command == EMPTY_LINE else command, wait)
-    return transcript
-
-
 def strip_ansi_sequences(transcript):
     """Decode a raw transcript without ANSI escape sequences."""
     return ANSI_ESCAPE_SEQUENCE.sub(b"", transcript).decode(errors="replace")
+
+
+def redact(text, password):
+    """Remove the password from a transcript so it is never printed."""
+    return text.replace(password, REDACTED) if password else text
+
+
+def read_secret(path, description):
+    """Read one printable line from a file without including it in errors."""
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            value = stream.read()
+        if value.endswith("\n"):
+            value = value[:-1].removesuffix("\r")
+    except (UnicodeDecodeError, OSError):
+        raise ShellError(f"Cannot read the {description} file.") from None
+    if value and not value.isprintable():
+        raise ShellError(f"The {description} file must contain one printable line.")
+    return value
+
+
+def wait_for_prompt(descriptor, response, prompts, timeout=15):
+    """Wait until the console shows one of the prompts.
+
+    Return the index of the prompt and everything received since `response`.
+    The received bytes never appear in an error message.
+    """
+    patterns = [re.compile(pattern + r"\Z") for pattern in prompts]
+    transcript = response
+    deadline = time.monotonic() + timeout
+    while True:
+        # The interactive line editor also writes ESC 7 to save the cursor.
+        text = strip_ansi_sequences(transcript).replace("\x1b7", "")
+        for index, pattern in enumerate(patterns):
+            if pattern.search(text):
+                return index, transcript
+        if time.monotonic() >= deadline:
+            raise ShellError("The serial console did not reach the expected prompt.")
+        transcript += read_for(descriptor, 0.1)
+
+
+def log_in(descriptor, user, password, timeout=15):
+    """Answer the login prompts and return the transcript of the login.
+
+    On a fresh image the console asks for a new password and its confirmation
+    and then creates the first account; on a device with an existing account
+    it asks for that account's password.
+    """
+    transcript = read_for(descriptor, 1.0)
+    _, chunk = wait_for_prompt(descriptor, transcript, (USER_PROMPT,), timeout)
+    transcript = chunk
+    response = send(descriptor, user, 0.5)
+    prompt, chunk = wait_for_prompt(descriptor, response, (LOGIN_PASSWORD, NEW_PASSWORD), timeout)
+    transcript += chunk
+    if prompt == 1:
+        response = send(descriptor, password, 0.5)
+        _, chunk = wait_for_prompt(descriptor, response, (CONFIRM_PASSWORD,), timeout)
+        transcript += chunk
+        response = send(descriptor, password, 0.5)
+    else:
+        response = send(descriptor, password, 0.5)
+    _, chunk = wait_for_prompt(descriptor, response, (SHELL_PROMPT,), timeout)
+    return transcript + chunk
+
+
+def run_commands(port, user, password, commands, wait=2.0):
+    """Open the port, log in, send each command line and return the transcript."""
+    transcript = b""
+    with open_raw_port(port) as descriptor:
+        transcript += log_in(descriptor, user, password)
+        for command in commands:
+            transcript += send(descriptor, "" if command == EMPTY_LINE else command, wait)
+    return transcript
 
 
 def main():
@@ -119,9 +196,31 @@ def main():
         "port",
         help="serial device of the board's console, for example /dev/ttyUSB0 (required, no default)",
     )
+    parser.add_argument(
+        "--user",
+        required=True,
+        help="account name to log in with, or to create on a fresh image",
+    )
+    parser.add_argument(
+        "--password-file",
+        type=Path,
+        required=True,
+        help="file holding the account password, one line; it is never printed",
+    )
     arguments = parser.parse_args()
-    commands = sys.stdin.read().splitlines()
-    sys.stdout.write(strip_ansi_sequences(run_commands(arguments.port, commands)))
+    try:
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,31}", arguments.user):
+            raise ShellError("Invalid account name.")
+        password = read_secret(arguments.password_file, "account password")
+        if not password:
+            raise ShellError("The account password must not be empty.")
+        commands = sys.stdin.read().splitlines()
+        transcript = run_commands(arguments.port, arguments.user, password, commands)
+    except ShellError as error:
+        sys.exit(f"error: {error}")
+    except OSError:
+        sys.exit("error: serial input or output failed.")
+    sys.stdout.write(redact(strip_ansi_sequences(transcript), password))
 
 
 if __name__ == "__main__":

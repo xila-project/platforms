@@ -522,10 +522,11 @@ mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
   --flash-size 16mb --flash-mode dio 0x410000 target/seed/wt32-sc01-plus/storage.img
 ```
 
-The seeded image carries the first-installation marker so the firmware creates
-the default `administrator` account on first boot without reformatting the
-partition. The account has no password: its first login asks for a new password
-and its confirmation before the session starts.
+The seeded image carries the first-installation marker, so the firmware
+creates the `sudo` group on first boot without reformatting the partition, but
+no account. The first login prints `No account exists. Create an account.`,
+then asks `User name: `, `New password: ` and `Confirm the new password: `,
+and creates the first account in the `sudo` group before the session starts.
 
 **Single-application device.** A board can boot directly into one application
 instead of the graphical shell, a clock or a dashboard for example, when its
@@ -744,8 +745,9 @@ Look for `Xila: board WT32-SC01`, `Xila: PSRAM 4194304 bytes (registered: true)`
 region, and `Xila: main stack high-water … bytes (estimate)` before the `User name:`
 prompt. The estimate covers execution from early application startup through
 the shell's first console output. On first boot, the seeded or freshly formatted
-file system creates the default `administrator` account without a password. Its
-first login asks for a new password and its confirmation.
+file system has no account: the console prints `No account exists. Create an
+account.` and asks for a user name, a new password and its confirmation,
+creating the first account in the `sudo` group.
 The display and touch bring-up is tracked in [issue #177][classic-issue].
 
 [classic-board]: https://files.seeedstudio.com/products/102991455/WT32-SC01-datasheet.pdf

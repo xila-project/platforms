@@ -33,22 +33,26 @@ dependency. Each helper restores the port's settings when it exits. Linux only.
 
 ### `serial_shell.py` — run commands in the board's serial shell
 
-Sends the lines read from standard input to the board's shell, one per line.
-Start them with the login: the user name, then the password. The line
-`<empty>` sends an empty line, for prompts that take no input. The transcript
-of everything the board prints is written to standard output with ANSI escape
-sequences stripped.
+Logs in on the board's serial console with `--user` and the password read from
+`--password-file` (one line), then sends the lines read from standard input to
+the board's shell, one per line. The line `<empty>` sends an empty line, for
+prompts that take no input. The transcript of everything the board prints is
+written to standard output with ANSI escape sequences stripped; the password is
+redacted from it, so it is never printed.
 
 ```sh
-python3 tools/dev/serial_shell.py /dev/ttyUSB0 <<'COMMANDS'
-administrator
-<account password>
+python3 tools/dev/serial_shell.py --user alice --password-file alice-password.txt /dev/ttyUSB0 <<'COMMANDS'
 whoami
 COMMANDS
 ```
 
-On a fresh image, enter the new account name, password and confirmation.
-For an existing account, enter its name and password once.
+A fresh image has no account: the console prints `No account exists. Create an
+account.`, then asks `User name: `, `New password: ` and `Confirm the new
+password: `, and the helper answers them with `--user` and the password file,
+creating the first account in the `sudo` group. On a device with an existing
+account, the console asks `User name: ` and `Password: ` and the helper answers
+those. Open the port at the user name prompt; if the board has already printed
+that prompt before the port opens, reset the board with the port open.
 
 ### `esp32_reset_capture.py` — reset an ESP32 and capture its boot log
 

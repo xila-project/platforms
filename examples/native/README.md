@@ -360,7 +360,8 @@ Local patches rewrite Cargo.lock; do not commit those source substitutions.
 
 The host runtime links `xila-c-demo` from Applications and mounts
 `/applications/executables/c_demo`. Log in to the terminal (on a fresh image,
-log in as `administrator` and set its first password), then run:
+create the first account at the login prompt: user name, new password and
+confirmation), then run:
 
 ```text
 /applications/executables/c_demo hello world
