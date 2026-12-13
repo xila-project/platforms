@@ -14,11 +14,13 @@ unsafe extern "C" {
 
 /// Async-signal-safe: one atomic request, or `_exit` when a shutdown is
 /// already in progress (forced exit: data LittleFS has not committed is lost,
-/// the last committed state stays on disk).
+/// the last committed state stays on disk). The forced exit restores the host
+/// terminal settings first.
 #[cfg(unix)]
 extern "C" fn on_signal(number: i32) {
     let status = 128 + number;
     if SYSTEM.request(Action::PowerOff, status as u8).is_err() {
+        drivers_std::console::restore_terminal();
         unsafe { _exit(status) };
     }
     // Legacy broadcast for native guest runners; the supervisor also signals
@@ -56,6 +58,7 @@ pub async fn finish(
         budget: QUIESCE_BUDGET,
     };
     if let Err(error) = supervisor.run(&SYSTEM, &mut ()).await {
+        drivers_std::console::restore_terminal();
         eprintln!(
             "Shutdown failed: {error}. Resources are retained; send SIGINT or SIGTERM to force exit (uncommitted data is lost)."
         );

@@ -49,6 +49,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     use xila::virtual_file_system;
     use xila::virtual_file_system::File;
 
+    drivers_std::console::install_terminal_restore_hook();
     power::install_signal_handlers();
 
     let arguments: Vec<String> = std::env::args().skip(1).collect();
