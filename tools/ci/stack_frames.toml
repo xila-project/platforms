@@ -1,0 +1,17 @@
+# Known stack frames above the limit of `stack_frames.py`.
+#
+# Add an entry only when the frame cannot shrink yet. Fields:
+# - `boards`: the boards that the entry applies to.
+# - `function`: a part of the demangled function name.
+# - `maximum_bytes`: the largest frame that the entry allows. A larger frame
+#   fails the check, so that a known frame cannot grow without a review.
+# - `issue`: the issue that tracks the frame.
+# - `reason`: why the frame stays.
+# Remove an entry when the check reports that no frame matches it.
+
+[[allow]]
+boards = ["wt32-sc01-plus"]
+function = "drivers_espressif::speaker::new_system"
+maximum_bytes = 21504
+issue = "https://github.com/xila-project/core/issues/1198"
+reason = "`System::new` returns the audio mixer of about 20 KiB by value, so this function builds it on the stack before it moves to the heap. The frame exists only during the speaker mount. Core needs an in-place constructor. Measured 20,624 bytes on 2026-12-13 (Platforms 5aca6433)."

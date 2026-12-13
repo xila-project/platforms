@@ -311,6 +311,7 @@ jobs:
             graphics: true
             task: release:wt32-sc01
             size-report: true
+            stack-frames: true
           - board: wt32-sc01
             name: WT32-SC01 (Wi-Fi only)
             xtensa: true
@@ -322,6 +323,7 @@ jobs:
             graphics: true
             task: release:wt32-sc01-plus
             size-report: true
+            stack-frames: true
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB human interface)
             xtensa: true
@@ -385,6 +387,9 @@ jobs:
           path: target/size-report/${{ matrix.board }}.json
           if-no-files-found: ignore
           retention-days: 30
+      - name: "Validate | Stack frames"
+        if: matrix.stack-frames
+        run: mise run ci:stack-frames ${{ matrix.board }}
   board-release:
     name: "Report / Board release files"
     needs: [nano-33-ble, espressif-boards]
