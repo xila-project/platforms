@@ -47,6 +47,8 @@ application and file system performance.
 
 ## Consequences
 
+The ESP32-C3 adds the full 66,320 bytes of reclaimed SRAM to its heap
+([platforms#455](https://github.com/xila-project/platforms/issues/455)).
 The boot log reports the reclaimed internal heap as region 1. When a board
 provides external PSRAM, the boot log reports it as region 2.
 

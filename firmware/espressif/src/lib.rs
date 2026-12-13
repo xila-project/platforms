@@ -37,6 +37,8 @@ pub mod graphics;
 pub mod native;
 #[cfg(feature = "display")]
 pub mod panel;
+// This test exercises the compiler atomics used by PSRAM-capable boards.
+#[cfg(target_has_atomic = "ptr")]
 pub mod psram_self_test;
 mod sd_card;
 pub mod session;

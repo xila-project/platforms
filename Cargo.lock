@@ -2109,8 +2109,10 @@ dependencies = [
  "esp-metadata-generated",
  "esp-sync",
  "esp-wifi-sys-esp32",
+ "esp-wifi-sys-esp32c3",
  "esp-wifi-sys-esp32s3",
  "esp32",
+ "esp32c3",
  "esp32s3",
 ]
 
@@ -2161,6 +2163,7 @@ dependencies = [
  "esp-wifi-sys-esp32s3",
  "esp-wifi-sys-esp32s31",
  "esp32",
+ "esp32c3",
  "esp32s3",
  "instability",
  "num-derive",
@@ -2250,6 +2253,7 @@ dependencies = [
  "esp-rom-sys",
  "esp-sync",
  "esp32",
+ "esp32c3",
  "esp32c6",
  "esp32p4",
  "esp32s3",
@@ -6985,6 +6989,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "xila-board-esp32-c3-devkitm-1"
+version = "0.1.0"
+dependencies = [
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-storage",
+ "nanoflash",
+ "xila-drivers-espressif",
+ "xila-firmware-espressif",
+]
+
+[[package]]
+name = "xila-board-esp32-c3-qemu"
+version = "0.1.0"
+dependencies = [
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-storage",
+ "nanoflash",
+ "xila",
+ "xila-drivers-espressif",
+ "xila-firmware-espressif",
+]
+
+[[package]]
 name = "xila-board-esp32-c6-qemu"
 version = "0.1.0"
 dependencies = [
@@ -7234,6 +7265,7 @@ dependencies = [
  "esp-radio-rtos-driver",
  "esp-rtos",
  "nb 1.1.0",
+ "portable-atomic",
  "sdio",
  "smoltcp",
  "static_cell",

@@ -16,6 +16,8 @@ random and power), backed by LittleFS in internal flash.
 | Board | Chip | Flash | Console | Checked by |
 |---|---|---|---|---|
 | [`esp32-s3-qemu`](esp32-s3-qemu) | ESP32-S3 | 4 MB | UART0 | `mise run test:esp32-s3-qemu` (Espressif QEMU) |
+| [`esp32-c3-qemu`](esp32-c3-qemu) | ESP32-C3 | 4 MB | UART0 | `mise run test:esp32-c3-qemu` (Espressif QEMU) |
+| [`esp32-c3-devkitm-1`](esp32-c3-devkitm-1) | ESP32-C3 | 4 MB | UART0 via the Micro-USB bridge | `mise run build:esp32-c3-devkitm-1` |
 | [`esp32-c6-qemu`](esp32-c6-qemu) | ESP32-C6 | 4 MB | UART0 | `mise run test:esp32-c6-qemu` (Espressif QEMU) |
 | [`esp32-p4-function-ev-board`](esp32-p4-function-ev-board) | ESP32-P4 | 16 MB | UART0 | `mise run build:esp32-p4-function-ev-board` |
 | [`wt32-sc01`](wt32-sc01) | ESP32 | 4 MB | UART0 via CP210x | `mise run build:wt32-sc01` |
@@ -25,20 +27,51 @@ Each board crate:
 
 - selects exactly one chip feature of esp-hal, `xila-drivers-espressif`,
   esp-storage and the bootloader crate in its own `Cargo.toml`;
-- keeps its nanoflash layout and board manifest beside it. Its build script
-  (`build_support.rs`) passes the LittleFS partition generated from that layout
-  to the firmware, so the table and the firmware cannot disagree;
+- keeps its partition definition beside it. Emulator boards use a CSV file.
+  The DevKitM-1 and WT32 boards use a nanoflash layout and board manifest.
+  The shared `build_support.rs` passes the LittleFS partition to the firmware;
 - provides its panic handler and its application descriptor.
 
-`mise run build:BOARD` builds a board, copies its firmware to
-`target/espressif-emulator/BOARD.elf` and merges a flash image,
-`target/espressif-emulator/BOARD-flash.bin`. To add a board, add a folder
-with these files, a `build:BOARD` task in `mise.toml` and a CI matrix entry.
+`mise run build:BOARD` builds a board and copies its firmware to
+`target/espressif-emulator/BOARD.elf`. Emulator builds merge a flash image
+at `target/espressif-emulator/BOARD-flash.bin`. The DevKitM-1 build writes
+an application image at `target/espressif-emulator/BOARD-application.bin`.
+To add a board, add its folder, a `build:BOARD` task in `mise.toml` and a
+CI matrix entry.
 
 To compile and copy only the ELF, run
 `bash tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD elf`
 from the Platforms root. Supply the version pins from `mise.toml`. The script
 uses the installed compiler and skips image packaging.
+
+## Build and flash the ESP32-C3-DevKitM-1
+
+Build the firmware with stable Rust and Clang. Set `FLASH_PORT` to the serial
+port of the board's Micro-USB connector. The flash task writes the bootloader,
+partition table and application. It preserves the LittleFS partition at
+`0x210000`. Back up existing files before you flash a board with a different
+partition layout.
+
+```sh
+mise run build:esp32-c3-devkitm-1
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
+mise run flash:esp32-c3-devkitm-1
+```
+
+The Micro-USB connector goes through the board's USB-to-UART bridge, which
+is wired to UART0 (TX GPIO21, RX GPIO20) at 115200 baud, like on the QEMU
+board. The Xila console, the logger and panic messages therefore use the
+serial port that the bridge exposes: set `FLASH_PORT` to it for flashing and
+open it with a serial terminal for the console. See the
+[board guide][devkitm-1-board].
+
+The board enables Wi-Fi by default. To build without Wi-Fi, run
+`mise run build:esp32-c3-devkitm-1 -- --no-default-features --features watchdog`.
+The physical board still needs a first boot and a Wi-Fi connection test.
+See [Platforms #455][c3-tracking].
+
+[devkitm-1-board]: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html
+[c3-tracking]: https://github.com/xila-project/platforms/issues/455
 
 ## ADC and PWM
 
@@ -46,6 +79,7 @@ The hardware boards mount these endpoints on their expansion connectors.
 
 | Board | `/devices/adc/main` | `/devices/pwm/main` |
 |---|---|---|
+| ESP32-C3-DevKitM-1 | Reserved for entropy | Unavailable |
 | WT32-SC01 | Reserved for entropy | IO33 |
 | WT32-SC01 Plus | Reserved for entropy | J5 pin 4, GPIO 11 |
 | ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | Unavailable |
@@ -66,8 +100,8 @@ accepts 200 Hz to 20 kHz. The display backlight uses timer 0 and channel 0.
 The ESP32-P4 build uses esp-hal 1.3.0, which provides neither the LEDC nor
 the MCPWM driver for that chip.
 
-The ESP32-S3 and ESP32-C6 QEMU boards omit these devices because their QEMU
-models lack the peripheral support needed by the drivers.
+The ESP32-S3, ESP32-C3 and ESP32-C6 QEMU boards omit these devices because
+their QEMU models lack the peripheral support needed by the drivers.
 
 ## Linked C programs
 
@@ -117,6 +151,8 @@ The board crates pass these features to the firmware:
 | `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,822,176 bytes (4 MiB, 32.7 % free) |
 | `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,125,600 bytes (3.125 MiB, 35.1 % free) |
 | `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
+| `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 623,232 bytes (2 MiB, 70.3 % free) |
+| `esp32-c3-devkitm-1` | `time-zone-command` (no WebAssembly engine) | 1,318,864 bytes (2 MiB, 37.1 % free) |
 | `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 709,776 bytes (3 MiB, 77.4 % free) |
 
@@ -743,9 +779,12 @@ for the frame format and control commands.
 The board selects the source limit, linear memory limit, growth allowance
 and table element limit when it mounts the runner. See [decision 0043](../../documentation/decisions/0043-bound-webassembly-launch-memory.md)
 for the values. The WT32-SC01, WT32-SC01 Plus and ESP32-S3 QEMU boards enable the
-`wasm-engine-wamr` Cargo feature by default. The RISC-V boards (ESP32-C6 QEMU,
-ESP32-P4) keep `wasm-engine-wasmi`, because the WAMR interpreter profile of the
-pinned SDK does not build for riscv32 bare-metal targets (applications#403).
+`wasm-engine-wamr` Cargo feature by default. The ESP32-C6 QEMU and ESP32-P4 boards keep `wasm-engine-wasmi`, as an opt-in
+feature, because the WAMR interpreter profile of the pinned SDK does not build
+for riscv32 bare-metal targets (applications#403). The ESP32-C3 boards have no
+WebAssembly engine: the C3 has no atomic instructions (`riscv32imc`), and
+`wasmi_core` does not compile there because `alloc::sync` is not available.
+They run native executables only.
 The `host.xila_task_metrics` import is served by the Wasmi host only
 (applications#496): the WAMR host registers just `host.xila_graphics_call_retry`
 and `host.hello`. Calculator and Digits on the WT32-SC01 require registered

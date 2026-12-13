@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-19
 - Source: Recorded (https://github.com/xila-project/platforms/pull/129)
-- Crates: `xila-board-esp32-s3-qemu, xila-board-esp32-c6-qemu, xila-firmware-espressif`
+- Crates: `xila-board-esp32-s3-qemu, xila-board-esp32-c3-qemu, xila-board-esp32-c6-qemu, xila-firmware-espressif`
 - Review trigger: Espressif QEMU fixes the C6 DIO flash reads (issue #130) or a new chip needs a machine
 
 ## Context
@@ -16,7 +16,10 @@ a SHA-256 check (`esp_qemu_version` and `espflash_version` in `mise.toml`;
 platforms#129). It ships Xtensa machines (ESP32, ESP32-S3). It also ships RISC-V
 machines (C3, C5, C6, C61, H2, H4, P4). The S3 machine has a virtual RGB panel.
 `screendump` through the QEMU Machine Protocol (QMP) captures it. The emulator job runs the
-`test:esp32-s3-qemu` and `test:esp32-c6-qemu` board tasks. The job stays
+`test:esp32-s3-qemu`, `test:esp32-c3-qemu` and `test:esp32-c6-qemu` board tasks.
+The C3 keeps DIO and verifies the LittleFS remount on a second boot. It leaves
+entropy disabled because the model uses a host pseudorandom generator
+([platforms#455](https://github.com/xila-project/platforms/issues/455)). The job stays
 advisory, outside the `required` gate, while it settles. Hardware board builds
 have their own advisory matrix (platforms#175). The ESP32-C6 image is packed
 with `--flash-mode qio`. This QEMU release misreads DIO flash on the C6. The

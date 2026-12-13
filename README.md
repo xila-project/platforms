@@ -79,9 +79,9 @@ build time; at the 0.1 release it pins the `v0.1.0` release files instead.
 The ESP32-P4X-Function-EV-Board is a build-only target. See the
 [board portfolio decision](documentation/decisions/0005-board-portfolio.md).
 
-## ESP32-S3 and ESP32-C6 in Espressif's QEMU
+## ESP32 boards in Espressif's QEMU
 
-The Espressif boards in [`examples/boards`](examples/boards) share the firmware in `firmware/espressif`, which boots Xila's task manager, virtual file system, serial console and command-line shell on the `drivers/espressif` runtime drivers (executor, time, serial console, memory, random and power), backed by LittleFS on a flash partition. The `esp32-s3-qemu` and `esp32-c6-qemu` boards are Espressif's emulated machines. The ESP32-S3 emulator board also verifies `/devices/random/source` and renders one LVGL frame. It runs headless in [Espressif's QEMU fork](https://github.com/espressif/qemu), so no board is needed. On Linux (x86_64 or aarch64), after `MISE_ENV=ci mise run ci:packages-espressif` (apt-based systems; it installs the native packages) and `npm ci`:
+The Espressif boards in [`examples/boards`](examples/boards) share the firmware in `firmware/espressif`, which boots Xila's task manager, virtual file system, serial console and command-line shell on the `drivers/espressif` runtime drivers (executor, time, serial console, memory, random and power), backed by LittleFS on a flash partition. The `esp32-s3-qemu`, `esp32-c3-qemu` and `esp32-c6-qemu` boards use Espressif's emulated machines. The ESP32-S3 emulator board also verifies `/devices/random/source` and renders one LVGL frame. It runs headless in [Espressif's QEMU fork](https://github.com/espressif/qemu), so no board is needed. On Linux (x86_64 or aarch64), after `MISE_ENV=ci mise run ci:packages-espressif` (apt-based systems; it installs the native packages) and `npm ci`:
 
 ```sh
 mise run setup:espressif-rust     # once: the rustup `esp` toolchain (Rust 1.100, Xtensa GCC, libclang)
@@ -93,6 +93,16 @@ The S3 task requires the startup line, LittleFS mount, RNG check, LVGL flush, he
 After installing the native packages, run `mise run test:esp32-c6-qemu` to check startup, the LittleFS mount, heap statistics and the `User name:` shell login prompt. The task provisions stable Rust 1.100 and its `riscv32imac-unknown-none-elf` target, and keeps `uart.log` and `qemu.log` in `target/espressif-emulator/runs/esp32c6.*`. The C6 machine lacks a virtual display panel and a random source. The emulator image returns `DeviceUnavailable` from `/devices/random/source` and skips creating the default account. Because the firmware therefore cannot create an account at the login prompt, the test seeds one into the first run's file system together with two native SDK images built by `mise run build:esp32-c6-qemu-sdk-images`: a second run logs in, runs the `riscv32imac` `hello` example from the shell and checks that the loader refuses the image built for an absent extension with its architecture error.
 
 `mise run build:esp32-c6-qemu` builds the C6 emulator image in QIO mode to work around the DIO flash-read bug. A C6 hardware board would be its own board crate, with its random source and default account setup. [Platforms #130](https://github.com/xila-project/platforms/issues/130)
+
+Run `mise run test:esp32-c3-qemu` to boot the ESP32-C3 firmware on UART0.
+The test checks startup, heap and stack statistics, and the `User name:`
+prompt. It reboots the flash image to check that LittleFS mounts again
+without formatting. The emulator's random register supplies pseudorandom
+data. The firmware leaves entropy disabled and skips default account
+creation. Logs are in `target/espressif-emulator/runs/esp32c3.*`. On the
+physical DevKitM-1, the console runs on UART0 through the Micro-USB
+connector's USB-to-UART bridge. See the
+[DevKitM-1 flashing instructions](examples/boards/README.md#build-and-flash-the-esp32-c3-devkitm-1).
 
 Versions and SHA-256 digests of QEMU and espflash are pinned in `mise.toml` and `tools/dev/install_espressif_emulator.sh`.
 

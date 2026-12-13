@@ -1,6 +1,6 @@
 """Boot a merged ESP32 flash image in Espressif's QEMU and check the boot log.
 
-    espressif_smoke.py [--chip esp32s3|esp32c6] [--crash-elf ELF]
+    espressif_smoke.py [--chip esp32s3|esp32c3|esp32c6] [--crash-elf ELF]
                        [--sdk-image IMAGE --refused-image IMAGE]
                        QEMU FLASH_IMAGE RUNS_DIRECTORY
 
@@ -11,6 +11,7 @@ the user's home, and keeps the LVGL frame in `screen.ppm` and `screen.png`.
 A second S3 run boots the image of the first run with worst-case hexdump
 inputs added, and fails when a logged linked stack high-water mark crosses
 the linked stack size of xila-hexdump. A third S3 run adds the Wi-Fi profile.
+The ESP32-C3 runs check the login prompt on blank and existing storage.
 The ESP32-C6 run stops at the login prompt of a first boot. Without an entropy
 source, the firmware cannot create the default account, so a second C6 run
 boots the first run's image with a seeded account and two native SDK images
@@ -92,8 +93,9 @@ def check_markers(log, chip):
     lines = plain.splitlines()
     position = 0
     for marker in MARKERS:
-        # The C6 machine lacks the RNG register and virtual RGB panel.
-        if chip == "esp32c6" and marker in (RNG_MARKER, LVGL_MARKER):
+        if chip != "esp32s3" and marker in (RNG_MARKER, LVGL_MARKER):
+            continue
+        if chip == "esp32c3" and marker == NATIVE_MARKER:
             continue
         try:
             position = next(i for i in range(position, len(lines)) if marker in lines[i]) + 1
@@ -110,8 +112,13 @@ def check_markers(log, chip):
         r"Xila heap region 1 \(internal SRAM\): \d+ bytes used, \d+ free, (\d+) total",
         plain,
     )
-    # Both QEMU boards reserve 48 KiB of the reclaimed memory for native executables.
-    expected = {"esp32c6": 16 * 1024, "esp32s3": 16 * 1024 + 16}[chip]
+    # The C6 and S3 reserve 48 KiB for native executables. The C3 uses the
+    # whole reclaimed region for the heap.
+    expected = {
+        "esp32c3": 66_320,
+        "esp32c6": 16 * 1024,
+        "esp32s3": 16 * 1024 + 16,
+    }[chip]
     if reclaimed is None or int(reclaimed.group(1)) != expected:
         raise SmokeError(f"expected {expected} bytes of reclaimed internal heap")
     stack = re.search(r"Xila: main stack high-water (\d+) of (\d+) bytes", plain)
@@ -447,7 +454,7 @@ def check_native_images(emulator, uart, deadline, position):
 
 
 def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, battery=False,
-        first_login=False, crash_elf=None, native_images=False):
+        first_login=False, crash_elf=None, native_images=False, expect_existing_storage=False):
     # Espressif QEMU exposes the virtual RGB panel on the S3 machine.
     check_display = chip == "esp32s3"
     runs.mkdir(parents=True, exist_ok=True)
@@ -497,6 +504,8 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                 before_login, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline)
                 log = before_login + LOGIN_MARKER
                 check_markers(log, chip)
+            if expect_existing_storage and "formatting storage" in log:
+                raise SmokeError("LittleFS formatted storage instead of mounting the existing file system")
             if expect_wifi_profile:
                 profile_position = log.find("Wi-Fi: station profile loaded")
                 failure_position = log.find("Wi-Fi: startup failed")
@@ -680,7 +689,7 @@ def add_native_sdk_images(image, destination, sdk_image, refused_image):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--crash-elf", type=Path)
-    parser.add_argument("--chip", choices=("esp32s3", "esp32c6"), default="esp32s3")
+    parser.add_argument("--chip", choices=("esp32s3", "esp32c3", "esp32c6"), default="esp32s3")
     parser.add_argument("--sdk-image", type=Path,
                         help="the riscv32imac SDK example image the C6 run loads and runs")
     parser.add_argument("--refused-image", type=Path,
@@ -711,6 +720,8 @@ if __name__ == "__main__":
             run(args.chip, qemu, flash, runs, stack_limit=stack_limit, battery=True)
             provisioned = add_wifi_profile(flash, flash.with_name("flash-with-wifi-profile.bin"))
             run(args.chip, qemu, provisioned, runs, expect_wifi_profile=True)
+        elif args.chip == "esp32c3":
+            run(args.chip, qemu, flash, runs, expect_existing_storage=True)
         elif args.chip == "esp32c6":
             # The first run formats the file system but cannot create an
             # account: seed one with the two native SDK images, then boot again.

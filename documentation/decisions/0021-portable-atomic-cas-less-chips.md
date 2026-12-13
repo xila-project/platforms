@@ -31,7 +31,11 @@ coverage.
 
 ## Consequences
 The check matrix (`tools/dev/check_espressif.sh`) covers all 11 chips with
-`gpio` enabled.
+`gpio` enabled. The ESP32-C3 board also uses `portable-atomic` for the
+Wi-Fi allocator's scope flag. Compile the PSRAM self-test only on targets
+with native atomic operations. This test exercises compiler atomics on
+the boards that register external PSRAM.
+See [platforms#455](https://github.com/xila-project/platforms/issues/455).
 
 ## References
 - https://github.com/xila-project/platforms/pull/110.

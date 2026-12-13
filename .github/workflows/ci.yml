@@ -234,6 +234,9 @@ jobs:
     name: "Test / ${{ matrix.name }} emulator"
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -242,6 +245,10 @@ jobs:
             name: ESP32-S3
             task: test:esp32-s3-qemu
             sdk-packages: ci:packages-espressif-sdk
+          - chip: esp32c3
+            name: ESP32-C3
+            task: test:esp32-c3-qemu
+            size-report: esp32-c3-qemu
           - chip: esp32c6
             name: ESP32-C6
             task: test:esp32-c6-qemu
@@ -258,6 +265,7 @@ jobs:
       - name: "Setup | Native QEMU libraries"
         run: mise run ci:packages-espressif
       - name: "Setup | Native SDK packages"
+        if: matrix.sdk-packages
         run: mise run ${{ matrix.sdk-packages }}
       - name: "Setup | Espressif Rust and GCC toolchain"
         if: matrix.chip == 'esp32s3'
@@ -270,6 +278,22 @@ jobs:
       - name: "Test | Retain crash report across reset"
         if: matrix.chip == 'esp32s3'
         run: mise run test:esp32-s3-qemu-crash
+      - name: "Report | Download the base branch size report"
+        if: matrix.size-report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run ci:size-base ${{ matrix.size-report }} target/size-base
+      - name: "Report | Image and static RAM budgets"
+        if: matrix.size-report
+        run: mise run ci:size-report ${{ matrix.size-report }} --base target/size-base
+      - name: "Report | Upload size report"
+        if: always() && matrix.size-report
+        uses: actions/upload-artifact@v7
+        with:
+          name: size-report-${{ matrix.size-report }}
+          path: target/size-report/${{ matrix.size-report }}.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: "Report | Upload emulator logs and screenshot"
         if: always()
         uses: actions/upload-artifact@v7
@@ -294,6 +318,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - board: esp32-c3-devkitm-1
+            name: ESP32-C3-DevKitM-1
+            xtensa: false
+            graphics: false
+            task: build:esp32-c3-devkitm-1
+            size-report: true
           - board: esp32-p4-function-ev-board
             name: ESP32-P4-Function-EV-Board
             xtensa: false

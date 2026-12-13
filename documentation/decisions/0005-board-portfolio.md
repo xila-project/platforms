@@ -17,7 +17,11 @@ internal planning document; the per-backend capability matrix is issue #12). The
 ESP32-S3 is the Tier-0 reference MCU. The platform code already existed, the
 boards are cheap, and the dual-core CPU with Wi-Fi and PSRAM gives a capable demo
 at MCU cost. The ESP32-C6 is a constraint target: it finds the minimum RAM and
-flash envelope and forces bounded allocations on a headless runtime. The Arduino
+flash envelope and forces bounded allocations on a headless runtime.
+The ESP32-C3 adds a headless target without an atomic compare-and-swap
+instruction. QEMU verifies its boot. The DevKitM-1 is build-only pending a
+hardware test ([platforms#455](https://github.com/xila-project/platforms/issues/455)).
+The Arduino
 Nano 33 BLE proves the 256 KiB RAM floor. The ESP32-P4 is build-only for now,
 until the S3 vertical slice is reliable. The native and browser runtimes serve
 development and demos; they never count as hardware validation (AGENTS.md).

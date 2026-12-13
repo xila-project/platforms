@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-12
 - Source: Recorded (https://github.com/xila-project/platforms/issues/398, https://github.com/xila-project/platforms/pull/413)
-- Crates: `xila-drivers-espressif`, `xila-firmware-espressif`, `xila-board-wt32-sc01`, `xila-board-wt32-sc01-plus`, `xila-board-esp32-s3-qemu`, `xila-board-esp32-c6-qemu`, `xila-board-esp32-p4-function-ev-board`
+- Crates: `xila-drivers-espressif`, `xila-firmware-espressif`, `xila-board-wt32-sc01`, `xila-board-wt32-sc01-plus`, `xila-board-esp32-s3-qemu`, `xila-board-esp32-c3-qemu`, `xila-board-esp32-c3-devkitm-1`, `xila-board-esp32-c6-qemu`, `xila-board-esp32-p4-function-ev-board`
 - Review trigger: esp-hal links at `opt-level` "z" or "s" on the ESP32, the ESP32-S3 or the ESP32-P4, a release of esp-hal changes the placement of `.rwtext.checked`, or the firmware moves from esp-storage to `esp_hal::flash`
 
 ## Context
@@ -33,8 +33,8 @@ and `esp-storage` 0.11 from crates.io. Remove the `[patch.crates-io]` entries
 for `xtensa-lx` and `xtensa-lx-rt`. This supersedes decision 0049.
 
 Build the package `esp-hal` at `opt-level = 2` on the ESP32, the ESP32-S3 and
-the ESP32-P4. These chips do not link at "z". The ESP32-C6 links at "z", so its
-build keeps "z" for esp-hal. A Cargo profile cannot set an optimization level
+the ESP32-P4. These chips do not link at "z". The ESP32-C3 and ESP32-C6 link
+at "z", so their builds keep "z" for esp-hal. A Cargo profile cannot set an optimization level
 for one target. `tools/dev/build_espressif_image.sh` passes
 `--config 'profile.release-embedded.package.esp-hal.opt-level=2'` for these
 boards (the function `optimize_esp_hal`), and the `release-embedded` profile
@@ -101,6 +101,28 @@ override: it saves 1,392 bytes of flash and costs 848 bytes of RAM. The table
 above is the ESP32-C6 build without the override. The ESP32 and the ESP32-P4 do
 not link without it (checked on 2026-12-11), and the ESP32-S3 does not
 (checked on 2026-12-09).
+
+## ESP32-C3 boards
+
+Measured on 2026-12-13 with Rust 1.100.0 on Platforms after #413. Both boards
+link with esp-hal at opt-level "z". The DevKitM-1 also links with Wi-Fi
+disabled. All values are bytes. Static RAM is `.data` plus `.bss`, so it
+includes the heap reservation `firmware_espressif::HEAP` (256 KiB without
+Wi-Fi, 188 KiB with Wi-Fi) and excludes the code that the linker places in
+RAM, `.trap` and `.rwtext*`: 3,284 bytes without Wi-Fi and 36,724 bytes with
+Wi-Fi. `size_report.py` counts `.rwtext*` as flash and drops `.trap` on the
+RISC-V boards; counting them as static RAM is tracked in
+[Platforms #472](https://github.com/xila-project/platforms/issues/472).
+
+| Board | Flash | Static RAM | Main stack |
+|---|---:|---:|---:|
+| ESP32-C3 QEMU | 623,232 | 270,984 | 46,240 |
+| ESP32-C3-DevKitM-1 with Wi-Fi | 1,318,864 | 223,816 | 59,968 |
+| ESP32-C3-DevKitM-1 without Wi-Fi | 623,952 | 271,000 | 46,224 |
+
+The QEMU board reaches the login prompt from blank and existing storage.
+The DevKitM-1 still needs a hardware boot and Wi-Fi connection test.
+See [Platforms #455](https://github.com/xila-project/platforms/issues/455).
 
 ## What the link check covers
 
