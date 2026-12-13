@@ -58,7 +58,7 @@ mod word;
 use core::arch::asm;
 
 pub use word::{ESP32_EXTERNAL_RAM, ESP32_S3_EXTERNAL_RAM, EXTERNAL_RAM, is_external};
-use word::{Field, Operation};
+use word::{Field, Operation, Value};
 
 /// Stores `new` in the word at `pointer` if it holds `expected`, with the
 /// `S32C1I` instruction, and returns what the word held.
@@ -102,30 +102,6 @@ pub unsafe extern "C" fn xila_esp32_hardware_compare_and_set(
     }
     value
 }
-
-/// A value of an atomic type: 1, 2 or 4 bytes.
-trait Value: Copy {
-    fn to_word(self) -> u32;
-    fn from_word(value: u32) -> Self;
-}
-
-macro_rules! implement_value {
-    ($($type:ty),*) => {$(
-        impl Value for $type {
-            #[inline(always)]
-            fn to_word(self) -> u32 {
-                self as u32
-            }
-
-            #[inline(always)]
-            fn from_word(value: u32) -> Self {
-                value as $type
-            }
-        }
-    )*};
-}
-
-implement_value!(u8, u16, u32);
 
 /// The functions that enter and leave the critical section.
 type Lock = (
@@ -190,7 +166,7 @@ unsafe fn update<T: Value>(pointer: *mut T, update: impl Fn(u32) -> u32) -> u32 
     } else {
         // SAFETY: the value is valid and in internal memory, and so is the
         // aligned word that holds it.
-        unsafe { update_internal(Field::locate(pointer as usize, size_of::<T>()), update) }
+        unsafe { update_internal(Field::locate::<T>(pointer as usize), update) }
     }
 }
 
@@ -230,7 +206,7 @@ unsafe fn compare_exchange<T: Value>(pointer: *mut T, expected: u32, new: u32) -
             old
         })
     } else {
-        let field = Field::locate(pointer as usize, size_of::<T>());
+        let field = Field::locate::<T>(pointer as usize);
         let word = field.word as *mut u32;
         word::compare_exchange(
             field,

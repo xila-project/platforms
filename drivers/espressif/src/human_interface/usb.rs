@@ -328,7 +328,14 @@ impl UsbHumanInterface {
             &mut buffers.control,
         );
 
-        let cdc_class = CdcAcmClass::new(&mut builder, &mut buffers.cdc_state, CdcAcmConfig::new());
+        // Both CDC-ACM endpoints take the maximum packet size of the packet
+        // buffers, instead of the default of `CdcAcmConfig::new()`, which
+        // takes it from the device speed: the endpoints and the buffers
+        // cannot differ.
+        let mut cdc_config = CdcAcmConfig::new();
+        cdc_config.out_endpoint_options.max_packet_size = Some(ENDPOINT_MAX_PACKET_SIZE as u16);
+        cdc_config.in_endpoint_options.max_packet_size = Some(ENDPOINT_MAX_PACKET_SIZE as u16);
+        let cdc_class = CdcAcmClass::new(&mut builder, &mut buffers.cdc_state, cdc_config);
         let hid = HidReaderWriter::<Otg, 64, 64>::new(
             &mut builder,
             &mut buffers.hid_state,
