@@ -45,6 +45,7 @@ type StorageDevice = FlashPartitionDevice<{ board::FLASH_SIZE }>;
 
 #[cortex_m_rt::entry]
 fn entry() -> ! {
+    board::allow_fault_handlers_past_the_stack_limit();
     let (start, size) = board::heap_region();
     // SAFETY: the linker reserves this RAM for the heap, and nothing has
     // allocated yet.
@@ -125,7 +126,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
     }
     #[cfg(feature = "watchdog")]
     {
-        if drivers_raspberry_pi::reset::watchdog_timed_out() {
+        if drivers_raspberry_pi::reset::take_watchdog_timeout() {
             log::warning!("The watchdog reset the board");
         }
         let controller =

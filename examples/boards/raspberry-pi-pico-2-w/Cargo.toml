@@ -41,7 +41,9 @@ drivers_raspberry_pi = { workspace = true, features = [
 drivers_shared = { workspace = true, default-features = false }
 embassy-sync = { workspace = true, optional = true }
 cortex-m = { version = "0.7" }
-cortex-m-rt = { version = "0.7" }
+# `set-msplim`: the stack limit register stops a stack overflow before it
+# reaches the heap (see `build.rs`).
+cortex-m-rt = { version = "0.7", features = ["set-msplim"] }
 embassy-rp = { version = "0.10", default-features = false, features = [
   "rp235xa",
   "rt",

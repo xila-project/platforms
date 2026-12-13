@@ -40,12 +40,16 @@ Use one of these three methods.
 
 The boot ROM writes the file, then starts the firmware. The drive disappears.
 
-When Xila runs, you can enter the boot ROM without the button. Open and
-close the serial port at 1,200 baud (the "1200 bps touch"):
+When Xila runs with the USB console (the default), you can enter the boot ROM
+without the button. Open and close the serial port at 1,200 baud (the
+"1200 bps touch"):
 
 ```sh
 stty -F /dev/ttyACM0 1200   # Linux; on macOS: stty -f /dev/cu.usbmodem* 1200
 ```
+
+With `uart-console`, the board has no USB device and no 1200 bps touch: use
+the BOOTSEL button.
 
 ### picotool
 
@@ -81,13 +85,16 @@ cargo run -p xila-board-raspberry-pi-pico-2-w --target thumbv8m.main-none-eabihf
 
 1. Open the serial port that the board presents (any speed), for example
    `picocom /dev/ttyACM0`. The USB device has the test identifiers of
-   pid.codes (`1209:0001`). Its serial number is the chip identifier.
+   pid.codes (`1209:0001`). Its serial number is the chip identifier. With
+   `uart-console`, the board presents no USB device: open the serial adapter
+   on GP0 and GP1 at 115,200 baud instead (see [Features](#features)).
 2. On the first start, the firmware formats the LittleFS partition. Choose a
    user name, then enter and confirm a password.
 3. On later starts, use your saved credentials.
 
-The log of the start goes to the same port. A host that opens the port late
-sees the last 1,024 bytes of it.
+The log of the start goes to the same port. A host that opens the USB port
+late sees the last 1,024 bytes of it. The UART has no host to wait for: the
+log goes out as the firmware writes it.
 
 ## Erase the file system
 
@@ -106,17 +113,24 @@ A panic, a hard fault or an unexpected interrupt resets the board through the
 watchdog. After three crashes in a row, the board enters the USB boot mode
 instead, so that a firmware that cannot stay up is easy to replace. A start
 that reaches the shell resets the count. The count is in watchdog scratch
-register 0, which a reset keeps and a power cycle clears.
+register 0, which a reset keeps and a power cycle clears. Register 1 marks a
+running watchdog, so that the firmware tells a watchdog timeout from a reboot
+of the boot ROM, which also uses the watchdog.
+
+The stack limit register (MSPLIM) stops a stack overflow at the end of the
+heap. The overflow is then a hard fault: the board resets and the crash
+counts. The HardFault handler ignores the limit (`CCR.STKOFHFNMIGN`), so it
+uses some bytes at the end of the heap before the reset.
 
 ## Features
 
-All features are off by default. The costs were measured on 2026-12-13 against the default build (331,464-byte image, 2,460 bytes of static RAM).
+All features are off by default. The costs were measured on 2026-12-13 against the default build (331,224-byte image, 2,452 bytes of static RAM).
 
 | Feature | Effect | Cost |
 |---|---|---|
-| `uart-console` | The shell and the log on UART0 instead of USB: GP0 (pin 1) transmits, GP1 (pin 2) receives, 115,200 baud, 8N1. The Raspberry Pi Debug Probe has a UART port for these pins. | 9,056 bytes of flash and 328 bytes of static RAM less: no USB stack |
-| `watchdog` | Hardware watchdog with an 8 s timeout, fed while the executor makes progress. `/devices/watchdog` shows its status. The RP2350 counter holds at most 16.7 s. | 3,460 bytes of flash, 56 bytes of static RAM |
-| `crash-report` | The message of a panic or fault stays in RAM across the reset and appears in the log of the next start. | 49,720 bytes of flash (the panic messages and their formatting), 256 bytes of RAM |
+| `uart-console` | The shell and the log on UART0 instead of USB: GP0 (pin 1) transmits, GP1 (pin 2) receives, 115,200 baud, 8N1. The Raspberry Pi Debug Probe has a UART port for these pins. | 9,168 bytes of flash and 328 bytes of static RAM less: no USB stack |
+| `watchdog` | Hardware watchdog with an 8 s timeout, fed while the executor makes progress. `/devices/watchdog` shows its status. The RP2350 counter holds at most 16.7 s. | 3,484 bytes of flash, 56 bytes of static RAM |
+| `crash-report` | The message of a panic or fault stays in RAM across the reset and appears in the log of the next start. | 49,504 bytes of flash (the panic messages and their formatting), 256 bytes of RAM |
 
 Build with features:
 
@@ -138,7 +152,8 @@ first 4 KiB of the flash. The build script places that block after the vector
 table and the link fails if it is not in the first 4 KiB.
 
 The RAM region is the 520 KiB of SRAM (`0x20000000`-`0x20082000`). It holds
-static data, the heap and a 32 KiB stack at the top. With `crash-report`, the
+static data, the heap (485 KiB, 497,252 bytes, with the default features) and
+a 32 KiB stack at the top. With `crash-report`, the
 last 256 bytes hold the crash record and the stack starts below it.
 
 ## Limitations

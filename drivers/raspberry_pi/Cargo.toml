@@ -28,6 +28,8 @@ embassy-rp = { version = "0.10", default-features = false, features = [
   "rt",
   "time-driver",
   "critical-section-impl",
+  # Register access for the TRNG driver (`random.rs`).
+  "unstable-pac",
 ] }
 embassy-sync = { workspace = true }
 embassy-time = { workspace = true, optional = true }

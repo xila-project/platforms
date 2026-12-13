@@ -148,6 +148,25 @@ pub fn take_crash_message(buffer: &mut [u8; CRASH_MESSAGE_SIZE]) -> Option<&str>
     })
 }
 
+/// Lets the fault handlers run after a stack overflow.
+///
+/// cortex-m-rt sets the stack limit (MSPLIM) to the end of the heap. On an
+/// overflow, the core raises a fault with the stack pointer at the limit, so
+/// the handler needs stack below it. With `CCR.STKOFHFNMIGN` set, the
+/// HardFault handler ignores the limit: it writes over the end of the heap,
+/// then resets the board. Without it, the core locks up until the watchdog
+/// (if it runs) or a power cycle resets it.
+pub fn allow_fault_handlers_past_the_stack_limit() {
+    const STKOFHFNMIGN: u32 = 1 << 10;
+    // SAFETY: a read-modify-write of CCR at the start, before any interrupt is
+    // enabled. The bit only changes how a stack limit fault is handled.
+    unsafe {
+        (*cortex_m::peripheral::SCB::PTR)
+            .ccr
+            .modify(|value| value | STKOFHFNMIGN)
+    };
+}
+
 /// Forgets the crashes counted so far: this run stayed up.
 pub fn mark_stable() {
     reset::set_scratch(CRASH_COUNT_REGISTER, 0);

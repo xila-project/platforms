@@ -8,9 +8,17 @@
 use embassy_rp::peripherals::WATCHDOG;
 use embassy_rp::watchdog::Watchdog;
 
-/// The number of watchdog scratch registers free for the firmware: the boot
-/// ROM uses registers 4 to 7 for its reboot parameters.
+/// The number of watchdog scratch registers that the firmware can use: the
+/// boot ROM uses registers 4 to 7 for its reboot parameters.
 pub const SCRATCH_COUNT: usize = 4;
+
+/// The scratch register that tells that the watchdog of the firmware runs.
+/// [`scratch`] and [`set_scratch`] refuse it, so the board can use the
+/// registers 0, 2 and 3.
+const WATCHDOG_MARKER_REGISTER: usize = 1;
+
+/// The value of [`WATCHDOG_MARKER_REGISTER`] while the watchdog runs.
+const WATCHDOG_MARKER: u32 = 0x5844_4F47;
 
 fn watchdog() -> Watchdog {
     // SAFETY: the functions of this module only read and write the scratch
@@ -19,25 +27,36 @@ fn watchdog() -> Watchdog {
     Watchdog::new(unsafe { WATCHDOG::steal() })
 }
 
-/// Reads the watchdog scratch register `index`, below [`SCRATCH_COUNT`].
+/// Reads the watchdog scratch register `index`: 0, 2 or 3.
 pub fn scratch(index: usize) -> u32 {
-    assert!(index < SCRATCH_COUNT);
+    assert!(index < SCRATCH_COUNT && index != WATCHDOG_MARKER_REGISTER);
     watchdog().get_scratch(index)
 }
 
-/// Writes the watchdog scratch register `index`, below [`SCRATCH_COUNT`].
+/// Writes the watchdog scratch register `index`: 0, 2 or 3.
 pub fn set_scratch(index: usize, value: u32) {
-    assert!(index < SCRATCH_COUNT);
+    assert!(index < SCRATCH_COUNT && index != WATCHDOG_MARKER_REGISTER);
     watchdog().set_scratch(index, value)
 }
 
-/// Whether the watchdog timed out before the last reset. A reset that
-/// [`restart`] requested does not count.
-pub fn watchdog_timed_out() -> bool {
-    matches!(
-        watchdog().reset_reason(),
-        Some(embassy_rp::watchdog::ResetReason::TimedOut)
-    )
+/// Records whether the watchdog of the firmware runs.
+pub(crate) fn set_watchdog_marker(running: bool) {
+    let value = if running { WATCHDOG_MARKER } else { 0 };
+    watchdog().set_scratch(WATCHDOG_MARKER_REGISTER, value)
+}
+
+/// Whether the watchdog of the firmware timed out before the last reset, then
+/// forgets it. A reset that [`restart`] requested does not count. The boot ROM
+/// also uses the watchdog to reboot (after a UF2 copy or `picotool load -x`):
+/// the marker of a running watchdog tells such a reboot from a timeout.
+pub fn take_watchdog_timeout() -> bool {
+    let running = watchdog().get_scratch(WATCHDOG_MARKER_REGISTER) == WATCHDOG_MARKER;
+    set_watchdog_marker(false);
+    running
+        && matches!(
+            watchdog().reset_reason(),
+            Some(embassy_rp::watchdog::ResetReason::TimedOut)
+        )
 }
 
 /// Resets the chip into the firmware.
@@ -54,6 +73,8 @@ pub fn restart() -> ! {
 /// `picotool`.
 pub fn enter_bootloader() -> ! {
     cortex_m::interrupt::disable();
+    // The boot ROM resets through the watchdog: this reset is no timeout.
+    set_watchdog_marker(false);
     embassy_rp::rom_data::reset_to_usb_boot(0, 0);
     // The ROM reboots after a 10 ms delay.
     loop {

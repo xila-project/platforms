@@ -32,6 +32,7 @@ impl WatchdogController for RaspberryPiWatchdog {
         // A debugger that halts the cores also halts the countdown.
         self.watchdog.pause_on_debug(true);
         let timeout = embassy_time::Duration::from_micros(timeout.as_micros() as u64);
+        crate::reset::set_watchdog_marker(true);
         self.watchdog.start(timeout);
         self.timeout = Some(timeout);
         Ok(())
@@ -45,6 +46,7 @@ impl WatchdogController for RaspberryPiWatchdog {
 
     fn stop(&mut self) -> Result<(), Error> {
         self.watchdog.stop();
+        crate::reset::set_watchdog_marker(false);
         self.timeout = None;
         Ok(())
     }

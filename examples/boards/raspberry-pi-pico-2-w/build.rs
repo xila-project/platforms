@@ -45,6 +45,9 @@ _stext = ADDR(.start_block) + SIZEOF(.start_block);
         &out,
         "raspberry_pi_extra.x",
         r#"_heap_end = ORIGIN(RAM) + LENGTH(RAM) - 32K;
+/* The 32 KiB stack ends where the heap ends. cortex-m-rt writes this limit to
+   MSPLIM at reset, so an overflow faults instead of writing over the heap. */
+_stack_end = _heap_end;
 MEMORY
 {
   CRASH_RECORD (rwx) : ORIGIN = ORIGIN(RAM) + LENGTH(RAM), LENGTH = CRASH_RECORD_SIZE
