@@ -769,9 +769,8 @@ draws another format, for example images or canvas buffers, enables
 draws nothing, and the build reports no error. See the
 [Core graphics README](https://github.com/xila-project/core/blob/main/subsystems/graphics/README.md#software-renderer-formats).
 
-On 13 December 2026, this set made the WT32-SC01 application image 91,488
-bytes smaller than the set with every format
-([core#1006](https://github.com/xila-project/core/issues/1006)).
+[core#1006](https://github.com/xila-project/core/issues/1006) records the flash
+memory that this set saves on the WT32-SC01.
 
 ## Screen idle
 
