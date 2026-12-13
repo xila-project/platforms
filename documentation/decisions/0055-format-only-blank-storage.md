@@ -46,15 +46,19 @@ firmware boot. Host runtimes do not format a disk that fails to mount.
 
 ## Cost
 
-Release builds of 2026-12-13, base 25ad7a44, with the sizes from
+Release builds of 2026-12-13, base f0ccfcd0, with the sizes from
 `tools/ci/size_report.py`:
 
 | Board | Image change (bytes) | Static RAM change (bytes) |
 | --- | ---: | ---: |
-| Nano 33 BLE | +432 | 0 |
-| STM32F746G-DISCO | +752 | 0 |
+| Nano 33 BLE | +480 | 0 |
+| STM32F746G-DISCO | +576 | 0 |
+| Raspberry Pi Pico 2 W | +800 | 0 |
 | WT32-SC01 | +384 | 0 |
-| WT32-SC01 Plus | +864 | +32 |
+| WT32-SC01 Plus | -656 | +32 |
+
+Link-time inlining moves the image size by hundreds of bytes between builds,
+so one board can shrink.
 
 The 32 bytes of static RAM are the module path of the shared module. The `log`
 macros keep it with each record, also with an explicit target, and the S3 build
