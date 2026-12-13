@@ -332,9 +332,9 @@ and reaches login.
 
 ## Internal SRAM
 
-esp-radio 1.0.0-beta.1 and esp-rtos 0.4.0 use esp-hal 1.2.3. The scheduler uses
-TIMG0 timer 0 and software interrupt 0. The Xila executor remains on the first
-core and keeps SYSTIMER alarm 0. The radio's C hooks and scheduler task stacks
+The firmware uses esp-hal 1.3.0, esp-radio 1.0.0-rc.0 and esp-rtos 0.5.0. The
+scheduler uses TIMG0 timer 0. The Xila executor remains on the first core and
+keeps SYSTIMER alarm 0. The radio's C hooks and scheduler task stacks
 require cache-accessible internal SRAM. Rust allocations made by radio
 threads, interrupts and calls into the radio library also use internal SRAM.
 Normal Xila thread allocations prefer the 2 MiB PSRAM when it is available.

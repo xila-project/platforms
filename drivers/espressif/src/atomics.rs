@@ -45,7 +45,13 @@
 //!
 //! The functions are in RAM, as ESP-IDF's are: interrupt handlers and flash
 //! routines that run from RAM use atomic operations, and must not depend on
-//! code in flash.
+//! code in flash. esp-hal also calls them from its `.rwtext.checked` section,
+//! the code that runs while the flash cache is off. Its linker script rejects
+//! a reference from that section to flash or to `.rwtext`, so the functions
+//! are in `.rwtext.checked` too. Only the PSRAM path takes the critical
+//! section, which is in flash. PSRAM is behind the same cache, so that path
+//! runs only while flash is readable. It reaches the critical section through
+//! [`EXTERNAL_LOCK`].
 
 mod word;
 
@@ -61,7 +67,7 @@ use word::{Field, Operation};
 ///
 /// `pointer` must be valid for reads and writes, aligned to 4 bytes and in
 /// internal memory: the instruction is not supported on PSRAM.
-#[esp_hal::ram]
+#[esp_hal::ram(unstable(checked))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xila_esp32_hardware_compare_and_set(
     pointer: *mut u32,
@@ -121,6 +127,32 @@ macro_rules! implement_value {
 
 implement_value!(u8, u16, u32);
 
+/// The functions that enter and leave the critical section.
+type Lock = (
+    unsafe fn() -> critical_section::RestoreState,
+    unsafe fn(critical_section::RestoreState),
+);
+
+/// The critical section of the PSRAM path, as pointers in RAM: a direct call
+/// would be a reference from `.rwtext.checked` to flash.
+#[esp_hal::ram]
+static EXTERNAL_LOCK: Lock = (critical_section::acquire, critical_section::release);
+
+/// Runs `access` with interrupts masked and the other core locked out.
+/// `access` must not panic.
+#[inline(always)]
+fn with_external_lock<R>(access: impl FnOnce() -> R) -> R {
+    // SAFETY: the static is initialized. The volatile read keeps the compiler
+    // from replacing the pointers by direct calls.
+    let (acquire, release) = unsafe { (&raw const EXTERNAL_LOCK).read_volatile() };
+    // SAFETY: the state goes back to `release` in the same function.
+    let state = unsafe { acquire() };
+    let result = access();
+    // SAFETY: `state` is the result of the matching `acquire`.
+    unsafe { release(state) };
+    result
+}
+
 /// Reads the word of `field` and updates it with the hardware instruction.
 ///
 /// # Safety
@@ -147,7 +179,7 @@ unsafe fn update_internal(field: Field, update: impl Fn(u32) -> u32) -> u32 {
 #[inline(always)]
 unsafe fn update<T: Value>(pointer: *mut T, update: impl Fn(u32) -> u32) -> u32 {
     if is_external(pointer as usize) {
-        critical_section::with(|_| {
+        with_external_lock(|| {
             // SAFETY: the caller provides a valid, aligned value. Interrupts
             // are masked and the other core is locked out.
             let old = unsafe { pointer.read_volatile() }.to_word();
@@ -171,7 +203,7 @@ unsafe fn update<T: Value>(pointer: *mut T, update: impl Fn(u32) -> u32) -> u32 
 unsafe fn store<T: Value>(pointer: *mut T, value: u32) {
     if is_external(pointer as usize) {
         // SAFETY: the caller provides a valid, aligned value.
-        critical_section::with(|_| unsafe { pointer.write_volatile(T::from_word(value)) });
+        with_external_lock(|| unsafe { pointer.write_volatile(T::from_word(value)) });
     } else {
         // SAFETY: as above; a store to internal memory is atomic.
         unsafe { pointer.write_volatile(T::from_word(value)) };
@@ -187,7 +219,7 @@ unsafe fn store<T: Value>(pointer: *mut T, value: u32) {
 #[inline(always)]
 unsafe fn compare_exchange<T: Value>(pointer: *mut T, expected: u32, new: u32) -> u32 {
     if is_external(pointer as usize) {
-        critical_section::with(|_| {
+        with_external_lock(|| {
             // SAFETY: the caller provides a valid, aligned value. Interrupts
             // are masked and the other core is locked out.
             let old = unsafe { pointer.read_volatile() }.to_word();
@@ -228,7 +260,7 @@ macro_rules! atomic_functions {
         /// # Safety
         ///
         /// `pointer` must be valid for reads and aligned.
-        #[esp_hal::ram]
+        #[esp_hal::ram(unstable(checked))]
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $load(pointer: *const $type, _order: i32) -> u32 {
             // SAFETY: the caller provides a valid, aligned value.
@@ -238,7 +270,7 @@ macro_rules! atomic_functions {
         /// # Safety
         ///
         /// `pointer` must be valid for writes and aligned.
-        #[esp_hal::ram]
+        #[esp_hal::ram(unstable(checked))]
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $store(pointer: *mut $type, value: u32, _order: i32) {
             // SAFETY: the caller provides a valid, aligned value.
@@ -248,7 +280,7 @@ macro_rules! atomic_functions {
         /// # Safety
         ///
         /// `pointer` must be valid for reads and writes and aligned.
-        #[esp_hal::ram]
+        #[esp_hal::ram(unstable(checked))]
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $exchange(pointer: *mut $type, value: u32, _order: i32) -> u32 {
             // SAFETY: the caller provides a valid, aligned value.
@@ -259,7 +291,7 @@ macro_rules! atomic_functions {
         ///
         /// `pointer` and `expected` must be valid for reads and writes and
         /// aligned.
-        #[esp_hal::ram]
+        #[esp_hal::ram(unstable(checked))]
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $compare_exchange(
             pointer: *mut $type,
@@ -287,7 +319,7 @@ macro_rules! atomic_functions {
             /// # Safety
             ///
             /// `pointer` must be valid for reads and writes and aligned.
-            #[esp_hal::ram]
+            #[esp_hal::ram(unstable(checked))]
             #[unsafe(no_mangle)]
             pub unsafe extern "C" fn $fetch(pointer: *mut $type, value: u32, _order: i32) -> u32 {
                 // SAFETY: the caller provides a valid, aligned value.

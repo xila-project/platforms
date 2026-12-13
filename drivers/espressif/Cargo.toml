@@ -21,7 +21,8 @@ drivers_shared = { workspace = true, default-features = false, optional = true }
 embassy-executor = { workspace = true, optional = true }
 embassy-futures = { workspace = true, optional = true }
 embassy-net-driver = { version = "0.2", optional = true }
-embassy-usb = { version = "0.6.0", default-features = false, features = [
+embassy-usb = { version = "0.7.0", default-features = false, features = [
+  "device",
   "max-handler-count-3",
   "max-interface-count-3",
 ], optional = true }
@@ -42,15 +43,15 @@ embedded-hal = { workspace = true, optional = true }
 embedded-hal-async = { version = "1", optional = true }
 embedded-io = { workspace = true, optional = true }
 embedded-io-async = { workspace = true, optional = true }
-esp-hal = { version = "=1.2.3", default-features = false, features = [
+esp-hal = { version = "=1.3.0", default-features = false, features = [
   "unstable",
 ], optional = true }
-esp-radio = { version = "=1.0.0-beta.1", default-features = false, features = [
+esp-radio = { version = "=1.0.0-rc.0", default-features = false, features = [
   "unstable",
   "wifi",
 ], optional = true }
-esp-radio-rtos-driver = { version = "=0.4.2", optional = true }
-esp-rtos = { version = "=0.4.0", features = ["esp-radio"], optional = true }
+esp-radio-rtos-driver = { version = "=0.5.0", optional = true }
+esp-rtos = { version = "=0.5.0", features = ["esp-radio"], optional = true }
 device = { workspace = true, optional = true }
 memory = { workspace = true }
 network = { workspace = true, optional = true }
@@ -77,12 +78,15 @@ nb = "1"
 embedded-can = "0.4"
 critical-section = { workspace = true, features = ["std"] }
 embassy-futures = { workspace = true }
-embassy-usb = { version = "0.6.0", default-features = false, features = [
+embassy-usb = { version = "0.7.0", default-features = false, features = [
+  "device",
   "max-handler-count-3",
   "max-interface-count-3",
 ] }
-# The version esp-hal 1.2.3 pins, for the fake OTG instance of the test.
-embassy-usb-synopsys-otg = "=0.4.0"
+# The version esp-hal 1.3.0 pins, for the fake OTG instance of the test.
+embassy-usb-synopsys-otg = "=0.5.0"
+# The state of that instance takes a mutex of embassy-sync 0.9.
+embassy-sync-otg = { package = "embassy-sync", version = "0.9" }
 
 [features]
 # Retain crash reports in RTC memory and capture registers on panic.
@@ -207,7 +211,7 @@ wifi = [
   "dep:virtual_file_system",
 ]
 
-# Supported Espressif chips (esp-hal 1.2.3). Enable exactly one; without one
+# Supported Espressif chips (esp-hal 1.3.0). Enable exactly one; without one
 # the crate is empty.
 esp32 = ["dep:esp-hal", "esp-hal/esp32", "esp-radio?/esp32", "esp-rtos?/esp32"]
 esp32c2 = ["dep:esp-hal", "esp-hal/esp32c2"]

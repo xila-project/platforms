@@ -141,12 +141,23 @@ fn main() -> ! {
     #[cfg(feature = "one_wire")]
     let one_wire = {
         use drivers_espressif::peripherals::one_wire::RmtBus;
-        use esp_hal::{rmt::Rmt, time::Rate};
+        use esp_hal::{
+            Blocking,
+            rmt::{Rmt, RmtConfig},
+        };
+        use static_cell::StaticCell;
 
-        let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80)).expect("Failed to initialize RMT");
-        let clock = rmt.frequency();
-        RmtBus::new(rmt.channel0, rmt.channel1, clock, peripherals.GPIO27)
-            .expect("Failed to configure the 1-Wire bus")
+        static RMT: StaticCell<Rmt<'static, Blocking>> = StaticCell::new();
+        let rmt = RMT.init(
+            Rmt::new(peripherals.RMT, RmtConfig::default()).expect("Failed to initialize RMT"),
+        );
+        RmtBus::new(
+            rmt,
+            peripherals.RMT_CH0,
+            peripherals.RMT_CH1,
+            peripherals.GPIO27,
+        )
+        .expect("Failed to configure the 1-Wire bus")
     };
 
     let board = Board {
@@ -156,7 +167,7 @@ fn main() -> ! {
         console: serial.into(),
         flash_storage: FlashStorage::new(peripherals.FLASH),
         storage: STORAGE,
-        random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
+        random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1, peripherals.I2S0),
         has_entropy_source: true,
         check_random_device: true,
         memory: MemoryReport {
@@ -218,7 +229,6 @@ fn main() -> ! {
             drivers_espressif::wifi::Hardware::Station(drivers_espressif::wifi::Peripherals {
                 radio: peripherals.WIFI,
                 scheduler_timer: peripherals.TIMG0,
-                scheduler_interrupt: peripherals.FROM_CPU_INTR0,
             }),
         )
     }

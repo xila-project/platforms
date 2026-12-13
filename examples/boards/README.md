@@ -57,7 +57,7 @@ ADC2 can also conflict with Wi-Fi on the ESP32, ESP32-S2 and ESP32-S3.
 The PWM node uses LEDC low-speed timer 1 and channel 1, with 10-bit duty
 resolution. The output starts at 1 kHz and zero duty. The frequency setting
 accepts 200 Hz to 20 kHz. The display backlight uses timer 0 and channel 0.
-The ESP32-P4 build uses esp-hal 1.2.3, which provides neither the LEDC nor
+The ESP32-P4 build uses esp-hal 1.3.0, which provides neither the LEDC nor
 the MCPWM driver for that chip.
 
 The ESP32-S3 and ESP32-C6 QEMU boards omit these devices because their QEMU
@@ -158,13 +158,13 @@ hardware with an entropy source.
 
 ## Build and flash the ESP32-P4 firmware
 
-Only chip revisions **v3.0 and later** are supported by `esp-hal` 1.2.3.
+Only chip revisions **v3.0 and later** are supported by `esp-hal` 1.3.0.
 The image assumes **16 MiB of flash**, as on the ESP32-P4X-Function-EV-Board (chip revision v3.1 or later, 32 MiB of PSRAM). The older ESP32-P4-Function-EV-Board carries pre-v3 silicon, which this image refuses to boot.
 Check the chip revision and flash capacity on your board before flashing.
 The firmware adds detected external pseudo-static memory (PSRAM) to the
 internal heap and keeps LittleFS in the 12.8 MB `storage` partition of
 `esp32-p4-function-ev-board/partitions.csv`.
-Because [`esp-hal` 1.2.3 cannot enable the onboard ESP32-P4 entropy source][entropy],
+Because [the firmware does not enable the onboard ESP32-P4 entropy source yet][entropy],
 nonempty reads of `/devices/random/source` return `DeviceUnavailable`.
 The firmware skips default account creation on a fresh file system. A fresh
 board reaches the login prompt but has no account to sign in with. Existing
@@ -423,7 +423,7 @@ touch display get Core's system on-screen keyboard in this mode too, for the
 startup application's text fields.
 
 [board]: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4x-function-ev-board/user_guide.html
-[entropy]: https://github.com/esp-rs/esp-hal/issues/5982
+[entropy]: https://github.com/xila-project/platforms/issues/410
 
 ## Build and flash the WT32-SC01 firmware
 

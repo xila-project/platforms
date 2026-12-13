@@ -93,10 +93,19 @@ class Esp32Atomics(unittest.TestCase):
         # WSR.SCOMPARE1 + S32C1I with a byte offset of 28, which the previous
         # operand-value filter counted as a real use.
         self.assertIn("s32c1i\ta4, a2, 28", disassembly)
-        self.assertNotIn("pool_owner", output)
+        self.assertNotIn("_RNvCs1_4pool5owner", output)
         # The allowed function uses the instruction in its own code, so the
         # check finds no offender at all.
         self.assertEqual(output.splitlines(), [])
+
+    def test_code_after_a_c_symbol_is_reported(self):
+        output, disassembly = self.filter("static_c_function")
+        # The static function has no symbol, so the disassembler lists its
+        # code under the C symbol before it, past the size of that symbol.
+        # The size limit applies to Rust symbols only, so the use is found.
+        self.assertIn("s32c1i\ta4, a2, 8", disassembly)
+        self.assertIn("c_library_function", output.splitlines())
+        self.assertNotIn(ALLOWED, output)
 
     def test_a_function_without_a_size_is_reported(self):
         output, disassembly = self.filter("size_zero")

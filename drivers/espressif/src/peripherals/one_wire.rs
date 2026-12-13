@@ -7,8 +7,8 @@ use esp_hal::{
     Blocking,
     gpio::{DriveMode, Flex, InputPin, Level, OutputConfig, OutputPin},
     rmt::{
-        Channel, PulseCode, Rx, RxChannelConfig, RxChannelCreator, Tx, TxChannelConfig,
-        TxChannelCreator,
+        PulseCode, Rmt, RxChannel, RxConfig, RxInstance, RxProgress, TxChannel, TxConfig,
+        TxInstance,
     },
     time::{Duration, Instant, Rate},
 };
@@ -17,41 +17,46 @@ use peripherals::one_wire::{Bus, Error};
 #[path = "one_wire_timing.rs"]
 mod timing;
 
-use timing::{Slot, clock_divider, presence, read_slot};
+use timing::{CaptureStep, Slot, capture_step, presence, read_slot};
 
+const TICK_HZ: u32 = 1_000_000;
 const TIMEOUT: Duration = Duration::from_millis(3);
 const CAPTURE_CODES: usize = 6;
 
 pub struct RmtBus<'channel> {
-    transmit: Channel<'channel, Blocking, Tx>,
-    receive: Channel<'channel, Blocking, Rx>,
-    receive_configuration: RxChannelConfig,
+    transmit: TxChannel<'channel, Blocking>,
+    receive: RxChannel<'channel, Blocking>,
+    receive_configuration: RxConfig,
 }
 
 impl<'channel> RmtBus<'channel> {
-    /// Takes two channels from the same RMT instance. Pass the actual global
-    /// clock from `Rmt::frequency()`. Each channel reserves one memory block.
+    /// Takes one transmit and one receive channel of `rmt`. Each channel
+    /// reserves one memory block. The group clock of `rmt` must divide to
+    /// exactly one megahertz.
     pub fn new(
-        transmit: impl TxChannelCreator<'channel, Blocking>,
-        receive: impl RxChannelCreator<'channel, Blocking>,
-        clock: Rate,
+        rmt: &'channel Rmt<'_, Blocking>,
+        transmit: impl TxInstance + 'channel,
+        receive: impl RxInstance + 'channel,
         pin: impl InputPin + OutputPin + 'channel,
     ) -> Result<Self, Error> {
-        let divider = clock_divider(clock.as_hz()).ok_or(Error::Bus)?;
-        let transmit = transmit
-            .configure_tx(
-                &TxChannelConfig::default()
-                    .with_clk_divider(divider)
-                    .with_idle_output(true)
-                    .with_idle_output_level(Level::High),
+        let tick_rate = Rate::from_hz(TICK_HZ);
+        let transmit = rmt
+            .tx_channel(
+                transmit,
+                TxConfig::default()
+                    .with_tick_rate(tick_rate)
+                    .with_idle_level(Level::High),
             )
             .map_err(|_| Error::Bus)?;
-        let receive_configuration = RxChannelConfig::default()
-            .with_clk_divider(divider)
-            .with_idle_threshold(Slot::Read.idle_threshold());
-        let receive = receive
-            .configure_rx(&receive_configuration)
+        let receive_configuration = RxConfig::default()
+            .with_tick_rate(tick_rate)
+            .with_idle_ns(idle_nanoseconds(Slot::Read));
+        let receive = rmt
+            .rx_channel(receive, receive_configuration)
             .map_err(|_| Error::Bus)?;
+        if transmit.tick_rate() != tick_rate || receive.tick_rate() != tick_rate {
+            return Err(Error::Bus);
+        }
 
         let mut pin = Flex::new(pin);
         pin.set_level(Level::High);
@@ -69,15 +74,11 @@ impl<'channel> RmtBus<'channel> {
     }
 
     fn send(&mut self, slot: Slot) -> Result<(), Error> {
-        let data = encode(slot);
-        let mut transaction = self
-            .transmit
-            .reborrow()
-            .transmit(&data)
-            .map_err(|_| Error::Bus)?;
-        wait_until(|| transaction.poll())?;
-        transaction.wait().map_err(|_| Error::Bus)?;
-        Ok(())
+        // The blocking transmission of esp-hal has no time limit. The
+        // hardware ends a transmission of one code after at most 960 us.
+        self.transmit
+            .transmit(&encode(slot))
+            .map_err(|_| Error::Bus)
     }
 
     fn capture(&mut self, slot: Slot, capture: &mut [PulseCode]) -> Result<usize, Error> {
@@ -87,7 +88,7 @@ impl<'channel> RmtBus<'channel> {
                 .apply_config(
                     &self
                         .receive_configuration
-                        .with_idle_threshold(slot.idle_threshold()),
+                        .with_idle_ns(idle_nanoseconds(slot)),
                 )
                 .map_err(|_| Error::Bus)?;
         }
@@ -95,24 +96,31 @@ impl<'channel> RmtBus<'channel> {
         let result = (|| {
             // Arm the receiver first. Both channels run independently of the
             // processor, so interrupts can remain enabled during the slot.
-            let mut receive = self
-                .receive
-                .reborrow()
-                .receive(capture)
-                .map_err(|_| Error::Bus)?;
-            let mut transmit = self
-                .transmit
-                .reborrow()
-                .transmit(&data)
-                .map_err(|_| Error::Bus)?;
-            wait_until(|| transmit.poll())?;
-            transmit.wait().map_err(|_| Error::Bus)?;
-            wait_until(|| receive.poll())?;
-            let (count, _) = receive.wait().map_err(|_| Error::Bus)?;
-            if count == capture.len() {
-                return Err(Error::Bus);
+            let mut reception = self.receive.start_receive();
+            self.transmit.transmit(&data).map_err(|_| Error::Bus)?;
+            let start = Instant::now();
+            let mut count = 0;
+            loop {
+                let done = match reception
+                    .poll(&mut capture[count..])
+                    .map_err(|_| Error::Bus)?
+                {
+                    RxProgress::Receiving(copied) => {
+                        count += copied;
+                        false
+                    }
+                    RxProgress::Done(copied) => {
+                        count += copied;
+                        true
+                    }
+                };
+                match capture_step(count, capture.len(), done, start.elapsed() >= TIMEOUT) {
+                    CaptureStep::Wait => {}
+                    CaptureStep::Finished(count) => return Ok(count),
+                    CaptureStep::Overflow => return Err(Error::Bus),
+                    CaptureStep::Expired => return Err(Error::Timeout),
+                }
             }
-            Ok(count)
         })();
 
         if matches!(slot, Slot::Reset) {
@@ -122,6 +130,10 @@ impl<'channel> RmtBus<'channel> {
         }
         result
     }
+}
+
+fn idle_nanoseconds(slot: Slot) -> u32 {
+    u32::from(slot.idle_threshold()) * (1_000_000_000 / TICK_HZ)
 }
 
 impl Bus for RmtBus<'_> {
@@ -142,12 +154,9 @@ impl Bus for RmtBus<'_> {
     }
 }
 
-fn encode(slot: Slot) -> [PulseCode; 2] {
+fn encode(slot: Slot) -> [PulseCode; 1] {
     let (low, high) = slot.pulse();
-    [
-        PulseCode::new(Level::Low, low, Level::High, high),
-        PulseCode::end_marker(),
-    ]
+    [PulseCode::new(Level::Low, low, Level::High, high)]
 }
 
 fn decode(capture: &[PulseCode]) -> impl Iterator<Item = (bool, u16)> + '_ {
@@ -157,14 +166,4 @@ fn decode(capture: &[PulseCode]) -> impl Iterator<Item = (bool, u16)> + '_ {
             (code.level2() == Level::High, code.length2()),
         ]
     })
-}
-
-fn wait_until(mut complete: impl FnMut() -> bool) -> Result<(), Error> {
-    let start = Instant::now();
-    while !complete() {
-        if start.elapsed() >= TIMEOUT {
-            return Err(Error::Timeout);
-        }
-    }
-    Ok(())
 }

@@ -24,12 +24,33 @@ impl Slot {
     }
 }
 
-pub(super) fn clock_divider(clock_hz: u32) -> Option<u8> {
-    const TICK_HZ: u32 = 1_000_000;
-    if clock_hz == 0 || !clock_hz.is_multiple_of(TICK_HZ) {
-        return None;
+/// The result of one look at a capture in progress.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum CaptureStep {
+    Wait,
+    Finished(usize),
+    Overflow,
+    Expired,
+}
+
+/// Decides what to do after the receiver copied pulse codes. A full buffer is
+/// an overflow, also when the receiver has ended: a slot has fewer pulses than
+/// the buffer holds, so a full buffer means that the bus is not quiet.
+pub(super) fn capture_step(
+    count: usize,
+    capacity: usize,
+    done: bool,
+    expired: bool,
+) -> CaptureStep {
+    if count >= capacity {
+        CaptureStep::Overflow
+    } else if done {
+        CaptureStep::Finished(count)
+    } else if expired {
+        CaptureStep::Expired
+    } else {
+        CaptureStep::Wait
     }
-    u8::try_from(clock_hz / TICK_HZ).ok()
 }
 
 // The capture can start in the idle high state. Measure from the first falling
@@ -88,12 +109,13 @@ mod tests {
     }
 
     #[test]
-    fn uses_exact_one_megahertz_tick() {
-        assert_eq!(clock_divider(80_000_000), Some(80));
-        assert_eq!(clock_divider(1_000_000), Some(1));
-        for frequency in [0, 999_999, 19_200_000, 256_000_000] {
-            assert_eq!(clock_divider(frequency), None);
-        }
+    fn reports_overflow_before_any_timeout() {
+        assert_eq!(capture_step(0, 6, false, false), CaptureStep::Wait);
+        assert_eq!(capture_step(3, 6, true, false), CaptureStep::Finished(3));
+        assert_eq!(capture_step(3, 6, false, true), CaptureStep::Expired);
+        assert_eq!(capture_step(6, 6, false, false), CaptureStep::Overflow);
+        assert_eq!(capture_step(6, 6, false, true), CaptureStep::Overflow);
+        assert_eq!(capture_step(6, 6, true, false), CaptureStep::Overflow);
     }
 
     #[test]

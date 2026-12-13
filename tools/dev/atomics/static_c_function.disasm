@@ -1,0 +1,21 @@
+
+static_c_function.o:     file format elf32-xtensa-le
+
+
+Disassembly of section .text:
+
+00000000 <xila_esp32_hardware_compare_and_set>:
+   0:	entry	a1, 32
+   3:	wsr.scompare1	a3
+   6:	s32c1i	a5, a3, 4
+   9:	ret.n
+	...
+
+0000000c <c_library_function>:
+   c:	entry	a1, 32
+   f:	ret.n
+  11:	ill
+  14:	entry	a1, 32
+  17:	wsr.scompare1	a2
+  1a:	s32c1i	a4, a2, 8
+  1d:	ret.n
