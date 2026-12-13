@@ -64,7 +64,7 @@ pub fn initialize(memory: &MemoryManager) -> Board {
     // allocated yet.
     unsafe { drivers_stmicroelectronics::memory::initialize_internal_region(memory, start, size) };
 
-    let p = embassy_stm32::init(clocks());
+    let peripherals = embassy_stm32::init(clocks());
     memory_protection::initialize(
         #[cfg(feature = "sdram")]
         sdram::SIZE_BITS,
@@ -73,45 +73,45 @@ pub fn initialize(memory: &MemoryManager) -> Board {
     #[cfg(feature = "sdram")]
     {
         let start = sdram::initialize(sdram::Pins {
-            fmc: p.FMC,
-            a0: p.PF0,
-            a1: p.PF1,
-            a2: p.PF2,
-            a3: p.PF3,
-            a4: p.PF4,
-            a5: p.PF5,
-            a6: p.PF12,
-            a7: p.PF13,
-            a8: p.PF14,
-            a9: p.PF15,
-            a10: p.PG0,
-            a11: p.PG1,
-            ba0: p.PG4,
-            ba1: p.PG5,
-            d0: p.PD14,
-            d1: p.PD15,
-            d2: p.PD0,
-            d3: p.PD1,
-            d4: p.PE7,
-            d5: p.PE8,
-            d6: p.PE9,
-            d7: p.PE10,
-            d8: p.PE11,
-            d9: p.PE12,
-            d10: p.PE13,
-            d11: p.PE14,
-            d12: p.PE15,
-            d13: p.PD8,
-            d14: p.PD9,
-            d15: p.PD10,
-            nbl0: p.PE0,
-            nbl1: p.PE1,
-            sdcke: p.PC3,
-            sdclk: p.PG8,
-            sdncas: p.PG15,
-            sdne: p.PH3,
-            sdnras: p.PF11,
-            sdnwe: p.PH5,
+            fmc: peripherals.FMC,
+            a0: peripherals.PF0,
+            a1: peripherals.PF1,
+            a2: peripherals.PF2,
+            a3: peripherals.PF3,
+            a4: peripherals.PF4,
+            a5: peripherals.PF5,
+            a6: peripherals.PF12,
+            a7: peripherals.PF13,
+            a8: peripherals.PF14,
+            a9: peripherals.PF15,
+            a10: peripherals.PG0,
+            a11: peripherals.PG1,
+            ba0: peripherals.PG4,
+            ba1: peripherals.PG5,
+            d0: peripherals.PD14,
+            d1: peripherals.PD15,
+            d2: peripherals.PD0,
+            d3: peripherals.PD1,
+            d4: peripherals.PE7,
+            d5: peripherals.PE8,
+            d6: peripherals.PE9,
+            d7: peripherals.PE10,
+            d8: peripherals.PE11,
+            d9: peripherals.PE12,
+            d10: peripherals.PE13,
+            d11: peripherals.PE14,
+            d12: peripherals.PE15,
+            d13: peripherals.PD8,
+            d14: peripherals.PD9,
+            d15: peripherals.PD10,
+            nbl0: peripherals.PE0,
+            nbl1: peripherals.PE1,
+            sdcke: peripherals.PC3,
+            sdclk: peripherals.PG8,
+            sdncas: peripherals.PG15,
+            sdne: peripherals.PH3,
+            sdnras: peripherals.PF11,
+            sdnwe: peripherals.PH5,
         });
         // SAFETY: the controller is initialized, and only the heap uses the
         // SDRAM.
@@ -129,9 +129,9 @@ pub fn initialize(memory: &MemoryManager) -> Board {
     // Wake the reader at each byte: a person types at the console.
     configuration.eager_reads = Some(1);
     let console = BufferedUart::new(
-        p.USART1,
-        p.PB7,
-        p.PA9,
+        peripherals.USART1,
+        peripherals.PB7,
+        peripherals.PA9,
         Box::leak(vec![0; 32].into_boxed_slice()),
         Box::leak(vec![0; 128].into_boxed_slice()),
         Interrupts,
@@ -141,22 +141,22 @@ pub fn initialize(memory: &MemoryManager) -> Board {
 
     // 216 MHz divided by 3: 72 MHz.
     let flash = Qspi::new_blocking_bank1(
-        p.QUADSPI,
-        p.PD11,
-        p.PD12,
-        p.PE2,
-        p.PD13,
-        p.PB2,
-        p.PB6,
+        peripherals.QUADSPI,
+        peripherals.PD11,
+        peripherals.PD12,
+        peripherals.PE2,
+        peripherals.PD13,
+        peripherals.PB2,
+        peripherals.PB6,
         n25q128a::configuration(2),
     );
 
     Board {
         console,
         flash,
-        random: p.RNG,
+        random: peripherals.RNG,
         #[cfg(feature = "watchdog")]
-        watchdog: p.IWDG,
+        watchdog: peripherals.IWDG,
     }
 }
 
@@ -196,11 +196,12 @@ mod sdram {
             read_pipe_delay_cycles: 0,
         };
 
-        /// Speed grade 6. The clock is half of the 216 MHz bus clock, and the
-        /// delays are in cycles of that clock.
+        /// Speed grade 6. The FMC allows at most 100 MHz for the SDRAM clock
+        /// (STM32F746 datasheet), so the clock is a third of the 216 MHz bus
+        /// clock. The delays are in cycles of the SDRAM clock.
         const TIMING: SdramTiming = SdramTiming {
             startup_delay_ns: 100_000,
-            max_sd_clock_hz: 108_000_000,
+            max_sd_clock_hz: 100_000_000,
             // 4,096 rows in 64 ms.
             refresh_period_ns: 15_625,
             mode_register_to_active: 2,
@@ -255,47 +256,47 @@ mod sdram {
     }
 
     /// Starts the SDRAM and returns its address.
-    pub fn initialize(p: Pins) -> *mut u8 {
+    pub fn initialize(peripherals: Pins) -> *mut u8 {
         let mut sdram = Fmc::sdram_a12bits_d16bits_4banks_bank1(
-            p.fmc,
-            p.a0,
-            p.a1,
-            p.a2,
-            p.a3,
-            p.a4,
-            p.a5,
-            p.a6,
-            p.a7,
-            p.a8,
-            p.a9,
-            p.a10,
-            p.a11,
-            p.ba0,
-            p.ba1,
-            p.d0,
-            p.d1,
-            p.d2,
-            p.d3,
-            p.d4,
-            p.d5,
-            p.d6,
-            p.d7,
-            p.d8,
-            p.d9,
-            p.d10,
-            p.d11,
-            p.d12,
-            p.d13,
-            p.d14,
-            p.d15,
-            p.nbl0,
-            p.nbl1,
-            p.sdcke,
-            p.sdclk,
-            p.sdncas,
-            p.sdne,
-            p.sdnras,
-            p.sdnwe,
+            peripherals.fmc,
+            peripherals.a0,
+            peripherals.a1,
+            peripherals.a2,
+            peripherals.a3,
+            peripherals.a4,
+            peripherals.a5,
+            peripherals.a6,
+            peripherals.a7,
+            peripherals.a8,
+            peripherals.a9,
+            peripherals.a10,
+            peripherals.a11,
+            peripherals.ba0,
+            peripherals.ba1,
+            peripherals.d0,
+            peripherals.d1,
+            peripherals.d2,
+            peripherals.d3,
+            peripherals.d4,
+            peripherals.d5,
+            peripherals.d6,
+            peripherals.d7,
+            peripherals.d8,
+            peripherals.d9,
+            peripherals.d10,
+            peripherals.d11,
+            peripherals.d12,
+            peripherals.d13,
+            peripherals.d14,
+            peripherals.d15,
+            peripherals.nbl0,
+            peripherals.nbl1,
+            peripherals.sdcke,
+            peripherals.sdclk,
+            peripherals.sdncas,
+            peripherals.sdne,
+            peripherals.sdnras,
+            peripherals.sdnwe,
             Is42s32400fOn16Bits,
         );
         sdram.init(&mut embassy_time::Delay).cast()

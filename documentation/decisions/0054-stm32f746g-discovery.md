@@ -21,6 +21,10 @@ yet. The internal flash has sectors of 32 KiB, 128 KiB and 256 KiB.
 - The internal SRAM is the first heap region. The SDRAM is a second region,
   behind the `sdram` feature, which the board enables. It takes the allocations
   of 4 KiB or more. It offers no execution and no direct memory access.
+  The SDRAM clock is 72 MHz: the FMC allows at most 100 MHz, and it divides
+  the 216 MHz bus clock by two or three.
+- No heap region offers direct memory access, because the data cache covers
+  both.
 - The memory protection unit marks the SDRAM as cached normal memory without
   execution. It closes the areas without a memory that the Cortex-M7 can read
   speculatively: the NOR and PSRAM banks of the FMC, and the memory-mapped QSPI
@@ -33,8 +37,8 @@ yet. The internal flash has sectors of 32 KiB, 128 KiB and 256 KiB.
 ## Impact on the design priorities
 
 RAM: the SDRAM adds 8 MiB of heap for one region descriptor in the allocator.
-Flash memory: the headless firmware takes 368,424 bytes of 1 MiB (2026-12-13).
-Static RAM is 1,680 bytes. CPU time: a subsector erase blocks the executor for
+Flash memory: the headless firmware takes 367,000 bytes of 1 MiB (2026-12-13).
+Static RAM is 1,672 bytes. CPU time: a subsector erase blocks the executor for
 250 ms typically and 800 ms at most. Stability: the emulator checks the startup,
 the storage and the console. It does not check the clocks, the SDRAM timing, the
 flash timing or the caches.

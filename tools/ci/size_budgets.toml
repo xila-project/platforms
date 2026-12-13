@@ -40,9 +40,9 @@ partition = "firmware"
 ram_bytes = 327680
 ram_source = "The 320 KiB of internal SRAM of the STM32F746NG, as the RAM region of examples/boards/stm32f746g-discovery/build.rs."
 flash_budget_bytes = 458752
-flash_reason = "The headless firmware. Measured 368,424 bytes on 2026-12-13. The 1 MiB internal flash is the hard limit. A feature that needs more, such as graphics, raises this budget in its pull request."
+flash_reason = "The headless firmware. Measured 367,000 bytes on 2026-12-13. The 1 MiB internal flash is the hard limit. A feature that needs more, such as graphics, raises this budget in its pull request."
 static_ram_budget_bytes = 4096
-static_ram_reason = "Measured 1,680 bytes on 2026-12-13."
+static_ram_reason = "Measured 1,672 bytes on 2026-12-13."
 
 [board."wt32-sc01"]
 name = "WT32-SC01"

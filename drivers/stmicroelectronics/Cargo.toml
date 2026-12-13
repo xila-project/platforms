@@ -13,11 +13,7 @@ stm32f746ng = ["embassy-stm32/stm32f746ng"]
 # External SDRAM on the FMC as a second heap region.
 sdram = ["dep:stm32-fmc"]
 # Independent watchdog (IWDG).
-watchdog = [
-  "embassy-stm32/unstable-pac",
-  "peripherals/watchdog",
-  "task/watchdog",
-]
+watchdog = ["peripherals/watchdog", "task/watchdog"]
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 embassy-sync = { workspace = true }
@@ -42,6 +38,7 @@ embedded-storage = { version = "0.3", default-features = false }
 embassy-stm32 = { version = "0.6", default-features = false, features = [
   "rt",
   "time-driver-tim5",
+  "unstable-pac",
 ] }
 stm32-fmc = { version = "0.4", default-features = false, optional = true }
 

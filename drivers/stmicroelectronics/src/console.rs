@@ -46,8 +46,8 @@ struct OutputState {
     writers: MultiWakerRegistration<WAITERS>,
     runner: WakerRegistration,
     transmitting: bool,
-    /// Whether the last queued byte ended a line.
-    at_line_start: bool,
+    /// Whether the last queued byte did not end a line.
+    in_line: bool,
     log_gate: LogGate,
 }
 
@@ -55,7 +55,7 @@ impl OutputState {
     fn push(&mut self, bytes: &[u8]) -> usize {
         let written = self.queue.push_slice(bytes);
         if written != 0 {
-            self.at_line_start = matches!(bytes[written - 1], b'\n' | b'\r');
+            self.in_line = !matches!(bytes[written - 1], b'\n' | b'\r');
         }
         written
     }
@@ -63,7 +63,7 @@ impl OutputState {
     /// Queues `bytes` and a line ending when they fit entirely, starting on a
     /// new line when the console is in the middle of one.
     fn push_line(&mut self, bytes: &[u8]) -> bool {
-        let separator: &[u8] = if self.at_line_start { b"" } else { b"\r\n" };
+        let separator: &[u8] = if self.in_line { b"\r\n" } else { b"" };
         if self.queue.available_space() < separator.len() + bytes.len() + 2 {
             return false;
         }
@@ -78,12 +78,13 @@ static INPUT: Mutex<RefCell<InputState>> = Mutex::new(RefCell::new(InputState {
     queue: RingBuffer::new(),
     readers: MultiWakerRegistration::new(),
 }));
+// All zero at the start, so that the queue takes no flash memory (`.bss`).
 static OUTPUT: Mutex<RefCell<OutputState>> = Mutex::new(RefCell::new(OutputState {
     queue: RingBuffer::new(),
     writers: MultiWakerRegistration::new(),
     runner: WakerRegistration::new(),
     transmitting: false,
-    at_line_start: true,
+    in_line: false,
     log_gate: LogGate::new(),
 }));
 

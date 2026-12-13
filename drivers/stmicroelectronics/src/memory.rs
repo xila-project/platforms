@@ -2,7 +2,7 @@
 //! feature.
 //!
 //! The internal SRAM is the first region: it holds every allocation that needs
-//! execution or direct memory access, and the small allocations. Allocations of
+//! execution, and the small allocations. Allocations of
 //! [`LARGE_ALLOCATION_THRESHOLD`] bytes or more take the SDRAM first, because
 //! the SDRAM is slower than the internal SRAM.
 
@@ -18,20 +18,19 @@ const EXTERNAL_REGION: usize = 1;
 pub type MemoryManager = RegionManager<REGION_COUNT>;
 
 pub const fn new_memory_manager() -> MemoryManager {
-    let internal = RegionDescriptor::new(
-        CapabilityFlags::Executable
-            .union(CapabilityFlags::DirectMemoryAccess)
-            .union(CapabilityFlags::AlwaysAccessible),
-    );
+    // The region does not offer direct memory access: the data cache covers
+    // SRAM1 and SRAM2. To add it, give the heap a region that is not cached:
+    // an area that the memory protection unit marks so, or a pool in the DTCM.
+    let internal =
+        RegionDescriptor::new(CapabilityFlags::Executable.union(CapabilityFlags::AlwaysAccessible));
     #[cfg(not(feature = "sdram"))]
     {
         RegionManager::new([internal], None)
     }
     #[cfg(feature = "sdram")]
     {
-        // The memory protection unit marks the SDRAM as not executable. A
-        // direct memory access user must maintain the data cache, so the region
-        // does not offer it.
+        // The memory protection unit marks the SDRAM as not executable. The
+        // data cache covers it, so it offers no direct memory access either.
         let external = RegionDescriptor::new(CapabilityFlags::AlwaysAccessible);
         RegionManager::new([internal, external], Some(LARGE_ALLOCATION_THRESHOLD))
     }
