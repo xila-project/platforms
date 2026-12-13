@@ -4,8 +4,9 @@
 
 The `serial-console-output` Cargo feature provides the output queue and log
 handling for serial consoles. The `usb-console` and `uart-console` features
-enable it. These transports keep the latest messages while a host is absent.
-Their logger can overwrite old bytes even when a host is connected.
+enable it. USB keeps the newest queued output while the host port is closed.
+UART treats the host as connected. The logger for both transports can
+overwrite old bytes with the host connected.
 
 Espressif and STM32 enable `serial-console-output` for their own transports.
 Their writers wait for space. The logger queues whole lines and drops messages
