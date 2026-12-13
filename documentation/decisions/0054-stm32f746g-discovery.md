@@ -37,7 +37,7 @@ yet. The internal flash has sectors of 32 KiB, 128 KiB and 256 KiB.
 ## Impact on the design priorities
 
 RAM: the SDRAM adds 8 MiB of heap for one region descriptor in the allocator.
-Flash memory: the headless firmware takes 367,000 bytes of 1 MiB (2026-12-13).
+Flash memory: the headless firmware takes 367,040 bytes of 1 MiB (2026-12-13).
 Static RAM is 1,672 bytes. CPU time: a subsector erase blocks the executor for
 250 ms typically and 800 ms at most. Stability: the emulator checks the startup,
 the storage and the console. It does not check the clocks, the SDRAM timing, the

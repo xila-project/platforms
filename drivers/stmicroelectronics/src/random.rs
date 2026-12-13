@@ -19,12 +19,19 @@ const ATTEMPTS: u32 = 10_000;
 fn wait_for_word() -> Option<u32> {
     for _ in 0..ATTEMPTS {
         let status = pac::RNG.sr().read();
-        if status.seis() || status.ceis() {
+        // The latched flags and the current state.
+        if status.seis() || status.ceis() || status.secs() || status.cecs() {
             break;
         }
         if status.drdy() {
+            let word = pac::RNG.dr().read();
+            // A seed error can come up during the read.
+            let status = pac::RNG.sr().read();
+            if status.seis() || status.secs() {
+                break;
+            }
             // Zero marks a seed error that the status does not show yet.
-            return Some(pac::RNG.dr().read()).filter(|word| *word != 0);
+            return Some(word).filter(|word| *word != 0);
         }
     }
     None
@@ -38,7 +45,7 @@ fn restart() {
         register.set_ceis(false);
     });
     pac::RNG.cr().modify(|register| register.set_rngen(true));
-    // The reference manual says to discard the first word.
+    // The first word is discarded as a precaution.
     let _ = wait_for_word();
 }
 
