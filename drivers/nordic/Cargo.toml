@@ -28,7 +28,9 @@ peripherals = { workspace = true, features = [
 embedded-hal.workspace = true
 embedded-io.workspace = true
 embassy-embedded-hal = "0.6"
-drivers_shared = { workspace = true, default-features = false }
+drivers_shared = { workspace = true, default-features = false, features = [
+  "cortex-m-executor",
+] }
 file_system = { workspace = true }
 memory = { workspace = true }
 native_loader = { workspace = true }
@@ -43,10 +45,6 @@ cortex-m = { version = "0.7" }
 
 embedded-storage = { version = "0.3", default-features = false }
 
-embassy-executor = { workspace = true, default-features = false, features = [
-  "platform-cortex-m",
-  "executor-thread",
-] }
 embassy-time = { workspace = true }
 embassy-futures = { workspace = true }
 embassy-nrf = { version = "0.11", default-features = false, features = [

@@ -38,6 +38,13 @@ embedded-hal = { workspace = true, optional = true }
 # to the next crates.io release once it is out.
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false, optional = true }
 
+[target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+cortex-m = { version = "0.7", optional = true }
+embassy-executor = { workspace = true, optional = true, features = [
+  "platform-cortex-m",
+  "executor-thread",
+] }
+
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows", target_arch = "wasm32"))'.dependencies]
 getrandom = { version = "0.4.2" }
 
@@ -80,6 +87,8 @@ neural-network-classifier = [
 display-mipidsi = ["dep:embedded-hal", "dep:log", "dep:mipidsi"]
 # FocalTech FT6336U capacitive touch controller on I²C.
 touch-ft6336 = ["dep:embedded-hal"]
+# Thread-mode executor of the bare-metal Cortex-M drivers.
+cortex-m-executor = ["dep:cortex-m", "dep:embassy-executor", "dep:task"]
 
 [dev-dependencies]
 testing_support = { workspace = true }

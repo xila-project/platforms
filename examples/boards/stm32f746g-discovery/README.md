@@ -1,0 +1,91 @@
+# STM32F746G-DISCO
+
+Xila on the STM32F746G-DISCO board (STM32F746NG, Cortex-M7 at 216 MHz): a
+headless system behind the virtual serial port of the ST-LINK.
+
+**No test on hardware exists yet.** CI runs the firmware in
+[Renode](https://renode.io), which does not check the clocks, the SDRAM timing,
+the flash timing or the caches. See
+[Platforms #465](https://github.com/xila-project/platforms/issues/465) for the
+checks on a board.
+
+| Resource | Use |
+|---|---|
+| Internal flash, 1 MiB | Firmware |
+| QSPI flash, 16 MiB | Root file system (LittleFS) |
+| Internal SRAM, 320 KiB | Static data, heap and a 32 KiB stack |
+| SDRAM, 8 MiB | Second heap region, for allocations of 4 KiB or more |
+| USART1, ST-LINK virtual serial port | Console and log, 115,200 baud, 8N1 |
+| RNG | `/devices/random/source` |
+
+The firmware has no display or touch driver yet
+([Platforms #464](https://github.com/xila-project/platforms/issues/464)). It has
+no network, audio or expansion header driver yet
+([Platforms #466](https://github.com/xila-project/platforms/issues/466)).
+
+## Build
+
+```sh
+mise run release:stm32f746g-discovery-image
+```
+
+The task writes `target/release-artifacts/stm32f746g-discovery.elf` and
+`stm32f746g-discovery.bin`. The CI job uploads the same two files.
+
+## Flash
+
+Connect the ST-LINK USB connector (CN14). Use one of these tools.
+
+With [probe-rs](https://probe.rs):
+
+```sh
+probe-rs download --chip STM32F746NGHx --verify target/release-artifacts/stm32f746g-discovery.elf
+probe-rs reset --chip STM32F746NGHx
+```
+
+With STM32CubeProgrammer:
+
+```sh
+STM32_Programmer_CLI -c port=SWD mode=UR reset=HWrst \
+  -w target/release-artifacts/stm32f746g-discovery.bin 0x08000000 -v -rst
+```
+
+Then open the serial port, for example `picocom -b 115200 /dev/ttyACM0`, and
+press the black reset button.
+
+## First start
+
+The first start formats the QSPI flash. The data that the factory demonstration
+stores there is lost. The shell then creates the first account: choose a user
+name, enter a password and confirm it. A later firmware write keeps the file
+system.
+
+## Features
+
+| Feature | Default | Effect |
+|---|---|---|
+| `sdram` | On | Adds the SDRAM to the heap |
+| `watchdog` | Off | Starts the independent watchdog with a 30 s period |
+
+The watchdog runs from the internal low speed oscillator, so the real period is
+between 20 s and 56 s. Build with it:
+
+```sh
+mise run build:stm32f746g-discovery -- --features watchdog
+```
+
+## Test in Renode
+
+```sh
+mise run test:stm32f746g-discovery-renode
+```
+
+The task builds the firmware, installs the pinned Renode and runs
+[`tools/dev/renode_smoke.py`](../../../tools/dev/renode_smoke.py): first boot,
+account creation, file write, reboot, login and file read. The logs are in
+`target/renode/stm32f746g-discovery`. The platform description and the script
+are in [`tools/dev/renode`](../../../tools/dev/renode).
+
+## Design decisions
+
+- [0054. STM32F746G-DISCO: storage, memory and emulator](../../../documentation/decisions/0054-stm32f746g-discovery.md)

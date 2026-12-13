@@ -1,0 +1,16 @@
+# Runs the STM32F746G-DISCO firmware in Renode. Set `$platform`, `$firmware`,
+# `$port` (input of the console) and `$console` (output of the console).
+mach create "stm32f746g-discovery"
+machine LoadPlatformDescription $platform
+emulation CreateServerSocketTerminal $port "terminal" false
+connector Connect sysbus.usart1 terminal
+sysbus.usart1 CreateFileBackend $console true
+# The model reports register bits that it ignores at each write.
+logLevel 3 sysbus.usart1
+# Also runs at each reset of the machine.
+macro reset
+"""
+    sysbus LoadELF $firmware
+"""
+runMacro $reset
+start

@@ -8,6 +8,9 @@
 
 use core::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(all(feature = "cortex-m-executor", target_arch = "arm", target_os = "none"))]
+pub mod cortex_m;
+
 /// Run `initialize`, then `poll_and_wait` until `stop` is set.
 ///
 /// `initialize` runs once, before the first poll, so the work it spawns is

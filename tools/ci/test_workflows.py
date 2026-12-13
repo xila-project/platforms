@@ -513,8 +513,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         ci = tomllib.loads(read('mise.ci.toml'))
         for name in ('build:nano-33-ble', 'release:nano-33-ble-image', 'image:nano-33-ble-seed'):
             task = (mise['tasks'] | ci['tasks'])[name]
-            self.assertEqual(task['extends'], 'nano-33-ble-rust')
-        rust = mise['task_templates']['nano-33-ble-rust']['tools']['rust']
+            self.assertEqual(task['extends'], 'cortex-m-rust')
+        rust = mise['task_templates']['cortex-m-rust']['tools']['rust']
         self.assertIn('llvm-tools', rust['components'])
         self.assertIn('thumbv7em-none-eabihf', rust['targets'])
 
@@ -603,7 +603,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         for pin in ('esp_qemu_version', 'espflash_version', 'espup_version'):
             self.assertNotIn('latest', mise['vars'][pin])
 
-    def test_every_espressif_board_has_a_build_task_and_a_ci_job(self):
+    def test_every_board_has_a_build_task_and_a_ci_job(self):
         boards = {path.parent.name for path in (ROOT / 'examples/boards').glob('*/Cargo.toml')}
         mise = tomllib.loads(read('mise.toml'))
         for board in boards:
@@ -612,8 +612,11 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         emulated = {row['task'].removeprefix('test:')
                     for row in ci['jobs']['espressif-emulator']['strategy']['matrix']['include']}
         built = {row['board'] for row in ci['jobs']['espressif-boards']['strategy']['matrix']['include']}
-        # Each board is checked in CI once: booted in QEMU or built.
-        self.assertEqual(emulated | built, boards)
+        # Boards of other vendors have a job of their own, named after them.
+        separate = {'stm32f746g-discovery'}
+        self.assertLessEqual(separate, set(ci['jobs']))
+        # Each board is checked in CI once: booted in an emulator or built.
+        self.assertEqual(emulated | built | separate, boards)
         self.assertFalse(emulated & built)
         self.assertNotIn('espressif-boards', ci['jobs']['required']['needs'])
 

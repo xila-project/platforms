@@ -31,6 +31,19 @@ flash_reason = "The firmware partition of layout.toml (448 KiB) is the limit. Me
 static_ram_budget_bytes = 4096
 static_ram_reason = "Measured 2,164 bytes on 2026-12-06 (Platforms 34cc93f). Each static byte takes a byte from the heap of a 256 KiB device, so the budget leaves 1,932 bytes of growth: decision 0015."
 
+[board."stm32f746g-discovery"]
+name = "STM32F746G-DISCO"
+elf = "{cargo_target}/thumbv7em-none-eabihf/release-embedded/stm32f746g_discovery"
+image = "target/release-artifacts/stm32f746g-discovery.bin"
+layout = "examples/boards/stm32f746g-discovery/layout.toml"
+partition = "firmware"
+ram_bytes = 327680
+ram_source = "The 320 KiB of internal SRAM of the STM32F746NG, as the RAM region of examples/boards/stm32f746g-discovery/build.rs."
+flash_budget_bytes = 458752
+flash_reason = "The headless firmware. Measured 368,424 bytes on 2026-12-13. The 1 MiB internal flash is the hard limit. A feature that needs more, such as graphics, raises this budget in its pull request."
+static_ram_budget_bytes = 4096
+static_ram_reason = "Measured 1,680 bytes on 2026-12-13."
+
 [board."wt32-sc01"]
 name = "WT32-SC01"
 elf = "target/espressif-emulator/wt32-sc01.elf"

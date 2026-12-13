@@ -180,7 +180,7 @@ run = "cargo build --locked --release -p xila-native-example"
 
 [tasks."image:nano-33-ble-seed"]
 description = "Seed the Nano 33 BLE LittleFS storage partition for a release"
-extends = "nano-33-ble-rust"
+extends = "cortex-m-rust"
 run = '''
 set -eu
 partition_size=$(nanoflash layout check examples/nano_33_ble/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
