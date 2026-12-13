@@ -6,10 +6,35 @@ use file_system::{
 use shared::AnyByLayout;
 use std::{
     collections::VecDeque,
-    io::{self, Read, Write, stderr, stdin, stdout},
+    io::{self, IsTerminal, Read, Write, stderr, stdin, stdout},
     sync::{Condvar, Mutex, OnceLock},
     task::Waker,
 };
+
+#[cfg(unix)]
+mod terminal;
+
+/// Restores the host terminal settings that the standard input device found
+/// before its first change. Does nothing if the device changed nothing or the
+/// host has no `termios`.
+///
+/// This function is async-signal-safe: it takes no lock, allocates nothing
+/// and calls only `tcsetattr`. Call it before an exit path that skips the
+/// normal restore, for example `_exit` in a signal handler or a panic hook.
+pub fn restore_terminal() {
+    #[cfg(unix)]
+    terminal::restore_original();
+}
+
+/// Restores the host terminal settings with [`restore_terminal`] before the
+/// previous panic hook runs.
+pub fn install_terminal_restore_hook() {
+    let previous_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |information| {
+        restore_terminal();
+        previous_hook(information);
+    }));
+}
 
 /// Host standard input bytes buffered ahead of Xila readers.
 const INPUT_CAPACITY: usize = 4096;
@@ -143,10 +168,21 @@ impl DirectBaseOperations for StandardInDevice {
         &self,
         _cx: &mut core::task::Context<'_>,
         command: ControlCommandIdentifier,
-        input: &AnyByLayout,
+        _input: &AnyByLayout,
         output: &mut AnyByLayout,
     ) -> core::task::Poll<io_error::Result<()>> {
-        file_system::ready(|| control(command, input, output))
+        file_system::ready(|| {
+            if command == IS_A_TERMINAL::IDENTIFIER {
+                return terminal_status(command, output, stdin());
+            }
+            #[cfg(unix)]
+            {
+                use std::os::fd::AsFd;
+                terminal::control(stdin().as_fd(), command, _input, output)
+            }
+            #[cfg(not(unix))]
+            Err(io_error::Kind::Unsupported)
+        })
     }
 }
 
@@ -183,10 +219,10 @@ impl DirectBaseOperations for StandardOutDevice {
         &self,
         _cx: &mut core::task::Context<'_>,
         command: ControlCommandIdentifier,
-        input: &AnyByLayout,
+        _: &AnyByLayout,
         output: &mut AnyByLayout,
     ) -> core::task::Poll<io_error::Result<()>> {
-        file_system::ready(|| control(command, input, output))
+        file_system::ready(|| terminal_status(command, output, stdout()))
     }
 }
 
@@ -223,10 +259,10 @@ impl DirectBaseOperations for StandardErrorDevice {
         &self,
         _cx: &mut core::task::Context<'_>,
         command: ControlCommandIdentifier,
-        input: &AnyByLayout,
+        _: &AnyByLayout,
         output: &mut AnyByLayout,
     ) -> core::task::Poll<io_error::Result<()>> {
-        file_system::ready(|| control(command, input, output))
+        file_system::ready(|| terminal_status(command, output, stderr()))
     }
 }
 
@@ -234,15 +270,15 @@ impl MountOperations for StandardErrorDevice {}
 
 impl DirectCharacterDevice for StandardErrorDevice {}
 
-fn control(
+fn terminal_status(
     command: ControlCommandIdentifier,
-    _: &AnyByLayout,
     output: &mut AnyByLayout,
+    stream: impl IsTerminal,
 ) -> io_error::Result<()> {
     match command {
         IS_A_TERMINAL::IDENTIFIER => {
             let output: &mut u8 = IS_A_TERMINAL::cast_output(output)?;
-            *output = 1;
+            *output = u8::from(stream.is_terminal());
 
             Ok(())
         }

@@ -17,6 +17,7 @@ impl PowerController for ProcessPower {
     fn power_off(&mut self, status: u8) -> Result<(), Error> {
         let _ = std::io::stdout().flush();
         let _ = std::io::stderr().flush();
+        crate::console::restore_terminal();
         std::process::exit(i32::from(status));
     }
 }
