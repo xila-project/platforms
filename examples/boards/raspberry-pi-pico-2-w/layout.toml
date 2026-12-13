@@ -1,0 +1,20 @@
+# The 4 MiB QSPI flash of the Raspberry Pi Pico 2 W, in the execute-in-place
+# window of the RP2350. The boot ROM is in the chip: no partition holds a
+# bootloader.
+[flash]
+size = "4 MiB"
+alignment = "4 KiB"
+base-address = 0x10000000
+
+[[partition]]
+name = "firmware"
+role = "firmware"
+offset = 0x0
+size = "2 MiB"
+
+[[partition]]
+name = "storage"
+role = "storage"
+offset = 0x200000
+size = "2 MiB"
+filesystem = "littlefs"

@@ -34,6 +34,12 @@ embedded-io-async = { workspace = true, optional = true }
 embedded-io = { workspace = true, optional = true }
 
 embedded-hal = { workspace = true, optional = true }
+# Heap manager of the Cortex-M driver crates (feature `cortex-m-heap`).
+linked_list_allocator = { workspace = true, optional = true }
+memory = { workspace = true, optional = true }
+# USB transport of the serial console (feature `usb-console`). The table of
+# the Cortex-M targets below sets its handler and interface counts.
+embassy-usb = { version = "0.6.0", default-features = false, optional = true }
 # `Display::set_pixels_raw` (almindor/mipidsi#205) is not released yet: switch
 # to the next crates.io release once it is out.
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false, optional = true }
@@ -43,6 +49,13 @@ cortex-m = { version = "0.7", optional = true }
 embassy-executor = { workspace = true, optional = true, features = [
   "platform-cortex-m",
   "executor-thread",
+] }
+# One CDC-ACM function: one control handler and two interfaces. The counts
+# size static tables, and the features of a crate exclude each other, so they
+# are set only for these targets: the Espressif crate sets its own.
+embassy-usb = { version = "0.6.0", default-features = false, optional = true, features = [
+  "max-handler-count-1",
+  "max-interface-count-2",
 ] }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows", target_arch = "wasm32"))'.dependencies]
@@ -85,6 +98,12 @@ neural-network-classifier = [
 ]
 # Screen device over a `mipidsi` display, and its 8080 parallel bus adapter.
 display-mipidsi = ["dep:embedded-hal", "dep:log", "dep:mipidsi"]
+# Heap manager of the bare-metal Cortex-M drivers.
+cortex-m-heap = ["dep:linked_list_allocator", "dep:memory"]
+# Serial console over USB CDC-ACM.
+usb-console = ["dep:embassy-usb", "dep:embassy-futures", "dep:log"]
+# Serial console over a UART.
+uart-console = ["dep:embedded-io-async", "dep:embassy-futures", "dep:log"]
 # FocalTech FT6336U capacitive touch controller on I²C.
 touch-ft6336 = ["dep:embedded-hal"]
 # Thread-mode executor of the bare-metal Cortex-M drivers.

@@ -221,7 +221,9 @@ class RepositoryBudgets(unittest.TestCase):
     def test_the_budgets_cover_the_boards_that_ci_reports(self):
         jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
         reported = {
-            row["board"] for row in jobs["espressif-boards"]["strategy"]["matrix"]["include"]
+            row["board"]
+            for job in ("espressif-boards", "raspberry-pi-boards")
+            for row in jobs[job]["strategy"]["matrix"]["include"]
             if row.get("size-report")
         }
         reported.update(
@@ -233,7 +235,8 @@ class RepositoryBudgets(unittest.TestCase):
 
     def test_the_ci_jobs_report_before_they_end(self):
         jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
-        for name in ("nano-33-ble", "stm32f746g-discovery", "espressif-boards", "espressif-emulator"):
+        for name in ("nano-33-ble", "stm32f746g-discovery", "espressif-boards", "espressif-emulator",
+                     "raspberry-pi-boards"):
             job = jobs[name]
             self.assertEqual(job["permissions"], {"contents": "read", "actions": "read"})
             commands = [step["run"] for step in job["steps"] if "run" in step]

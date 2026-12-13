@@ -44,11 +44,14 @@ SOURCE_DATE_EPOCH = "{{ env.SOURCE_DATE_EPOCH | default(value=exec(command='tool
 description = "Build the native runtime"
 run = "cargo build --locked -p xila-native-example"
 
+# One toolchain request for every Cortex-M board, so that mise installs one
+# toolchain: Cortex-M4 and M7 (thumbv7em) and Cortex-M33 (thumbv8m.main).
 [task_templates."cortex-m-rust".tools]
 rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
   "llvm-tools",
 ], targets = [
   "thumbv7em-none-eabihf",
+  "thumbv8m.main-none-eabihf",
 ] }
 
 [tasks."build:nano-33-ble"]
@@ -190,6 +193,56 @@ run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-erase-sto
 description = "Flash the WT32-SC01 Plus firmware with the USB human interface feature"
 depends = ["build:wt32-sc01-plus-usb-human-interface-application"]
 run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-human-interface.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+
+[tasks."build:raspberry-pi-pico-2-w"]
+description = "Build the Raspberry Pi Pico 2 W firmware"
+run = """
+set -eu
+# Keep local source paths out of the image (workspace#59).
+path_config=$(python3 tools/dev/path_remapping.py config thumbv8m.main-none-eabihf)
+# As for the Nano 33 BLE (platforms#430): check first so that compiler lints fail
+# a build that denies warnings, then build with the code generation warning of
+# corosensei allowed.
+cargo check --locked -p xila-board-raspberry-pi-pico-2-w --target thumbv8m.main-none-eabihf \\
+  --profile release-embedded --config "$path_config"
+CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-raspberry-pi-pico-2-w \\
+  --target thumbv8m.main-none-eabihf --profile release-embedded --config "$path_config"
+"""
+extends = "cortex-m-rust"
+
+[tasks."check:raspberry-pi-pico-2-w-optional-features"]
+description = "Check and link the Raspberry Pi Pico 2 W firmware with its optional features on"
+run = """
+set -eu
+features=uart-console,watchdog,crash-report
+path_config=$(python3 tools/dev/path_remapping.py config thumbv8m.main-none-eabihf)
+cargo check --locked -p xila-board-raspberry-pi-pico-2-w --target thumbv8m.main-none-eabihf \\
+  --profile release-embedded --features "$features" --config "$path_config"
+CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-raspberry-pi-pico-2-w \\
+  --target thumbv8m.main-none-eabihf --profile release-embedded --features "$features" \\
+  --config "$path_config"
+"""
+extends = "cortex-m-rust"
+
+[tasks."release:raspberry-pi-pico-2-w-image"]
+description = "Export the built Raspberry Pi Pico 2 W ELF as a raw image and a UF2 file"
+depends = ["build:raspberry-pi-pico-2-w"]
+extends = "cortex-m-rust"
+run = """
+set -eu
+system_root="$(rustc --print sysroot)"
+host="$(rustc -vV | sed -n 's/^host: //p')"
+target_directory="${CARGO_TARGET_DIR:-target}"
+mkdir -p target/release-artifacts
+"$system_root/lib/rustlib/$host/bin/llvm-objcopy" -O binary \
+  "$target_directory/thumbv8m.main-none-eabihf/release-embedded/raspberry_pi_pico_2_w" \
+  target/release-artifacts/raspberry-pi-pico-2-w.bin
+# The raw image starts at the firmware partition, at the start of the flash
+# (layout.toml), which the RP2350 maps at 0x10000000.
+python3 tools/dev/uf2.py --base 0x10000000 --family rp2350-arm-secure \
+  target/release-artifacts/raspberry-pi-pico-2-w.bin \
+  target/release-artifacts/raspberry-pi-pico-2-w.uf2
+"""
 
 [tasks."check:browser"]
 description = "Check the browser runtime and driver tests"
@@ -339,14 +392,14 @@ description = "Test native and common platform drivers"
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
 run = """
 set -eu
-cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv
-cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv --doc
+cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console
+cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console --doc
 cargo test --locked -p xila-drivers-shared --features transport_layer_security --test https -- --ignored
 """
 
 [tasks."clippy:drivers"]
 description = "Lint native and common platform drivers"
-run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics --all-targets --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv -- -D warnings"
+run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --all-targets --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console -- -D warnings"
 
 [tasks."clippy:browser"]
 description = "Lint browser drivers"

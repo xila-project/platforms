@@ -74,3 +74,4 @@ draft waits for platforms#246.
 | [0053](0053-reclaim-bootloader-ram.md) | Use reclaimed bootloader SRAM for the Espressif heap | Accepted | 2026-12-08 |
 | [0054](0054-stm32f746g-discovery.md) | STM32F746G-DISCO: storage, memory and emulator | Accepted | 2026-12-13 |
 | [0056](0056-boot-stack-frame-limit.md) | Limit the stack frame of each WT32 firmware function | Accepted | 2026-12-13 |
+| [0058](0058-raspberry-pi-pico-2-w-on-embassy-rp.md) | Raspberry Pi Pico 2 W on embassy-rp, with the Cortex-M runtime shared | Accepted | 2026-12-13 |

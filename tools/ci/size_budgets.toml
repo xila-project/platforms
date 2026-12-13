@@ -108,3 +108,16 @@ flash_budget_bytes = 2097152
 flash_reason = "Two thirds of the 3 MiB factory partition: decision 0023 keeps at least 50% headroom. Measured 770,160 bytes on 2026-12-06 (24.5% of the partition)."
 static_ram_budget_bytes = 282624
 static_ram_reason = "Measured 278,180 bytes on 2026-12-06 (Platforms 34cc93f), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
+
+[board."raspberry-pi-pico-2-w"]
+name = "Raspberry Pi Pico 2 W"
+elf = "{cargo_target}/thumbv8m.main-none-eabihf/release-embedded/raspberry_pi_pico_2_w"
+image = "target/release-artifacts/raspberry-pi-pico-2-w.bin"
+layout = "examples/boards/raspberry-pi-pico-2-w/layout.toml"
+partition = "firmware"
+ram_bytes = 532480
+ram_source = "The 520 KiB of SRAM of the RP2350 (banks 0 to 9), as the RAM region of examples/boards/raspberry-pi-pico-2-w/build.rs."
+flash_budget_bytes = 393216
+flash_reason = "Measured 331,224 bytes on 2026-12-13 (platforms#456, headless shell over the USB console, no Wi-Fi), rounded up to the next 64 KiB. The firmware partition of layout.toml is 2 MiB: the Wi-Fi follow-up raises this budget with its measurement. See decision 0041."
+static_ram_budget_bytes = 8192
+static_ram_reason = "Measured 2,452 bytes on 2026-12-13 (platforms#456), rounded up to the next 4 KiB, plus 4 KiB of growth. The heap is 485 KiB (497,260 bytes). Static data reduces the heap, and RAM is the first design priority."
