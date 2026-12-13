@@ -38,7 +38,9 @@ pub enum LogAdmission {
 #[derive(Debug)]
 pub struct LogGate {
     interactive: bool,
-    tokens: u8,
+    /// Messages of the burst that are used. A new gate is all zero, so that a
+    /// console can keep it in a static that takes no flash memory (`.bss`).
+    used: u8,
     refilled_at: Duration,
     dropped: u32,
 }
@@ -54,7 +56,7 @@ impl LogGate {
     pub const fn new() -> Self {
         Self {
             interactive: false,
-            tokens: INTERACTIVE_BURST,
+            used: 0,
             refilled_at: Duration::ZERO,
             dropped: 0,
         }
@@ -69,7 +71,7 @@ impl LogGate {
     /// from `now`.
     pub fn set_interactive(&mut self, interactive: bool, now: Duration) {
         if interactive && !self.interactive {
-            self.tokens = INTERACTIVE_BURST;
+            self.used = 0;
             self.refilled_at = now;
         }
         self.interactive = interactive;
@@ -88,11 +90,11 @@ impl LogGate {
         }
 
         self.refill(now);
-        if self.tokens == 0 {
+        if self.used == INTERACTIVE_BURST {
             self.dropped = self.dropped.saturating_add(1);
             return LogAdmission::Drop;
         }
-        self.tokens -= 1;
+        self.used += 1;
         LogAdmission::Write {
             dropped: core::mem::take(&mut self.dropped),
         }
@@ -115,13 +117,12 @@ impl LogGate {
         if periods == 0 {
             return;
         }
-        let missing = INTERACTIVE_BURST - self.tokens;
-        if periods >= u128::from(missing) {
-            self.tokens = INTERACTIVE_BURST;
+        if periods >= u128::from(self.used) {
+            self.used = 0;
             self.refilled_at = now;
         } else {
-            // `periods` is below `missing`, which fits in a `u8`.
-            self.tokens += periods as u8;
+            // `periods` is below `used`, which is a `u8`.
+            self.used -= periods as u8;
             self.refilled_at += INTERACTIVE_REFILL * periods as u32;
         }
     }

@@ -16,6 +16,8 @@ nextest_version = "0.9.148"
 pyyaml_version = "6.0.3"
 # Same binaryen release as Applications' build:applications (wasm-opt).
 binaryen_version = "133"
+# Linux portable build. Change the checksum of its task with the version.
+renode_version = "1.17.1"
 
 
 [tools."http:nanoflash"]
@@ -42,7 +44,7 @@ SOURCE_DATE_EPOCH = "{{ env.SOURCE_DATE_EPOCH | default(value=exec(command='tool
 description = "Build the native runtime"
 run = "cargo build --locked -p xila-native-example"
 
-[task_templates."nano-33-ble-rust".tools]
+[task_templates."cortex-m-rust".tools]
 rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
   "llvm-tools",
 ], targets = [
@@ -63,12 +65,12 @@ cargo check --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf 
 CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf \\
   --profile release-embedded --config "$path_config"
 """
-extends = "nano-33-ble-rust"
+extends = "cortex-m-rust"
 
 [tasks."release:nano-33-ble-image"]
 description = "Export the built Nano 33 BLE ELF as a raw firmware image"
 depends = ["build:nano-33-ble"]
-extends = "nano-33-ble-rust"
+extends = "cortex-m-rust"
 run = """
 set -eu
 system_root="$(rustc --print sysroot)"
@@ -108,6 +110,56 @@ depends = [
   "image:nano-33-ble",
 ]
 run = 'nanoflash flash --board examples/nano_33_ble/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the Nano 33 BLE port}"'
+
+[tasks."build:stm32f746g-discovery"]
+description = "Build the STM32F746G-DISCO firmware"
+# As for the Nano 33 BLE (platforms#430): check first, so that compiler lints
+# fail a build that denies warnings, then build with the code generation warning
+# of corosensei allowed.
+run = """
+set -eu
+path_config=$(python3 tools/dev/path_remapping.py config thumbv7em-none-eabihf)
+cargo check --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf --profile release-embedded \\
+  --config "$path_config"
+CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf \\
+  --profile release-embedded --config "$path_config"
+"""
+extends = "cortex-m-rust"
+
+[tasks."release:stm32f746g-discovery-image"]
+description = "Export the STM32F746G-DISCO firmware as ELF and raw images"
+depends = ["build:stm32f746g-discovery"]
+extends = "cortex-m-rust"
+run = """
+set -eu
+system_root="$(rustc --print sysroot)"
+host="$(rustc -vV | sed -n 's/^host: //p')"
+elf="${CARGO_TARGET_DIR:-target}/thumbv7em-none-eabihf/release-embedded/stm32f746g_discovery"
+mkdir -p target/release-artifacts
+cp "$elf" target/release-artifacts/stm32f746g-discovery.elf
+"$system_root/lib/rustlib/$host/bin/llvm-objcopy" -O binary "$elf" target/release-artifacts/stm32f746g-discovery.bin
+"""
+
+[tasks."check:stm32f746g-discovery-features"]
+description = "Build the STM32F746G-DISCO firmware with each optional feature changed"
+extends = "cortex-m-rust"
+run = """
+set -eu
+for features in "--no-default-features" "--features watchdog"; do
+  cargo check --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf \\
+    --profile release-embedded $features
+done
+"""
+
+[tasks."test:stm32f746g-discovery-renode"]
+description = "Boot the STM32F746G-DISCO firmware in Renode, log in, reboot and read a file back"
+depends = ["build:stm32f746g-discovery"]
+tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://github.com/renode/renode/releases/download/v{{ vars.renode_version }}/renode-{{ vars.renode_version }}.linux-portable.tar.gz", checksum = "sha256:ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c", bin_path = "renode_{{ vars.renode_version }}-portable" }
+run = """
+python3 tools/dev/renode_smoke.py "$(command -v renode)" \\
+  "${CARGO_TARGET_DIR:-target}/thumbv7em-none-eabihf/release-embedded/stm32f746g_discovery" \\
+  target/renode/stm32f746g-discovery
+"""
 
 [tasks."flash:wt32-sc01"]
 description = "Build and flash the WT32-SC01 firmware with nanoflash"
@@ -282,14 +334,14 @@ description = "Test native and common platform drivers"
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
 run = """
 set -eu
-cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv
-cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv --doc
+cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv
+cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv --doc
 cargo test --locked -p xila-drivers-shared --features transport_layer_security --test https -- --ignored
 """
 
 [tasks."clippy:drivers"]
 description = "Lint native and common platform drivers"
-run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic --all-targets --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv -- -D warnings"
+run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics --all-targets --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv -- -D warnings"
 
 [tasks."clippy:browser"]
 description = "Lint browser drivers"

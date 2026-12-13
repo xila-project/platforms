@@ -1,4 +1,10 @@
-# Espressif boards
+# Boards
+
+The [`stm32f746g-discovery`](stm32f746g-discovery) folder holds the
+STM32F746G-DISCO (STMicroelectronics). The other folders are Espressif boards,
+which the rest of this page describes.
+
+## Espressif boards
 
 Each folder is one board: a small binary crate that sets up its chip, pins and
 drivers, describes the board, and calls `firmware_espressif::run`. The shared

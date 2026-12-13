@@ -1,0 +1,76 @@
+//! Thread-mode Cortex-M executor that waits for events with WFE and SEV.
+
+use core::sync::atomic::{AtomicBool, Ordering};
+use embassy_executor::{Spawner, raw};
+use task::{metrics::ExecutorActivity, watchdog::ExecutorHeartbeat};
+
+/// Single-threaded Cortex-M executor using WFE/SEV for power-efficient idle waiting.
+pub struct Executor {
+    inner: raw::Executor,
+    stop: AtomicBool,
+}
+
+impl Default for Executor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Executor {
+    /// Create a new Executor.
+    pub fn new() -> Self {
+        // In embassy-executor for Cortex-M thread mode, THREAD_PENDER is usize::MAX.
+        Self {
+            inner: raw::Executor::new(usize::MAX as *mut ()),
+            stop: AtomicBool::new(false),
+        }
+    }
+
+    /// Stop the executor loop when running via `run`.
+    pub fn stop(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        ::cortex_m::asm::sev();
+    }
+
+    /// Get a spawner for this executor.
+    pub fn spawner(&'static self) -> Spawner {
+        self.inner.spawner()
+    }
+
+    /// Run the executor until stopped.
+    ///
+    /// With task metrics enabled, start the time driver before calling this method.
+    pub fn run(&'static self, init: impl FnOnce(Spawner, &'static Self)) {
+        let spawner = self.spawner();
+        let activity = ExecutorActivity::new(spawner);
+        let heartbeat = ExecutorHeartbeat::new(spawner);
+        super::run_until_stopped(
+            &self.stop,
+            || init(spawner, self),
+            || self.poll_and_wait(&activity, &heartbeat),
+        );
+    }
+
+    /// Start the executor loop; does not return.
+    ///
+    /// With task metrics enabled, start the time driver before calling this method.
+    pub fn start(&'static mut self, init: impl FnOnce(Spawner)) -> ! {
+        let executor: &'static Self = self;
+        let spawner = executor.spawner();
+        let activity = ExecutorActivity::new(spawner);
+        let heartbeat = ExecutorHeartbeat::new(spawner);
+
+        super::run_forever(
+            || init(spawner),
+            || executor.poll_and_wait(&activity, &heartbeat),
+        )
+    }
+
+    /// Poll the executor, then sleep until an event (`sev` from a wake-up or
+    /// from [`Executor::stop`], or an interrupt) arrives.
+    fn poll_and_wait(&'static self, activity: &ExecutorActivity, heartbeat: &ExecutorHeartbeat) {
+        // SAFETY: this loop owns the executor and never polls it reentrantly.
+        heartbeat.poll(|| unsafe { self.inner.poll() });
+        activity.measure_idle(::cortex_m::asm::wfe);
+    }
+}

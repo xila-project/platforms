@@ -101,6 +101,7 @@ drivers_headless = { package = "xila-drivers-headless", path = "drivers/headless
 drivers_nordic = { package = "xila-drivers-nordic", path = "drivers/nordic" }
 drivers_shared = { package = "xila-drivers-shared", path = "drivers/shared" }
 drivers_std = { package = "xila-drivers-std", path = "drivers/std" }
+drivers_stmicroelectronics = { package = "xila-drivers-stmicroelectronics", path = "drivers/stmicroelectronics" }
 drivers_wasm = { package = "xila-drivers-wasm", path = "drivers/wasm" }
 
 # - Executables
@@ -150,11 +151,13 @@ members = [
   "drivers/nordic",
   "drivers/shared",
   "drivers/std",
+  "drivers/stmicroelectronics",
   "drivers/wasm",
   "examples/native",
   "examples/boards/esp32-c6-qemu",
   "examples/boards/esp32-p4-function-ev-board",
   "examples/boards/esp32-s3-qemu",
+  "examples/boards/stm32f746g-discovery",
   "examples/boards/wt32-sc01",
   "examples/boards/wt32-sc01-plus",
   "examples/nano_33_ble",

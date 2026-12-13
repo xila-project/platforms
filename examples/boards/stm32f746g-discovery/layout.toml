@@ -1,0 +1,12 @@
+# The internal flash holds the firmware only. The root file system is in the
+# 16 MiB QSPI flash.
+[flash]
+size = "1 MiB"
+alignment = "4 KiB"
+base-address = 0x08000000
+
+[[partition]]
+name = "firmware"
+role = "firmware"
+offset = 0x0
+size = "1 MiB"

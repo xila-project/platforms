@@ -1,0 +1,55 @@
+[package]
+name = "xila-board-stm32f746g-discovery"
+version.workspace = true
+edition = "2024"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["sdram"]
+# The 8 MiB external SDRAM as a second heap region.
+sdram = [
+  "drivers_stmicroelectronics/sdram",
+  "dep:embassy-time",
+  "dep:stm32-fmc",
+]
+# Independent watchdog. Off until a test on a board confirms it.
+watchdog = [
+  "dep:device",
+  "dep:embassy-sync",
+  "drivers_stmicroelectronics/watchdog",
+  "drivers_peripherals/watchdog",
+]
+
+[target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+# The board has no network driver yet: turn off the default features of Core
+# and the shell.
+xila = { workspace = true, default-features = false, features = [
+  "task_metrics",
+] }
+command_line_shell = { workspace = true, default-features = false }
+device = { workspace = true, optional = true }
+drivers_core = { workspace = true, features = ["hash"] }
+drivers_peripherals = { workspace = true }
+drivers_stmicroelectronics = { workspace = true }
+# Use the terminal driver without the network clients.
+drivers_shared = { workspace = true, default-features = false }
+embassy-sync = { workspace = true, optional = true }
+embassy-time = { workspace = true, optional = true }
+stm32-fmc = { version = "0.4", default-features = false, optional = true }
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
+cortex-m-rt = { version = "0.7" }
+embassy-stm32 = { version = "0.6", default-features = false, features = [
+  "stm32f746ng",
+  "rt",
+  "unstable-pac",
+] }
+
+[[bin]]
+name = "stm32f746g_discovery"
+path = "src/main.rs"
+
+[build-dependencies]
+nanoflash = { version = "0.1.1", features = ["build"] }

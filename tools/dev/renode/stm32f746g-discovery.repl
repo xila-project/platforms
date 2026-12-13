@@ -1,0 +1,22 @@
+// The STM32F746G-DISCO of Renode, with what the firmware needs on top.
+using "platforms/boards/stm32f7_discovery-bb.repl"
+
+// Renode has no QUADSPI controller and no serial flash for this board. The
+// controller of the STM32H7 has the same registers.
+qspi: SPI.STM32H7_QuadSPI @ sysbus 0xA0001000
+    -> nvic@92
+
+qspiFlash: SPI.Micron_MT25Q @ qspi
+    underlyingMemory: qspiMemory
+
+qspiMemory: Memory.MappedMemory @ sysbus 0x90000000
+    size: 0x1000000
+
+// The time driver runs on TIM5, clocked at 108 MHz.
+timer5:
+    frequency: 108000000
+
+// Replaces the download of a register description at each start.
+sysbus:
+    init:
+        Tag <0xE0001000, 0xE0001FFF> "M4_DWT"

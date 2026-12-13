@@ -1,0 +1,154 @@
+"""Boot the STM32F746G-DISCO firmware in Renode and check two sessions.
+
+    renode_smoke.py RENODE FIRMWARE_ELF RUNS_DIRECTORY
+
+The first boot formats the QSPI flash, creates the account and writes a file.
+The shell then reboots the board, and the second session reads the file back.
+The run keeps `uart.log` and `renode.log` in RUNS_DIRECTORY.
+"""
+
+import argparse
+from contextlib import suppress
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+from espressif_smoke import (
+    LOGIN_MARKER,
+    SHELL_PROMPT,
+    SmokeError,
+    login,
+    send_line,
+    wait_for_uart,
+)
+
+SCRIPTS = Path(__file__).resolve().parent / "renode"
+BOARD = "stm32f746g-discovery"
+TIMEOUT = 180
+# The internal SRAM alone is 320 KiB: a larger free heap comes from the SDRAM.
+MINIMUM_FREE_HEAP = 8 * 1024 * 1024
+FILE = b"/users/administrator/smoke.txt"
+CONTENT = "Xila keeps this file"
+
+
+class Emulator:
+    """A Renode process, with the input of its console as `stdin`."""
+
+    def __init__(self, process, port, deadline):
+        self.process = process
+        while True:
+            try:
+                self.connection = socket.create_connection(("127.0.0.1", port), timeout=1)
+                break
+            except OSError:
+                if process.poll() is not None or time.monotonic() > deadline:
+                    raise SmokeError("Renode did not open the console") from None
+                time.sleep(0.2)
+        self.connection.settimeout(None)
+        self.stdin = self.connection.makefile("wb")
+        # The output also goes to a file: discard it here.
+        threading.Thread(target=self.drain, daemon=True).start()
+
+    def drain(self):
+        with suppress(OSError):
+            while self.connection.recv(4096):
+                pass
+
+    def poll(self):
+        return self.process.poll()
+
+    @property
+    def returncode(self):
+        return self.process.returncode
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def check_file(emulator, uart, deadline, position):
+    send_line(emulator, b"cat " + FILE)
+    output, end = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
+    if CONTENT not in output[position:]:
+        raise SmokeError(f"the file does not hold {CONTENT!r}")
+    return end
+
+
+def check(emulator, uart, deadline):
+    _, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline)
+    boot = uart.read_text(errors="replace")
+    heap = re.search(r"formatted: true\); heap: \d+ bytes used, (\d+) free", boot)
+    if heap is None:
+        raise SmokeError("the first boot did not format the QSPI flash")
+    if int(heap.group(1)) < MINIMUM_FREE_HEAP:
+        raise SmokeError(f"the SDRAM is not in the heap: {heap.group(1)} bytes free")
+    position = login(emulator, uart, deadline, position, first_login=True)
+    send_line(emulator, f"echo {CONTENT} > ".encode() + FILE)
+    _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
+    position = check_file(emulator, uart, deadline, position)
+    print("First session: formatted, account created, file written", flush=True)
+
+    send_line(emulator, b"reboot")
+    _, position = wait_for_uart(
+        emulator, uart, re.compile(r"formatted: false\)"), deadline, position
+    )
+    _, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline, position)
+    position = login(emulator, uart, deadline, position, first_login=False)
+    check_file(emulator, uart, deadline, position)
+    print("Second session: the account and the file survived the reboot", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("renode", type=Path)
+    parser.add_argument("firmware", type=Path)
+    parser.add_argument("runs", type=Path)
+    arguments = parser.parse_args()
+
+    runs = arguments.runs.resolve()
+    runs.mkdir(parents=True, exist_ok=True)
+    uart = runs / "uart.log"
+    # Renode appends a number to the name of an existing file.
+    uart.unlink(missing_ok=True)
+    port = free_port()
+    variables = {
+        "platform": f"@{SCRIPTS / BOARD}.repl",
+        "firmware": f"@{arguments.firmware.resolve()}",
+        "port": str(port),
+        "console": f"@{uart}",
+    }
+    commands = [f"${name}={value}" for name, value in variables.items()]
+    commands.append(f"include @{SCRIPTS / BOARD}.resc")
+    deadline = time.monotonic() + TIMEOUT
+    with (runs / "renode.log").open("w") as log:
+        process = subprocess.Popen(
+            [arguments.renode, "--disable-gui", "--plain", "--port", "-1",
+             "--execute", "; ".join(commands)],
+            cwd=runs, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+        )
+        try:
+            emulator = Emulator(process, port, deadline)
+            while not uart.exists():
+                if process.poll() is not None or time.monotonic() > deadline:
+                    raise SmokeError("Renode did not create the console log")
+                time.sleep(0.2)
+            check(emulator, uart, deadline)
+        except SmokeError as error:
+            print(f"Renode smoke test failed: {error}. Logs are in {runs}", file=sys.stderr)
+            if uart.exists():
+                print(uart.read_text(errors="replace")[-4000:], file=sys.stderr)
+            return 1
+        finally:
+            process.kill()
+            process.wait()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

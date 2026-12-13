@@ -1,0 +1,60 @@
+[package]
+name = "xila-drivers-stmicroelectronics"
+version.workspace = true
+edition = "2024"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["stm32f746ng"]
+stm32f746ng = ["embassy-stm32/stm32f746ng"]
+# External SDRAM on the FMC as a second heap region.
+sdram = ["dep:stm32-fmc"]
+# Independent watchdog (IWDG).
+watchdog = ["peripherals/watchdog", "task/watchdog"]
+
+[target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+embassy-sync = { workspace = true }
+embassy-time = { workspace = true }
+embassy-futures = { workspace = true }
+embedded-io-async = { workspace = true }
+io_error.workspace = true
+device = { workspace = true }
+file_system = { workspace = true }
+memory = { workspace = true }
+peripherals = { workspace = true, features = ["power"] }
+shared = { workspace = true }
+log = { workspace = true }
+task = { workspace = true }
+drivers_shared = { workspace = true, default-features = false, features = [
+  "cortex-m-executor",
+] }
+
+critical-section = { workspace = true }
+cortex-m = { version = "0.7" }
+embedded-storage = { version = "0.3", default-features = false }
+embassy-stm32 = { version = "0.6", default-features = false, features = [
+  "rt",
+  "time-driver-tim5",
+  "unstable-pac",
+] }
+stm32-fmc = { version = "0.4", default-features = false, optional = true }
+
+# The hardware-independent modules are tested on the host.
+[target.'cfg(not(target_os = "none"))'.dev-dependencies]
+embassy-sync = { workspace = true }
+embassy-futures = { workspace = true }
+embassy-time = { workspace = true, features = ["std", "generic-queue-8"] }
+embedded-io-async = { workspace = true }
+embedded-storage = { version = "0.3", default-features = false }
+io_error.workspace = true
+file_system = { workspace = true }
+shared = { workspace = true }
+log = { workspace = true }
+drivers_shared = { workspace = true, default-features = false }
+critical-section = { workspace = true, features = ["std"] }
+
+[lib]
+name = "drivers_stmicroelectronics"
