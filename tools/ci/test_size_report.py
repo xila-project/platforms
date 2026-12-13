@@ -17,7 +17,7 @@ import size_report
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def build_elf(sections, is_64_bit=False):
+def build_elf(sections, is_64_bit=False, machine=0):
     """Return a minimal little-endian ELF with the given (name, size) sections."""
     names = b"\0" + b"".join(name.encode() + b"\0" for name, _ in sections) + b".shstrtab\0"
     offsets, position = [], 1
@@ -43,6 +43,7 @@ def build_elf(sections, is_64_bit=False):
     body[0:4] = b"\x7fELF"
     body[4] = 2 if is_64_bit else 1
     body[5] = 1
+    struct.pack_into("<H", body, 0x12, machine)
     if is_64_bit:
         struct.pack_into("<Q", body, 0x28, table)
         struct.pack_into("<HHH", body, 0x3A, entry_size, len(entries), len(entries) - 1)
@@ -59,7 +60,7 @@ class ElfSections(unittest.TestCase):
         (".bss", 500), (".rwdata_dummy", 9999), (".rotext_dummy", 9999),
         (".debug_info", 9999),
     ]
-    expected = {"text": 1030, "rodata": 208, "data": 32, "bss": 500}
+    expected = {"text": 1030, "rodata": 208, "data": 32, "bss": 500, "ram_code": 0}
 
     def test_sums_the_sections_of_each_class(self):
         for is_64_bit in (False, True):
@@ -67,6 +68,30 @@ class ElfSections(unittest.TestCase):
                 path = Path(directory) / "firmware.elf"
                 path.write_bytes(build_elf(self.sections, is_64_bit))
                 self.assertEqual(size_report.elf_section_sizes(path), self.expected)
+
+    def test_counts_riscv_trap_and_rwtext_as_ram_code(self):
+        sections = [
+            (".text", 100), (".trap", 20), (".rwtext", 30), (".rwtext.checked", 40),
+            (".rodata", 50), (".data", 60), (".bss", 70),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "riscv.elf"
+            path.write_bytes(build_elf(sections, machine=243))
+            self.assertEqual(size_report.elf_section_sizes(path), {
+                "text": 100, "rodata": 50, "data": 60, "bss": 70, "ram_code": 90,
+            })
+
+    def test_keeps_xtensa_trap_and_rwtext_classification(self):
+        sections = [
+            (".text", 100), (".trap", 20), (".rwtext", 30), (".rwtext.checked", 40),
+            (".rodata", 50), (".data", 60), (".bss", 70),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "xtensa.elf"
+            path.write_bytes(build_elf(sections, machine=94))
+            self.assertEqual(size_report.elf_section_sizes(path), {
+                "text": 170, "rodata": 50, "data": 60, "bss": 70, "ram_code": 0,
+            })
 
     def test_refuses_a_file_that_is_not_an_elf(self):
         with tempfile.TemporaryDirectory() as directory:
