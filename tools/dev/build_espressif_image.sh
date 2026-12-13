@@ -169,8 +169,9 @@ build_riscv() {
 # and the window after a write to SCOMPARE1 continues across a label that is
 # not a function symbol, so an unknown label can only cause a visible false
 # positive. Code without a symbol directly after a known data label is
-# skipped with it (see the limit in esp32_atomics.awk). For a Rust symbol it also counts only the instructions inside
-# the code range that the symbol table gives. The third operand of S32C1I is
+# skipped with it (see the limit in esp32_atomics.awk). For a Rust symbol it
+# also counts only the instructions inside the code range that the symbol
+# table gives. The third operand of S32C1I is
 # the byte offset of the access (0 to 1020, in steps of 4), not a shift, so
 # the operand value cannot separate code from a pool constant.
 check_esp32_atomics() {
