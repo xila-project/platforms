@@ -75,5 +75,6 @@ draft waits for platforms#246.
 | [0054](0054-stm32f746g-discovery.md) | STM32F746G-DISCO: storage, memory and emulator | Accepted | 2026-12-13 |
 | [0055](0055-format-only-blank-storage.md) | Format only blank storage at boot | Accepted | 2026-12-13 |
 | [0056](0056-boot-stack-frame-limit.md) | Limit the stack frame of each WT32 firmware function | Accepted | 2026-12-13 |
-| [0057](0057-use-host-terminal-settings-for-native-console.md) | Use host terminal settings for the native console | Accepted | 2026-12-13 |
+| [0057](0057-use-host-terminal-settings-for-native-console.md) | Use host terminal settings for the native console | Superseded by 0059 | 2026-12-13 |
 | [0058](0058-raspberry-pi-pico-2-w-on-embassy-rp.md) | Raspberry Pi Pico 2 W on embassy-rp, with the Cortex-M runtime shared | Accepted | 2026-12-13 |
+| [0059](0059-cancel-hidden-native-input-as-end-of-input.md) | Cancel hidden native input as end of input | Accepted (supersedes 0057) | 2026-12-13 |

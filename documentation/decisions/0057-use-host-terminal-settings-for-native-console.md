@@ -1,6 +1,6 @@
 # 0057. Use host terminal settings for the native console
 
-- Status: Accepted
+- Status: Superseded by 0059
 - Date: 2026-12-13
 - Source: [Platforms #367](https://github.com/xila-project/platforms/issues/367)
 - Crate: `xila-drivers-std`
