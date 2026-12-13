@@ -108,9 +108,9 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,819,568 bytes (4 MiB, 32.8 % free) |
-| `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,111,504 bytes (3.125 MiB, 35.6 % free) |
-| `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,180,480 bytes (3.3125 MiB, 37.2 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,822,176 bytes (4 MiB, 32.7 % free) |
+| `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,125,600 bytes (3.125 MiB, 35.1 % free) |
+| `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
 | `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 709,776 bytes (3 MiB, 77.4 % free) |
 
@@ -433,7 +433,7 @@ through the CP210x bridge and starts the graphical shell when the display
 initializes.
 The 192 KiB runtime heap comprises 96 KiB in primary DRAM and 96 KiB in
 DRAM2 reclaimed after ESP-IDF bootloader handoff. The rest of primary DRAM
-holds static data and the main stack (90,208 bytes in the default build; the
+holds static data and the main stack (89,920 bytes in the default build; the
 link fails below 40 KiB, see [main_stack.x](wt32-sc01/main_stack.x)). The ESP32
 can directly map 4 MiB of the module's 8 MiB of PSRAM. The firmware adds that
 mapping to the heap as region 2: allocations of 4 KiB or more go there first,
@@ -578,11 +578,11 @@ mise run image:wt32-sc01
 mise run flash:wt32-sc01-erase-storage
 ```
 
-The default application image uses 2,111,504 bytes and leaves 1,165,296 bytes
-free in the factory partition (measured 2026-12-12 with the WAMR classic engine
-as the default on the relock of platforms#453, Core 168409e9 and Applications
-c130b25d; the Wasmi fallback build of the same features uses 2,808,304
-bytes). The two signed bundles have 244,122 bytes of
+The default application image uses 2,125,600 bytes and leaves 1,151,200 bytes
+free in the factory partition (measured 2026-12-13 with the WAMR classic engine
+as the default on main at 834e1f30, Core 168409e9 and Applications c130b25d;
+the Wasmi fallback build of the same features uses 2,821,664 bytes). The two
+signed bundles have 244,122 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
 fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
 Merge would use 21 of them and Serpent 24. Both games together do not fit, so
