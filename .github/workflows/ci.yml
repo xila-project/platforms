@@ -347,6 +347,11 @@ jobs:
             xtensa: true
             graphics: true
             task: check:wt32-sc01-wifi
+          - board: wt32-sc01
+            name: WT32-SC01 (feature removal)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-feature-removal
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
             xtensa: true
@@ -402,7 +407,7 @@ jobs:
         # Xila's graphics converts its fonts with the locked `lv_font_conv`.
         if: matrix.graphics
         run: mise run ci:deps-npm
-      - name: "Build | ${{ startsWith(matrix.task, 'check:') && 'Firmware ELF only (check)' || startsWith(matrix.task, 'release:') && 'Release files' || 'Flash image' }}"
+      - name: "Build | ${{ startsWith(matrix.task, 'check:') && 'Firmware check, no release files' || startsWith(matrix.task, 'release:') && 'Release files' || 'Flash image' }}"
         run: mise run ${{ matrix.task }}
       - name: "Report | Upload board release files"
         if: startsWith(matrix.task, 'release:')
