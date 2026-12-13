@@ -221,6 +221,10 @@ run = "python3 tools/ci/size_report.py fetch-base"
 description = "Report the image and static RAM sizes of a board build against its budgets (arguments: BOARD [--base DIRECTORY]); fails when a budget is exceeded"
 run = "python3 tools/ci/size_report.py report"
 
+[tasks."ci:stack-frames"]
+description = "Fail when a function of a WT32 board firmware ELF has a stack frame above the limit (arguments: BOARD)"
+run = "python3 tools/ci/stack_frames.py --gcc-version '{{ vars.esp_gcc_version }}'"
+
 [tasks."release:browser-revision"]
 description = "Record the Platforms commit used for the browser artifact"
 run = "git rev-parse HEAD > pages/demonstrations/platform-revision.txt"

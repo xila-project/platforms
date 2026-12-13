@@ -38,12 +38,50 @@ firmware with `watchdog` off.
 
 [debug-watchdog]: https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/wdts.html#jtag-watchdogs
 
+## Stack frame check
+
+The executor polls every task on the main stack. A large stack frame can
+overflow it and stop the board at boot. CI fails the WT32-SC01 and WT32-SC01
+Plus builds when a function has a frame above a quarter of the main stack. To
+run the check after a build:
+
+```sh
+mise run build:wt32-sc01-plus-elf
+mise -E ci run ci:stack-frames wt32-sc01-plus
+```
+
+The report lists the frames above the limit and the largest frames. To remove
+a `TOO LARGE` result, build the large value in its heap allocation, or keep
+the function that holds it out of line.
+
+If the frame must stay, open an issue and add an entry to
+`tools/ci/stack_frames.toml`:
+
+```toml
+[[allow]]
+boards = ["wt32-sc01-plus"]
+function = "module::function" # A part of the name that the report prints.
+maximum_bytes = 16384
+issue = "https://github.com/xila-project/platforms/issues/NUMBER"
+reason = "Why the frame stays."
+```
+
+A `Dynamic frame, not checked` line names a function whose frame size the
+script cannot read, such as a C function with a variable length array. It does
+not fail the check. A new line after a toolchain update can also mean that the
+script must learn a new instruction sequence.
+
+A `GREW` result means that the frame of an entry is now above `maximum_bytes`.
+Reduce the frame, or raise `maximum_bytes` and update the reason. Remove an
+entry when the report says that no frame matches it.
+
 ## Design decisions
 
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
 - [0042. Use a hardware watchdog on each embedded board](../../documentation/decisions/0042-watchdogs-on-embedded-boards.md)
 - [0051. Allocate speaker DMA on demand](../../documentation/decisions/0051-speaker-dma-on-demand.md)
 - [0053. Use reclaimed bootloader SRAM for the Espressif heap](../../documentation/decisions/0053-reclaim-bootloader-ram.md)
+- [0056. Limit the stack frame of each WT32 firmware function](../../documentation/decisions/0056-boot-stack-frame-limit.md)
 
 ## Serial Wi-Fi provisioning
 
