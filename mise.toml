@@ -520,6 +520,11 @@ description = "Build the WT32-SC01 application image with its flash settings"
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 application"
 
+[tasks."check:wt32-sc01-wasmi"]
+description = "Build the WT32-SC01 firmware ELF with Wasmi in place of WAMR"
+tools.node = "{{ vars.node_version }}"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --no-default-features --features wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,screen-idle,watchdog"
+
 [tasks."check:wt32-sc01-wifi"]
 env.XILA_ESP32_RADIO_BUILD = "1"
 description = "Check the WT32-SC01 Wi-Fi-only firmware without WebAssembly or the neural-network loader"
