@@ -106,13 +106,19 @@ not link without it (checked on 2026-12-11), and the ESP32-S3 does not
 
 Measured on 2026-12-13 with Rust 1.100.0 on Platforms after #413. Both boards
 link with esp-hal at opt-level "z". The DevKitM-1 also links with Wi-Fi
-disabled. All values are bytes.
+disabled. All values are bytes. Static RAM is `.data` plus `.bss`, so it
+includes the heap reservation `firmware_espressif::HEAP` (256 KiB without
+Wi-Fi, 188 KiB with Wi-Fi) and excludes the code that the linker places in
+RAM, `.trap` and `.rwtext*`: 3,284 bytes without Wi-Fi and 36,724 bytes with
+Wi-Fi. `size_report.py` counts `.rwtext*` as flash and drops `.trap` on the
+RISC-V boards; counting them as static RAM is tracked in
+[Platforms #472](https://github.com/xila-project/platforms/issues/472).
 
 | Board | Flash | Static RAM | Main stack |
 |---|---:|---:|---:|
 | ESP32-C3 QEMU | 623,248 | 270,984 | 46,240 |
-| ESP32-C3-DevKitM-1 with Wi-Fi | 1,316,144 | 223,776 | 60,000 |
-| ESP32-C3-DevKitM-1 without Wi-Fi | 621,616 | 270,968 | 46,256 |
+| ESP32-C3-DevKitM-1 with Wi-Fi | 1,318,864 | 223,816 | 59,968 |
+| ESP32-C3-DevKitM-1 without Wi-Fi | 623,968 | 271,000 | 46,224 |
 
 The QEMU board reaches the login prompt from blank and existing storage.
 The DevKitM-1 still needs a hardware boot and Wi-Fi connection test.

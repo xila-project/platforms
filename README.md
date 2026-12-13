@@ -98,8 +98,11 @@ Run `mise run test:esp32-c3-qemu` to boot the ESP32-C3 firmware on UART0.
 The test checks startup, heap and stack statistics, and the `User name:`
 prompt. It reboots the flash image to check that LittleFS mounts again
 without formatting. The emulator's random register supplies pseudorandom
-data. The firmware leaves entropy disabled and skips default account creation. Logs are in `target/espressif-emulator/runs/esp32c3.*`. For physical
-hardware, see the [DevKitM-1 flashing instructions](examples/boards/README.md#build-and-flash-the-esp32-c3-devkitm-1).
+data. The firmware leaves entropy disabled and skips default account
+creation. Logs are in `target/espressif-emulator/runs/esp32c3.*`. On the
+physical DevKitM-1, the console runs on UART0 through the Micro-USB
+connector's USB-to-UART bridge. See the
+[DevKitM-1 flashing instructions](examples/boards/README.md#build-and-flash-the-esp32-c3-devkitm-1).
 
 Versions and SHA-256 digests of QEMU and espflash are pinned in `mise.toml` and `tools/dev/install_espressif_emulator.sh`.
 
