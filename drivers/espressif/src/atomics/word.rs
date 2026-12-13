@@ -31,6 +31,41 @@ pub const fn is_external(address: usize) -> bool {
     address >= EXTERNAL_RAM.start && address < EXTERNAL_RAM.end
 }
 
+/// A value of an atomic type: 1, 2 or 4 bytes.
+pub trait Value: Copy {
+    /// Compile-time check that the size of the value is one the word
+    /// operations support. Referencing this associated const evaluates the
+    /// assertion when the caller is compiled, so the check adds no code in
+    /// flash.
+    const SIZE_IS_SUPPORTED: () =
+        assert!(size_of::<Self>() == 1 || size_of::<Self>() == 2 || size_of::<Self>() == 4);
+
+    // Only the atomics module converts values: the host tests include this
+    // file without it.
+    #[allow(dead_code, reason = "only the atomics module converts values")]
+    fn to_word(self) -> u32;
+    #[allow(dead_code, reason = "only the atomics module converts values")]
+    fn from_word(value: u32) -> Self;
+}
+
+macro_rules! implement_value {
+    ($($type:ty),*) => {$(
+        impl Value for $type {
+            #[inline(always)]
+            fn to_word(self) -> u32 {
+                self as u32
+            }
+
+            #[inline(always)]
+            fn from_word(value: u32) -> Self {
+                value as $type
+            }
+        }
+    )*};
+}
+
+implement_value!(u8, u16, u32);
+
 /// An atomic value of 1, 2 or 4 bytes inside the aligned 32-bit word that
 /// holds it. The compare-and-set instruction only works on whole words, so a
 /// smaller value is updated by replacing its word and keeping the other bytes.
@@ -45,21 +80,24 @@ pub struct Field {
 }
 
 impl Field {
-    /// The field of `size` bytes at `address`, which must be aligned to
-    /// `size`, as every atomic type is.
+    /// The field of the value of type `T` at `address`, which must be aligned
+    /// to the size of `T`, as every atomic type is.
     #[inline(always)]
-    pub const fn locate(address: usize, size: usize) -> Self {
+    pub const fn locate<T: Value>(address: usize) -> Self {
+        // Compile-time check of the access size: the associated const above
+        // is evaluated when this function is compiled for `T`, so it adds no
+        // code in flash.
+        let () = T::SIZE_IS_SUPPORTED;
         // Debug assertions only: a panic is code in flash, and the callers
         // are in `.rwtext.checked`. Atomic types are always aligned.
-        debug_assert!(size == 1 || size == 2 || size == 4);
-        debug_assert!(address.is_multiple_of(size));
+        debug_assert!(address.is_multiple_of(size_of::<T>()));
         Self {
             word: address & !3,
             shift: (address & 3) as u32 * 8,
-            mask: if size == 4 {
+            mask: if size_of::<T>() == 4 {
                 u32::MAX
             } else {
-                (1 << (size * 8)) - 1
+                (1 << (size_of::<T>() * 8)) - 1
             },
         }
     }

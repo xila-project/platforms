@@ -78,32 +78,38 @@ fn the_esp32_s3_window_covers_every_psram_mapping() {
 fn a_field_is_located_in_its_little_endian_word() {
     let word = 0x4433_2211;
     for offset in 0..4 {
-        let field = Field::locate(0x3FFB_0000 + offset, 1);
+        let field = Field::locate::<u8>(0x3FFB_0000 + offset);
         assert_eq!(field.word, 0x3FFB_0000);
         assert_eq!(field.extract(word), 0x11 + 0x11 * offset as u32);
     }
-    assert_eq!(Field::locate(0x3FFB_0004, 2).extract(word), 0x2211);
-    assert_eq!(Field::locate(0x3FFB_0006, 2).extract(word), 0x4433);
-    assert_eq!(Field::locate(0x3FFB_0006, 2).word, 0x3FFB_0004);
-    assert_eq!(Field::locate(0x3FFB_0008, 4).extract(word), word);
+    assert_eq!(Field::locate::<u16>(0x3FFB_0004).extract(word), 0x2211);
+    assert_eq!(Field::locate::<u16>(0x3FFB_0006).extract(word), 0x4433);
+    assert_eq!(Field::locate::<u16>(0x3FFB_0006).word, 0x3FFB_0004);
+    assert_eq!(Field::locate::<u32>(0x3FFB_0008).extract(word), word);
 }
 
 #[test]
 fn inserting_a_field_keeps_the_other_bytes() {
     let word = 0x4433_2211;
-    assert_eq!(Field::locate(1, 1).insert(word, 0xAB), 0x4433_AB11);
-    assert_eq!(Field::locate(3, 1).insert(word, 0xAB), 0xAB33_2211);
-    assert_eq!(Field::locate(2, 2).insert(word, 0xABCD), 0xABCD_2211);
-    assert_eq!(Field::locate(0, 4).insert(word, 0xDEAD_BEEF), 0xDEAD_BEEF);
+    assert_eq!(Field::locate::<u8>(1).insert(word, 0xAB), 0x4433_AB11);
+    assert_eq!(Field::locate::<u8>(3).insert(word, 0xAB), 0xAB33_2211);
+    assert_eq!(Field::locate::<u16>(2).insert(word, 0xABCD), 0xABCD_2211);
+    assert_eq!(
+        Field::locate::<u32>(0).insert(word, 0xDEAD_BEEF),
+        0xDEAD_BEEF
+    );
     // Bits beyond the field do not reach the neighbours.
-    assert_eq!(Field::locate(0, 1).insert(word, 0xFFFF_FF00), 0x4433_2200);
-    assert_eq!(Field::locate(0, 2).insert(word, 0x1_0000), 0x4433_0000);
+    assert_eq!(
+        Field::locate::<u8>(0).insert(word, 0xFFFF_FF00),
+        0x4433_2200
+    );
+    assert_eq!(Field::locate::<u16>(0).insert(word, 0x1_0000), 0x4433_0000);
 }
 
 #[test]
 #[should_panic]
 fn a_misaligned_field_is_rejected() {
-    Field::locate(0x3FFB_0001, 2);
+    Field::locate::<u16>(0x3FFB_0001);
 }
 
 #[test]
@@ -120,7 +126,7 @@ fn operations_compute_the_stored_value() {
 #[test]
 fn an_update_returns_the_old_value_and_wraps_in_the_field() {
     let memory = Memory::new(0x4433_22FF);
-    let field = Field::locate(0, 1);
+    let field = Field::locate::<u8>(0);
     let old = update(
         field,
         || memory.load(),
@@ -139,7 +145,7 @@ fn an_update_is_retried_when_a_neighbour_changes() {
     // Another writer changes the top byte between the load and the store.
     memory.interference.set(Some(0x7700_0005));
     let old = update(
-        Field::locate(0, 1),
+        Field::locate::<u8>(0),
         || memory.load(),
         |expected, new| memory.compare_and_set(expected, new),
         |old| Operation::Add.apply(old, 1),
@@ -154,7 +160,7 @@ fn an_update_uses_the_value_another_writer_stored() {
     let memory = Memory::new(10);
     memory.interference.set(Some(20));
     let old = update(
-        Field::locate(0, 4),
+        Field::locate::<u32>(0),
         || memory.load(),
         |expected, new| memory.compare_and_set(expected, new),
         |old| Operation::Add.apply(old, 1),
@@ -166,7 +172,7 @@ fn an_update_uses_the_value_another_writer_stored() {
 #[test]
 fn a_compare_exchange_stores_only_on_a_match() {
     let memory = Memory::new(0x4433_2211);
-    let field = Field::locate(2, 2);
+    let field = Field::locate::<u16>(2);
     let load = || memory.load();
     let compare_and_set = |expected, new| memory.compare_and_set(expected, new);
     assert_eq!(
@@ -187,7 +193,7 @@ fn a_compare_exchange_ignores_bits_beyond_the_field() {
     let memory = Memory::new(0x0000_0001);
     // The compiler does not extend a `bool` or `u8` argument.
     let old = compare_exchange(
-        Field::locate(0, 1),
+        Field::locate::<u8>(0),
         || memory.load(),
         |expected, new| memory.compare_and_set(expected, new),
         0xFFFF_FF01,
@@ -202,7 +208,7 @@ fn a_compare_exchange_is_retried_when_only_a_neighbour_changes() {
     let memory = Memory::new(0x0000_0001);
     memory.interference.set(Some(0x0055_0001));
     let old = compare_exchange(
-        Field::locate(0, 1),
+        Field::locate::<u8>(0),
         || memory.load(),
         |expected, new| memory.compare_and_set(expected, new),
         1,
@@ -218,7 +224,7 @@ fn a_compare_exchange_fails_when_the_value_itself_changes() {
     let memory = Memory::new(1);
     memory.interference.set(Some(3));
     let old = compare_exchange(
-        Field::locate(0, 4),
+        Field::locate::<u32>(0),
         || memory.load(),
         |expected, new| memory.compare_and_set(expected, new),
         1,
