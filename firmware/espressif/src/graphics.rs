@@ -420,8 +420,8 @@ pub(crate) async fn start(
     manager
 }
 
-/// Shows a touch target on boards that have a display but no graphical shell.
-#[cfg(not(feature = "graphics"))]
+/// Shows a touch target on boards that enable only display support.
+#[cfg(not(feature = "graphical-runtime"))]
 pub(crate) async fn show_touch_test(manager: &graphics::Manager) {
     unsafe extern "C" fn show_touch(event: *mut lvgl::lv_event_t) {
         // SAFETY: LVGL calls this while holding the graphics lock. The label

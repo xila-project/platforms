@@ -1,4 +1,4 @@
-//! The native applications (`graphics` feature), the WebAssembly runtime
+//! The optional native applications, the WebAssembly runtime
 //! (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package installer
 //! (`package-installer` feature) and statically linked C executables
 //! (`native-linked` feature) mounted under `/applications/executables/`.
@@ -26,54 +26,56 @@ use xila::{
 /// Mounts the native applications and WebAssembly runtime.
 pub(crate) async fn mount(
     context: &'static ExecutableContext,
-    virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,
     #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
     wasm_runner: crate::WasmRunner,
 ) {
-    #[cfg(feature = "graphics")]
-    {
-        mount_one(
-            context,
-            virtual_file_system,
-            task,
-            "/applications/executables/command_line_shell",
-            command_line_shell::ShellExecutable,
-        )
-        .await;
-        mount_one(
-            context,
-            virtual_file_system,
-            task,
-            "/applications/executables/activity",
-            activity::ActivityExecutable,
-        )
-        .await;
-        mount_one(
-            context,
-            virtual_file_system,
-            task,
-            "/applications/executables/file_manager",
-            file_manager::FileManagerExecutable,
-        )
-        .await;
-        mount_one(
-            context,
-            virtual_file_system,
-            task,
-            "/applications/executables/settings",
-            settings::SettingsExecutable,
-        )
-        .await;
-        mount_one(
-            context,
-            virtual_file_system,
-            task,
-            "/applications/executables/terminal",
-            terminal::TerminalExecutable,
-        )
-        .await;
-    }
+    let virtual_file_system = context.virtual_file_system;
+    #[cfg(feature = "terminal")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/command_line_shell",
+        command_line_shell::ShellExecutable,
+    )
+    .await;
+    #[cfg(feature = "activity")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/activity",
+        activity::ActivityExecutable,
+    )
+    .await;
+    #[cfg(feature = "file-manager")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/file_manager",
+        file_manager::FileManagerExecutable,
+    )
+    .await;
+    #[cfg(feature = "settings")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/settings",
+        settings::SettingsExecutable,
+    )
+    .await;
+    #[cfg(feature = "terminal")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/terminal",
+        terminal::TerminalExecutable,
+    )
+    .await;
     #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
     {
         mount_application(virtual_file_system, task, crate::WASM_PATH, async || {
@@ -122,6 +124,7 @@ pub(crate) async fn mount(
     }
 }
 
+#[allow(dead_code, reason = "The WebAssembly runtime uses a static mount.")]
 async fn mount_one(
     context: &'static ExecutableContext,
     virtual_file_system: &'static VirtualFileSystem,

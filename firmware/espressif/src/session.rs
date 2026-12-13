@@ -36,6 +36,9 @@ pub struct Session {
     pub arguments: &'static [&'static str],
 }
 
+/// Whether the firmware can start a graphical shell session.
+pub const GRAPHICAL_SHELL_ENABLED: bool = cfg!(feature = "graphical-shell");
+
 /// The graphical shell on the screen. It reads no terminal.
 pub const GRAPHICAL: Session = Session {
     name: "Graphical session",

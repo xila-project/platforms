@@ -2,9 +2,51 @@
 
 The board crates select the Cargo features for this shared firmware.
 
-`network-settings` includes the Network tab when `graphics` includes Settings.
+## Shell and graphics features
+
+The serial console always has a command-line shell. The default `shell` group
+enables all of these features:
+
+| Feature | Behavior |
+|---|---|
+| `shell-line-editing` | Edit and redraw the current command line. |
+| `shell-completion` | Complete command names and paths with Tab. Enables `shell-line-editing`. |
+| `shell-history` | Recall commands from the current session. Enables `shell-line-editing`. |
+
+Set `default-features = false` on the firmware dependency to omit the `shell`
+group. List the shell features that the board needs.
+
+The `graphics` group enables all of these features:
+
+| Feature | Behavior |
+|---|---|
+| `activity` | Mount Activity. |
+| `file-manager` | Mount File Manager. |
+| `settings` | Mount Settings. |
+| `terminal` | Mount Terminal and its command-line shell entry. |
+| `graphical-shell` | Mount the graphical login and desktop shell. |
+| `boot-splash` | Show the boot animation. |
+| `wasm-graphics` | Provide graphics imports when a WebAssembly engine is enabled. |
+
+To select graphics features individually, replace `graphics` in the firmware
+dependency with the features the board needs. Each enables
+`graphical-runtime`, which starts the display and restores its saved
+appearance. The `display` feature alone shows a touch test. A board can run a
+configured startup application on the display without `graphical-shell`. A
+board that lists its own graphical session should include it only when
+`session::GRAPHICAL_SHELL_ENABLED` is true.
+
+When you omit an application, remove shortcuts and startup configuration
+entries that refer to it from the board's seed profile.
+
+## Other features
+
+`network-settings` includes the Network tab when `settings` is enabled.
 Enable it on boards that provide network interfaces. The WT32-SC01 Plus
 enables it. The classic WT32-SC01 leaves it off.
+
+`screen-idle` dims and turns off the display after inactivity. If `settings`
+is also enabled, it adds the timeout controls to the Appearance section.
 
 `storage-format` includes the native `format` command. It can format a block
 device that the firmware registers. The WT32-SC01 Plus enables it for its

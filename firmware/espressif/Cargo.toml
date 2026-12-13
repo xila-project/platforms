@@ -19,9 +19,6 @@ native_loader = { workspace = true, optional = true }
 # Use the minimal shell (plus the time commands, which operate the real-time
 # clock this firmware mounts); the board Wi-Fi feature adds the network ones.
 command_line_shell = { workspace = true, default-features = false, features = [
-  "completion",
-  "history",
-  "line-editing",
   "time-commands",
 ] }
 critical-section = { workspace = true }
@@ -76,6 +73,12 @@ hexdump = { workspace = true, optional = true }
 storage_format = { workspace = true, optional = true }
 
 [features]
+default = ["shell"]
+# The console shell remains available with any of these features off.
+shell = ["shell-completion", "shell-history", "shell-line-editing"]
+shell-completion = ["shell-line-editing", "command_line_shell/completion"]
+shell-history = ["shell-line-editing", "command_line_shell/history"]
+shell-line-editing = ["command_line_shell/line-editing"]
 crash = [
   "xila/crash",
   "stackful?/crash",
@@ -100,17 +103,26 @@ display = [
 ]
 # Full graphical session and native graphical applications.
 graphics = [
-  "display",
-  "dep:activity",
-  "dep:file_manager",
-  "dep:graphical_shell",
-  "dep:settings",
-  "dep:terminal",
-  "wasm?/graphics",
-  "xila/bootsplash",
+  "activity",
+  "boot-splash",
+  "file-manager",
+  "graphical-shell",
+  "settings",
+  "terminal",
+  "wasm-graphics",
 ]
+# Run applications on the display and restore its saved appearance.
+graphical-runtime = ["display"]
+activity = ["graphical-runtime", "dep:activity"]
+boot-splash = ["graphical-runtime", "xila/bootsplash"]
+file-manager = ["graphical-runtime", "dep:file_manager"]
+graphical-shell = ["graphical-runtime", "dep:graphical_shell"]
+settings = ["graphical-runtime", "dep:settings"]
+terminal = ["graphical-runtime", "dep:terminal"]
+wasm-graphics = ["graphical-runtime", "wasm?/graphics"]
+screen-idle = ["xila/screen_idle", "settings?/screen_idle"]
 # WebAssembly runtime mounted at `/applications/executables/wasm`. Combined
-# with `graphics`, guests also receive the LVGL graphics host import. At each
+# with `wasm-graphics`, guests also receive the LVGL graphics host import. At each
 # launch, the runtime checks the size and SHA-256 of the executable against the
 # manifest in its bundle. It does not need the installer.
 # The `task_metrics` feature serves the `host.xila_task_metrics` guest import,
@@ -174,12 +186,12 @@ network-settings = ["settings?/network-settings"]
 # The `time_zone` shell command (show and set the time zone with a TZ string).
 time-zone-command = ["command_line_shell/time-zone-command"]
 # The UTC offset form of the Settings time zone section. It applies only with
-# `graphics`, which links Settings.
+# `settings`.
 time-zone-offset-form = ["settings?/time-zone-offset-form"]
 # IANA zone names of the Settings time zone selector, one feature per region
 # (see the xila-time-zone README for the flash cost of each). Without one,
 # Settings offers the UTC offset form and the TZ string field only. They
-# apply only with `graphics`, which links Settings.
+# apply only with `settings`.
 time-zone-names-africa = ["settings?/time-zone-names-africa"]
 time-zone-names-america = ["settings?/time-zone-names-america"]
 time-zone-names-antarctica = ["settings?/time-zone-names-antarctica"]

@@ -45,6 +45,27 @@ To compile and copy only the ELF, run
 from the Platforms root. Supply the version pins from `mise.toml`. The script
 uses the installed compiler and skips image packaging.
 
+## Select shared shell and graphics features
+
+The Espressif firmware dependency enables `shell` by default. To choose
+which shell functions a board includes, set `default-features = false` on
+that dependency and list `shell-completion`, `shell-history` or
+`shell-line-editing` as needed. Completion and history each enable line
+editing. The serial console is available with all three features off.
+
+The WT32-SC01 and WT32-SC01 Plus select the full `graphics` group. A board
+can replace that group in its firmware dependency with any combination of
+`activity`, `file-manager`, `settings`, `terminal`, `graphical-shell`,
+`boot-splash` and `wasm-graphics`. Keep `wasm-graphics` for WebAssembly
+applications that use the display. Without `graphical-shell`, a board can
+still start a configured application on the display.
+
+When you omit a native application from a WT32 build, remove its shortcut
+from the seed profile based on
+[`wt32-native-shortcuts.txt`](../../tools/fs_image/profiles/wt32-native-shortcuts.txt).
+Check that the startup configuration refers to an application included in
+the build or the seed image. See the [firmware feature list](../../firmware/espressif/README.md#shell-and-graphics-features).
+
 ## Build and flash the ESP32-C3-DevKitM-1
 
 Build the firmware with stable Rust and Clang. Set `FLASH_PORT` to the serial

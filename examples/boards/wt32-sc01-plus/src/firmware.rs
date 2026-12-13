@@ -312,7 +312,7 @@ fn main() -> ! {
             // Leave 15 seconds of pass budget beyond the 30-second Wi-Fi startup watchdog.
             core::time::Duration::from_secs(60),
         ),
-        sessions: if display.is_some() {
+        sessions: if session::GRAPHICAL_SHELL_ENABLED && display.is_some() {
             &[session::CONSOLE, session::GRAPHICAL]
         } else {
             &[session::CONSOLE]
