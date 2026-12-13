@@ -116,9 +116,9 @@ RISC-V boards; counting them as static RAM is tracked in
 
 | Board | Flash | Static RAM | Main stack |
 |---|---:|---:|---:|
-| ESP32-C3 QEMU | 623,248 | 270,984 | 46,240 |
+| ESP32-C3 QEMU | 623,232 | 270,984 | 46,240 |
 | ESP32-C3-DevKitM-1 with Wi-Fi | 1,318,864 | 223,816 | 59,968 |
-| ESP32-C3-DevKitM-1 without Wi-Fi | 623,968 | 271,000 | 46,224 |
+| ESP32-C3-DevKitM-1 without Wi-Fi | 623,952 | 271,000 | 46,224 |
 
 The QEMU board reaches the login prompt from blank and existing storage.
 The DevKitM-1 still needs a hardware boot and Wi-Fi connection test.

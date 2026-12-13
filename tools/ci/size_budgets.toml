@@ -79,7 +79,7 @@ partition = "factory"
 ram_bytes = 320512
 ram_source = "The DRAM region of esp-bootloader-esp-idf 0.7.0 ld/esp32c3/memory.x: 0x3FC80000 to 0x3FCCE400, 313 KiB."
 flash_budget_bytes = 720896
-flash_reason = "Measured 623,248 bytes with esp-hal 1.3.0 on 2026-12-13 (platforms#455). Round up to the next 64 KiB, then allow one more 64 KiB page."
+flash_reason = "Measured 623,232 bytes with esp-hal 1.3.0 on 2026-12-13 (platforms#455). Round up to the next 64 KiB, then allow one more 64 KiB page."
 static_ram_budget_bytes = 278528
 static_ram_reason = "Measured 270,984 bytes on 2026-12-13 (platforms#455). Static RAM is `.data` plus `.bss`: it includes the 256 KiB heap reservation `firmware_espressif::HEAP` and excludes the code in RAM, `.trap` and `.rwtext*` (3,284 bytes here). Round up to the next 4 KiB, then allow 4 KiB of growth. Counting `.trap` and `.rwtext*` as static RAM on the RISC-V boards is platforms#472."
 
