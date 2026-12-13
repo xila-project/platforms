@@ -147,13 +147,24 @@ build_xtensa() {
     remap_rust_paths
     # Stable Cargo needs to parse the workspace manifest for other targets.
     if [[ ${XILA_CHECK_LITERAL_LOADS:-0} == 1 ]]; then
-        # Print the machine code of every target crate that the compiler
-        # generates code for. Crates that come from the build cache are not
-        # compiled again, and were checked when they were compiled.
+        # Print the machine code of every target crate after instruction
+        # selection, with one LLVM thread per compiler process so that the
+        # lines of parallel codegen units do not mix (literal_loads.awk).
+        # Cargo prints the stored output of crates that it does not compile
+        # again, so a build that reuses compiled crates is checked too. Cargo
+        # takes the flags from the first of CARGO_ENCODED_RUSTFLAGS,
+        # RUSTFLAGS and the target configuration that is set, so add them there.
+        local check_flags=(-C llvm-args=-print-after=finalize-isel -Zunstable-options --jobs-backend=1)
         if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
-            export CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS"$'\x1f-C\x1fllvm-args=-print-after=finalize-isel'
+            local flag
+            for flag in "${check_flags[@]}"; do
+                CARGO_ENCODED_RUSTFLAGS+=$'\x1f'"$flag"
+            done
+            export CARGO_ENCODED_RUSTFLAGS
+        elif [[ -n ${RUSTFLAGS:-} ]]; then
+            export RUSTFLAGS="$RUSTFLAGS ${check_flags[*]}"
         else
-            build_args+=(--config "target.$target.rustflags=[\"-C\",\"llvm-args=-print-after=finalize-isel\"]")
+            build_args+=(--config "target.$target.rustflags=[\"-C\",\"llvm-args=-print-after=finalize-isel\",\"-Zunstable-options\",\"--jobs-backend=1\"]")
         fi
         CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
             -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size 2>&1 \

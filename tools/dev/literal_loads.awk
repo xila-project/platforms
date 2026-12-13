@@ -13,12 +13,31 @@
 # first bytes of the static, so the check reads the machine code.
 #
 # The filter prints the lines that are not machine code, prints each wrong
-# load with its function and source location, and exits with status 1 when it
-# finds one. Machine code goes to standard error of each compiler process and
-# Cargo forwards it line by line, so the lines of parallel crates can
-# interleave: the filter recognizes machine code by the shape of each line
-# and not by the function block that it is in, so that a diagnostic in the
-# middle of a block is still printed.
+# load with the name of the last function header before it and the load line,
+# and exits with status 1 when it finds one. The load line ends with the source
+# location only when the crate has debug information; the CI checks build
+# without it, so their report names the function only. The filter also exits
+# with status 1 when the output has no machine code: then the printer flag did
+# not reach the compiler, for example because `RUSTFLAGS` replaced the target
+# flags, and nothing was checked.
+#
+# Cargo stores the standard error of each compiler process and prints it again
+# when a later build does not compile the crate again, so a build that reuses
+# compiled crates still gives their machine code to the filter.
+#
+# Each compiler process writes its machine code to its own standard error, and
+# Cargo forwards these streams line by line. The lines of crates that compile
+# in parallel can therefore alternate, but each line stays whole: the filter
+# recognizes machine code by the shape of each line, not by the function
+# block that it is in, so that a diagnostic between two lines of a block is
+# still printed. Inside one compiler process, LLVM threads that generate code
+# for several codegen units at the same time write to the same stream and mix
+# their output in the middle of lines. The parser relies on one LLVM thread per
+# compiler process: tools/dev/build_espressif_image.sh passes
+# `-Zunstable-options --jobs-backend=1` with the printer flag. The
+# `release-embedded` profile sets `codegen-units = 1`, which also gives one
+# thread, but the option keeps the output whole if a profile or a package
+# override uses more units.
 
 /^# Machine code for function / {
     name = $6
@@ -51,9 +70,9 @@ END {
         print failures " wrong literal loads in " functions " functions (xila-project/platforms#432)."
         exit 1
     }
-    if (functions) {
-        print "Literal loads: checked the machine code of " functions " functions"
-    } else {
-        print "Literal loads: no machine code to check, every crate came from the build cache"
+    if (!functions) {
+        print "Literal loads: the build printed no machine code, so nothing was checked. Check that `-C llvm-args=-print-after=finalize-isel` reaches the compiler (xila-project/platforms#432)."
+        exit 1
     }
+    print "Literal loads: checked the machine code of " functions " functions"
 }
