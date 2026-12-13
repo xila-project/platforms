@@ -354,6 +354,16 @@ jobs:
             task: release:wt32-sc01-plus
             size-report: true
             stack-frames: true
+          - board: wt32-sc01
+            name: WT32-SC01 (literal loads)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-literal-loads
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (literal loads)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-literal-loads
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB human interface)
             xtensa: true

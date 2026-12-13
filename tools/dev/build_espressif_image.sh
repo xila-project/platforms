@@ -10,6 +10,12 @@
 #
 # Xtensa boards need the `esp` toolchain from `mise run setup:espressif-rust`.
 # RISC-V boards need the stable RISC-V targets and Clang for LittleFS.
+#
+# With XILA_CHECK_LITERAL_LOADS=1, an Xtensa build also checks the Rust machine
+# code for the wrong literal loads of xila-project/platforms#432
+# (tools/dev/literal_loads.awk) and fails when it finds one. With link-time
+# optimization and debug information the check is slow: the
+# `check:*-literal-loads` tasks build without debug information.
 set -euo pipefail
 
 if (( $# < 4 )); then
@@ -140,8 +146,33 @@ build_xtensa() {
     fi
     remap_rust_paths
     # Stable Cargo needs to parse the workspace manifest for other targets.
-    CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
-        -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size
+    if [[ ${XILA_CHECK_LITERAL_LOADS:-0} == 1 ]]; then
+        # Print the machine code of every target crate after instruction
+        # selection, with one LLVM thread per compiler process so that the
+        # lines of parallel codegen units do not mix (literal_loads.awk).
+        # Cargo prints the stored output of crates that it does not compile
+        # again, so a build that reuses compiled crates is checked too. Cargo
+        # takes the flags from the first of CARGO_ENCODED_RUSTFLAGS,
+        # RUSTFLAGS and the target configuration that is set, so add them there.
+        local check_flags=(-C llvm-args=-print-after=finalize-isel -Zunstable-options --jobs-backend=1)
+        if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
+            local flag
+            for flag in "${check_flags[@]}"; do
+                CARGO_ENCODED_RUSTFLAGS+=$'\x1f'"$flag"
+            done
+            export CARGO_ENCODED_RUSTFLAGS
+        elif [[ -n ${RUSTFLAGS:-} ]]; then
+            export RUSTFLAGS="$RUSTFLAGS ${check_flags[*]}"
+        else
+            build_args+=(--config "target.$target.rustflags=[\"-C\",\"llvm-args=-print-after=finalize-isel\",\"-Zunstable-options\",\"--jobs-backend=1\"]")
+        fi
+        CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
+            -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size 2>&1 \
+            | awk -f tools/dev/literal_loads.awk
+    else
+        CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
+            -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size
+    fi
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"
 }
 
