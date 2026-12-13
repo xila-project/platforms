@@ -13,10 +13,9 @@
 # of every function, so only instructions inside that range count as code for
 # a Rust function (a symbol that starts with `_R`, the v0 mangling): bytes
 # past the end belong to its pool or its data. The range does not apply to
-# other symbols. This includes Rust functions without mangling, such as
-# `__atomic_*` and `xila_*`: their trailing pools and data are checked. This is
-# deliberate: a mis-decoded constant there fails the build, which is the safe
-# side. The precompiled C libraries of Espressif (Wi-Fi and PHY) have
+# other symbols, such as Rust functions without mangling (`__atomic_*`,
+# `xila_*`): their trailing pools and data are checked. This is deliberate: a
+# mis-decoded constant there fails the build, which is the safe side. The precompiled C libraries of Espressif (Wi-Fi and PHY) have
 # static functions without symbols, and the code of such a function follows
 # the symbol that comes before it. The third operand of S32C1I is the byte
 # offset of the access (0 to 1020, in steps of 4), not a shift, so the operand
