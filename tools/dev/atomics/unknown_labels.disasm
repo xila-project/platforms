@@ -1,0 +1,37 @@
+
+unknown_labels.o:     file format elf32-xtensa-le
+
+
+Disassembly of section .text:
+
+00000000 <xila_esp32_hardware_compare_and_set>:
+   0:	entry	a1, 32
+   3:	wsr.scompare1	a3
+   6:	s32c1i	a5, a3, 4
+   9:	ret.n
+	...
+
+0000000c <untyped_compare_and_set>:
+   c:	entry	a1, 32
+   f:	wsr.scompare1	a2
+  12:	s32c1i	a4, a2, 8
+  15:	ret.n
+	...
+
+00000018 <typed_compare_and_set>:
+  18:	entry	a1, 32
+  1b:	ret.n
+
+0000001d <retry>:
+  1d:	wsr.scompare1	a2
+  20:	s32c1i	a4, a2, 12
+  23:	ret.n
+  25:	ill
+
+00000028 <split_compare_and_set>:
+  28:	entry	a1, 32
+  2b:	wsr.scompare1	a2
+
+0000002e <again>:
+  2e:	s32c1i	a4, a2, 16
+  31:	ret.n

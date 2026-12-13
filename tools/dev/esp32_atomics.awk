@@ -8,19 +8,63 @@
 # eight instructions, except the function named by `allowed`.
 #
 # The disassembler also reads the literal pools and the data that the linker
-# places after the code of a Rust function, and these bytes can decode as the
-# instructions on their own. The symbol table gives the address and the size
-# of every function, so only instructions inside that range count as code for
-# a Rust function (a symbol that starts with `_R`, the v0 mangling): bytes
-# past the end belong to its pool or its data. The range does not apply to
-# other symbols, such as Rust functions without mangling (`__atomic_*`,
-# `xila_*`): their trailing pools and data are checked. This is deliberate: a
-# mis-decoded constant there fails the build, which is the safe side. The
-# precompiled C libraries of Espressif (Wi-Fi and PHY) have static functions
-# without symbols, and the code of such a function follows the symbol that
-# comes before it. The third operand of S32C1I is the byte
-# offset of the access (0 to 1020, in steps of 4), not a shift, so the operand
-# value cannot tell a real use from a mis-decoded pool constant.
+# places after the code of a function, and these bytes can decode as the
+# instructions on their own. platforms#479: esp-rtos 0.5.0 names its pool with
+# `.literal idle_hook_fn`, and the pool bytes decoded as WSR.SCOMPARE1 +
+# S32C1I under that label. The linked firmware ELF keeps no Xtensa property
+# tables (no .xt.lit or .xt.prop section; checked with `objdump -h`), so the
+# symbol table decides what is data: a run of the disassembly is skipped only
+# when its label is known data, namely an object symbol (the O flag of
+# `objdump -t`, for example `__INTERRUPTS`), a `sym_*` literal marker of
+# xtensa-lx-rt, or one of the data labels listed below (`idle_hook_fn` is the
+# `.literal` name that esp-rtos gives its pool). Every other run is scanned,
+# including runs at unknown labels such as a named local label inside a
+# function or a global function without `.type`: the worst case there is a
+# visible false positive that fails the build. The window after a write to
+# SCOMPARE1 also continues across such a label, so a label between the write
+# and S32C1I does not hide the use. A data label that is not recognized is
+# scanned, so a pool under a new name fails the CI job until its name is
+# added to the list; the skipped runs and bytes are counted and reported on
+# stderr.
+#
+# Limit: a skipped run continues up to the next label. Code without a symbol
+# that the linker places directly after a known data label is skipped with
+# it. In the WT32-SC01 firmware every skipped run was checked to hold only
+# pool data (the `sym_esp32_init` run covers about 11.8 KB).
+#
+# For a Rust symbol (a name that starts with `_R`, the v0 mangling) the
+# symbol table also gives the size of the function, so only instructions
+# inside that range count as code: bytes past the end belong to its pool or
+# its data. The range does not apply to the other symbols, such as Rust
+# functions without mangling (`__atomic_*`, `xila_*`) or C functions: their
+# trailing pools and data are checked. This is deliberate: a mis-decoded
+# constant there fails the build, which is the safe side. The precompiled C
+# libraries of Espressif (Wi-Fi and PHY) have static functions without
+# symbols, and the code of such a function follows the symbol that comes
+# before it. The third operand of S32C1I is the byte offset of the access
+# (0 to 1020, in steps of 4), not a shift, so the operand value cannot tell a
+# real use from a mis-decoded pool constant.
+
+# A run is data, and skipped, only when its label is known data: an object
+# symbol (the O flag), a `sym_*` literal marker, or one of the names below.
+# A function flag or a Rust name always wins, so code is never skipped.
+function is_data_label(name, address) {
+    if (address in function_symbol) return 0
+    if (name ~ /^_R/) return 0
+    if (address in object_symbol) return 1
+    if (name ~ /^sym_/) return 1
+    if (name in data_label) return 1
+    return 0
+}
+
+BEGIN {
+    # Data labels of the firmware that carry no flag of their own: the
+    # `.literal` name that esp-rtos 0.5.0 gives its pool, and the
+    # linker-script markers that sit in the text section.
+    data_label["idle_hook_fn"] = 1
+    data_label["_rwtext_start"] = 1
+    data_label["stack_guard_value"] = 1
+}
 
 # Parse a hexadecimal number; return -1 when the text is not all hex digits.
 function hex_number(text,    index_, digit, value) {
@@ -34,44 +78,70 @@ function hex_number(text,    index_, digit, value) {
     return value
 }
 
-# First file: the symbol table of `objdump -t`. A function symbol is
-# VALUE FLAGS F SECTION SIZE NAME, for example
+# First file: the symbol table of `objdump -t`. A typed symbol is
+# VALUE FLAGS F/O SECTION SIZE NAME, for example
 # 40080000 g     F .text  0000002a some_function
-# Key the code end by address, so that aliases of one function merge and two
-# functions that share a name cannot extend each other's range. A size of 0
-# means that the size is unknown (an assembly function without `.size`, an
-# interrupt vector): such a function gets no code end, so every byte of its
-# run counts as code.
+# 4037c044 g     O .rwtext 0000018c __INTERRUPTS
+# Key the symbols and the code end by address, so that aliases of one
+# function merge and two functions that share a name cannot extend each
+# other's range. A size of 0 means that the size is unknown (an assembly
+# function without `.size`): such a function gets no code end, so every byte
+# of its run counts as code.
 FNR == NR {
-    if ($3 == "F" && NF >= 6) {
+    if (NF >= 6 && ($3 == "F" || $3 == "O")) {
         address = hex_number($1)
-        size = hex_number($5)
-        if (address >= 0 && size > 0 && (!(address in code_end) || address + size > code_end[address]))
-            code_end[address] = address + size
+        if (address >= 0) {
+            if ($3 == "F") {
+                function_symbol[address] = 1
+                size = hex_number($5)
+                if (size > 0 && (!(address in code_end) || address + size > code_end[address]))
+                    code_end[address] = address + size
+            } else {
+                object_symbol[address] = 1
+            }
+        }
     }
     next
 }
 
-# Second file: the disassembly. A label line opens a function.
+# Second file: the disassembly. A label line opens a run.
 /^[0-9a-f]+ <.*>:$/ {
+    # Close the previous run: when it was data, count its bytes up to here.
+    if (skipping) skipped_bytes += hex_number($1) - previous_address
     name = substr($2, 2, length($2) - 3)
     start = hex_number($1)
     rust = (name ~ /^_R/)
-    armed = 0
+    skipping = is_data_label(name, start)
+    if (skipping) skipped_runs++
+    previous_address = start
+    # Only a data run or a function symbol ends the window after a write to
+    # SCOMPARE1. A label without a function flag, such as a named local label
+    # of the function, can sit between the write and S32C1I, so the window
+    # continues across it, and the use counts for the label of the write.
+    if (skipping || (start in function_symbol)) armed = 0
     next
 }
 {
     address = hex_number(substr($1, 1, length($1) - 1))
+    if (skipping) {
+        # Data run (a literal pool or a marker): skip its bytes.
+        skipped_bytes += address - previous_address
+        previous_address = address
+        next
+    }
     # Without a size, or for a symbol that is not Rust, every byte of the run
     # counts as code.
     in_code = (rust && (start in code_end)) ? address < code_end[start] : 1
     if (name == "save_context" && $2 == "rsr.scompare1") saves = 1
     if (name == "restore_context" && $2 == "wsr.scompare1") restores = 1
-    if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) { armed = 8; next }
-    if ($2 == "s32c1i" && armed > 0 && in_code) count[name]++
+    if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) { armed = 8; armed_name = name; next }
+    if ($2 == "s32c1i" && armed > 0 && in_code) count[armed_name]++
     if (armed > 0) armed--
+    previous_address = address
 }
 END {
+    print "esp32_atomics: skipped " (skipped_runs + 0) " data runs, " \
+        (skipped_bytes + 0) " bytes (known data label)" > "/dev/stderr"
     if (!(allowed in count)) print "(no use in " allowed ")"
     for (name in count) {
         if (name == allowed) continue

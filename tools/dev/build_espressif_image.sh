@@ -160,11 +160,19 @@ build_riscv() {
 # The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
 # Check for a write to SCOMPARE1 followed by S32C1I. The disassembler also
 # reads the literal pools that the linker places after the code of each
-# function, and pool bytes can decode as these instructions on their own, so
-# esp32_atomics.awk only counts instructions inside the code range that the
-# symbol table (`objdump -t`) gives for each function. The third operand of
-# S32C1I is the byte offset of the access (0 to 1020, in steps of 4), not a
-# shift, so the operand value cannot separate code from a pool constant.
+# function, and pool bytes can decode as these instructions on their own
+# (platforms#479), so esp32_atomics.awk skips only the runs of the
+# disassembly whose label is known data (an object symbol of `objdump -t`,
+# a `sym_*` marker, or a listed `.literal` name such as `idle_hook_fn`) and
+# reports the skipped runs and bytes on stderr. Every other run is scanned,
+# and the window after a write to SCOMPARE1 continues across a label that is
+# not a function symbol, so an unknown label can only cause a visible false
+# positive. Code without a symbol directly after a known data label is
+# skipped with it (see the limit in esp32_atomics.awk). For a Rust symbol it
+# also counts only the instructions inside the code range that the symbol
+# table gives. The third operand of S32C1I is
+# the byte offset of the access (0 to 1020, in steps of 4), not a shift, so
+# the operand value cannot separate code from a pool constant.
 check_esp32_atomics() {
     local elf=$1 allowed=xila_esp32_hardware_compare_and_set offenders
     local symbols="$CARGO_TARGET_DIR/esp32-atomics-symbols.txt"
