@@ -239,3 +239,45 @@ impl<const CAPACITY: usize, const WAITERS: usize, PortState>
         });
     }
 }
+
+#[cfg(feature = "improv")]
+impl<const CAPACITY: usize, const WAITERS: usize, PortState>
+    LineOutput<CAPACITY, WAITERS, PortState>
+{
+    /// Queues a complete binary frame on a new line. Waits if the frame and
+    /// any leading line ending do not fit. The frame gets no trailing bytes.
+    pub fn write_frame(&mut self, context: &Context<'_>, frame: &[u8]) -> Poll<()> {
+        let separator: &[u8] = if self.mode.in_line { b"\r\n" } else { b"" };
+        if self.queue.available_space() < separator.len() + frame.len() {
+            self.writers.register(context.waker());
+            return Poll::Pending;
+        }
+        self.push(separator);
+        self.push(frame);
+        self.wake_runner();
+        Poll::Ready(())
+    }
+}
+
+#[cfg(all(test, feature = "improv"))]
+mod tests {
+    use core::task::Waker;
+
+    use super::*;
+
+    #[test]
+    fn binary_frame_waits_for_space_and_has_no_trailing_line_ending() {
+        let context = Context::from_waker(Waker::noop());
+        let mut output = LineOutput::<8, 1>::new_line(());
+        let mut bytes = [0; 8];
+
+        assert_eq!(output.write(&context, b"shell "), Poll::Ready(6));
+        assert_eq!(output.write_frame(&context, b"\0"), Poll::Pending);
+        assert_eq!(output.poll_next(&context, &mut bytes), Poll::Ready(6));
+        assert_eq!(&bytes[..6], b"shell ");
+
+        assert_eq!(output.write_frame(&context, b"\0"), Poll::Ready(()));
+        assert_eq!(output.poll_next(&context, &mut bytes), Poll::Ready(3));
+        assert_eq!(&bytes[..3], b"\r\n\0");
+    }
+}

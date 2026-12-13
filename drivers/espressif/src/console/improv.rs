@@ -5,7 +5,6 @@ use core::{
     future::poll_fn,
     mem::MaybeUninit,
     sync::atomic::{AtomicBool, Ordering},
-    task::Poll,
 };
 
 use critical_section::Mutex;
@@ -22,7 +21,7 @@ use io_error::{Kind, Result};
 use task::TaskIdentifier;
 use virtual_file_system::{File, VirtualFileSystem};
 
-use super::{queue_terminal_input, with_output};
+use super::{OUTPUT, queue_terminal_input};
 use crate::wifi::controller::StationControl;
 
 const OPT_IN_PATH: &str = "/configuration/system/improv-serial";
@@ -328,22 +327,5 @@ async fn send_result(identifier: u8, entries: &[&[u8]]) {
 }
 
 async fn send(packet: Packet) {
-    poll_fn(|context| {
-        with_output(|output| {
-            let bytes = packet.as_bytes();
-            let separator: &[u8] = if output.at_line_start { b"" } else { b"\r\n" };
-            if output.queue.available_space() < separator.len() + bytes.len() {
-                output.writers.register(context.waker());
-                return Poll::Pending;
-            }
-
-            // Write the binary frame as one queue entry, without terminal line
-            // translation or interleaved shell and log output.
-            output.push(separator);
-            output.push(bytes);
-            output.runner.wake();
-            Poll::Ready(())
-        })
-    })
-    .await;
+    poll_fn(|context| OUTPUT.with(|output| output.write_frame(context, packet.as_bytes()))).await;
 }
