@@ -1,0 +1,28 @@
+
+/tmp/literal_label.elf:     file format elf32-xtensa-le
+
+
+Disassembly of section .text:
+
+42000000 <real_compare_and_set>:
+42000000:	entry	a1, 32
+42000003:	wsr.scompare1	a2
+42000006:	s32c1i	a4, a2, 40
+42000009:	ret.n
+	...
+
+4200000c <xila_esp32_hardware_compare_and_set>:
+4200000c:	entry	a1, 32
+4200000f:	wsr.scompare1	a3
+42000012:	s32c1i	a5, a3, 4
+42000015:	ret.n
+	...
+
+42000018 <_RNvCs1_4pool5owner>:
+42000018:	entry	a1, 32
+4200001b:	ret.n
+4200001d:	ill
+
+42000020 <idle_hook_fn>:
+42000020:	wsr.scompare1	a2
+42000023:	s32c1i	a4, a2, 28
