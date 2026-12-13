@@ -68,6 +68,11 @@ from the seed profile based on
 Check that the startup configuration refers to an application included in
 the build or the seed image. See the [firmware feature list](../../firmware/espressif/README.md#shell-and-graphics-features).
 
+`mise run check:wt32-sc01-feature-removal` checks the firmware package with the
+WT32-SC01 settings and three feature selections: graphics without Terminal,
+`display` alone, and `graphics` without the shell features. It runs `cargo check`
+only. It does not compile the board crate, link firmware or measure sizes.
+
 ## Build and flash the ESP32-C3-DevKitM-1
 
 Build the firmware with stable Rust and Clang. Set `FLASH_PORT` to the serial

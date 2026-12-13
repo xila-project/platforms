@@ -604,6 +604,50 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         for pin in ('esp_qemu_version', 'espflash_version', 'espup_version'):
             self.assertNotIn('latest', mise['vars'][pin])
 
+    def test_feature_removal_check_follows_the_wt32_sc01_manifest(self):
+        task = 'check:wt32-sc01-feature-removal'
+        run = tomllib.loads(read('mise.toml'))['tasks'][task]['run']
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            executable = directory / 'bash'
+            arguments = directory / 'arguments'
+            executable.write_text('#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$BASH_ARGUMENTS"\n')
+            executable.chmod(0o755)
+            subprocess.run(['sh', '-c', run], check=True, cwd=ROOT, env=os.environ | {
+                'PATH': f'{directory}:{os.environ["PATH"]}',
+                'BASH_ARGUMENTS': str(arguments),
+            })
+            calls = arguments.read_text().splitlines()
+
+        manifest = tomllib.loads(read('examples/boards/wt32-sc01/Cargo.toml'))
+        board = manifest['target']['cfg(all(target_os = "none", target_arch = "xtensa"))']['dependencies']
+        package = tomllib.loads(read('firmware/espressif/Cargo.toml'))
+        shared = package['target'][
+            'cfg(all(target_os = "none", any(target_arch = "xtensa", target_arch = "riscv32")))'
+        ]['dependencies']
+        defaults = set(manifest['features']['default'])
+        # The chip features that the shared firmware does not select by itself.
+        chip = {f'{name}/{feature}'
+                for name in board.keys() & shared.keys()
+                for feature in set(board[name].get('features', []))
+                - set(shared[name].get('features', []))}
+        # A change of the features that the board selects needs a new list.
+        self.assertEqual(board['firmware']['features'], ['graphics'])
+        combinations = []
+        for call in calls:
+            self.assertIn(' wt32-sc01 check --no-default-features --features ', call)
+            features = set(call.rsplit(' ', 1)[1].split(','))
+            self.assertLessEqual(chip | defaults, features)
+            combinations.append({name for name in features - defaults if '/' not in name})
+        self.assertCountEqual(combinations, [
+            {'shell', *package['features']['graphics']} - {'terminal'},
+            {'display'},
+            {'graphics'},
+        ])
+        jobs = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']
+        self.assertIn(task, [row['task'] for row in
+                             jobs['espressif-boards']['strategy']['matrix']['include']])
+
     def test_every_board_has_a_build_task_and_a_ci_job(self):
         boards = {path.parent.name for path in (ROOT / 'examples/boards').glob('*/Cargo.toml')}
         mise = tomllib.loads(read('mise.toml'))

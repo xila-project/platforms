@@ -4,9 +4,13 @@
 # target/espressif-emulator/BOARD-flash.bin, next to a copy of the firmware,
 # target/espressif-emulator/BOARD.elf, for `espflash flash`.
 #
-#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|application] [CARGO_ARGUMENTS...]
+#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|application|check] [CARGO_ARGUMENTS...]
 #
 # BOARD is a folder in examples/boards.
+#
+# `check` runs `cargo check` on the shared firmware package with the build
+# settings of BOARD, and makes no firmware. The caller selects the features of
+# the firmware and of its chip dependencies.
 #
 # Xtensa boards need the `esp` toolchain from `mise run setup:espressif-rust`.
 # RISC-V boards need the stable RISC-V targets and Clang for LittleFS.
@@ -19,7 +23,7 @@
 set -euo pipefail
 
 if (( $# < 4 )); then
-    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image|application] [CARGO_ARGUMENTS...]" >&2
+    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image|application|check] [CARGO_ARGUMENTS...]" >&2
     exit 2
 fi
 
@@ -28,9 +32,10 @@ rust_version=$2
 esp_gcc_version=$3
 board=$4
 # An optional fifth argument `elf` stops after the firmware ELF, without the
-# flash image; every argument after it (or after BOARD) goes to Cargo.
+# flash image, and `check` stops after `cargo check`. Every argument after it
+# (or after BOARD) goes to Cargo.
 output=image
-if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application ]]; then
+if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application || ${5:-} == check ]]; then
     output=$5
     shift 5
 else
@@ -40,6 +45,11 @@ cargo_arguments="$* "
 directory="examples/boards/$board"
 test -f "$directory/Cargo.toml" || { echo "Unknown Espressif board: $board" >&2; exit 2; }
 package="xila-board-$board"
+cargo_command=build
+if [[ "$output" == check ]]; then
+    package=xila-firmware-espressif
+    cargo_command=check
+fi
 binary=${board//-/_}
 root="$PWD/target/espressif-emulator"
 partition_table="$directory/partitions.csv"
@@ -173,6 +183,7 @@ build_xtensa() {
         CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
             -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size
     fi
+    [[ "$output" != check ]] || exit 0
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"
 }
 
@@ -186,6 +197,7 @@ build_riscv() {
     export "$c_flags_variable=${!c_flags_variable-}$source_path_flags"
     remap_rust_paths
     CC_SHELL_ESCAPED_FLAGS=1 rustup run "$rust_version" cargo "${build_args[@]}" --target "$target"
+    [[ "$output" != check ]] || exit 0
 }
 
 # The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
@@ -242,7 +254,7 @@ check_wamr_instruction_ram() {
 # Extra C compiler flags of an Xtensa board.
 c_flags=
 # rustup runs the esp toolchain directly: the mise Cargo wrapper is host-only.
-build_args=(build --locked -p "$package" --profile release-embedded "$@")
+build_args=("$cargo_command" --locked -p "$package" --profile release-embedded "$@")
 # The flash size must match the board's partition table. Boards that do not
 # set a flash frequency use espflash's default for the chip.
 flash_frequency_arguments=()
