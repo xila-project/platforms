@@ -32,9 +32,9 @@ To select graphics features individually, replace `graphics` in the firmware
 dependency with the features the board needs. Each enables
 `graphical-runtime`, which starts the display and restores its saved
 appearance. The `display` feature alone shows a touch test. A board can run a
-configured startup application on the display without `graphical-shell`. A
-board that lists its own graphical session should include it only when
-`session::GRAPHICAL_SHELL_ENABLED` is true.
+configured startup application on the display without `graphical-shell`.
+Use `session::for_display` to select the console and the available graphical
+shell session for a board with a screen.
 
 When you omit an application, remove shortcuts and startup configuration
 entries that refer to it from the board's seed profile.

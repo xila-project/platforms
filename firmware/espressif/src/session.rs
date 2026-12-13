@@ -36,10 +36,8 @@ pub struct Session {
     pub arguments: &'static [&'static str],
 }
 
-/// Whether the firmware can start a graphical shell session.
-pub const GRAPHICAL_SHELL_ENABLED: bool = cfg!(feature = "graphical-shell");
-
 /// The graphical shell on the screen. It reads no terminal.
+#[cfg(feature = "graphical-shell")]
 pub const GRAPHICAL: Session = Session {
     name: "Graphical session",
     input: "/devices/standard_io/null",
@@ -59,11 +57,22 @@ pub const CONSOLE: Session = Session {
     arguments: &[],
 };
 
+/// Selects the console and, when available, the graphical shell for a display.
+pub const fn for_display(display_available: bool) -> &'static [Session] {
+    #[cfg(feature = "graphical-shell")]
+    if display_available {
+        return &[CONSOLE, GRAPHICAL];
+    }
+    #[cfg(not(feature = "graphical-shell"))]
+    let _ = display_available;
+    &[CONSOLE]
+}
+
 impl Session {
     /// Whether the session runs the graphical shell, which a startup
     /// application replaces.
     pub fn is_graphical(&self) -> bool {
-        self.shell == crate::GRAPHICAL_SHELL_PATH
+        cfg!(feature = "graphical-shell") && self.shell == crate::GRAPHICAL_SHELL_PATH
     }
 }
 

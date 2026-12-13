@@ -127,7 +127,7 @@ fn build_date() -> time::Timestamp {
 /// The command-line shell, which every board mounts.
 pub const SHELL_PATH: &str = "/system/executables/command_line_shell";
 
-/// The graphical shell, mounted when the firmware has the `graphics` feature.
+/// The graphical shell, mounted when the firmware has the `graphical-shell` feature.
 pub const GRAPHICAL_SHELL_PATH: &str = "/system/executables/graphical_shell";
 
 /// The WebAssembly runtime, mounted when the firmware has the `wasm-engine-wasmi` or
@@ -999,9 +999,7 @@ async fn start(task_manager: &'static task::Manager) {
             }
         }
         Some(application) => {
-            let plan = startup_application::plan(sessions, |session| {
-                session::GRAPHICAL_SHELL_ENABLED && session.is_graphical()
-            });
+            let plan = startup_application::plan(sessions, session::Session::is_graphical);
             for session in plan.kept {
                 session::spawn(task_manager, task, executable_context, session).await;
             }

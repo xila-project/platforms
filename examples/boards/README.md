@@ -57,8 +57,10 @@ The WT32-SC01 and WT32-SC01 Plus select the full `graphics` group. A board
 can replace that group in its firmware dependency with any combination of
 `activity`, `file-manager`, `settings`, `terminal`, `graphical-shell`,
 `boot-splash` and `wasm-graphics`. Keep `wasm-graphics` for WebAssembly
-applications that use the display. Without `graphical-shell`, a board can
-still start a configured application on the display.
+applications that use the display. A board with a screen, such as either WT32
+board, must keep `display` if it omits every feature in the `graphics` group.
+Without `graphical-shell`, a board can still start a configured application on
+the display.
 
 When you omit a native application from a WT32 build, remove its shortcut
 from the seed profile based on
