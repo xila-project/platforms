@@ -1,5 +1,5 @@
 
-/tmp/literal_label.elf:     file format elf32-xtensa-le
+literal_label.elf:     file format elf32-xtensa-le
 
 
 Disassembly of section .text:

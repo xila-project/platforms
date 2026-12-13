@@ -1,5 +1,5 @@
 
-/tmp/literal_label.elf:     file format elf32-xtensa-le
+literal_label.elf:     file format elf32-xtensa-le
 
 SYMBOL TABLE:
 42000000 l    d  .text	00000000 .text

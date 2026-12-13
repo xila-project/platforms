@@ -162,14 +162,15 @@ build_riscv() {
 # Check for a write to SCOMPARE1 followed by S32C1I. The disassembler also
 # reads the literal pools that the linker places after the code of each
 # function, and pool bytes can decode as these instructions on their own
-# (platforms#479), so esp32_atomics.awk scans only the runs of the
-# disassembly whose label is a function symbol (the F flag of `objdump -t`)
-# or a Rust symbol, and skips the data runs (a `.literal` pool label, a
-# `sym_*` linker marker); it reports the skipped bytes on stderr. For a Rust
-# symbol it also counts only the instructions inside the code range that the
-# symbol table gives. The third operand of S32C1I is the byte offset of the
-# access (0 to 1020, in steps of 4), not a shift, so the operand value cannot
-# separate code from a pool constant.
+# (platforms#479), so esp32_atomics.awk skips only the runs of the
+# disassembly whose label is known data (an object symbol of `objdump -t`,
+# a `sym_*` marker, or a listed `.literal` name such as `idle_hook_fn`) and
+# reports the skipped runs and bytes on stderr. Every other run is scanned,
+# so an unknown label can only cause a visible false positive, never a
+# missed use. For a Rust symbol it also counts only the instructions inside
+# the code range that the symbol table gives. The third operand of S32C1I is
+# the byte offset of the access (0 to 1020, in steps of 4), not a shift, so
+# the operand value cannot separate code from a pool constant.
 check_esp32_atomics() {
     local elf=$1 allowed=xila_esp32_hardware_compare_and_set offenders
     local symbols="$CARGO_TARGET_DIR/esp32-atomics-symbols.txt"

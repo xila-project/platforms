@@ -132,6 +132,20 @@ class Esp32Atomics(unittest.TestCase):
         self.assertNotIn("(no use in", output)
         self.assertIn("skipped 1 data runs", report)
 
+    def test_runs_at_unflagged_labels_are_scanned(self):
+        output, disassembly, _ = self.filter("unknown_labels")
+        # A global function without `.type` has no F flag in the symbol
+        # table, and a named local label inside a typed function opens its
+        # own run in the disassembly. Both hold a real compare-and-set, so
+        # both names must be reported: an unknown label is scanned, and can
+        # only cause a visible false positive, never a missed use.
+        self.assertIn("s32c1i\ta4, a2, 8", disassembly)
+        self.assertIn("s32c1i\ta4, a2, 12", disassembly)
+        self.assertIn("untyped_compare_and_set", output.splitlines())
+        self.assertIn("retry", output.splitlines())
+        self.assertNotIn(ALLOWED, output)
+        self.assertNotIn("(no use in", output)
+
     def test_code_after_a_c_symbol_is_reported(self):
         output, disassembly, _ = self.filter("static_c_function")
         # The static function has no symbol, so the disassembler lists its
