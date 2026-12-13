@@ -60,6 +60,22 @@ stores there is lost. The shell then creates the first account: choose a user
 name, enter a password and confirm it. A later firmware write keeps the file
 system.
 
+## Storage at boot
+
+The firmware formats the QSPI flash only when it is blank: the mount finds no
+valid LittleFS metadata, and neither of the first two blocks holds the LittleFS
+superblock magic. In every other case it does not write the flash. The boot then
+stops, and the console repeats this message every 10 seconds:
+
+```text
+Cannot mount the storage (...). The boot stops. Only blank storage is formatted; erase it to format it
+```
+
+There is no documented way to erase the QSPI flash of this board yet. See
+[Platforms #482](https://github.com/xila-project/platforms/issues/482). The
+rule is in
+[0055](../../../documentation/decisions/0055-format-only-blank-storage.md).
+
 ## Features
 
 | Feature | Default | Effect |

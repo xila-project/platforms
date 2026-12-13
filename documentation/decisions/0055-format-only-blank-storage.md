@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-13
 - Source: Recorded (https://github.com/xila-project/platforms/issues/459)
-- Crates: `xila-drivers-shared`, `xila-firmware-espressif`, `xila-nano-33-ble-example`
+- Crates: `xila-drivers-shared`, `xila-firmware-espressif`, `xila-nano-33-ble-example`, `xila-board-stm32f746g-discovery`
 - Review trigger: Core gives the firmware a repair or layout check for a volume that does not mount (xila-project/core#1221)
 
 ## Context
@@ -41,6 +41,8 @@ firmware boot. Host runtimes do not format a disk that fails to mount.
   metadata. The user must then erase the partition.
 - A board that stops shows the reason on the console only. It shows nothing on
   its screen.
+- The STM32F746G-DISCO has no documented way to erase its storage yet
+  (https://github.com/xila-project/platforms/issues/482).
 
 ## Cost
 
