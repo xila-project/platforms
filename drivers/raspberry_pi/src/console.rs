@@ -32,6 +32,8 @@ mod usb {
     ///
     /// `embassy_rp::init` with its default clock configuration starts the
     /// 48 MHz USB clock from the crystal, as USB needs.
+    // Keep USB setup out of the startup task to reduce firmware size.
+    #[inline(never)]
     pub fn new_usb(usb: Peri<'static, USB>, config: UsbConsoleConfig) -> Result<UsbConsole> {
         UsbConsole::new(Driver::new(usb, Irqs), config)
     }
