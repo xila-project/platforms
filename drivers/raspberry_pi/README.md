@@ -11,7 +11,7 @@ Runtime drivers of Xila for the Raspberry Pi RP2350, on
 | `console` | The serial console of `drivers/shared` over USB CDC-ACM or UART0 |
 | `random` | The true random number generator (TRNG), with its health checks on. A read fails with an error, never blocks, when the TRNG fails |
 | `flash` | A partition of the QSPI flash as a block device for LittleFS |
-| `reset` | Watchdog resets, the USB boot mode of the ROM, the power device. Watchdog scratch register 1 marks a running watchdog; the board can use registers 0, 2 and 3 |
+| `reset` | Watchdog resets, the USB boot mode of the ROM, the power device. Watchdog scratch register 1 marks a running watchdog. The boot ROM keeps its reboot parameters in registers 2 and 3 and its boot vector in 4 to 7, so the board can rely on register 0 only |
 | `watchdog` | The watchdog for the Xila watchdog supervisor |
 
 The crate compiles to nothing on other targets, except the host unit tests of

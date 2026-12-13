@@ -8,13 +8,15 @@
 use embassy_rp::peripherals::WATCHDOG;
 use embassy_rp::watchdog::Watchdog;
 
-/// The number of watchdog scratch registers that the firmware can use: the
-/// boot ROM uses registers 4 to 7 for its reboot parameters.
+/// The number of watchdog scratch registers below the boot vector of the boot
+/// ROM (registers 4 to 7, RP2350 datasheet 5.4.8.24).
 pub const SCRATCH_COUNT: usize = 4;
 
 /// The scratch register that tells that the watchdog of the firmware runs.
-/// [`scratch`] and [`set_scratch`] refuse it, so the board can use the
-/// registers 0, 2 and 3.
+/// [`scratch`] and [`set_scratch`] refuse it. The boot ROM keeps its reboot
+/// parameters in registers 2 and 3 (RP2350 datasheet 5.2.4.1), so a reboot
+/// through the ROM, for example [`enter_bootloader`], overwrites them. Only
+/// register 0 is free for the board.
 const WATCHDOG_MARKER_REGISTER: usize = 1;
 
 /// The value of [`WATCHDOG_MARKER_REGISTER`] while the watchdog runs.
@@ -27,13 +29,15 @@ fn watchdog() -> Watchdog {
     Watchdog::new(unsafe { WATCHDOG::steal() })
 }
 
-/// Reads the watchdog scratch register `index`: 0, 2 or 3.
+/// Reads the watchdog scratch register `index`: 0, 2 or 3. A reboot through
+/// the boot ROM overwrites 2 and 3.
 pub fn scratch(index: usize) -> u32 {
     assert!(index < SCRATCH_COUNT && index != WATCHDOG_MARKER_REGISTER);
     watchdog().get_scratch(index)
 }
 
-/// Writes the watchdog scratch register `index`: 0, 2 or 3.
+/// Writes the watchdog scratch register `index`: 0, 2 or 3. A reboot through
+/// the boot ROM overwrites 2 and 3.
 pub fn set_scratch(index: usize, value: u32) {
     assert!(index < SCRATCH_COUNT && index != WATCHDOG_MARKER_REGISTER);
     watchdog().set_scratch(index, value)

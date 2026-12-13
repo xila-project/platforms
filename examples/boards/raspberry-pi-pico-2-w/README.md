@@ -152,13 +152,15 @@ first 4 KiB of the flash. The build script places that block after the vector
 table and the link fails if it is not in the first 4 KiB.
 
 The RAM region is the 520 KiB of SRAM (`0x20000000`-`0x20082000`). It holds
-static data, the heap (485 KiB, 497,252 bytes, with the default features) and
+static data, the heap (485 KiB, 497,260 bytes, with the default features) and
 a 32 KiB stack at the top. With `crash-report`, the
 last 256 bytes hold the crash record and the stack starts below it.
 
 ## Limitations
 
-- No Wi-Fi: the CYW43439 driver is a follow-up of platforms#456.
+- No Wi-Fi: the CYW43439 driver is platforms#460.
+- No native or Wasm executable may run on a coroutine stack yet: the stack
+  limit (MSPLIM) would fault on the first switch (platforms#483).
 - No GPIO, I2C, SPI, PWM or ADC devices yet.
 - The second Cortex-M33 core is not used.
 - A flash erase stops interrupts for tens of milliseconds, because the flash

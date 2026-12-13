@@ -37,7 +37,9 @@ interrupts.
   reboots through the watchdog, so watchdog scratch register 1 marks a running
   watchdog, and only a timeout with the marker counts as a watchdog reset.
 - The stack limit register (MSPLIM) is the end of the heap. A stack overflow
-  is a hard fault, not a silent write over the heap.
+  is a hard fault, not a silent write over the heap. Coroutine stacks come
+  from the heap, below the limit, so a switch to one faults: platforms#483
+  must be fixed before an executable runs on a coroutine stack on this board.
 - The TRNG driver reads the registers itself. The blocking driver of
   `embassy-rp` panics on a CRNGT or von Neumann error and waits without a
   limit. The driver of Xila resets the TRNG at most four times in one read,
@@ -51,7 +53,8 @@ interrupts.
 RAM and flash memory: measured on 2026-12-13, the image is 331,224 bytes and
 the static RAM is 2,452 bytes, which leaves 485 KiB (497,260 bytes) of heap.
 The move of the heap manager and the console to `drivers/shared` makes the
-`.text` of the Nano 33 BLE 64 bytes smaller and changes no other section.
+`.text` of the Nano 33 BLE 24 bytes larger (321,140 to 321,164 bytes against
+main after decision 0054) and changes no other section.
 CPU time: not measured; a flash erase stops interrupts for tens of
 milliseconds, and a read of the random device blocks the executor for about
 4 ms. Security and stability: the TRNG keeps its health checks and fails

@@ -46,7 +46,8 @@ _stext = ADDR(.start_block) + SIZEOF(.start_block);
         "raspberry_pi_extra.x",
         r#"_heap_end = ORIGIN(RAM) + LENGTH(RAM) - 32K;
 /* The 32 KiB stack ends where the heap ends. cortex-m-rt writes this limit to
-   MSPLIM at reset, so an overflow faults instead of writing over the heap. */
+   MSPLIM at reset, so an overflow faults instead of writing over the heap.
+   Coroutine stacks come from the heap, below this limit: platforms#483. */
 _stack_end = _heap_end;
 MEMORY
 {
