@@ -430,6 +430,10 @@ jobs:
       - name: "Validate | Stack frames"
         if: matrix.stack-frames
         run: mise run ci:stack-frames ${{ matrix.board }}
+      - name: "Build | WT32-SC01 Wasmi fallback ELF"
+        # Run after the release reports that use the default firmware ELF.
+        if: matrix.task == 'release:wt32-sc01'
+        run: mise run check:wt32-sc01-wasmi
 
   raspberry-pi-boards:
     # Advisory builds: no Raspberry Pi board has booted Xila yet
