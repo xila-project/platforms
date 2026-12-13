@@ -354,6 +354,16 @@ jobs:
             task: release:wt32-sc01-plus
             size-report: true
             stack-frames: true
+          - board: wt32-sc01
+            name: WT32-SC01 (literal loads)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-literal-loads
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (literal loads)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-literal-loads
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB human interface)
             xtensa: true
@@ -393,9 +403,6 @@ jobs:
         if: matrix.graphics
         run: mise run ci:deps-npm
       - name: "Build | ${{ startsWith(matrix.task, 'check:') && 'Firmware ELF only (check)' || startsWith(matrix.task, 'release:') && 'Release files' || 'Flash image' }}"
-        env:
-          # Fail on the wrong literal loads of the Xtensa compiler (#432).
-          XILA_CHECK_LITERAL_LOADS: ${{ matrix.xtensa && '1' || '0' }}
         run: mise run ${{ matrix.task }}
       - name: "Report | Upload board release files"
         if: startsWith(matrix.task, 'release:')

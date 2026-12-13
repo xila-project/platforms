@@ -13,7 +13,9 @@
 #
 # With XILA_CHECK_LITERAL_LOADS=1, an Xtensa build also checks the Rust machine
 # code for the wrong literal loads of xila-project/platforms#432
-# (tools/dev/literal_loads.awk) and fails when it finds one.
+# (tools/dev/literal_loads.awk) and fails when it finds one. With link-time
+# optimization and debug information the check is slow: the
+# `check:*-literal-loads` tasks build without debug information.
 set -euo pipefail
 
 if (( $# < 4 )); then
