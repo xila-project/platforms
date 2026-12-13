@@ -88,13 +88,29 @@ cargo run -p xila-board-raspberry-pi-pico-2-w --target thumbv8m.main-none-eabihf
    pid.codes (`1209:0001`). Its serial number is the chip identifier. With
    `uart-console`, the board presents no USB device: open the serial adapter
    on GP0 and GP1 at 115,200 baud instead (see [Features](#features)).
-2. On the first start, the firmware formats the LittleFS partition. Choose a
-   user name, then enter and confirm a password.
+2. On the first start, the firmware formats the LittleFS partition, if it is
+   blank (see [Storage at boot](#storage-at-boot)). Choose a user name, then
+   enter and confirm a password.
 3. On later starts, use your saved credentials.
 
 The log of the start goes to the same port. A host that opens the USB port
 late sees the last 1,024 bytes of it. The UART has no host to wait for: the
 log goes out as the firmware writes it.
+
+## Storage at boot
+
+The firmware formats the LittleFS partition only when it is blank: the mount
+finds no valid LittleFS metadata, and neither of the first two blocks holds the
+LittleFS superblock magic. In every other case it does not write the partition.
+The boot then stops, and the console repeats this message every 10 seconds:
+
+```text
+Cannot mount the storage (...). The boot stops. Only blank storage is formatted; erase it to format it
+```
+
+To continue, [erase the file system](#erase-the-file-system). The 1,200 baud
+touch still works when the boot is stopped. The rule is in
+[0055](../../../documentation/decisions/0055-format-only-blank-storage.md).
 
 ## Erase the file system
 
@@ -104,7 +120,7 @@ This deletes all files. With the board in the USB boot mode:
 picotool erase -r 0x10200000 0x10400000
 ```
 
-The next start formats the partition again. A full chip erase
+The next start formats the partition again, also after a change of its size. A full chip erase
 (`probe-rs erase --chip RP235x`) also removes the firmware.
 
 ## Crashes

@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-13
 - Source: Recorded (https://github.com/xila-project/platforms/issues/459)
-- Crates: `xila-drivers-shared`, `xila-firmware-espressif`, `xila-nano-33-ble-example`, `xila-board-stm32f746g-discovery`
+- Crates: `xila-drivers-shared`, `xila-firmware-espressif`, `xila-nano-33-ble-example`, `xila-board-stm32f746g-discovery`, `xila-board-raspberry-pi-pico-2-w`
 - Review trigger: Core gives the firmware a repair or layout check for a volume that does not mount (xila-project/core#1221)
 
 ## Context
