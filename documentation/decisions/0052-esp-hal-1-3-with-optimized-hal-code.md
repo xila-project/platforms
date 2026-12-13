@@ -65,6 +65,15 @@ The WT32-SC01 boards, measured on 2026-12-13 on Platforms `dc5516c`
 | WT32-SC01 | 2,808,304 | 2,821,664 | 108,224 | 108,516 | 88,384 | 88,088 |
 | WT32-SC01 Plus | 3,478,576 | 3,480,624 | 246,836 | 247,520 | 46,640 | 47,088 |
 
+Symbol sizes attribute the flash growth to esp-hal: about +13.5 KB on the
+WT32-SC01 and +15.2 KB on the Plus. esp-hal is built at opt-level 2 instead of
+"z", and it adds the 1.3 code. On the Plus, `firmware_espressif` shrinks by
+about 8.3 KB and the Wi-Fi code by about 1.8 KB. The main stack of the Plus
+grows although static RAM grows by 684 bytes, because code in internal RAM
+shrinks by 1,132 bytes (`.rwtext.wifi` from 31,980 to 30,296 bytes, `.rwtext`
+and `.rwtext.checked` +552 bytes). These attributions compare the ELFs of
+`339b8fd` with the ELFs of `main`, which have a slightly different base.
+
 The other boards, measured on 2026-12-12 before platforms#442, on Platforms `fa563c8`
 (not measured again after the rebase of 2026-12-13):
 
@@ -93,9 +102,13 @@ not link without it (checked on 2026-12-11), and the ESP32-S3 does not
 
 ## What the link check covers
 
-esp-hal 1.3 checks references from `.rwtext.checked` only. On the WT32-SC01
-Plus this section has 92 bytes. It holds the code of esp-hal that parks the
-second core. The flash write path is in esp-storage, and esp-storage is in
+esp-hal 1.3 checks references from `.rwtext.checked` only. The section has
+2,588 bytes on the WT32-SC01 Plus and 4,660 bytes on the WT32-SC01 (ELF at
+`339b8fd`). It holds the code of esp-hal that parks the second core, every
+`__atomic_*` function, `xila_esp32_hardware_compare_and_set` and, on the
+ESP32, the `esp_rom_spiflash_*` wrappers. On the ESP32 the linker cannot check
+local symbols, so a scan of the ELF checked that this section has no reference
+to flash. The flash write path is in esp-storage, and esp-storage is in
 `.rwtext` without a check (about 12.8 KB of `.rwtext` on the Plus). On the
 ESP32, GNU ld does not see local symbols, so a successful link at "z" is no
 proof that the code in RAM does not reference flash. A test on the board
