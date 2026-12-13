@@ -20,11 +20,17 @@
 # `.literal` name that esp-rtos gives its pool). Every other run is scanned,
 # including runs at unknown labels such as a named local label inside a
 # function or a global function without `.type`: the worst case there is a
-# visible false positive that fails the build, never a silently missed use.
-# The limit of the rule is the other way round: a data label that is not
-# recognized is scanned, so a pool under a new name fails the CI job until
-# its name is added to the list; the skipped runs and bytes are counted and
-# reported on stderr.
+# visible false positive that fails the build. The window after a write to
+# SCOMPARE1 also continues across such a label, so a label between the write
+# and S32C1I does not hide the use. A data label that is not recognized is
+# scanned, so a pool under a new name fails the CI job until its name is
+# added to the list; the skipped runs and bytes are counted and reported on
+# stderr.
+#
+# Limit: a skipped run continues up to the next label. Code without a symbol
+# that the linker places directly after a known data label is skipped with
+# it. In the WT32-SC01 firmware every skipped run was checked to hold only
+# pool data (the `sym_esp32_init` run covers about 11.8 KB).
 #
 # For a Rust symbol (a name that starts with `_R`, the v0 mangling) the
 # symbol table also gives the size of the function, so only instructions
@@ -108,7 +114,11 @@ FNR == NR {
     skipping = is_data_label(name, start)
     if (skipping) skipped_runs++
     previous_address = start
-    armed = 0
+    # Only a data run or a function symbol ends the window after a write to
+    # SCOMPARE1. A label without a function flag, such as a named local label
+    # of the function, can sit between the write and S32C1I, so the window
+    # continues across it, and the use counts for the label of the write.
+    if (skipping || (start in function_symbol)) armed = 0
     next
 }
 {
@@ -124,8 +134,8 @@ FNR == NR {
     in_code = (rust && (start in code_end)) ? address < code_end[start] : 1
     if (name == "save_context" && $2 == "rsr.scompare1") saves = 1
     if (name == "restore_context" && $2 == "wsr.scompare1") restores = 1
-    if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) { armed = 8; next }
-    if ($2 == "s32c1i" && armed > 0 && in_code) count[name]++
+    if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) { armed = 8; armed_name = name; next }
+    if ($2 == "s32c1i" && armed > 0 && in_code) count[armed_name]++
     if (armed > 0) armed--
     previous_address = address
 }

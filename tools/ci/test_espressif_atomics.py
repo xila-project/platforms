@@ -143,6 +143,11 @@ class Esp32Atomics(unittest.TestCase):
         self.assertIn("s32c1i\ta4, a2, 12", disassembly)
         self.assertIn("untyped_compare_and_set", output.splitlines())
         self.assertIn("retry", output.splitlines())
+        # A named local label between WSR.SCOMPARE1 and S32C1I does not end
+        # the window: the use counts for the function that wrote SCOMPARE1.
+        self.assertIn("s32c1i\ta4, a2, 16", disassembly)
+        self.assertIn("split_compare_and_set", output.splitlines())
+        self.assertNotIn("again", output.splitlines())
         self.assertNotIn(ALLOWED, output)
         self.assertNotIn("(no use in", output)
 
