@@ -199,6 +199,57 @@ boot-only firmware, it will stay account-free after upgrading. Back up any
 files you need before using a fresh image to create the default account on
 hardware with an entropy source.
 
+## Storage at boot
+
+The firmware mounts LittleFS on the `storage` partition. It formats the
+partition only when the partition is blank:
+
+- the mount finds no valid LittleFS metadata; and
+- neither of the first two blocks holds the LittleFS superblock magic
+  (`littlefs` at byte 8).
+
+An erased partition is blank. A partition that holds only data of another kind
+is also blank.
+
+In every other case the firmware does not write the partition. A read error, a
+damaged superblock and a volume with another block count are examples. The
+boot then stops, and the console repeats this message every 10 seconds:
+
+```text
+Cannot mount the storage (...). The boot stops. Only blank storage is formatted; erase it to format it
+```
+
+To keep the files, copy the partition to the computer before you change it.
+The offset and the size are in the `storage` row of the board `layout.toml` or
+`partitions.csv`:
+
+```sh
+mise run run:espflash -- read-flash --port "$FLASH_PORT" OFFSET SIZE storage.img
+```
+
+To delete the files, erase the partition. The firmware formats it at the next
+boot:
+
+```sh
+mise run run:espflash -- erase-region --port "$FLASH_PORT" OFFSET SIZE
+```
+
+The WT32 boards also have a task that deletes the files. It flashes the
+firmware and writes the seeded storage image over the partition. The partition
+is not erased, so the firmware does not format it at the next boot:
+
+```sh
+mise run flash:wt32-sc01-erase-storage
+mise run flash:wt32-sc01-plus-erase-storage
+```
+
+The same rule applies after a layout change. A partition that starts at a new
+offset usually holds no superblock there, so the firmware formats it. A
+partition that keeps its offset and changes its size still holds the old
+superblock, so the firmware keeps it. Erase it to format it. A power loss
+during the first format can also leave the magic without a valid file system.
+Erase the partition in that case.
+
 ## Build and flash the ESP32-P4 firmware
 
 Only chip revisions **v3.0 and later** are supported by `esp-hal` 1.3.0.
@@ -399,9 +450,11 @@ for the details, the limits and how to check the device on Linux, Windows and
 macOS. Flashing the default firmware back the same way restores the USB
 Serial/JTAG console (`303a:1001`) and espflash's auto-reset.
 
-The first boot formats the LittleFS partition, which has 3056 blocks of 4096 bytes. Look for the PSRAM
-size, `Xila: PSRAM self-test passed`, `Xila: LittleFS mounted`, the graphics
-and touch controller lines, the heap report and the `User name:` prompt.
+The first boot on a blank partition formats it (see
+[Storage at boot](#storage-at-boot)). The LittleFS partition has 3056 blocks of
+4096 bytes. Look for the PSRAM size, `Xila: PSRAM self-test passed`,
+`Xila: LittleFS mounted`, the graphics and touch controller lines, the heap
+report and the `User name:` prompt.
 Once the shell session starts, the console shows only warnings and errors from
 the log, a few per second at most, so that they do not bury the session.
 
@@ -430,8 +483,10 @@ Weather requires a Wi-Fi connection.
 
 **Migration from the 3 MiB factory layout.** Back up your storage data before
 upgrading. Reflash the partition table with the firmware command above, then
-write the storage image at the new offset below or let the firmware format the
-partition on first boot. This migration erases the existing storage data.
+write the storage image at the new offset below, or erase the new partition so
+that the firmware formats it on first boot (see
+[Storage at boot](#storage-at-boot)). This migration erases the existing storage
+data.
 
 ```sh
 XILA_BUNDLES_DIR=/path/to/bundles mise run image:wt32-sc01-plus

@@ -233,17 +233,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     ));
     let little_file_system_options = little_fs::Options::new(CACHE_SIZE).set_block_cycles(500);
     let (file_system, formatted) =
-        match little_fs::FileSystem::new(drive, little_file_system_options) {
-            Ok(file_system) => (file_system, false),
-            Err(error) => {
-                log::warning!("No file system in the internal flash ({error:?}): formatting it");
-                (
-                    little_fs::FileSystem::new_format(drive, little_file_system_options)
-                        .expect("Failed to format the internal flash"),
-                    true,
-                )
-            }
-        };
+        drivers_shared::root_file_system::mount(drive, little_file_system_options).await;
 
     let virtual_file_system: &'static virtual_file_system::VirtualFileSystem = Box::leak(Box::new(
         virtual_file_system::initialize_with_options(

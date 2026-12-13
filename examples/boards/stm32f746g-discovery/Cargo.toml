@@ -34,8 +34,11 @@ device = { workspace = true, optional = true }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_peripherals = { workspace = true }
 drivers_stmicroelectronics = { workspace = true }
-# Use the terminal driver without the network clients.
-drivers_shared = { workspace = true, default-features = false }
+# Use the terminal driver and the root file system mount without the network
+# clients.
+drivers_shared = { workspace = true, default-features = false, features = [
+  "root-file-system",
+] }
 embassy-sync = { workspace = true, optional = true }
 embassy-time = { workspace = true, optional = true }
 stm32-fmc = { version = "0.4", default-features = false, optional = true }

@@ -37,8 +37,11 @@ drivers_raspberry_pi = { workspace = true, features = [
   "rp2350a",
   "usb-console",
 ] }
-# Use the terminal driver without the network clients.
-drivers_shared = { workspace = true, default-features = false }
+# Use the terminal driver and the root file system mount without the network
+# clients.
+drivers_shared = { workspace = true, default-features = false, features = [
+  "root-file-system",
+] }
 embassy-sync = { workspace = true, optional = true }
 cortex-m = { version = "0.7" }
 # `set-msplim`: the stack limit register stops a stack overflow before it

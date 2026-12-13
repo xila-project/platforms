@@ -13,10 +13,28 @@ in place. Then open the serial port the board presents (any speed), for example
 `picocom /dev/ttyACM0`. On a fresh file system, choose a user name and enter and
 confirm a password. On an existing file system, use your saved credentials.
 
-On first start, the firmware formats the LittleFS partition. The shell creates
+On first start, the firmware formats a blank LittleFS partition. The shell creates
 the first account when you sign in. The default flash task writes the firmware
 only and keeps the file system. To replace the file system with a blank image, run
 `mise run flash:nano-33-ble-erase-storage`. This deletes all files.
+
+## Storage at boot
+
+The firmware formats the file system region only when it is blank: the mount
+finds no valid LittleFS metadata, and neither of the first two blocks holds the
+superblock magic (`littlefs` at byte 8). An erased region is blank. In every
+other case, for example after a read error or with a volume of another size,
+the firmware does not write the region. The boot stops, and the console repeats
+this message every 10 seconds:
+
+```text
+Cannot mount the storage (...). The boot stops. Only blank storage is formatted; erase it to format it
+```
+
+The USB console stays active, so the flash tasks and the 1200 baud touch still
+work. To delete the files and format the region, run
+`mise run flash:nano-33-ble-erase-storage`. The repository has no task that
+copies the region from the board to the computer.
 
 ## Watchdog
 
@@ -61,8 +79,10 @@ With `native-linked`, the firmware has 576 KiB and LittleFS starts at
 
 `native-linked` and `native-dev` place LittleFS at `0xA0000`. The default build
 places it at `0x80000`. Back up your files before you switch between them. The
-firmware does not migrate files. If it cannot mount LittleFS at the configured
-address, it formats the partition and creates the default account.
+firmware does not migrate files. If the configured address holds no LittleFS
+superblock, it formats the partition and creates the default account. If it
+holds a superblock that does not match, the boot stops (see
+[Storage at boot](#storage-at-boot)).
 
 ## Recovery
 

@@ -83,8 +83,8 @@ The Nordic crate depends on `drivers/shared` with the `cortex-m-executor`,
 interface counts are set in `drivers/shared` for bare-metal Arm targets only,
 because the Espressif crate sets other counts and the features exclude each
 other. The STM32 and Espressif consoles do not use the shared console yet
-(platforms#473). The firmware formats the storage after any mount error, like
-the other boards before platforms#459. No emulator boots the RP2350 (QEMU and
+(platforms#473). The firmware mounts the storage with the shared mount of 0055,
+which formats only blank storage. No emulator boots the RP2350 (QEMU and
 Renode have no RP2350 machine on 2026-12-13), so the first start needs a
 board.
 
