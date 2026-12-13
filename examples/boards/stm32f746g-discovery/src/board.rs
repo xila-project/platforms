@@ -69,6 +69,13 @@ pub fn initialize(memory: &MemoryManager) -> Board {
         #[cfg(feature = "sdram")]
         sdram::SIZE_BITS,
     );
+    // A stack overflow causes a memory management fault. The processor enters
+    // its handler without the exception frame, and records the failed stacking
+    // (MSTKERR in CFSR).
+    // SAFETY: the start of the firmware owns the core peripherals.
+    unsafe { cortex_m::Peripherals::steal() }
+        .SCB
+        .enable(cortex_m::peripheral::scb::Exception::MemoryManagement);
 
     #[cfg(feature = "sdram")]
     {
@@ -335,15 +342,98 @@ fn fault(message: fmt::Arguments) -> ! {
     cortex_m::peripheral::SCB::sys_reset()
 }
 
+/// Overflows the main stack, to check that the overflow faults at the guard.
+#[cfg(feature = "test-stack-overflow")]
+#[inline(never)]
+pub fn overflow_stack(depth: u32) -> u32 {
+    let mut frame = [0_u8; 256];
+    frame[0] = depth as u8;
+    core::hint::black_box(&mut frame);
+    if core::hint::black_box(depth) == u32::MAX {
+        return 0;
+    }
+    overflow_stack(depth + 1).wrapping_add(u32::from(frame[1]))
+}
+
 #[panic_handler]
 fn panic(information: &core::panic::PanicInfo) -> ! {
     fault(format_args!("Xila panic: {information}"))
 }
 
-#[cortex_m_rt::exception]
-unsafe fn HardFault(frame: &cortex_m_rt::ExceptionFrame) -> ! {
+/// MMARVALID of the configurable fault status register: MMFAR holds the
+/// address of the memory management fault.
+const MEMORY_FAULT_ADDRESS_VALID: u32 = 1 << 7;
+
+/// Bytes of main stack that the fault report needs.
+const FAULT_STACK_SIZE: usize = 2048;
+
+// Entry of the hard fault and memory management fault handlers.
+//
+// The processor stacks the exception frame on the active stack. After a stack
+// overflow, the stack pointer is in the guard region below the SRAM, and the
+// frame is missing. The handler cannot push there, so it moves the stack
+// pointer to the top of the main stack before its first push. It does the same
+// when the stack pointer is outside the main stack, for example in a coroutine
+// stack, or when less than `FAULT_STACK_SIZE` bytes of the main stack are free.
+// In these cases, the frame is far from the top of the main stack, so the
+// report does not overwrite it. The system resets after the report, so the
+// overwritten stack does not matter.
+core::arch::global_asm!(
+    ".section .text.fault_entry, \"ax\", %progbits",
+    ".global HardFault",
+    ".global MemoryManagement",
+    ".type HardFault, %function",
+    ".thumb_func",
+    "HardFault:",
+    "    mrs r0, msp",
+    "    ldr r1, =_stack_start",
+    "    cmp r0, r1",
+    "    bhi 1f",
+    "    ldr r2, =_stack_end + {size}",
+    "    cmp r0, r2",
+    "    bhs 2f",
+    "1:",
+    "    msr msp, r1",
+    "2:",
+    "    b {report}",
+    ".size HardFault, . - HardFault",
+    ".thumb_set MemoryManagement, HardFault",
+    size = const FAULT_STACK_SIZE,
+    report = sym report_fault,
+);
+
+unsafe extern "C" {
+    /// Bottom of the main stack.
+    static _stack_end: u8;
+}
+
+/// Reports a hard fault or a memory management fault. `stack_pointer` is the
+/// main stack pointer at the entry of the handler.
+unsafe extern "C" fn report_fault(stack_pointer: usize) -> ! {
+    let name = match cortex_m::peripheral::SCB::vect_active() {
+        cortex_m::peripheral::scb::VectActive::Exception(
+            cortex_m::peripheral::scb::Exception::MemoryManagement,
+        ) => "memory management fault",
+        _ => "hard fault",
+    };
+    if stack_pointer < (&raw const _stack_end) as usize {
+        // SAFETY: the fault handler only reads the fault status registers.
+        let control = unsafe { &*cortex_m::peripheral::SCB::PTR };
+        // The address of the access that hit the guard, if it is valid.
+        let address = if control.cfsr.read() & MEMORY_FAULT_ADDRESS_VALID != 0 {
+            control.mmfar.read()
+        } else {
+            0
+        };
+        fault(format_args!(
+            "Xila panic: {name}: main stack overflow (access at {address:#010x})"
+        ))
+    }
+    // SAFETY: the stack pointer is in the main stack or in a coroutine stack in
+    // the heap, and the processor stacked the frame there.
+    let frame = unsafe { &*(stack_pointer as *const cortex_m_rt::ExceptionFrame) };
     fault(format_args!(
-        "Xila panic: hard fault at {:#010x} (called from {:#010x})",
+        "Xila panic: {name} at {:#010x} (called from {:#010x})",
         frame.pc(),
         frame.lr()
     ))

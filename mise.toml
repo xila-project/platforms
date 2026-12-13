@@ -164,6 +164,22 @@ python3 tools/dev/renode_smoke.py "$(command -v renode)" \\
   target/renode/stm32f746g-discovery
 """
 
+[tasks."test:stm32f746g-discovery-stack-guard"]
+description = "Overflow the main stack of the STM32F746G-DISCO firmware in Renode and check that the stack guard faults"
+extends = "cortex-m-rust"
+tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://github.com/renode/renode/releases/download/v{{ vars.renode_version }}/renode-{{ vars.renode_version }}.linux-portable.tar.gz", checksum = "sha256:ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c", bin_path = "renode_{{ vars.renode_version }}-portable" }
+# The test build replaces the firmware of `build:stm32f746g-discovery` in the
+# target directory: only the board crate changes, so the build is short.
+run = """
+set -eu
+path_config=$(python3 tools/dev/path_remapping.py config thumbv7em-none-eabihf)
+CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf \\
+  --profile release-embedded --config "$path_config" --features test-stack-overflow
+python3 tools/dev/renode_smoke.py --stack-overflow "$(command -v renode)" \\
+  "${CARGO_TARGET_DIR:-target}/thumbv7em-none-eabihf/release-embedded/stm32f746g_discovery" \\
+  target/renode/stm32f746g-discovery-stack-guard
+"""
+
 [tasks."flash:esp32-c3-devkitm-1"]
 description = "Build and flash the ESP32-C3-DevKitM-1 firmware with nanoflash"
 depends = ["build:esp32-c3-devkitm-1"]

@@ -22,6 +22,9 @@ watchdog = [
   "drivers_stmicroelectronics/watchdog",
   "drivers_peripherals/watchdog",
 ]
+# Test only: overflow the main stack at the start, to check that the overflow
+# faults at the stack guard instead of writing over the heap.
+test-stack-overflow = []
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 # The board has no network driver yet: turn off the default features of Core

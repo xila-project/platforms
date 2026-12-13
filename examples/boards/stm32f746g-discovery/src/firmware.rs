@@ -46,6 +46,8 @@ drivers_stmicroelectronics::memory::instantiate_global_allocator!();
 fn entry() -> ! {
     // The console logger reads the clock, which this starts.
     let board = board::initialize(&__DRIVERS_STMICROELECTRONICS_MEMORY_ALLOCATOR);
+    #[cfg(feature = "test-stack-overflow")]
+    board::overflow_stack(0);
 
     drivers_stmicroelectronics::executor::instantiate_static_executor!().start(move |spawner| {
         let identifier = TASK_MANAGER.register_spawner(spawner).unwrap();
