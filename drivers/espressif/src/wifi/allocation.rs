@@ -4,10 +4,11 @@ use core::{
     future::{Future, poll_fn},
     pin::pin,
     ptr::{self, NonNull},
-    sync::atomic::{AtomicBool, AtomicPtr, Ordering},
+    sync::atomic::{AtomicPtr, Ordering},
 };
 
 use memory::{CapabilityFlags, ManagerTrait};
+use portable_atomic::AtomicBool;
 
 use crate::memory::MemoryManager;
 

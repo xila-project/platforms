@@ -6,8 +6,7 @@
 #
 #   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|application] [CARGO_ARGUMENTS...]
 #
-# BOARD is a folder of examples/boards: esp32-s3-qemu, esp32-c6-qemu,
-# esp32-p4-function-ev-board, wt32-sc01 or wt32-sc01-plus.
+# BOARD is a folder in examples/boards.
 #
 # Xtensa boards need the `esp` toolchain from `mise run setup:espressif-rust`.
 # RISC-V boards need the stable RISC-V targets and Clang for LittleFS.
@@ -290,6 +289,13 @@ case "$board" in
         c_flags="-mdisable-hardware-atomics"
         build_xtensa
         check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        ;;
+    esp32-c3-qemu|esp32-c3-devkitm-1)
+        chip=esp32c3
+        target=riscv32imc-unknown-none-elf
+        flash_mode=dio
+        flash_size=4mb
+        build_riscv
         ;;
     esp32-c6-qemu)
         chip=esp32c6

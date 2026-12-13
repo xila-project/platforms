@@ -1,0 +1,16 @@
+[[board]]
+identifier = "esp32-c3-devkitm-1"
+name = "ESP32-C3-DevKitM-1"
+protocol = "espressif"
+chip = "esp32-c3"
+layout = "layout.toml"
+reset = "espressif-classic"
+
+[[board.image]]
+partition = "bootloader"
+path = "bootloader.bin"
+sha256 = "63e4ff4d93f02a90c038f0a5dd10af9322b414a29a8536c0eda67e824802c99e"
+
+[[board.image]]
+partition = "firmware"
+path = "../../../target/espressif-emulator/esp32-c3-devkitm-1-application.bin"

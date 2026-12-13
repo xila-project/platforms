@@ -50,6 +50,12 @@ the build and has its own appended digest. The USB human interface task
 builds a separate feature image. The Nano export task builds its ELF before
 the export.
 
+The ESP32-C3-DevKitM-1 uses the `esp32c3-bootloader.bin` resource from
+espflash 4.7.0. The merged image provides the bootloader with a DIO,
+4 MiB header and a new appended digest. Its bootloader starts at `0x0`.
+The flash task uses the onboard USB-to-UART bridge and preserves LittleFS.
+See [platforms#455](https://github.com/xila-project/platforms/issues/455).
+
 Nanoflash writes the ESP32 bootloader at `0x1000` and the ESP32-S3 bootloader at `0x0`, as required by their layouts. The Nano 33 BLE uses its SAM-BA writer. The Cargo runner uses `nanoflash run` where a target has a manifest. The mise `flash:*` tasks require `FLASH_PORT` and call `nanoflash flash`.
 
 The QEMU image build keeps espflash because it merges the firmware with the emulated flash image. Nanoflash does not yet merge QEMU images. The QEMU partition tables remain in their existing CSV files until that capability is available.

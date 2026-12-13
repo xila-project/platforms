@@ -61,6 +61,7 @@ time = { workspace = true, optional = true }
 native_loader = { workspace = true, optional = true }
 nb = { version = "1", optional = true }
 peripherals = { workspace = true, optional = true }
+portable-atomic = { version = "1", optional = true }
 task = { workspace = true, optional = true }
 virtual_file_system = { workspace = true, optional = true }
 
@@ -204,6 +205,7 @@ wifi = [
   "dep:file_system",
   "dep:log",
   "dep:network",
+  "dep:portable-atomic",
   "dep:shared",
   "dep:smoltcp",
   "dep:task",
@@ -215,7 +217,12 @@ wifi = [
 # the crate is empty.
 esp32 = ["dep:esp-hal", "esp-hal/esp32", "esp-radio?/esp32", "esp-rtos?/esp32"]
 esp32c2 = ["dep:esp-hal", "esp-hal/esp32c2"]
-esp32c3 = ["dep:esp-hal", "esp-hal/esp32c3"]
+esp32c3 = [
+  "dep:esp-hal",
+  "esp-hal/esp32c3",
+  "esp-radio?/esp32c3",
+  "esp-rtos?/esp32c3",
+]
 esp32c5 = ["dep:esp-hal", "esp-hal/esp32c5"]
 esp32c6 = ["dep:esp-hal", "esp-hal/esp32c6"]
 esp32c61 = ["dep:esp-hal", "esp-hal/esp32c61"]

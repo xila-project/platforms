@@ -16,6 +16,8 @@ random and power), backed by LittleFS in internal flash.
 | Board | Chip | Flash | Console | Checked by |
 |---|---|---|---|---|
 | [`esp32-s3-qemu`](esp32-s3-qemu) | ESP32-S3 | 4 MB | UART0 | `mise run test:esp32-s3-qemu` (Espressif QEMU) |
+| [`esp32-c3-qemu`](esp32-c3-qemu) | ESP32-C3 | 4 MiB | UART0 | `mise run test:esp32-c3-qemu` (Espressif QEMU) |
+| [`esp32-c3-devkitm-1`](esp32-c3-devkitm-1) | ESP32-C3 | 4 MiB | USB Serial/JTAG | `mise run build:esp32-c3-devkitm-1` |
 | [`esp32-c6-qemu`](esp32-c6-qemu) | ESP32-C6 | 4 MB | UART0 | `mise run test:esp32-c6-qemu` (Espressif QEMU) |
 | [`esp32-p4-function-ev-board`](esp32-p4-function-ev-board) | ESP32-P4 | 16 MB | UART0 | `mise run build:esp32-p4-function-ev-board` |
 | [`wt32-sc01`](wt32-sc01) | ESP32 | 4 MB | UART0 via CP210x | `mise run build:wt32-sc01` |
@@ -25,20 +27,52 @@ Each board crate:
 
 - selects exactly one chip feature of esp-hal, `xila-drivers-espressif`,
   esp-storage and the bootloader crate in its own `Cargo.toml`;
-- keeps its nanoflash layout and board manifest beside it. Its build script
-  (`build_support.rs`) passes the LittleFS partition generated from that layout
-  to the firmware, so the table and the firmware cannot disagree;
+- keeps its partition definition beside it. Emulator boards use a CSV file.
+  The DevKitM-1 and WT32 boards use a nanoflash layout and board manifest.
+  The shared `build_support.rs` passes the LittleFS partition to the firmware;
 - provides its panic handler and its application descriptor.
 
-`mise run build:BOARD` builds a board, copies its firmware to
-`target/espressif-emulator/BOARD.elf` and merges a flash image,
-`target/espressif-emulator/BOARD-flash.bin`. To add a board, add a folder
-with these files, a `build:BOARD` task in `mise.toml` and a CI matrix entry.
+`mise run build:BOARD` builds a board and copies its firmware to
+`target/espressif-emulator/BOARD.elf`. Emulator builds merge a flash image
+at `target/espressif-emulator/BOARD-flash.bin`. The DevKitM-1 build writes
+an application image at `target/espressif-emulator/BOARD-application.bin`.
+To add a board, add its folder, a `build:BOARD` task in `mise.toml` and a
+CI matrix entry.
 
 To compile and copy only the ELF, run
 `bash tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD elf`
 from the Platforms root. Supply the version pins from `mise.toml`. The script
 uses the installed compiler and skips image packaging.
+
+## Build and flash the ESP32-C3-DevKitM-1
+
+Build the firmware with stable Rust and Clang. Set `FLASH_PORT` to the serial
+port of the board's Micro-USB connector. The flash task writes the bootloader,
+partition table and application. It preserves the LittleFS partition at
+`0x210000`. Back up existing files before you flash a board with a different
+partition layout.
+
+```sh
+mise run build:esp32-c3-devkitm-1
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
+mise run flash:esp32-c3-devkitm-1
+```
+
+The Micro-USB connector goes through the board's USB-to-UART bridge. For
+the Xila console, connect a USB breakout to GPIO18 (D-), GPIO19 (D+) and
+ground. Power the board through its Micro-USB connector. Leave the breakout's
+power lead disconnected. Open the serial port that the ESP32-C3 USB Serial/JTAG
+controller exposes. See the [board guide][devkitm-1-board] and the
+[USB Serial/JTAG wiring guide][c3-usb-wiring].
+
+The board enables Wi-Fi by default. To build without Wi-Fi, run
+`mise run build:esp32-c3-devkitm-1 -- --no-default-features --features watchdog`.
+The physical board still needs a first boot and a Wi-Fi connection test.
+See [Platforms #455][c3-tracking].
+
+[devkitm-1-board]: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html
+[c3-usb-wiring]: https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-guides/jtag-debugging/configure-builtin-jtag.html
+[c3-tracking]: https://github.com/xila-project/platforms/issues/455
 
 ## ADC and PWM
 
@@ -46,6 +80,7 @@ The hardware boards mount these endpoints on their expansion connectors.
 
 | Board | `/devices/adc/main` | `/devices/pwm/main` |
 |---|---|---|
+| ESP32-C3-DevKitM-1 | Reserved for entropy | Unavailable |
 | WT32-SC01 | Reserved for entropy | IO33 |
 | WT32-SC01 Plus | Reserved for entropy | J5 pin 4, GPIO 11 |
 | ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | Unavailable |

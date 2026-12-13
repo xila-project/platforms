@@ -34,6 +34,8 @@ node.
 
 | Board | Default | Timeout |
 |---|---|---:|
+| ESP32-C3 QEMU | On | 30 s |
+| ESP32-C3-DevKitM-1 | On | 60 s |
 | ESP32-C6 QEMU | On | 30 s |
 | ESP32-S3 QEMU | On | 30 s |
 | ESP32-P4 Function EV Board | Off | 30 s |

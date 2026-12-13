@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-22
 - Source: Recorded (https://github.com/xila-project/platforms/pull/175)
-- Crates: `xila-firmware-espressif, xila-board-esp32-s3-qemu, xila-board-esp32-c6-qemu, xila-board-esp32-p4-function-ev-board, xila-board-wt32-sc01, xila-board-wt32-sc01-plus`
+- Crates: `xila-firmware-espressif, xila-board-esp32-s3-qemu, xila-board-esp32-c3-qemu, xila-board-esp32-c3-devkitm-1, xila-board-esp32-c6-qemu, xila-board-esp32-p4-function-ev-board, xila-board-wt32-sc01, xila-board-wt32-sc01-plus`
 - Review trigger: a board needs more than one chip feature or the firmware outgrows its factory partition
 
 ## Context
@@ -46,6 +46,15 @@ WT32-SC01 1,553,360 bytes (65.84% of its factory partition) (platforms#194);
 WT32-SC01 Plus 2,418,128 bytes (57.65% of its 4 MiB partition) (platforms#187).
 RAM, CPU time: none. Stability: the firmware and the table cannot disagree on
 the storage offset.
+
+## ESP32-C3 with 4 MiB flash
+
+Both ESP32-C3 boards reserve 2 MiB for the factory application at
+`0x10000` and 1,984 KiB for LittleFS at `0x210000`. This layout leaves
+more than 50% headroom over the DevKitM-1 application with Wi-Fi enabled.
+The hardware build reserves its ADC for hardware entropy. QEMU uses UART0
+and keeps Wi-Fi and the entropy source disabled.
+See [platforms#455](https://github.com/xila-project/platforms/issues/455).
 
 ## WebAssembly on the classic WT32-SC01
 
@@ -121,8 +130,8 @@ features hide the dependency graph and make every board change touch shared
 code.
 
 ## Consequences
-The emulator matrix runs the two QEMU board tasks; the P4 and the WT32-SC01
-Plus are advisory build jobs. No generic "chip only" hardware build remains.
+The emulator matrix runs the QEMU board tasks. The physical board builds
+run in a separate advisory matrix. No generic "chip only" hardware build remains.
 
 ## References
 - https://github.com/xila-project/platforms/pull/171.

@@ -585,6 +585,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         matrix = job['strategy']['matrix']['include']
         self.assertEqual({row['chip']: row['task'] for row in matrix}, {
             'esp32s3': 'test:esp32-s3-qemu',
+            'esp32c3': 'test:esp32-c3-qemu',
             'esp32c6': 'test:esp32-c6-qemu',
         })
         # Advisory while the emulator check settles: it is not part of the gate.
@@ -597,8 +598,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 self.assertTrue(step['run'].startswith('mise run '), step['name'])
         mise = tomllib.loads(read('mise.toml'))
         for task in ('setup:espressif-rust', 'setup:espressif-emulator',
-                     'build:esp32-s3-qemu', 'setup:esp32c6-emulator',
-                     'build:esp32-c6-qemu', *(row['task'] for row in matrix)):
+                     'build:esp32-s3-qemu', 'setup:espressif-riscv-emulator',
+                     'build:esp32-c3-qemu', 'build:esp32-c6-qemu', *(row['task'] for row in matrix)):
             self.assertIn(task, mise['tasks'])
         for pin in ('esp_qemu_version', 'espflash_version', 'espup_version'):
             self.assertNotIn('latest', mise['vars'][pin])
