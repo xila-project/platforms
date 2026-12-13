@@ -8,7 +8,7 @@ use core::panic::PanicInfo;
 use drivers_espressif::random::RandomDevice;
 use esp_hal::{
     timer::systimer::SystemTimer,
-    usb::usb_serial_jtag::{Config as UsbSerialJtagConfiguration, UsbSerialJtag},
+    uart::{Config as UartConfiguration, Uart},
 };
 use esp_storage::FlashStorage;
 use firmware::{Board, MemoryReport, StoragePartition, parse_decimal, session};
@@ -29,13 +29,12 @@ fn main() -> ! {
     let system_timer = SystemTimer::new(peripherals.SYSTIMER);
     drivers_espressif::time::initialize(system_timer.alarm0);
 
-    let serial = UsbSerialJtag::new(
-        peripherals.USB_DEVICE,
-        peripherals.GPIO19,
-        peripherals.GPIO18,
-        UsbSerialJtagConfiguration::default(),
-    )
-    .expect("GPIO18 and GPIO19 are the USB Serial/JTAG pins");
+    // The Micro-USB connector goes through the board's USB-to-UART bridge,
+    // which is wired to UART0: TX GPIO21, RX GPIO20.
+    let serial = Uart::new(peripherals.UART0, UartConfiguration::default())
+        .expect("Failed to configure UART0")
+        .with_tx(peripherals.GPIO21)
+        .with_rx(peripherals.GPIO20);
 
     let real_time_clock = Box::leak(Box::new(
         drivers_espressif::real_time_clock::InternalRealTimeClock::new(

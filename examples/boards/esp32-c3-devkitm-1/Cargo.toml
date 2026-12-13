@@ -17,7 +17,7 @@ esp-bootloader-esp-idf = { version = "0.7", features = ["esp32c3"] }
 esp-hal = { version = "=1.3.0", features = ["esp32c3", "unstable"] }
 esp-println = { version = "0.19", default-features = false, features = [
   "esp32c3",
-  "jtag-serial",
+  "uart",
 ] }
 esp-storage = { version = "0.11", features = ["esp32c3"] }
 # No Settings on this board: the `time_zone` shell command sets the time zone.
