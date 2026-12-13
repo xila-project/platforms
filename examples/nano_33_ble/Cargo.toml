@@ -52,7 +52,9 @@ peripherals = { workspace = true, features = ["i2c", "power", "pwm", "spi"] }
 drivers_nordic = { workspace = true }
 embassy-sync = { workspace = true, optional = true }
 # Use the terminal driver without the network clients.
-drivers_shared = { workspace = true, default-features = false }
+drivers_shared = { workspace = true, default-features = false, features = [
+  "root-file-system",
+] }
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = { version = "0.7" }
 # `reset-pin-as-gpio`: without it `embassy_nrf::init` programs `UICR.PSELRESET`

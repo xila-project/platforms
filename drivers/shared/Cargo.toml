@@ -40,6 +40,7 @@ memory = { workspace = true, optional = true }
 # USB transport of the serial console (feature `usb-console`). The table of
 # the Cortex-M targets below sets its handler and interface counts.
 embassy-usb = { version = "0.6.0", default-features = false, optional = true }
+little_fs = { workspace = true, optional = true }
 # `Display::set_pixels_raw` (almindor/mipidsi#205) is not released yet: switch
 # to the next crates.io release once it is out.
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false, optional = true }
@@ -66,6 +67,8 @@ getrandom = { version = "0.4.2", features = ["wasm_js"] }
 
 [features]
 improv = []
+# The root file system mount of the firmware, which formats only blank storage.
+root-file-system = ["dep:little_fs", "dep:log", "dep:task"]
 default = ["network"]
 network = [
   "dep:network",
@@ -138,6 +141,10 @@ name = "drivers_shared"
 [[test]]
 name = "https"
 required-features = ["transport_layer_security"]
+
+[[test]]
+name = "root_file_system"
+required-features = ["root-file-system"]
 
 [[test]]
 name = "input_event_queue"
