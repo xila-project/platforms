@@ -92,6 +92,7 @@ class ConnectionTests(unittest.TestCase):
         ]) as send:
             with self.assertRaisesRegex(ProvisioningError, "Wi-Fi command failed"):
                 provision(None, "test_user", "fixture", False, False, "x" * 8, "z" * 8)
+            self.assertEqual(send.call_args_list[0].args[1], "sudo /system/executables/command_line_shell")
             self.assertEqual([call.args[1] for call in send.call_args_list[-2:]], ["exit", "exit"])
 
     def test_secret_file_accepts_crlf(self):

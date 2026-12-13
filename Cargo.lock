@@ -7470,7 +7470,6 @@ dependencies = [
  "xila",
  "xila-drivers-espressif",
  "xila-firmware-espressif",
- "xila-settings",
 ]
 
 [[package]]
@@ -7488,7 +7487,6 @@ dependencies = [
  "xila-drivers-espressif",
  "xila-drivers-shared",
  "xila-firmware-espressif",
- "xila-settings",
 ]
 
 [[package]]

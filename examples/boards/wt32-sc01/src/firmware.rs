@@ -215,11 +215,7 @@ fn main() -> ! {
             // allow for synchronous flash operations on this board.
             core::time::Duration::from_secs(if cfg!(feature = "wifi") { 60 } else { 30 }),
         ),
-        sessions: if display.is_some() {
-            &[session::CONSOLE, session::GRAPHICAL]
-        } else {
-            &[session::CONSOLE]
-        },
+        sessions: session::for_display(display.is_some()),
         display,
     };
     #[cfg(feature = "wifi")]

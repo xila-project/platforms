@@ -21,7 +21,7 @@ from pathlib import Path
 
 from serial_shell import open_raw_port, read_for, send, strip_ansi_sequences
 
-ROOT_SHELL = "/applications/executables/command_line_shell"
+ROOT_SHELL = "/system/executables/command_line_shell"
 USER_PROMPT = r"User name: "
 LOGIN_PASSWORD = r"(?:^|[\r\n])Password: "
 NEW_PASSWORD = r"(?:^|[\r\n])New password: "

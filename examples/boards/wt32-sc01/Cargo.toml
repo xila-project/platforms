@@ -27,7 +27,6 @@ esp-println = { version = "0.19", default-features = false, features = [
   "uart",
 ] }
 mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
-settings = { workspace = true, default-features = false, optional = true }
 static_cell = "2"
 xila = { workspace = true, default-features = false }
 
@@ -59,7 +58,7 @@ default = [
 # Dim, then turn off the backlight after inactivity, and wake on the first
 # input, which does not reach the application (core#1095, platforms#358).
 # The timeouts are in the Settings appearance section.
-screen-idle = ["xila/screen_idle", "settings/screen_idle"]
+screen-idle = ["firmware/screen-idle"]
 # Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # The default engine: WAMR classic with default features disabled

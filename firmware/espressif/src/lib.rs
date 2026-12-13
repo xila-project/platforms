@@ -19,9 +19,14 @@
 extern crate alloc;
 
 #[cfg(any(
-    feature = "graphics",
+    feature = "activity",
+    feature = "file-manager",
+    feature = "settings",
+    feature = "terminal",
     feature = "wasm-engine-wasmi",
     feature = "wasm-engine-wamr",
+    feature = "package-installer",
+    feature = "storage-format",
     feature = "native-linked"
 ))]
 mod applications;
@@ -122,7 +127,7 @@ fn build_date() -> time::Timestamp {
 /// The command-line shell, which every board mounts.
 pub const SHELL_PATH: &str = "/system/executables/command_line_shell";
 
-/// The graphical shell, mounted when the firmware has the `graphics` feature.
+/// The graphical shell, mounted when the firmware has the `graphical-shell` feature.
 pub const GRAPHICAL_SHELL_PATH: &str = "/system/executables/graphical_shell";
 
 /// The WebAssembly runtime, mounted when the firmware has the `wasm-engine-wasmi` or
@@ -247,7 +252,7 @@ pub fn run(board: Board) -> ! {
 }
 
 /// How long the bootsplash stays on screen at least, so its animation is seen.
-#[cfg(feature = "graphics")]
+#[cfg(feature = "boot-splash")]
 const BOOTSPLASH_MINIMUM_DURATION: Duration = Duration::from_secs(1);
 
 #[xila::task::run(
@@ -681,27 +686,25 @@ async fn start(task_manager: &'static task::Manager) {
     }
 
     // - Graphics, on boards with a screen.
-    #[cfg(feature = "graphics")]
-    let (graphics_manager, bootsplash) = match display {
-        Some(display) => {
-            let manager = graphics::start(task_manager, task, time_manager, display).await;
-            xila::graphics::appearance::restore_appearance(manager, virtual_file_system, task)
-                .await;
-            let bootsplash = match xila::bootsplash::Bootsplash::new(manager).await {
+    #[cfg(feature = "boot-splash")]
+    let mut bootsplash = None;
+    #[cfg(feature = "display")]
+    let graphics_manager = if let Some(display) = display {
+        let manager = graphics::start(task_manager, task, time_manager, display).await;
+        #[cfg(feature = "graphical-runtime")]
+        xila::graphics::appearance::restore_appearance(manager, virtual_file_system, task).await;
+        #[cfg(not(feature = "graphical-runtime"))]
+        graphics::show_touch_test(manager).await;
+        #[cfg(feature = "boot-splash")]
+        {
+            bootsplash = match xila::bootsplash::Bootsplash::new(manager).await {
                 Ok(bootsplash) => Some((bootsplash, time_manager.monotonic_now())),
                 Err(error) => {
                     log::warning!("Xila: cannot start the bootsplash: {error:?}");
                     None
                 }
             };
-            (Some(manager), bootsplash)
         }
-        None => (None, None),
-    };
-    #[cfg(all(feature = "display", not(feature = "graphics")))]
-    let graphics_manager = if let Some(display) = display {
-        let manager = graphics::start(task_manager, task, time_manager, display).await;
-        graphics::show_touch_test(manager).await;
         Some(manager)
     } else {
         None
@@ -808,26 +811,15 @@ async fn start(task_manager: &'static task::Manager) {
                 time_manager,
             )
         }));
-    // The shells, in memory: nothing from an earlier boot is there. The
-    // graphical shell is mounted even when a startup application replaces it:
-    // the mount is one small in-memory entry, its code is in flash either way,
-    // and it must be there if the application cannot start. What a startup
-    // application saves is the shell's running state (login, desk and status bar).
-    #[cfg(not(feature = "graphics"))]
-    let mounted = mount_executables!(
-        executable_context,
-        virtual_file_system,
-        task,
-        &[(&SHELL_PATH, command_line_shell::ShellExecutable)]
-    )
-    .await;
-    #[cfg(feature = "graphics")]
+    // Mount the shells in memory. Keep the graphical shell available as a
+    // fallback if the configured startup application cannot start.
     let mounted = mount_executables!(
         executable_context,
         virtual_file_system,
         task,
         &[
             (&SHELL_PATH, command_line_shell::ShellExecutable),
+            #[cfg(feature = "graphical-shell")]
             (&GRAPHICAL_SHELL_PATH, graphical_shell::ShellExecutable),
         ]
     )
@@ -836,14 +828,18 @@ async fn start(task_manager: &'static task::Manager) {
         log::error!("Xila: cannot mount the shells: {error}");
     }
     #[cfg(any(
-        feature = "graphics",
+        feature = "activity",
+        feature = "file-manager",
+        feature = "settings",
+        feature = "terminal",
         feature = "wasm-engine-wasmi",
         feature = "wasm-engine-wamr",
+        feature = "package-installer",
+        feature = "storage-format",
         feature = "native-linked"
     ))]
     applications::mount(
         executable_context,
-        virtual_file_system,
         task,
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner,
@@ -972,7 +968,7 @@ async fn start(task_manager: &'static task::Manager) {
         }
         task::Manager::sleep(BOOT_REPORT_DRAIN_INTERVAL).await;
     }
-    #[cfg(feature = "graphics")]
+    #[cfg(feature = "boot-splash")]
     if let (Some(manager), Some((bootsplash, started))) = (graphics_manager, bootsplash) {
         // Keep the animation on screen for at least a second: only wait for
         // what the rest of the boot has not already taken.
