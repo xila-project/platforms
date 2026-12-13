@@ -46,7 +46,6 @@ static INPUT: Mutex<RefCell<InputState>> = Mutex::new(RefCell::new(InputState {
     readers: MultiWakerRegistration::new(),
 }));
 // All zero at the start, so that the queue takes no flash memory (`.bss`).
-// All zero at startup, so the queue takes no flash memory.
 type Output = LineOutput<OUTPUT_CAPACITY, WAITERS>;
 static OUTPUT: OutputQueue<Output> = OutputQueue::new(Output::new_line(()));
 
