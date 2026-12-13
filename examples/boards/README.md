@@ -16,8 +16,8 @@ random and power), backed by LittleFS in internal flash.
 | Board | Chip | Flash | Console | Checked by |
 |---|---|---|---|---|
 | [`esp32-s3-qemu`](esp32-s3-qemu) | ESP32-S3 | 4 MB | UART0 | `mise run test:esp32-s3-qemu` (Espressif QEMU) |
-| [`esp32-c3-qemu`](esp32-c3-qemu) | ESP32-C3 | 4 MiB | UART0 | `mise run test:esp32-c3-qemu` (Espressif QEMU) |
-| [`esp32-c3-devkitm-1`](esp32-c3-devkitm-1) | ESP32-C3 | 4 MiB | UART0 via the Micro-USB bridge | `mise run build:esp32-c3-devkitm-1` |
+| [`esp32-c3-qemu`](esp32-c3-qemu) | ESP32-C3 | 4 MB | UART0 | `mise run test:esp32-c3-qemu` (Espressif QEMU) |
+| [`esp32-c3-devkitm-1`](esp32-c3-devkitm-1) | ESP32-C3 | 4 MB | UART0 via the Micro-USB bridge | `mise run build:esp32-c3-devkitm-1` |
 | [`esp32-c6-qemu`](esp32-c6-qemu) | ESP32-C6 | 4 MB | UART0 | `mise run test:esp32-c6-qemu` (Espressif QEMU) |
 | [`esp32-p4-function-ev-board`](esp32-p4-function-ev-board) | ESP32-P4 | 16 MB | UART0 | `mise run build:esp32-p4-function-ev-board` |
 | [`wt32-sc01`](wt32-sc01) | ESP32 | 4 MB | UART0 via CP210x | `mise run build:wt32-sc01` |
@@ -151,8 +151,8 @@ The board crates pass these features to the firmware:
 | `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,822,176 bytes (4 MiB, 32.7 % free) |
 | `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,125,600 bytes (3.125 MiB, 35.1 % free) |
 | `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
-| `esp32-c3-qemu` | `time-zone-command` | 623,248 bytes (2 MiB, 70.3 % free) |
-| `esp32-c3-devkitm-1` | `time-zone-command` | 1,318,864 bytes (2 MiB, 37.1 % free) |
+| `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 623,248 bytes (2 MiB, 70.3 % free) |
+| `esp32-c3-devkitm-1` | `time-zone-command` (no WebAssembly engine) | 1,318,864 bytes (2 MiB, 37.1 % free) |
 | `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 709,776 bytes (3 MiB, 77.4 % free) |
 
@@ -779,9 +779,12 @@ for the frame format and control commands.
 The board selects the source limit, linear memory limit, growth allowance
 and table element limit when it mounts the runner. See [decision 0043](../../documentation/decisions/0043-bound-webassembly-launch-memory.md)
 for the values. The WT32-SC01, WT32-SC01 Plus and ESP32-S3 QEMU boards enable the
-`wasm-engine-wamr` Cargo feature by default. The RISC-V boards (ESP32-C6 QEMU,
-ESP32-P4) keep `wasm-engine-wasmi`, because the WAMR interpreter profile of the
-pinned SDK does not build for riscv32 bare-metal targets (applications#403).
+`wasm-engine-wamr` Cargo feature by default. The ESP32-C6 QEMU and ESP32-P4 boards keep `wasm-engine-wasmi`, as an opt-in
+feature, because the WAMR interpreter profile of the pinned SDK does not build
+for riscv32 bare-metal targets (applications#403). The ESP32-C3 boards have no
+WebAssembly engine: the C3 has no atomic instructions (`riscv32imc`), and
+`wasmi_core` does not compile there because `alloc::sync` is not available.
+They run native executables only.
 The `host.xila_task_metrics` import is served by the Wasmi host only
 (applications#496): the WAMR host registers just `host.xila_graphics_call_retry`
 and `host.hello`. Calculator and Digits on the WT32-SC01 require registered
