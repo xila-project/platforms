@@ -103,10 +103,20 @@ neural-network-classifier = [
 display-mipidsi = ["dep:embedded-hal", "dep:log", "dep:mipidsi"]
 # Heap manager of the bare-metal Cortex-M drivers.
 cortex-m-heap = ["dep:linked_list_allocator", "dep:memory"]
+# Output queue and logger for serial consoles.
+serial-console-output = ["dep:log"]
 # Serial console over USB CDC-ACM.
-usb-console = ["dep:embassy-usb", "dep:embassy-futures", "dep:log"]
+usb-console = [
+  "dep:embassy-usb",
+  "dep:embassy-futures",
+  "serial-console-output",
+]
 # Serial console over a UART.
-uart-console = ["dep:embedded-io-async", "dep:embassy-futures", "dep:log"]
+uart-console = [
+  "dep:embedded-io-async",
+  "dep:embassy-futures",
+  "serial-console-output",
+]
 # FocalTech FT6336U capacitive touch controller on I²C.
 touch-ft6336 = ["dep:embedded-hal"]
 # Thread-mode executor of the bare-metal Cortex-M drivers.

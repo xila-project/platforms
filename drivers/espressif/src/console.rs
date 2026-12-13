@@ -11,7 +11,8 @@
 //! The logger shares the console with the interactive session. Call
 //! [`set_interactive`] once a session can read the console: from then on,
 //! informational messages are left out and warnings and errors are rate limited
-//! (see [`LogGate`]), and a message always starts on its own line.
+//! (see [`drivers_shared::devices::terminal::LogGate`]). A message always
+//! starts on its own line.
 
 #[cfg(feature = "improv")]
 pub(crate) mod improv;
@@ -26,15 +27,13 @@ use core::{
 };
 
 use critical_section::Mutex;
-use drivers_shared::devices::terminal::{
-    EchoBuffer, EchoSink, LogAdmission, LogGate, LogImportance, RingBuffer, TerminalInputDevice,
-    TerminalOutputDevice,
-};
+use drivers_shared::devices::terminal::{RingBuffer, TerminalInputDevice, TerminalOutputDevice};
+use drivers_shared::serial_console::output::{LineOutput, LogMessage, OutputQueue};
 use embassy_futures::{
     join::join,
     select::{Either, select},
 };
-use embassy_sync::waitqueue::{MultiWakerRegistration, WakerRegistration};
+use embassy_sync::waitqueue::MultiWakerRegistration;
 use esp_hal::{
     Async, Blocking,
     time::{Duration, Instant},
@@ -52,31 +51,12 @@ const INPUT_CAPACITY: usize = 256;
 /// once the host opens the port, which can be seconds after a reset.
 const OUTPUT_CAPACITY: usize = 4096;
 const TRANSFER_SIZE: usize = 64;
+const WAITERS: usize = 8;
+const LOG_MESSAGE_CAPACITY: usize = 256;
 
 struct InputState {
     queue: RingBuffer<INPUT_CAPACITY>,
-    readers: MultiWakerRegistration<8>,
-}
-
-struct OutputState {
-    queue: RingBuffer<OUTPUT_CAPACITY>,
-    writers: MultiWakerRegistration<8>,
-    runner: WakerRegistration,
-    transmitting: bool,
-    /// Whether the last queued byte ended a line.
-    at_line_start: bool,
-    log_gate: LogGate,
-    report_main_stack: bool,
-}
-
-impl OutputState {
-    fn push(&mut self, bytes: &[u8]) -> usize {
-        let written = self.queue.push_slice(bytes);
-        if written != 0 {
-            self.at_line_start = matches!(bytes[written - 1], b'\n' | b'\r');
-        }
-        written
-    }
+    readers: MultiWakerRegistration<WAITERS>,
 }
 
 static INITIALIZED: Mutex<Cell<bool>> = Mutex::new(Cell::new(false));
@@ -84,22 +64,12 @@ static INPUT: Mutex<RefCell<InputState>> = Mutex::new(RefCell::new(InputState {
     queue: RingBuffer::new(),
     readers: MultiWakerRegistration::new(),
 }));
-static OUTPUT: Mutex<RefCell<OutputState>> = Mutex::new(RefCell::new(OutputState {
-    queue: RingBuffer::new(),
-    writers: MultiWakerRegistration::new(),
-    runner: WakerRegistration::new(),
-    transmitting: false,
-    at_line_start: true,
-    log_gate: LogGate::new(),
-    report_main_stack: false,
-}));
+// All zero at startup, so the queue takes no flash memory.
+type Output = LineOutput<OUTPUT_CAPACITY, WAITERS, bool>;
+static OUTPUT: OutputQueue<Output> = OutputQueue::new(Output::new_line(false));
 
 fn with_input<T>(function: impl FnOnce(&mut InputState) -> T) -> T {
     critical_section::with(|section| function(&mut INPUT.borrow(section).borrow_mut()))
-}
-
-fn with_output<T>(function: impl FnOnce(&mut OutputState) -> T) -> T {
-    critical_section::with(|section| function(&mut OUTPUT.borrow(section).borrow_mut()))
 }
 
 fn terminal_control(
@@ -176,33 +146,16 @@ impl DirectBaseOperations for StandardOutputDevice {
             return Poll::Ready(Ok(0));
         }
 
-        with_output(|output| {
-            if output.report_main_stack && !push_main_stack_report(output) {
-                output.writers.register(context.waker());
-                return Poll::Pending;
+        OUTPUT.with(|output| {
+            if *output.port_state() && !push_main_stack_report(output) {
+                return output.wait_for_writer(context).map(Ok);
             }
-
-            // Give the shared output device room to write a translated
-            // carriage return and line feed together.
-            if output.queue.available_space() < buffer.len().min(2) {
-                output.writers.register(context.waker());
-                return Poll::Pending;
-            }
-            let written = output.push(buffer);
-            output.runner.wake();
-            Poll::Ready(Ok(written))
+            output.write(context, buffer).map(Ok)
         })
     }
 
     fn flush(&self, context: &mut Context<'_>) -> Poll<Result<()>> {
-        with_output(|output| {
-            if output.queue.is_empty() && !output.transmitting {
-                Poll::Ready(Ok(()))
-            } else {
-                output.writers.register(context.waker());
-                Poll::Pending
-            }
-        })
+        OUTPUT.with(|output| output.flush(context).map(Ok))
     }
 
     fn control(
@@ -217,7 +170,7 @@ impl DirectBaseOperations for StandardOutputDevice {
 
     fn cancel_operation(&self, operation: Operation) {
         if matches!(operation, Operation::Write | Operation::Flush) {
-            with_output(|output| output.writers.wake());
+            OUTPUT.with(Output::wake_writers);
         }
     }
 }
@@ -233,15 +186,6 @@ pub const fn standard_input() -> TerminalInputDevice<StandardInputDevice, Standa
 /// Creates the standard output device with serial line ending conversion.
 pub const fn standard_output() -> TerminalOutputDevice<StandardOutputDevice> {
     TerminalOutputDevice::new(StandardOutputDevice)
-}
-
-struct LogMessage(EchoBuffer<256>);
-
-impl fmt::Write for LogMessage {
-    fn write_str(&mut self, text: &str) -> fmt::Result {
-        self.0.emit(text.as_bytes());
-        Ok(())
-    }
 }
 
 /// Logger that queues serial output without waiting for the port.
@@ -274,84 +218,26 @@ pub fn paint_main_stack() {
 /// module documentation.
 pub fn set_interactive(interactive: bool) {
     let now = monotonic_now();
-    with_output(|output| {
-        output.log_gate.set_interactive(interactive, now);
-        output.report_main_stack = interactive;
+    OUTPUT.with(|output| {
+        output.set_interactive(interactive, now);
+        *output.port_state() = interactive;
     });
-}
-
-fn importance(level: log::Level) -> LogImportance {
-    match level {
-        // Debug messages only pass `enabled()` when explicitly requested
-        // (for example with the `debug-log` feature). Admit them through the
-        // interactive rate limiter so diagnostics remain visible without
-        // flooding the console.
-        log::Level::Error | log::Level::Warning | log::Level::Debug => LogImportance::Problem,
-        _ => LogImportance::Information,
-    }
-}
-
-/// Queues `bytes` and a line ending when they fit entirely, starting on a new
-/// line when the console is in the middle of one.
-fn push_line(output: &mut OutputState, bytes: &[u8]) -> bool {
-    let separator: &[u8] = if output.at_line_start { b"" } else { b"\r\n" };
-    if output.queue.available_space() < separator.len() + bytes.len() + 2 {
-        return false;
-    }
-    output.push(separator);
-    output.push(bytes);
-    output.push(b"\r\n");
-    true
 }
 
 // Emit the measurement with the first shell output, ahead of the prompt and
 // before any input can be echoed. It shares the prompt's output backpressure.
-fn push_main_stack_report(output: &mut OutputState) -> bool {
+fn push_main_stack_report(output: &mut Output) -> bool {
     if let Some((used, total)) = main_stack::high_water() {
-        let mut message = LogMessage(EchoBuffer::new());
-        let _ = fmt::write(
-            &mut message,
-            format_args!("Xila: main stack high-water {used} of {total} bytes (estimate)"),
-        );
-        if !push_line(output, message.0.as_bytes()) {
+        let message = LogMessage::<LOG_MESSAGE_CAPACITY>::format(format_args!(
+            "Xila: main stack high-water {used} of {total} bytes (estimate)"
+        ));
+        if !output.push_line(message.as_bytes()) {
             return false;
         }
-        output.runner.wake();
+        output.wake_runner();
     }
-    output.report_main_stack = false;
+    *output.port_state() = false;
     true
-}
-
-impl Logger {
-    fn emit(&self, importance: LogImportance, arguments: fmt::Arguments<'_>) {
-        let now = monotonic_now();
-        let admission = with_output(|output| output.log_gate.admit(importance, now));
-        let LogAdmission::Write { dropped } = admission else {
-            return;
-        };
-        let mut message = LogMessage(EchoBuffer::new());
-        let _ = fmt::write(&mut message, arguments);
-        let mut note = LogMessage(EchoBuffer::new());
-        if dropped != 0 {
-            let _ = fmt::write(
-                &mut note,
-                format_args!("({dropped} log messages were dropped)"),
-            );
-        }
-        with_output(|output| {
-            // A full queue drops the message, and the next message that fits
-            // reports it, like the messages the rate limit drops.
-            let note_written = dropped == 0 || push_line(output, note.0.as_bytes());
-            let message_written = note_written && push_line(output, message.0.as_bytes());
-            if (dropped != 0 && note_written) || message_written {
-                output.runner.wake();
-            }
-            let lost = if note_written { 0 } else { dropped } + u32::from(!message_written);
-            if lost != 0 {
-                output.log_gate.record_dropped(lost);
-            }
-        });
-    }
 }
 
 impl log::LoggerTrait for Logger {
@@ -360,26 +246,11 @@ impl log::LoggerTrait for Logger {
     }
 
     fn write(&self, arguments: fmt::Arguments<'_>) {
-        self.emit(LogImportance::Information, arguments);
+        OUTPUT.log_message::<LOG_MESSAGE_CAPACITY, true>(monotonic_now(), arguments);
     }
 
     fn log(&self, record: &log::Record<'_>) {
-        // The same layout as Core's default, which this override replaces to
-        // learn the level of the message.
-        let (letter, color) = match record.level {
-            log::Level::Error => ("E", "\x1b[0;41m"),
-            log::Level::Warning => ("W", "\x1b[0;43m"),
-            log::Level::Information => ("I", "\x1b[0;46m"),
-            log::Level::Debug => ("D", "\x1b[0;42m"),
-            log::Level::Trace => ("T", "\x1b[0;100m"),
-        };
-        self.emit(
-            importance(record.level),
-            format_args!(
-                "{color} {letter} \x1b[0m | \x1b[0;1m{}\x1b[0m | {}",
-                record.target, record.arguments
-            ),
-        );
+        OUTPUT.log_record::<LOG_MESSAGE_CAPACITY, true>(monotonic_now(), record);
     }
 }
 
@@ -416,35 +287,20 @@ pub(crate) fn report_overflow(last_warning: &mut Option<Instant>) {
 
 /// Waits for queued output and moves it to `buffer`.
 pub(crate) async fn next_output(buffer: &mut [u8]) -> usize {
-    poll_fn(|context| {
-        with_output(|output| {
-            let count = output.queue.pop_slice(buffer);
-            if count == 0 {
-                output.runner.register(context.waker());
-                return Poll::Pending;
-            }
-            output.transmitting = true;
-            output.writers.wake();
-            Poll::Ready(count)
-        })
-    })
-    .await
+    poll_fn(|context| OUTPUT.with(|output| output.poll_next(context, buffer))).await
 }
 
 pub(crate) fn output_is_empty() -> bool {
-    with_output(|output| output.queue.is_empty())
+    OUTPUT.with(|output| output.is_empty())
 }
 
 /// Whether everything queued so far has been sent to the port.
 pub fn is_output_idle() -> bool {
-    with_output(|output| output.queue.is_empty() && !output.transmitting)
+    OUTPUT.with(|output| output.is_idle())
 }
 
 pub(crate) fn finish_transmission() {
-    with_output(|output| {
-        output.transmitting = false;
-        output.writers.wake();
-    });
+    OUTPUT.with(Output::finish_transmission);
 }
 
 #[cfg(any(

@@ -30,6 +30,7 @@ log = { workspace = true }
 task = { workspace = true }
 drivers_shared = { workspace = true, default-features = false, features = [
   "cortex-m-executor",
+  "serial-console-output",
 ] }
 
 critical-section = { workspace = true }
@@ -53,7 +54,9 @@ io_error.workspace = true
 file_system = { workspace = true }
 shared = { workspace = true }
 log = { workspace = true }
-drivers_shared = { workspace = true, default-features = false }
+drivers_shared = { workspace = true, default-features = false, features = [
+  "serial-console-output",
+] }
 critical-section = { workspace = true, features = ["std"] }
 
 [lib]

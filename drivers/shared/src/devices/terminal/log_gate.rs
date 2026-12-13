@@ -12,8 +12,10 @@ use core::time::Duration;
 /// Warnings and errors that may reach an interactive console in one burst.
 pub const INTERACTIVE_BURST: u8 = 4;
 
+const INTERACTIVE_REFILL_SECONDS: u64 = 1;
+
 /// Time after which an interactive console accepts one more warning or error.
-pub const INTERACTIVE_REFILL: Duration = Duration::from_secs(1);
+pub const INTERACTIVE_REFILL: Duration = Duration::from_secs(INTERACTIVE_REFILL_SECONDS);
 
 /// How important a message is to the person at the console.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,17 +115,19 @@ impl LogGate {
             self.refilled_at = now;
             return;
         };
-        let periods = elapsed.as_nanos() / INTERACTIVE_REFILL.as_nanos();
+        // The refill interval is a whole number of seconds. The subsecond
+        // remainder stays in the elapsed time until it completes a period.
+        let periods = elapsed.as_secs() / INTERACTIVE_REFILL_SECONDS;
         if periods == 0 {
             return;
         }
-        if periods >= u128::from(self.used) {
+        if periods >= u64::from(self.used) {
             self.used = 0;
             self.refilled_at = now;
         } else {
             // `periods` is below `used`, which is a `u8`.
             self.used -= periods as u8;
-            self.refilled_at += INTERACTIVE_REFILL * periods as u32;
+            self.refilled_at += Duration::from_secs(periods * INTERACTIVE_REFILL_SECONDS);
         }
     }
 }

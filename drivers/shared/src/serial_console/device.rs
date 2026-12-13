@@ -16,7 +16,8 @@ use file_system::{
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
 
-use super::logic::{OverwriteOldest, QueueWriter, RingBuffer};
+use super::logic::RingBuffer;
+use super::output::{OutputQueue, packet::PacketOutput};
 
 const INPUT_QUEUE_CAPACITY: usize = 128;
 const OUTPUT_QUEUE_CAPACITY: usize = 1024;
@@ -37,24 +38,9 @@ impl InputState {
     }
 }
 
-struct OutputState {
-    queue: RingBuffer<OUTPUT_QUEUE_CAPACITY>,
-    writer_waker: WakerRegistration,
-    runner_waker: WakerRegistration,
-}
-
-impl OutputState {
-    const fn new() -> Self {
-        Self {
-            queue: RingBuffer::new(),
-            writer_waker: WakerRegistration::new(),
-            runner_waker: WakerRegistration::new(),
-        }
-    }
-}
-
 static INPUT_QUEUE: Mutex<RefCell<InputState>> = Mutex::new(RefCell::new(InputState::new()));
-static OUTPUT_QUEUE: Mutex<RefCell<OutputState>> = Mutex::new(RefCell::new(OutputState::new()));
+static OUTPUT_QUEUE: OutputQueue<PacketOutput<OUTPUT_QUEUE_CAPACITY>> =
+    OutputQueue::new(PacketOutput::new_packet());
 static HOST_CONNECTED: AtomicBool = AtomicBool::new(false);
 static HOST_SEEN: AtomicBool = AtomicBool::new(false);
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
@@ -82,9 +68,7 @@ pub(super) fn set_host_connected(connected: bool) {
     }
     if HOST_CONNECTED.swap(connected, Ordering::SeqCst) && !connected {
         // Writers waiting on back-pressure fall back to dropping.
-        critical_section::with(|cs| {
-            OUTPUT_QUEUE.borrow(cs).borrow_mut().writer_waker.wake();
-        });
+        OUTPUT_QUEUE.with(PacketOutput::wake_writers);
     }
 }
 
@@ -121,30 +105,12 @@ pub(super) async fn receive(bytes: &[u8]) {
 /// Moves output bytes to `packet`. Returns their count, and whether they fill
 /// `packet` and empty the queue.
 pub(super) fn take_output(packet: &mut [u8]) -> (usize, bool) {
-    critical_section::with(|cs| {
-        let mut output = OUTPUT_QUEUE.borrow(cs).borrow_mut();
-        let popped = output.queue.pop_slice(packet);
-        if popped > 0 {
-            output.writer_waker.wake();
-        }
-        (popped, popped == packet.len() && output.queue.is_empty())
-    })
+    OUTPUT_QUEUE.with(|output| output.take_packet(packet))
 }
 
 /// Waits until the output queue holds bytes.
 pub(super) async fn wait_for_output() {
-    poll_fn(|cx| {
-        critical_section::with(|cs| {
-            let mut output = OUTPUT_QUEUE.borrow(cs).borrow_mut();
-            if output.queue.is_empty() {
-                output.runner_waker.register(cx.waker());
-                Poll::Pending
-            } else {
-                Poll::Ready(())
-            }
-        })
-    })
-    .await
+    poll_fn(|context| OUTPUT_QUEUE.with(|output| output.poll_packet(context))).await
 }
 
 /// VFS character device representing standard input from the serial console.
@@ -245,38 +211,16 @@ impl DirectBaseOperations for StandardOutDevice {
             return Poll::Ready(Ok(0));
         }
 
-        critical_section::with(|cs| {
-            let mut output = OUTPUT_QUEUE.borrow(cs).borrow_mut();
-            let host_connected = HOST_CONNECTED.load(Ordering::SeqCst);
-
-            if host_connected {
-                if output.queue.is_full() {
-                    output.writer_waker.register(cx.waker());
-                    Poll::Pending
-                } else {
-                    let n = output.queue.push_slice(buffer);
-                    output.runner_waker.wake();
-                    Poll::Ready(Ok(n))
-                }
-            } else {
-                let n = output.queue.push_slice_overwrite(buffer);
-                output.runner_waker.wake();
-                Poll::Ready(Ok(n))
-            }
+        OUTPUT_QUEUE.with(|output| {
+            let connected = HOST_CONNECTED.load(Ordering::SeqCst);
+            output.write_to_host(cx, buffer, connected).map(Ok)
         })
     }
 
     fn flush(&self, cx: &mut core::task::Context<'_>) -> Poll<Result<()>> {
-        critical_section::with(|cs| {
-            let mut output = OUTPUT_QUEUE.borrow(cs).borrow_mut();
-            let host_connected = HOST_CONNECTED.load(Ordering::SeqCst);
-
-            if !host_connected || output.queue.is_empty() {
-                Poll::Ready(Ok(()))
-            } else {
-                output.writer_waker.register(cx.waker());
-                Poll::Pending
-            }
+        OUTPUT_QUEUE.with(|output| {
+            let connected = HOST_CONNECTED.load(Ordering::SeqCst);
+            output.flush_to_host(cx, connected).map(Ok)
         })
     }
 
@@ -299,12 +243,8 @@ impl DirectBaseOperations for StandardOutDevice {
 
     fn cancel_operation(&self, operation: Operation) {
         if operation == Operation::Write || operation == Operation::Flush {
-            critical_section::with(|cs| {
-                let mut output = OUTPUT_QUEUE.borrow(cs).borrow_mut();
-                // Standard output and error share this registration: wake rather
-                // than drop what may be the other writer's.
-                output.writer_waker.wake();
-            });
+            // Standard output and error share this registration.
+            OUTPUT_QUEUE.with(PacketOutput::wake_writers);
         }
     }
 }
@@ -330,13 +270,7 @@ impl log::LoggerTrait for Logger {
     }
 
     fn write(&self, arguments: core::fmt::Arguments) {
-        critical_section::with(|cs| {
-            let mut output = OUTPUT_QUEUE.borrow(cs).borrow_mut();
-            let mut writer = QueueWriter(&mut output.queue);
-            let _ = core::fmt::write(&mut writer, arguments);
-            output.queue.push_slice_overwrite(b"\r\n");
-            output.runner_waker.wake();
-        });
+        OUTPUT_QUEUE.with(|output| output.write_log(arguments));
     }
 
     fn flush(&self) {}
