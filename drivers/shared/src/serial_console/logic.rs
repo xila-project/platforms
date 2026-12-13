@@ -11,7 +11,7 @@ pub const fn is_1200_bps_touch(baud_rate: u32, dtr: bool) -> bool {
     baud_rate == 1200 && !dtr
 }
 
-pub use drivers_shared::ring_buffer::RingBuffer;
+pub use crate::ring_buffer::RingBuffer;
 
 /// The console overflow policy: new bytes are always accepted and the oldest
 /// bytes are dropped to make room for them.

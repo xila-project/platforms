@@ -1,0 +1,45 @@
+[package]
+name = "xila-drivers-raspberry-pi"
+version.workspace = true
+edition = "2024"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["rp2350a", "usb-console"]
+# The RP2350A chip (QFN-60, 30 GPIO), as on the Raspberry Pi Pico 2 and Pico 2 W.
+rp2350a = ["embassy-rp/rp235xa"]
+# Serial console over the USB device controller (CDC-ACM).
+usb-console = ["drivers_shared/usb-console"]
+# Serial console over a UART.
+uart-console = ["drivers_shared/uart-console"]
+# Hardware watchdog controller for the Xila watchdog supervisor.
+watchdog = ["dep:embassy-time", "peripherals/watchdog", "task/watchdog"]
+
+[target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+cortex-m = { version = "0.7" }
+drivers_shared = { workspace = true, default-features = false, features = [
+  "cortex-m-executor",
+  "cortex-m-heap",
+] }
+embassy-rp = { version = "0.10", default-features = false, features = [
+  "rt",
+  "time-driver",
+  "critical-section-impl",
+] }
+embassy-sync = { workspace = true }
+embassy-time = { workspace = true, optional = true }
+file_system = { workspace = true }
+io_error.workspace = true
+memory = { workspace = true }
+peripherals = { workspace = true, features = ["power"] }
+shared = { workspace = true }
+task = { workspace = true }
+
+[target.'cfg(not(target_os = "none"))'.dev-dependencies]
+io_error.workspace = true
+
+[lib]
+name = "drivers_raspberry_pi"

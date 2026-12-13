@@ -1,0 +1,153 @@
+# Raspberry Pi Pico 2 W
+
+Xila on the Raspberry Pi Pico 2 W (RP2350A, two Cortex-M33 cores at 150 MHz,
+520 KiB of SRAM, 4 MiB of QSPI flash): a headless system behind the USB serial
+port, with its root file system in the flash. No display, no network and no
+external storage yet. Tracking issue:
+[platforms#456](https://github.com/xila-project/platforms/issues/456).
+
+> **Status:** build-only. No Pico 2 W has started this firmware yet, and no
+> emulator boots the RP2350 (see the tracking issue). The steps below are the
+> plan for the first start.
+
+## Build
+
+```sh
+mise run release:raspberry-pi-pico-2-w-image
+```
+
+builds the firmware and writes two files:
+
+| File | Use |
+|---|---|
+| `target/release-artifacts/raspberry-pi-pico-2-w.uf2` | Copy to the USB drive of the boot ROM |
+| `target/release-artifacts/raspberry-pi-pico-2-w.bin` | Raw image of the firmware partition, from `0x10000000` |
+
+The ELF file, for `picotool` and debug probes, is
+`target/thumbv8m.main-none-eabihf/release-embedded/raspberry_pi_pico_2_w`
+(or under `CARGO_TARGET_DIR`).
+
+## Flash
+
+Use one of these three methods.
+
+### USB drive of the boot ROM (no tools)
+
+1. Hold the BOOTSEL button.
+2. Connect the board to the computer with USB. Release the button.
+3. The board appears as a USB drive named `RP2350`.
+4. Copy `raspberry-pi-pico-2-w.uf2` to the drive.
+
+The boot ROM writes the file, then starts the firmware. The drive disappears.
+
+When Xila runs, you can enter the boot ROM without the button. Open and
+close the serial port at 1,200 baud (the "1200 bps touch"):
+
+```sh
+stty -F /dev/ttyACM0 1200   # Linux; on macOS: stty -f /dev/cu.usbmodem* 1200
+```
+
+### picotool
+
+With the board in the USB boot mode (BOOTSEL, as above, or the 1200 bps
+touch), run:
+
+```sh
+picotool load -v -x target/release-artifacts/raspberry-pi-pico-2-w.uf2
+```
+
+`-v` reads the flash back and compares it. `-x` starts the firmware.
+
+### Debug probe
+
+With a Raspberry Pi Debug Probe or another CMSIS-DAP probe on the SWD pins of
+the board (SWCLK, GND, SWDIO), run:
+
+```sh
+probe-rs download --chip RP235x \
+  target/thumbv8m.main-none-eabihf/release-embedded/raspberry_pi_pico_2_w
+probe-rs reset --chip RP235x
+```
+
+Or build, write and start the firmware in one command, with the
+`probe-rs run` runner of `.cargo/config.toml`:
+
+```sh
+cargo run -p xila-board-raspberry-pi-pico-2-w --target thumbv8m.main-none-eabihf \
+  --profile release-embedded
+```
+
+## First start
+
+1. Open the serial port that the board presents (any speed), for example
+   `picocom /dev/ttyACM0`. The USB device has the test identifiers of
+   pid.codes (`1209:0001`). Its serial number is the chip identifier.
+2. On the first start, the firmware formats the LittleFS partition. Choose a
+   user name, then enter and confirm a password.
+3. On later starts, use your saved credentials.
+
+The log of the start goes to the same port. A host that opens the port late
+sees the last 1,024 bytes of it.
+
+## Erase the file system
+
+This deletes all files. With the board in the USB boot mode:
+
+```sh
+picotool erase -r 0x10200000 0x10400000
+```
+
+The next start formats the partition again. A full chip erase
+(`probe-rs erase --chip RP235x`) also removes the firmware.
+
+## Crashes
+
+A panic, a hard fault or an unexpected interrupt resets the board through the
+watchdog. After three crashes in a row, the board enters the USB boot mode
+instead, so that a firmware that cannot stay up is easy to replace. A start
+that reaches the shell resets the count. The count is in watchdog scratch
+register 0, which a reset keeps and a power cycle clears.
+
+## Features
+
+All features are off by default. The costs were measured on 2026-12-13 against the default build (331,464-byte image, 2,460 bytes of static RAM).
+
+| Feature | Effect | Cost |
+|---|---|---|
+| `uart-console` | The shell and the log on UART0 instead of USB: GP0 (pin 1) transmits, GP1 (pin 2) receives, 115,200 baud, 8N1. The Raspberry Pi Debug Probe has a UART port for these pins. | 9,056 bytes of flash and 328 bytes of static RAM less: no USB stack |
+| `watchdog` | Hardware watchdog with an 8 s timeout, fed while the executor makes progress. `/devices/watchdog` shows its status. The RP2350 counter holds at most 16.7 s. | 3,460 bytes of flash, 56 bytes of static RAM |
+| `crash-report` | The message of a panic or fault stays in RAM across the reset and appears in the log of the next start. | 49,720 bytes of flash (the panic messages and their formatting), 256 bytes of RAM |
+
+Build with features:
+
+```sh
+mise run build:raspberry-pi-pico-2-w -- --features watchdog,crash-report
+```
+
+## Layout
+
+| Region | Address | Use |
+|---|---|---|
+| Firmware | `0x10000000`-`0x10200000` (2 MiB) | Xila |
+| File system | `0x10200000`-`0x10400000` (2 MiB) | LittleFS, 4 KiB blocks |
+
+The `layout.toml` file holds these addresses. The build script generates the
+linker regions and the layout constants from it. The RP2350 has no bootloader
+in flash: its boot ROM starts the image whose `IMAGE_DEF` block is in the
+first 4 KiB of the flash. The build script places that block after the vector
+table and the link fails if it is not in the first 4 KiB.
+
+The RAM region is the 520 KiB of SRAM (`0x20000000`-`0x20082000`). It holds
+static data, the heap and a 32 KiB stack at the top. With `crash-report`, the
+last 256 bytes hold the crash record and the stack starts below it.
+
+## Limitations
+
+- No Wi-Fi: the CYW43439 driver is a follow-up of platforms#456.
+- No GPIO, I2C, SPI, PWM or ADC devices yet.
+- The second Cortex-M33 core is not used.
+- A flash erase stops interrupts for tens of milliseconds, because the flash
+  cannot run code while it changes.
+- Erratum RP2350-E10 affects UF2 copies when the flash holds a partition
+  table from another firmware. If the board does not start Xila after a copy,
+  erase the whole flash (`picotool erase -a`) and copy the file again.

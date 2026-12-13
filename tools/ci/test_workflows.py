@@ -612,14 +612,30 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         ci = yaml.safe_load(read('.github/workflows/ci.yml'))
         emulated = {row['task'].removeprefix('test:')
                     for row in ci['jobs']['espressif-emulator']['strategy']['matrix']['include']}
-        built = {row['board'] for row in ci['jobs']['espressif-boards']['strategy']['matrix']['include']}
-        # Boards of other vendors have a job of their own, named after them.
+        built = {row['board']
+                 for job in ('espressif-boards', 'raspberry-pi-boards')
+                 for row in ci['jobs'][job]['strategy']['matrix']['include']}
+        # Boards of other vendors without a build matrix have a job of their
+        # own, named after them.
         separate = {'stm32f746g-discovery'}
         self.assertLessEqual(separate, set(ci['jobs']))
         # Each board is checked in CI once: booted in an emulator or built.
         self.assertEqual(emulated | built | separate, boards)
         self.assertFalse(emulated & built)
         self.assertNotIn('espressif-boards', ci['jobs']['required']['needs'])
+        self.assertNotIn('raspberry-pi-boards', ci['jobs']['required']['needs'])
+
+    def test_raspberry_pi_tasks_share_one_rust_toolchain_request(self):
+        mise = tomllib.loads(read('mise.toml'))
+        for name in ('build:raspberry-pi-pico-2-w', 'release:raspberry-pi-pico-2-w-image',
+                     'check:raspberry-pi-pico-2-w-optional-features'):
+            self.assertEqual(mise['tasks'][name]['extends'], 'cortex-m-rust')
+        rust = mise['task_templates']['cortex-m-rust']['tools']['rust']
+        self.assertIn('llvm-tools', rust['components'])
+        self.assertIn('thumbv8m.main-none-eabihf', rust['targets'])
+        job = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']['raspberry-pi-boards']
+        tasks = {row['task'] for row in job['strategy']['matrix']['include']}
+        self.assertIn('release:raspberry-pi-pico-2-w-image', tasks)
 
     def test_xila_checkouts_use_locked_revisions(self):
         # Checkouts of Core, Applications and package_manager follow Cargo.lock

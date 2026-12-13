@@ -8,7 +8,7 @@ use core::time::Duration;
 use drivers_nordic::{
     flash::InternalFlashDevice,
     random::RandomDevice,
-    usb_console::{self, UsbConsole, UsbConsoleConfig},
+    usb_console::{self, UsbConsoleConfig},
 };
 use xila::{
     authentication,
@@ -112,7 +112,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     // - Console: the only link to the outside.
     let serial_number: &'static str =
         Box::leak(format!("{:016X}", board::device_identifier()).into_boxed_str());
-    let console = UsbConsole::new(
+    let console = usb_console::new(
         peripherals.USBD,
         UsbConsoleConfig {
             // The test identifiers of pid.codes.

@@ -1,0 +1,55 @@
+[package]
+name = "xila-board-raspberry-pi-pico-2-w"
+version.workspace = true
+edition = "2024"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# The shell and the log on UART0 (GP0 transmits, GP1 receives) instead of
+# the USB port.
+uart-console = ["drivers_raspberry_pi/uart-console"]
+# Hardware watchdog with an 8 s timeout, fed while the executor makes progress.
+watchdog = [
+  "dep:embassy-sync",
+  "dep:device",
+  "drivers_raspberry_pi/watchdog",
+  "drivers_peripherals/watchdog",
+]
+# The message of a panic or fault, kept in RAM across the reset and logged at
+# the next start. Takes 256 bytes of RAM.
+crash-report = []
+
+[target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+# This board has no network yet (platforms#456): turn off the default features
+# of Core and the shell.
+xila = { workspace = true, default-features = false, features = [
+  "task_metrics",
+] }
+command_line_shell = { workspace = true, default-features = false }
+device = { workspace = true, optional = true }
+drivers_core = { workspace = true, features = ["hash"] }
+drivers_peripherals = { workspace = true }
+drivers_raspberry_pi = { workspace = true, features = [
+  "rp2350a",
+  "usb-console",
+] }
+# Use the terminal driver without the network clients.
+drivers_shared = { workspace = true, default-features = false }
+embassy-sync = { workspace = true, optional = true }
+cortex-m = { version = "0.7" }
+cortex-m-rt = { version = "0.7" }
+embassy-rp = { version = "0.10", default-features = false, features = [
+  "rp235xa",
+  "rt",
+] }
+
+[[bin]]
+name = "raspberry_pi_pico_2_w"
+path = "src/main.rs"
+
+[build-dependencies]
+nanoflash = { version = "0.1.1", features = ["build"] }

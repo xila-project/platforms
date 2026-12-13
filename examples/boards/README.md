@@ -1,12 +1,13 @@
 # Boards
 
-The [`stm32f746g-discovery`](stm32f746g-discovery) folder holds the
-STM32F746G-DISCO (STMicroelectronics). The other folders are Espressif boards,
-which the rest of this page describes.
+Each folder is one board. The Espressif boards share a firmware, which most of
+this page describes. The [STM32F746G-DISCO](stm32f746g-discovery)
+(STMicroelectronics) and the [Raspberry Pi Pico 2 W](raspberry-pi-pico-2-w)
+have their own (see [Raspberry Pi boards](#raspberry-pi-boards)).
 
 ## Espressif boards
 
-Each folder is one board: a small binary crate that sets up its chip, pins and
+Each Espressif folder is one board: a small binary crate that sets up its chip, pins and
 drivers, describes the board, and calls `firmware_espressif::run`. The shared
 firmware in [`firmware/espressif`](../../firmware/espressif) runs Xila's task
 manager, virtual file system, serial console and command-line shell over the
@@ -789,3 +790,16 @@ The `host.xila_task_metrics` import is served by the Wasmi host only
 (applications#496): the WAMR host registers just `host.xila_graphics_call_retry`
 and `host.hello`. Calculator and Digits on the WT32-SC01 require registered
 PSRAM. Other Espressif boards can enable the runner explicitly.
+
+## Raspberry Pi boards
+
+| Board | Chip | Flash | Console | Checked by |
+|---|---|---|---|---|
+| [`raspberry-pi-pico-2-w`](raspberry-pi-pico-2-w) | RP2350A | 4 MB | USB CDC-ACM, or UART0 | `mise run release:raspberry-pi-pico-2-w-image` |
+
+The board crate starts Xila with the `drivers/raspberry_pi` runtime drivers.
+`mise run release:raspberry-pi-pico-2-w-image` builds the firmware and writes
+a UF2 file to `target/release-artifacts/`. The board README gives the
+flashing steps. Continuous integration builds the board in the
+`raspberry-pi-boards` job, which is advisory: no board has started the
+firmware yet.

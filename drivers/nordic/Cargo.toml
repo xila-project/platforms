@@ -11,7 +11,7 @@ workspace = true
 default = ["nrf52840", "usb-console"]
 nrf52840 = ["embassy-nrf/nrf52840"]
 watchdog = ["peripherals/watchdog", "task/watchdog"]
-usb-console = ["dep:embassy-usb"]
+usb-console = ["drivers_shared/usb-console"]
 one_wire = ["embassy-nrf/unstable-pac", "peripherals/one_wire"]
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
@@ -30,6 +30,7 @@ embedded-io.workspace = true
 embassy-embedded-hal = "0.6"
 drivers_shared = { workspace = true, default-features = false, features = [
   "cortex-m-executor",
+  "cortex-m-heap",
 ] }
 file_system = { workspace = true }
 memory = { workspace = true }
@@ -37,10 +38,8 @@ native_loader = { workspace = true }
 time = { workspace = true }
 task = { workspace = true }
 shared = { workspace = true }
-log = { workspace = true }
 
 critical-section = { workspace = true }
-linked_list_allocator = { workspace = true }
 cortex-m = { version = "0.7" }
 
 embedded-storage = { version = "0.3", default-features = false }
@@ -50,10 +49,6 @@ embassy-futures = { workspace = true }
 embassy-nrf = { version = "0.11", default-features = false, features = [
   "time-driver-rtc1",
 ] }
-embassy-usb = { version = "0.6.0", default-features = false, features = [
-  "max-handler-count-1",
-  "max-interface-count-2",
-], optional = true }
 
 [dev-dependencies]
 peripherals = { workspace = true, features = [
@@ -64,8 +59,10 @@ peripherals = { workspace = true, features = [
   "uart",
 ] }
 embedded-hal.workspace = true
-# The byte ring is host-testable, so the host tests link the shared crate too.
-drivers_shared = { workspace = true, default-features = false }
+# The executable memory tests use the shared heap manager.
+drivers_shared = { workspace = true, default-features = false, features = [
+  "cortex-m-heap",
+] }
 device = { workspace = true }
 file_system = { workspace = true }
 log = { workspace = true }
@@ -74,8 +71,6 @@ log = { workspace = true }
 embassy-sync = { workspace = true }
 io_error.workspace = true
 critical-section = { workspace = true, features = ["std"] }
-linked_list_allocator = { workspace = true }
-testing_support = { workspace = true }
 memory = { workspace = true }
 native_loader = { workspace = true }
 

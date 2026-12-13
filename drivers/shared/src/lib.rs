@@ -7,7 +7,10 @@ extern crate alloc;
 
 pub mod devices;
 pub mod executor;
+#[cfg(feature = "cortex-m-heap")]
+pub mod heap;
 pub mod ring_buffer;
+pub mod serial_console;
 
 #[cfg(feature = "improv")]
 pub mod improv;
