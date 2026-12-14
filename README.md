@@ -90,18 +90,20 @@ mise run test:esp32-s3-qemu       # QEMU + espflash, build, merge a 4 MiB image,
 
 The S3 task requires the startup line, LittleFS mount, RNG check, LVGL flush, heap statistics and the `User name:` shell login prompt in order, plus a non-blank 160x120 frame on QEMU's virtual RGB panel. Each run keeps `uart.log`, `qemu.log` and `screen.png` in `target/espressif-emulator/runs/esp32s3.*`. `mise run build:esp32-s3-qemu` stops after the flash image. To watch the panel in a window, run `target/espressif-emulator/tools/qemu-*/qemu/bin/qemu-system-xtensa -M esp32s3 -display sdl -nic none -drive file=target/espressif-emulator/esp32-s3-qemu-flash.bin,if=mtd,format=raw -serial stdio`. The panel is an emulator-only device, drawn by the `esp32-s3-qemu` board only.
 
-After installing the native packages, run `mise run test:esp32-c6-qemu` to check startup, the LittleFS mount, heap statistics and the `User name:` shell login prompt. The task provisions stable Rust 1.100 and its `riscv32imac-unknown-none-elf` target, and keeps `uart.log` and `qemu.log` in `target/espressif-emulator/runs/esp32c6.*`. The C6 machine lacks a virtual display panel and a random source. The emulator image returns `DeviceUnavailable` from `/devices/random/source` and skips creating the default account. Because the firmware therefore cannot create an account at the login prompt, the test seeds one into the first run's file system together with two native SDK images built by `mise run build:esp32-c6-qemu-sdk-images`: a second run logs in, runs the `riscv32imac` `hello` example from the shell and checks that the loader refuses the image built for an absent extension with its architecture error.
+After installing the native packages, run `mise run test:esp32-c6-qemu` to check startup, the LittleFS mount, heap statistics and the `User name:` shell login prompt. The task provisions stable Rust 1.100 and its `riscv32imac-unknown-none-elf` target, and keeps `uart.log` and `qemu.log` in `target/espressif-emulator/runs/esp32c6.*`. The C6 machine lacks a virtual display panel and a random source. The emulator image returns `DeviceUnavailable` from `/devices/random/source`, so the firmware writes no seed marker to a fresh file system. Because the firmware therefore cannot create an account at the login prompt, the test seeds one into the first run's file system together with two native SDK images built by `mise run build:esp32-c6-qemu-sdk-images`: a second run logs in, runs the `riscv32imac` `hello` example from the shell and checks that the loader refuses the image built for an absent extension with its architecture error.
 
-`mise run build:esp32-c6-qemu` builds the C6 emulator image in QIO mode to work around the DIO flash-read bug. A C6 hardware board would be its own board crate, with its random source and default account setup. [Platforms #130](https://github.com/xila-project/platforms/issues/130)
+`mise run build:esp32-c6-qemu` builds the C6 emulator image in QIO mode to work around the DIO flash-read bug. A C6 hardware board would be its own board crate, with its own random source. A fresh file system would then get the seed marker, and the first login could create an account. [Platforms #130](https://github.com/xila-project/platforms/issues/130)
 
 Run `mise run test:esp32-c3-qemu` to boot the ESP32-C3 firmware on UART0.
 The test checks startup, heap and stack statistics, and the `User name:`
 prompt. It reboots the flash image to check that LittleFS mounts again
 without formatting. The emulator's random register supplies pseudorandom
-data. The firmware leaves entropy disabled and skips default account
-creation. Logs are in `target/espressif-emulator/runs/esp32c3.*`. On the
-physical DevKitM-1, the console runs on UART0 through the Micro-USB
-connector's USB-to-UART bridge. See the
+data. The board still declares no secure entropy source, so the firmware
+writes no seed marker to a freshly formatted file system and the first
+login cannot create an account. Logs are in
+`target/espressif-emulator/runs/esp32c3.*`. On the physical DevKitM-1, the
+console runs on UART0 through the Micro-USB connector's USB-to-UART bridge.
+See the
 [DevKitM-1 flashing instructions](examples/boards/README.md#build-and-flash-the-esp32-c3-devkitm-1).
 
 Versions and SHA-256 digests of QEMU and espflash are pinned in `mise.toml` and `tools/dev/install_espressif_emulator.sh`.

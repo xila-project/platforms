@@ -627,10 +627,10 @@ def add_native_sdk_images(image, destination, sdk_image, refused_image):
     """Install the smoke account and the two native SDK images into the C6 image.
 
     The C6 QEMU machine has no entropy source, so the firmware cannot create
-    the default account at the login prompt (and the salt needs the random
-    device), so the account record is seeded instead, with the PBKDF2-SHA256
-    password hash Core's authentication writes. The images go into the
-    account's home, executable by its owner.
+    an account at the login prompt (no seed marker is processed, and the salt
+    needs the random device), so the account record is seeded instead, with
+    the PBKDF2-SHA256 password hash Core's authentication writes. The images
+    go into the account's home, executable by its owner.
     """
     from littlefs import LittleFS, UserContext
 

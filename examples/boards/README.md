@@ -221,11 +221,12 @@ names-plus-form build, and the new default saves 5,548 bytes.
 Build with `--no-default-features` and the features you need, for example
 `--no-default-features --features time-zone-offset-form,time-zone-names-europe`.
 
-Default account creation requires a secure entropy source and a freshly
-formatted file system. If you keep the account-free file system from the old
-boot-only firmware, it will stay account-free after upgrading. Back up any
-files you need before using a fresh image to create the default account on
-hardware with an entropy source.
+The firmware writes the seed marker to a freshly formatted file system only
+when the board has a secure entropy source. A fresh image on such hardware lets
+the first login create the account. If you keep the account-free file system
+from the old boot-only firmware, it will stay account-free after upgrading.
+Back up any files you need before using a fresh image on hardware with an
+entropy source.
 
 ## Storage at boot
 
@@ -288,11 +289,11 @@ internal heap and keeps LittleFS in the 12.8 MB `storage` partition of
 `esp32-p4-function-ev-board/partitions.csv`.
 Because [the firmware does not enable the onboard ESP32-P4 entropy source yet][entropy],
 nonempty reads of `/devices/random/source` return `DeviceUnavailable`.
-The firmware skips default account creation on a fresh file system. A fresh
-board reaches the login prompt but has no account to sign in with. Existing
-accounts can still authenticate with their stored password salts. A future
-firmware with a secure entropy source will also need to handle initial account
-setup on boards that already booted this image.
+The firmware writes no seed marker to a fresh file system without an entropy
+source. A fresh board reaches the login prompt but has no account to sign in
+with. Existing accounts can still authenticate with their stored password
+salts. A future firmware with a secure entropy source will also need to handle
+initial account setup on boards that already booted this image.
 
 The `watchdog` feature is off by default until the timer group watchdog
 passes a hardware test. Build with `--features watchdog` to test the
@@ -522,9 +523,8 @@ mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
   --flash-size 16mb --flash-mode dio 0x410000 target/seed/wt32-sc01-plus/storage.img
 ```
 
-The seeded image carries the first-installation marker, so the firmware
-creates the `sudo` group on first boot without reformatting the partition, but
-no account. The first login prints `No account exists. Create an account.`,
+The seeded image carries the seed marker. On first boot the firmware creates
+the `sudo` group without reformatting the partition, but no account. The first login prints `No account exists. Create an account.`,
 then asks `User name: `, `New password: ` and `Confirm the new password: `.
 It creates the first account before the session starts. The account's primary
 group is its own private group; it also gets membership in the `sudo` group.

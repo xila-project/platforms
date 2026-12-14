@@ -80,9 +80,9 @@ With `native-linked`, the firmware has 576 KiB and LittleFS starts at
 `native-linked` and `native-dev` place LittleFS at `0xA0000`. The default build
 places it at `0x80000`. Back up your files before you switch between them. The
 firmware does not migrate files. If the configured address holds no LittleFS
-superblock, it formats the partition and creates the default account. If it
-holds a superblock that does not match, the boot stops (see
-[Storage at boot](#storage-at-boot)).
+superblock, it formats the partition and writes the seed marker, so the first
+login can create an account. If it holds a superblock that does not match, the
+boot stops (see [Storage at boot](#storage-at-boot)).
 
 ## Recovery
 
