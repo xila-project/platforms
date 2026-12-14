@@ -1,7 +1,8 @@
 //! Asynchronous 4-wire SPI display bus over esp-hal's HSPI/VSPI DMA driver
 //! (feature `spi-display`, ESP32).
 //!
-//! [`SpiDisplayBus`] implements [`AsynchronousDisplayBus`] so that:
+//! [`SpiDisplayBus`] is a `mipidsi` [`Interface`] and
+//! [`NonBlockingInterface`], so that:
 //!
 //! - Panel commands (`0x2A`, `0x2B`, `0x2C`, and initialisation sequences) go
 //!   directly through the 64-byte hardware SPI FIFO without DMA resets or
@@ -13,7 +14,7 @@
 //! - Small (`<= 64` bytes), unaligned, or non-DMA-capable slices fall back to
 //!   synchronous FIFO transfers cleanly.
 
-use drivers_shared::devices::display::AsynchronousDisplayBus;
+use drivers_shared::devices::display::{LentPixels, MEMORY_WRITE_START};
 use esp_hal::{
     Blocking,
     dma::{DmaDescriptor, DmaTxBuffer, Preparation},
@@ -22,6 +23,10 @@ use esp_hal::{
         Error as SpiError,
         master::{SpiDma, SpiDmaTransfer},
     },
+};
+use mipidsi::{
+    interface::{Interface, InterfaceKind, NonBlockingInterface, StartPixelsError},
+    nb,
 };
 
 /// Bytes per DMA descriptor: at most 4095, kept a multiple of 4 for ESP32 PDMA.
@@ -40,10 +45,6 @@ pub const MINIMUM_DMA_TRANSFER_SIZE: usize = FIFO_SIZE + 1;
 /// Internal data RAM of the ESP32 (esp-hal's `DRAM` range, covering both
 /// primary DRAM and reclaimed DRAM2), which SPI PDMA reads directly.
 const INTERNAL_DATA_RAM: core::ops::Range<usize> = 0x3FFA_E000..0x4000_0000;
-
-const COLUMN_ADDRESS_SET: u8 = 0x2A;
-const ROW_ADDRESS_SET: u8 = 0x2B;
-const MEMORY_WRITE: u8 = 0x2C;
 
 /// Whether `length` bytes starting at `start` lie wholly in internal DRAM.
 fn is_internal(start: usize, length: usize) -> bool {
@@ -109,8 +110,9 @@ impl StaticTransmitBuffer {
 }
 
 // SAFETY: `SpiDisplayBus` starts a `StaticTransmitBuffer` transfer only on
-// caller-guaranteed internal SRAM buffers that remain valid and unmodified
-// until `wait_for_transfer` (or `Drop`) finishes the `SpiDmaTransfer`.
+// internal SRAM buffers that remain valid and unmodified until
+// `wait_for_transfer` (or `Drop`) finishes the `SpiDmaTransfer`: it either
+// waits before it returns, or the owner of `LentPixels` guarantees it.
 unsafe impl DmaTxBuffer for StaticTransmitBuffer {
     type View = Self;
     type Final = Self;
@@ -164,6 +166,8 @@ pub struct SpiDisplayBus {
     select: Output<'static>,
     command_data: Output<'static>,
     descriptors: Option<&'static mut [DmaDescriptor]>,
+    /// The pixels of the last `start_pixels`, until `wait_pixels` returns them.
+    lent: Option<LentPixels>,
 }
 
 impl SpiDisplayBus {
@@ -190,6 +194,7 @@ impl SpiDisplayBus {
             select,
             command_data,
             descriptors: Some(descriptors),
+            lent: None,
         })
     }
 
@@ -215,28 +220,6 @@ impl SpiDisplayBus {
             spi.write(chunk).map_err(SpiDisplayError::Spi)?;
         }
         Ok(())
-    }
-
-    fn write_command_fifo(&mut self, command: u8, arguments: &[u8]) -> Result<(), SpiDisplayError> {
-        self.wait_for_transfer()?;
-        let BusState::Idle(spi) = &mut self.state else {
-            return Err(SpiDisplayError::Unavailable);
-        };
-        self.select.set_low();
-        self.command_data.set_low();
-        let result = spi
-            .write(&[command])
-            .map_err(SpiDisplayError::Spi)
-            .and_then(|()| {
-                if arguments.is_empty() {
-                    Ok(())
-                } else {
-                    self.command_data.set_high();
-                    Self::write_fifo_chunks(spi, arguments)
-                }
-            });
-        self.select.set_high();
-        result
     }
 
     /// Launches a single DMA transfer with chip select already low and
@@ -313,25 +296,19 @@ impl SpiDisplayBus {
             BusState::Unavailable => Err(SpiDisplayError::Unavailable),
         }
     }
-}
 
-impl Drop for SpiDisplayBus {
-    fn drop(&mut self) {
-        let _ = self.wait_for_transfer();
-    }
-}
-
-impl AsynchronousDisplayBus for SpiDisplayBus {
-    type Error = SpiDisplayError;
-
-    fn send_command(&mut self, command: u8, arguments: &[u8]) -> Result<(), Self::Error> {
-        self.write_command_fifo(command, arguments)
-    }
-
-    fn send_pixels(&mut self, data: &[u8]) -> Result<(), Self::Error> {
-        if data.is_empty() {
-            return Ok(());
+    /// Waits for any background transfer to end, then raises chip select.
+    fn wait_for_transfer(&mut self) -> Result<(), SpiDisplayError> {
+        let transferring = matches!(self.state, BusState::Transferring(_));
+        self.finish_transfer_keep_select()?;
+        if transferring {
+            self.select.set_high();
         }
+        Ok(())
+    }
+
+    /// Writes `data`, which follows a command, and waits until it is sent.
+    fn send_data(&mut self, data: &[u8]) -> Result<(), SpiDisplayError> {
         self.wait_for_transfer()?;
         self.select.set_low();
         self.command_data.set_high();
@@ -340,71 +317,121 @@ impl AsynchronousDisplayBus for SpiDisplayBus {
         result
     }
 
-    unsafe fn start_window_pixels(
-        &mut self,
-        x_start: u16,
-        y_start: u16,
-        x_end: u16,
-        y_end: u16,
-        data: &[u8],
-    ) -> Result<bool, Self::Error> {
+    /// Starts to send `data` in the background when one DMA transfer can take
+    /// it, and otherwise sends it before it returns.
+    ///
+    /// A background transfer reads `data` until it ends: the caller must keep
+    /// `data` valid and unmodified until then.
+    fn start_data(&mut self, data: &[u8]) -> Result<(), SpiDisplayError> {
         self.wait_for_transfer()?;
-        if data.is_empty() {
-            return Ok(false);
+        if data.len() > FIFO_SIZE && data.len() <= self.capacity() && is_dma_eligible(data) {
+            self.select.set_low();
+            self.command_data.set_high();
+            self.start_dma_slice(data)
+        } else {
+            self.send_data(data)
         }
+    }
+}
 
-        let columns = [
-            (x_start >> 8) as u8,
-            x_start as u8,
-            (x_end >> 8) as u8,
-            x_end as u8,
-        ];
-        let rows = [
-            (y_start >> 8) as u8,
-            y_start as u8,
-            (y_end >> 8) as u8,
-            y_end as u8,
-        ];
-        self.write_command_fifo(COLUMN_ADDRESS_SET, &columns)?;
-        self.write_command_fifo(ROW_ADDRESS_SET, &rows)?;
+impl Drop for SpiDisplayBus {
+    fn drop(&mut self) {
+        let _ = self.wait_for_transfer();
+    }
+}
 
-        // Keep chip select asserted across RAMWR and the pixel stream.
+impl Interface for SpiDisplayBus {
+    type Word = u8;
+    type Error = SpiDisplayError;
+
+    const KIND: InterfaceKind = InterfaceKind::Serial4Line;
+
+    fn send_command(&mut self, command: u8, arguments: &[u8]) -> Result<(), Self::Error> {
+        self.wait_for_transfer()?;
         let BusState::Idle(spi) = &mut self.state else {
             return Err(SpiDisplayError::Unavailable);
         };
         self.select.set_low();
         self.command_data.set_low();
-        if let Err(error) = spi.write(&[MEMORY_WRITE]) {
+        let result = spi
+            .write(&[command])
+            .map_err(SpiDisplayError::Spi)
+            .and_then(|()| {
+                if arguments.is_empty() {
+                    Ok(())
+                } else {
+                    self.command_data.set_high();
+                    Self::write_fifo_chunks(spi, arguments)
+                }
+            });
+        // Keep chip select asserted across `RAMWR` and the pixel stream.
+        if command != MEMORY_WRITE_START || result.is_err() {
             self.select.set_high();
-            return Err(SpiDisplayError::Spi(error));
         }
-        self.command_data.set_high();
+        result
+    }
 
-        let capacity = self.capacity();
-        if data.len() > FIFO_SIZE && data.len() <= capacity && is_dma_eligible(data) {
-            self.start_dma_slice(data)?;
-            Ok(true)
-        } else {
-            let result = self.write_pixels_synchronous(data);
-            self.select.set_high();
-            result.map(|()| false)
+    fn send_pixels<const N: usize>(
+        &mut self,
+        pixels: impl IntoIterator<Item = [Self::Word; N]>,
+    ) -> Result<(), Self::Error> {
+        let mut staging = [0u8; FIFO_SIZE];
+        let mut length = 0;
+        for pixel in pixels {
+            if length + N > staging.len() {
+                self.send_data(&staging[..length])?;
+                length = 0;
+            }
+            staging[length..length + N].copy_from_slice(&pixel);
+            length += N;
+        }
+        if length != 0 {
+            self.send_data(&staging[..length])?;
+        }
+        Ok(())
+    }
+
+    fn send_repeated_pixel<const N: usize>(
+        &mut self,
+        pixel: [Self::Word; N],
+        count: u32,
+    ) -> Result<(), Self::Error> {
+        self.send_pixels(core::iter::repeat_n(pixel, count as usize))
+    }
+
+    fn send_raw_pixels(&mut self, data: &[Self::Word]) -> Result<(), Self::Error> {
+        if data.is_empty() {
+            return Ok(());
+        }
+        self.send_data(data)
+    }
+}
+
+impl NonBlockingInterface for SpiDisplayBus {
+    type Buffer = LentPixels;
+
+    fn start_pixels(
+        &mut self,
+        buffer: LentPixels,
+    ) -> Result<(), StartPixelsError<SpiDisplayError, LentPixels>> {
+        // SAFETY: the slice starts the transfer of `buffer`, whose lender
+        // keeps it valid and unmodified until that transfer ends.
+        match self.start_data(unsafe { buffer.as_slice() }) {
+            Ok(()) => {
+                self.lent = Some(buffer);
+                Ok(())
+            }
+            Err(error) => Err(StartPixelsError { error, buffer }),
         }
     }
 
-    fn wait_for_transfer(&mut self) -> Result<(), Self::Error> {
-        match core::mem::replace(&mut self.state, BusState::Unavailable) {
-            BusState::Idle(spi) => {
-                self.state = BusState::Idle(spi);
-                Ok(())
-            }
-            BusState::Transferring(transfer) => {
-                let (spi, buffer) = transfer.wait();
-                self.select.set_high();
-                self.descriptors = Some(buffer.into_descriptors());
-                self.state = BusState::Idle(spi);
-                Ok(())
-            }
-            BusState::Unavailable => Err(SpiDisplayError::Unavailable),
+    fn wait_pixels(&mut self) -> nb::Result<Option<LentPixels>, SpiDisplayError> {
+        if let BusState::Transferring(transfer) = &self.state
+            && !transfer.is_done()
+        {
+            return Err(nb::Error::WouldBlock);
         }
+        self.wait_for_transfer()?;
+        Ok(self.lent.take())
     }
 }

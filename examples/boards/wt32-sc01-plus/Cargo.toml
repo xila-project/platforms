@@ -29,9 +29,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
   "wifi",
   "network-settings",
 ] }
-# `Display::set_pixels_raw` (almindor/mipidsi#205) is not released yet: switch
-# to the next crates.io release once it is out.
-mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
+mipidsi = { workspace = true }
 static_cell = { version = "2", optional = true }
 xila = { workspace = true, default-features = false, features = [
   "graphics_rendering_rgb565",

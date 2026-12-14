@@ -40,7 +40,7 @@ drivers_peripherals = { workspace = true, features = [
 drivers_shared = { workspace = true, default-features = false, features = [
   "root-file-system",
 ] }
-mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false, optional = true }
+mipidsi = { workspace = true, optional = true }
 embedded-hal = { workspace = true, optional = true }
 peripherals = { workspace = true, features = ["real-time-clock"] }
 embedded-storage = "0.3"

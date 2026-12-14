@@ -142,9 +142,9 @@ pub fn can_controller(
 #[cfg(feature = "display")]
 pub trait AsynchronousFlush: Send + Sync {
     /// Starts flushing `data` (already in the panel's wire pixel format) to
-    /// `area`. Returns `true` when an asynchronous transfer is now in flight
-    /// and must be completed by [`wait_for_flush`](Self::wait_for_flush) before
-    /// `data` is reused, or `false` when the transfer completed synchronously.
+    /// `area`. Returns `true` when a transfer started, which
+    /// [`wait_for_flush`](Self::wait_for_flush) must complete before `data` is
+    /// reused, or `false` when the screen reads `data` no more.
     ///
     /// # Safety
     ///

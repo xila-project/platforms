@@ -149,8 +149,8 @@ unsafe extern "C" fn asynchronous_flush_callback(
         driver.start_flush(area, buffer)
     };
     if !pending {
-        // SAFETY: the transfer completed synchronously, so LVGL may reuse the
-        // buffer immediately without invoking `flush_wait_cb`.
+        // SAFETY: no transfer started, so LVGL may reuse the buffer
+        // immediately without invoking `flush_wait_cb`.
         unsafe { lvgl::lv_display_flush_ready(display) };
     }
 }

@@ -3583,10 +3583,11 @@ dependencies = [
 [[package]]
 name = "mipidsi"
 version = "0.10.0"
-source = "git+https://github.com/almindor/mipidsi?rev=5ed6df58d9b8a2b9037221bc03de1328340eaf47#5ed6df58d9b8a2b9037221bc03de1328340eaf47"
+source = "git+https://github.com/almindor/mipidsi?rev=3bf5c6bd14e7cdfa3e3fffd94e0fdccbb416acae#3bf5c6bd14e7cdfa3e3fffd94e0fdccbb416acae"
 dependencies = [
  "embedded-graphics-core",
  "embedded-hal 1.0.0",
+ "nb 1.1.0",
 ]
 
 [[package]]
@@ -7641,6 +7642,7 @@ dependencies = [
  "esp-radio",
  "esp-radio-rtos-driver",
  "esp-rtos",
+ "mipidsi",
  "nb 1.1.0",
  "portable-atomic",
  "sdio",
