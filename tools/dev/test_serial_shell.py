@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from serial_shell import ShellError, log_in, read_secret, redact
+from serial_shell import ShellError, log_in, main, read_secret, redact
 
 
 class LoginTests(unittest.TestCase):
@@ -42,6 +42,22 @@ class LoginTests(unittest.TestCase):
         ) as send, self.assertRaises(ShellError):
             log_in(None, "test_user", "fixture", timeout=0)
         send.assert_not_called()
+
+
+class AccountNameTests(unittest.TestCase):
+    def test_names_without_a_leading_ascii_letter_are_refused(self):
+        for name in ("_x", "1x"):
+            argv = [
+                "serial_shell.py",
+                "--user",
+                name,
+                "--password-file",
+                "password.txt",
+                "/dev/null",
+            ]
+            with patch("sys.argv", argv), self.assertRaises(SystemExit) as context:
+                main()
+            self.assertIn("Invalid account name", str(context.exception))
 
 
 class SecretTests(unittest.TestCase):

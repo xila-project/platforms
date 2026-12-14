@@ -209,7 +209,9 @@ def main():
     )
     arguments = parser.parse_args()
     try:
-        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,31}", arguments.user):
+        # The same rule as Core's users::names::is_valid_user_name: an ASCII
+        # letter, then up to 31 ASCII letters, digits, "_" or "-".
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,31}", arguments.user):
             raise ShellError("Invalid account name.")
         password = read_secret(arguments.password_file, "account password")
         if not password:
