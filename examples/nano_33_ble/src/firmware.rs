@@ -380,7 +380,14 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
         executable_context,
         virtual_file_system,
         task,
-        &[(&SHELL_PATH, command_line_shell::ShellExecutable)]
+        &[
+            (&SHELL_PATH, command_line_shell::ShellExecutable),
+            #[cfg(feature = "development_transfer")]
+            (
+                &"/applications/executables/transfer",
+                transfer_application::TransferExecutable
+            ),
+        ]
     )
     .await
     .expect("Failed to mount the executables");
@@ -405,9 +412,17 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
         .await;
     }
 
-    #[cfg(any(feature = "native-dev", feature = "native-linked"))]
+    #[cfg(any(
+        feature = "development_transfer",
+        feature = "native-dev",
+        feature = "native-linked"
+    ))]
     const PATHS: &str = "/system/executables:/applications/executables";
-    #[cfg(not(any(feature = "native-dev", feature = "native-linked")))]
+    #[cfg(not(any(
+        feature = "development_transfer",
+        feature = "native-dev",
+        feature = "native-linked"
+    )))]
     const PATHS: &str = "/system/executables";
     task_manager
         .set_environment_variable(task, "PATH", PATHS)
