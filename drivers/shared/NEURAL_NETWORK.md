@@ -29,6 +29,35 @@ model contents are verified by Nanoglia. The shared immutable graph retains the 
 until the last owner drops. Xila's Arc implementation also supports targets without pointer
 atomics. The backend reports only graphs fitting Core's six-dimension VFS metadata layout.
 
+## States and language models
+
+`neural-network-states` lets the loader accept `LoadRequest::STATES_BY_NAME`
+(Core decision 0373). The loader then pairs each input with the output of the
+same name, for the names that exactly one input and exactly one output have, and
+loads the graph with nanoglia's `LoadOptions::with_states`. The key and value
+caches of a language model become one state buffer each in the execution
+context. They persist between `COMPUTE` commands of the same descriptor, and the
+application does not write them. A model without such a pair fails the load with
+`InvalidArgument`. Without the feature, the flag fails with `Unsupported`.
+
+To read the names, the loader prepares the graph once, drops it and prepares it
+again with the pairs. The first graph block is freed before the second one is
+allocated, so the peak memory does not grow. The load takes about twice as long.
+
+`neural-network-language-model` adds the states and the 20 operators of the
+language models that nanoglia's `tools/llm-export` recipe writes (llama2.c
+checkpoints, int8 weights, float32 activations). The `neural-network` feature
+includes both. For stories260K with a cache of 128 positions, measured with
+`nanoglia check --states auto` (64-bit build of nanoglia `main` at `3b1405e`,
+the code that nanoglia 0.4.0 released):
+
+| Item | Bytes |
+| --- | --- |
+| Model | 506,768 |
+| Graph block | 77,408 |
+| Execution context, of which 163,840 for the 10 states | 263,392 |
+| During `LOAD`: staged model and nanoglia's copy (#417) | 1,013,536 |
+
 ## Backend information node
 
 `mount_backend_information(vfs, task, "/devices/nn/backend")` registers a read-only text node that

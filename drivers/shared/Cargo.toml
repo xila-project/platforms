@@ -88,9 +88,43 @@ neural-network-core = [
   "dep:task",
 ]
 neural-network-all-ops = ["nanoglia/all-ops"]
-neural-network = ["neural-network-core", "neural-network-all-ops"]
+neural-network = [
+  "neural-network-core",
+  "neural-network-all-ops",
+  "neural-network-states",
+]
 neural-network-cmsis-nn = ["neural-network", "nanoglia/cmsis-nn"]
 neural-network-esp-nn = ["neural-network", "nanoglia/esp-nn"]
+# Hold the inputs and outputs of the same name as states that persist between
+# inferences (`LoadRequest::STATES_BY_NAME`): the key and value caches of a
+# language model.
+neural-network-states = ["neural-network-core"]
+# Language models exported by nanoglia's `tools/llm-export` recipe (llama2.c
+# checkpoints such as stories260K): float32 activations, int8 weights, caches as
+# states. The operators are those of `nanoglia check` on stories260K.
+neural-network-language-model = [
+  "neural-network-states",
+  "nanoglia/op-add",
+  "nanoglia/op-batch-matmul",
+  "nanoglia/op-broadcast-to",
+  "nanoglia/op-cast",
+  "nanoglia/op-concatenation",
+  "nanoglia/op-cos",
+  "nanoglia/op-dynamic-update-slice",
+  "nanoglia/op-embedding-lookup",
+  "nanoglia/op-fully-connected",
+  "nanoglia/op-logistic",
+  "nanoglia/op-mean",
+  "nanoglia/op-mul",
+  "nanoglia/op-pack",
+  "nanoglia/op-reshape",
+  "nanoglia/op-rsqrt",
+  "nanoglia/op-sin",
+  "nanoglia/op-slice",
+  "nanoglia/op-softmax",
+  "nanoglia/op-sub",
+  "nanoglia/op-transpose",
+]
 # TensorFlow Lite dense classifiers, including the Digits model.
 neural-network-classifier = [
   "neural-network-core",
