@@ -69,7 +69,7 @@ draft waits for platforms#246.
 | [0048](0048-compact-sha2-on-espressif.md) | Use compact software SHA-2 on Espressif targets | Accepted | 2026-12-08 |
 | [0049](0049-xtensa-runtime-from-the-esp-hal-release-tag.md) | Take xtensa-lx-rt from the esp-hal 1.2.3 release tag | Superseded by 0052 | 2026-12-10 |
 | [0050](0050-stable-source-path-remapping.md) | Remap source paths with stable compiler flags | Accepted | 2026-12-10 |
-| [0051](0051-speaker-dma-on-demand.md) | Allocate speaker DMA on demand | Accepted | 2026-12-08 |
+| [0051](0051-speaker-dma-on-demand.md) | Allocate speaker DMA on demand | Superseded by 0060 | 2026-12-08 |
 | [0052](0052-esp-hal-1-3-with-optimized-hal-code.md) | Move the Espressif boards to esp-hal 1.3 and build esp-hal at opt-level 2 where it needs it | Accepted | 2026-12-12 |
 | [0053](0053-reclaim-bootloader-ram.md) | Use reclaimed bootloader SRAM for the Espressif heap | Accepted | 2026-12-08 |
 | [0054](0054-stm32f746g-discovery.md) | STM32F746G-DISCO: storage, memory and emulator | Accepted | 2026-12-13 |
@@ -78,3 +78,4 @@ draft waits for platforms#246.
 | [0057](0057-use-host-terminal-settings-for-native-console.md) | Use host terminal settings for the native console | Superseded by 0059 | 2026-12-13 |
 | [0058](0058-raspberry-pi-pico-2-w-on-embassy-rp.md) | Raspberry Pi Pico 2 W on embassy-rp, with the Cortex-M runtime shared | Accepted | 2026-12-13 |
 | [0059](0059-cancel-hidden-native-input-as-end-of-input.md) | Cancel hidden native input as end of input | Accepted (supersedes 0057) | 2026-12-13 |
+| [0060](0060-speaker-dma-while-audio-is-queued.md) | Run the speaker DMA only while a stream has queued audio | Accepted (supersedes 0051) | 2026-12-14 |
