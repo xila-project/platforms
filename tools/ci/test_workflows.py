@@ -491,7 +491,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
 
     def test_workspace_actions_share_one_pinned_revision(self):
         revisions = set()
-        for workflow in sorted((ROOT / '.github/workflows').glob('*.yml')):
+        for workflow in sorted((ROOT / '.github').glob('*/**/*.yml')):
             revisions.update(re.findall(
                 r'xila-project/workspace/\.github/(?:actions/setup-rust|workflows/quality\.yml)@([0-9a-f]{40})',
                 workflow.read_text()))

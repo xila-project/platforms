@@ -1,0 +1,41 @@
+name: Setup Espressif build toolchain and cache
+description: >-
+  Restore the Espressif toolchain, then prepare the Rust toolchain of the board
+  and mr-boxington with the shared setup-rust action
+inputs:
+  xtensa:
+    description: Install the Espressif Xtensa toolchain instead of the stable Rust toolchain
+    required: true
+  cache-generation:
+    description: Build cache generation key; empty keeps the build cache off
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: "Setup | Espressif toolchain cache key"
+      if: ${{ inputs.xtensa == 'true' }}
+      id: pins
+      shell: bash
+      run: |
+        set -euo pipefail
+        pins=$(sed -n -E 's/^(rust_version|esp_gcc_version|espup_version) = "(.*)"$/\1-\2/p' mise.toml)
+        test "$(printf '%s\n' "$pins" | wc -l)" -eq 3
+        printf 'value=%s\n' "${pins//$'\n'/-}" >> "$GITHUB_OUTPUT"
+    # Change `v1` when `setup:espressif-rust` installs different components.
+    - name: "Setup | Espressif toolchain cache"
+      if: ${{ inputs.xtensa == 'true' }}
+      uses: actions/cache@v6
+      with:
+        path: ~/.rustup/toolchains/esp
+        key: espressif-toolchain-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.pins.outputs.value }}
+    # The `objects` payload holds compiled crates by content. The `target`
+    # payload does not fit: these jobs keep tools under `target` before the
+    # restore, and Cargo rebuilds the restored crates.
+    - name: "Setup | Rust toolchain and build cache"
+      uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
+      with:
+        toolchain-task: ${{ inputs.xtensa == 'true' && 'ci:toolchain-espressif' || 'ci:toolchain' }}
+        cache-enabled: ${{ inputs.cache-generation != '' }}
+        cache-mode: objects
+        cache-generation: ${{ inputs.cache-generation }}

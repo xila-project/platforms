@@ -95,6 +95,21 @@ remap_rust_paths() {
     fi
 }
 
+# Cargo of a rustup toolchain. With XILA_MBX=1, which continuous integration
+# sets for its build cache, mr-boxington runs it, as the mise Cargo wrapper does
+# for the host toolchain. mbx takes the Cargo to run from CARGO: without it, it
+# can run the Cargo of another toolchain that is first on PATH.
+toolchain_cargo() {
+    local toolchain=$1 cargo_path
+    shift
+    if [[ ${XILA_MBX:-0} == 1 ]]; then
+        cargo_path=$(rustup which --toolchain "$toolchain" cargo)
+        CARGO=$cargo_path rustup run "$toolchain" mbx "$@"
+    else
+        rustup run "$toolchain" cargo "$@"
+    fi
+}
+
 prepare_native_sdk() {
     if [[ -z ${XILA_SDK_DIRECTORY:-} ]]; then
         XILA_SDK_DIRECTORY=$(mise run --quiet setup:native-sdk "$1")
@@ -176,11 +191,11 @@ build_xtensa() {
         else
             build_args+=(--config "target.$target.rustflags=[\"-C\",\"llvm-args=-print-after=finalize-isel\",\"-Zunstable-options\",\"--jobs-backend=1\"]")
         fi
-        CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
+        CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo esp "${build_args[@]}" --target "$target" \
             -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size 2>&1 \
             | awk -f tools/dev/literal_loads.awk
     else
-        CC_SHELL_ESCAPED_FLAGS=1 rustup run esp cargo "${build_args[@]}" --target "$target" \
+        CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo esp "${build_args[@]}" --target "$target" \
             -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size
     fi
     [[ "$output" != check ]] || exit 0
@@ -196,7 +211,7 @@ build_riscv() {
     source_path_flags=$(c_path_flags)
     export "$c_flags_variable=${!c_flags_variable-}$source_path_flags"
     remap_rust_paths
-    CC_SHELL_ESCAPED_FLAGS=1 rustup run "$rust_version" cargo "${build_args[@]}" --target "$target"
+    CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo "$rust_version" "${build_args[@]}" --target "$target"
     [[ "$output" != check ]] || exit 0
 }
 
@@ -253,7 +268,8 @@ check_wamr_instruction_ram() {
 
 # Extra C compiler flags of an Xtensa board.
 c_flags=
-# rustup runs the esp toolchain directly: the mise Cargo wrapper is host-only.
+# rustup selects the toolchain (toolchain_cargo): the mise Cargo wrapper is
+# host-only.
 build_args=("$cargo_command" --locked -p "$package" --profile release-embedded "$@")
 # The flash size must match the board's partition table. Boards that do not
 # set a flash frequency use espflash's default for the chip.
