@@ -44,11 +44,12 @@ in pause.
 RAM: no change in static RAM. The 8,288 bytes of DMA storage on the internal
 heap are reserved only while audio plays, not while a stream is open.
 
-Flash memory: 364 more bytes on the WT32-SC01 Plus (`.text` +348, `.rodata`
-+16).
+Flash memory: 452 more bytes of `.text` on the WT32-SC01 Plus, measured
+against `main` with the same lockfile.
 
 CPU time: an open stream that plays nothing uses no processor time. With
-Serpent open, the processor load went from 21.5% to 3.4%.
+Serpent open, the processor load went from 21.5% to 3.4%. A start of an empty
+stream also starts no DMA.
 
 Security and stability: the task stops the DMA before it frees the storage.
 The driver now reserves the 8,288 bytes of DMA storage on the internal heap
