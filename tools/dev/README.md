@@ -3,7 +3,7 @@
 Helper scripts for working on Xila boards from a host computer. The Python
 tools are standard library only, run with Python 3 and are executable
 directly; pass the board's serial device explicitly, for example
-`/dev/ttyUSB0` — none of them has a default device path.
+`/dev/ttyUSB0`; none of them has a default device path.
 
 The build and flash helpers (`build_espressif_image.sh`,
 `build_esp32c6_sdk_images.sh`, `check_espressif.sh`,
@@ -28,10 +28,10 @@ compiler flags that keep local source paths out of the image
 
 All three helpers talk to the board's UART console (115200 baud, 8N1, raw)
 over a USB-to-UART bridge on the host, using only the standard library
-(`termios`, and `fcntl` for the modem lines) — no pyserial or other
+(`termios`, and `fcntl` for the modem lines), no pyserial or other
 dependency. Each helper restores the port's settings when it exits. Linux only.
 
-### `serial_shell.py` — run commands in the board's serial shell
+### `serial_shell.py` - run commands in the board's serial shell
 
 Logs in on the board's serial console with `--user` and the password read from
 `--password-file` (one line), then sends the lines read from standard input to
@@ -55,7 +55,7 @@ console asks `User name: ` and `Password: ` and the helper answers those.
 Open the port at the user name prompt; if the board has already printed
 that prompt before the port opens, reset the board with the port open.
 
-### `esp32_reset_capture.py` — reset an ESP32 and capture its boot log
+### `esp32_reset_capture.py` - reset an ESP32 and capture its boot log
 
 Resets the chip through the RTS line of the USB-to-UART bridge and prints
 the boot log. It works for any ESP32 behind a bridge that follows the
