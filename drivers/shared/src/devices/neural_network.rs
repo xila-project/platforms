@@ -5,7 +5,7 @@ use drivers_neural_network::{LoaderDevice, NeuralNetworkDevice};
 use file_system::{BaseOperations, CharacterDevice, Context, MountOperations, Size};
 use io_error::{Kind, Result};
 use nanoglia::{Encoding, Graph, GraphExecutionContext, GraphHandle, OwnedGraph};
-use neural_network::{Backend, Loader, ModelBuffer as CoreModelBuffer, ModelEncoding};
+use neural_network::{Backend, LoadOptions, Loader, ModelBuffer as CoreModelBuffer, ModelEncoding};
 use portable_atomic_util::Arc;
 
 pub use nanoglia::{Global, Target};
@@ -81,6 +81,13 @@ impl<G: GraphHandle<Allocator = Global> + Send + Sync + 'static> Backend for Nan
     }
     fn compute(&self, execution: &mut Self::Execution) -> Result<()> {
         execution.compute().map_err(map_error)
+    }
+    #[cfg(feature = "neural-network-states")]
+    fn is_state_input(&self, index: usize) -> bool {
+        self.graph
+            .graph()
+            .states()
+            .any(|state| state.input == index)
     }
 }
 
@@ -161,13 +168,32 @@ impl Loader for NanogliaLoader {
     /// and mutable slice access. Consequently, `load` must allocate a new block and copy the bytes
     /// from the incoming [`CoreModelBuffer`] before dropping it, causing a transient ~2x peak memory
     /// consumption during model loading.
-    fn load(&self, encoding: ModelEncoding, model: CoreModelBuffer) -> Result<Self::Backend> {
+    ///
+    /// # States
+    /// With [`LoadOptions::states_by_name`] and the `neural-network-states` feature, the loader
+    /// prepares the graph once to read the names of its inputs and outputs, drops it, and
+    /// prepares it again with the pairs as states (see [`state_pairs`]). The first graph is freed
+    /// before the second one is allocated, so the peak memory does not grow; the load takes about
+    /// twice the time. Without the feature, the option fails with [`Kind::Unsupported`].
+    fn load(
+        &self,
+        encoding: ModelEncoding,
+        options: LoadOptions,
+        model: CoreModelBuffer,
+    ) -> Result<Self::Backend> {
         if encoding != ModelEncoding::TensorFlowLite {
+            return Err(Kind::Unsupported);
+        }
+        if options.states_by_name && !cfg!(feature = "neural-network-states") {
             return Err(Kind::Unsupported);
         }
         let mut block = NanogliaModelBuffer::new_zeroed(model.len(), Global).map_err(map_error)?;
         block.as_mut_slice().copy_from_slice(&model);
         drop(model);
+        #[cfg(feature = "neural-network-states")]
+        if options.states_by_name {
+            return load_with_states(block, self.target);
+        }
         let graph = OwnedGraph::load_in(block, Encoding::TensorFlowLite, self.target, Global)
             .map_err(map_error)?;
         Ok(NanogliaBackend {
@@ -178,6 +204,64 @@ impl Loader for NanogliaLoader {
     fn maximum_model_size(&self) -> usize {
         self.maximum_model_size
     }
+}
+
+/// Prepare `model` with each input and the output of the same name as a state.
+#[cfg(feature = "neural-network-states")]
+fn load_with_states(
+    model: NanogliaModelBuffer,
+    target: Target,
+) -> Result<NanogliaBackend<OwnedGraph<Global>>> {
+    let pairs = {
+        let probe = Graph::load_in(
+            &[model.as_slice()],
+            Encoding::TensorFlowLite,
+            target,
+            Global,
+        )
+        .map_err(map_error)?;
+        state_pairs(&probe)
+    };
+    // A model without such a pair cannot hold states: report the mistake instead of loading a
+    // graph that forgets its caches.
+    if pairs.is_empty() {
+        return Err(Kind::InvalidArgument);
+    }
+    let options = nanoglia::LoadOptions::new().with_states(&pairs);
+    let graph =
+        OwnedGraph::load_with_options(model, Encoding::TensorFlowLite, target, options, Global)
+            .map_err(map_error)?;
+    Ok(NanogliaBackend {
+        graph: Arc::new(graph),
+    })
+}
+
+/// Pair each input with the output of the same name, for the names that exactly one input and
+/// exactly one output have, as `nanoglia check --states auto` does. Unnamed tensors and shared
+/// names are skipped: they do not tell which tensors to pair.
+#[cfg(feature = "neural-network-states")]
+fn state_pairs<A: nanoglia::Allocator>(
+    graph: &Graph<'_, A>,
+) -> alloc::vec::Vec<nanoglia::StatePair> {
+    let input_name = |index| graph.input(index).map_or("", |desc| desc.name);
+    let output_name = |index| graph.output(index).map_or("", |desc| desc.name);
+    let mut pairs = alloc::vec::Vec::new();
+    for input in 0..graph.input_count() {
+        let name = input_name(input);
+        if name.is_empty()
+            || (0..graph.input_count())
+                .filter(|&other| input_name(other) == name)
+                .count()
+                != 1
+        {
+            continue;
+        }
+        let mut outputs = (0..graph.output_count()).filter(|&output| output_name(output) == name);
+        if let (Some(output), None) = (outputs.next(), outputs.next()) {
+            pairs.push(nanoglia::StatePair { input, output });
+        }
+    }
+    pairs
 }
 
 /// Construct a VFS device providing dynamic model loading.

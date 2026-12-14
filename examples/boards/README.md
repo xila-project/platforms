@@ -823,6 +823,44 @@ bytes on the WT32-SC01 Plus, and static RAM grows by 16 bytes on both boards.
 With the feature off, both boards build to the same sizes as `main` (the
 image within 96 bytes), so it adds no code when disabled.
 
+## Language models
+
+The WT32-SC01 Plus enables the `neural-network-language-model` board feature
+by default. The classic WT32-SC01 does not: the feature adds about 73 KB of
+flash, and its 832 KiB storage partition cannot hold the Story Writer package
+(about 565 KB) beside the other packages. Its PSRAM is large enough for the
+model. To enable the feature on the classic board, build it with the default
+features and the feature:
+`mise run build:wt32-sc01-elf -- --features neural-network-language-model`.
+
+The feature adds the states and operators that the Story Writer application
+needs to run stories260K
+([applications#512](https://github.com/xila-project/applications/issues/512)),
+and raises the limit of the `/devices/nn/cpu` loader from 256 KiB to 1 MiB.
+See `drivers/shared/NEURAL_NETWORK.md` and decision 0062. The model needs
+about 850 KB of RAM while it is open, so it runs only from PSRAM.
+
+Measured on 2026-12-14 with the pinned Espressif Rust 1.100.0.0 toolchain and
+nanoglia 0.4.0, as the sum of the `.text`, `.rodata` and `.data` sections of
+the ELF file (`tools/ci/size_report.py`). Core was patched to the head of
+core#1247. "Off" and "On" use the default features of the board without and
+with `neural-network-language-model`:
+
+| Board | `main` (nanoglia 0.3) | Off | On | On minus off | Application partition |
+| --- | --- | --- | --- | --- | --- |
+| WT32-SC01 Plus | 2,730,921 | 2,753,621 | 2,821,921 (default) | +68,300 | 4 MiB |
+| WT32-SC01 | 2,021,805 | 2,047,305 (default) | 2,120,273 | +72,968 | 3,200 KiB |
+
+Static RAM (`.data` plus `.bss`) grows by 72 bytes on the WT32-SC01 Plus with
+the feature and does not change on the WT32-SC01. The loader limit allocates
+nothing until an application writes a model.
+
+nanoglia 0.4 also adds flash with the feature off: +25,500 bytes on the
+WT32-SC01 and +22,700 bytes on the WT32-SC01 Plus, against `main` with
+nanoglia 0.3. Its graph loader is larger, and its new hybrid fully connected
+kernel is not gated by a Cargo feature. This cost is accepted for now:
+[platforms#510](https://github.com/xila-project/platforms/issues/510).
+
 ## Crash reports
 
 The `crash` board feature retains crash reports across a reset
