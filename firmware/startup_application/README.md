@@ -34,7 +34,8 @@ The Espressif firmware (`firmware/espressif`), the native runtime
   login on the serial console (the console prints `No account exists. Create
   an account.`, then asks `User name: `, `New password: ` and `Confirm the new
   password: `), or seed one into the image like the Clock profile's `clock`
-  account.
+  account. That account has the password hash `!`, Core's login-disabled hash,
+  so it cannot log in.
 
 Other keys, such as `$schema`, are ignored.
 
