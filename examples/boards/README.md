@@ -490,14 +490,16 @@ the log, a few per second at most, so that they do not bury the session.
 
 To seed the `storage` partition with the native application shortcuts
 (Activity, File manager, Settings and Terminal), the official package registry,
-and the Calculator, Clock, Digits, Pixel Painter, Serpent, Synth, Text Editor,
-Tile Merge and Weather WebAssembly application bundles, build the raw
-4096-byte-block LittleFS image. The task reads the image size from the
+and the Calculator, Clock, Digits, Pixel Painter, Serpent, Story Writer, Synth,
+Text Editor, Tile Merge and Weather WebAssembly application bundles, build the
+raw 4096-byte-block LittleFS image. The task reads the image size from the
 `storage` row of [layout.toml](wt32-sc01-plus/layout.toml).
 
 The task downloads the signed bundles that
 [bundles.lock.json](../../tools/fs_image/profiles/bundles.lock.json) pins and
 verifies them. Set `XILA_BUNDLES_DIR` only when testing locally built bundles.
+`tools/bundle_applications.sh` does not package Story Writer: add its bundle
+yourself, or the task stops.
 See the [seed image documentation](../../tools/fs_image/README.md) for the
 bundle inputs.
 Writing the image at the partition offset replaces its existing contents.
@@ -839,6 +841,10 @@ needs to run stories260K
 and raises the limit of the `/devices/nn/cpu` loader from 256 KiB to 1 MiB.
 See `drivers/shared/NEURAL_NETWORK.md` and decision 0062. The model needs
 about 850 KB of RAM while it is open, so it runs only from PSRAM.
+
+The WT32-SC01 Plus storage image seeds Story Writer. Measured on 2026-12-14,
+the seeded image uses 498 of its 3,056 blocks of 4096 bytes, and 344 without
+Story Writer.
 
 Measured on 2026-12-14 with the pinned Espressif Rust 1.100.0.0 toolchain and
 nanoglia 0.4.0, as the sum of the `.text`, `.rodata` and `.data` sections of

@@ -84,7 +84,8 @@ the file system, the account initialization marker and the UTC time zone.
 The `wt32-sc01` and `wt32-sc01-plus`
 profiles share the Activity, File Manager, Settings and Terminal shortcuts and
 seed the official registry. The Plus profile also includes the same nine Wasm
-applications. The classic `wt32-sc01` profile includes Calculator and Digits. Each board task writes a raw 4096-byte-block LittleFS image to
+applications and Story Writer. The classic `wt32-sc01` profile includes
+Calculator and Digits. Each board task writes a raw 4096-byte-block LittleFS image to
 `target/seed/<board>/storage.img` (`seed.img` for the Nano 33 BLE), sized to
 the `storage` partition in the board's nanoflash layout
 ([`nano-33-ble`](../../examples/nano_33_ble/layout.toml), [`wt32-sc01`](../../examples/boards/wt32-sc01/layout.toml),
