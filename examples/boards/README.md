@@ -848,6 +848,31 @@ QEMU board builds this way. Real-time clock memory does not survive
 power loss: a power cycle after a crash and before the next boot keeps
 no report.
 
+## Console file transfer
+
+The Cargo feature `development_transfer` adds the `transfer` executable to a
+board. A program on the computer then copies files to the board and runs
+programs over the serial console
+([Core decision 0370](https://github.com/xila-project/core/blob/main/documentation/decisions/0370-share-the-console-protocol.md)).
+The feature is off by default. The WT32-SC01 Plus release files enable it for
+the package catalog of the website
+([decision 0061](../../documentation/decisions/0061-console-file-transfer-in-plus-images.md)).
+
+The image with the feature still refuses a transfer until root enables it on
+the board:
+
+```text
+sudo transfer enable
+sudo transfer serve
+```
+
+The second command starts one session. The session ends on Control+C or after
+60 seconds without a request. `sudo transfer disable` turns the transfer off
+again.
+
+The Espressif console holds 256 input bytes. A host therefore sends at most
+176 file bytes in one frame.
+
 ## Flashing with nanoflash
 
 The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.

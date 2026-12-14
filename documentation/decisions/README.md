@@ -79,3 +79,4 @@ draft waits for platforms#246.
 | [0058](0058-raspberry-pi-pico-2-w-on-embassy-rp.md) | Raspberry Pi Pico 2 W on embassy-rp, with the Cortex-M runtime shared | Accepted | 2026-12-13 |
 | [0059](0059-cancel-hidden-native-input-as-end-of-input.md) | Cancel hidden native input as end of input | Accepted (supersedes 0057) | 2026-12-13 |
 | [0060](0060-speaker-dma-while-audio-is-queued.md) | Run the speaker DMA only while a stream has queued audio | Accepted (supersedes 0051) | 2026-12-14 |
+| [0061](0061-console-file-transfer-in-plus-images.md) | Enable the console file transfer in the WT32-SC01 Plus release files | Accepted | 2026-12-14 |
