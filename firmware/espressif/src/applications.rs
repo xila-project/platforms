@@ -16,11 +16,12 @@
 //! A failure never stops the start-up: the application is left out, with a
 //! warning, and the sessions start.
 
+use alloc::boxed::Box;
 use xila::{
     executable::{ExecutableContext, ExecutableTrait, ExecutableWrapper},
     file_system::{Kind, Permissions},
     log, task,
-    virtual_file_system::VirtualFileSystem,
+    virtual_file_system::{ItemStatic, VirtualFileSystem},
 };
 
 /// Mounts the native applications and WebAssembly runtime.
@@ -78,10 +79,8 @@ pub(crate) async fn mount(
     .await;
     #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
     {
-        mount_application(virtual_file_system, task, crate::WASM_PATH, async || {
-            virtual_file_system
-                .mount_static(task, crate::WASM_PATH, wasm_runner.device())
-                .await
+        mount_application(virtual_file_system, task, crate::WASM_PATH, || {
+            wasm_runner.device()
         })
         .await;
     }
@@ -132,11 +131,9 @@ async fn mount_one(
     path: &'static str,
     executable: impl ExecutableTrait + 'static,
 ) {
-    mount_application(virtual_file_system, task, path, async || {
+    mount_application(virtual_file_system, task, path, || {
         let wrapper = ExecutableWrapper::new(executable, context);
-        virtual_file_system
-            .mount_character_device(task, path, wrapper)
-            .await
+        ItemStatic::CharacterDevice(Box::leak(Box::new(wrapper)))
     })
     .await;
 }
@@ -145,8 +142,21 @@ async fn mount_application(
     virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,
     path: &'static str,
-    mount: impl AsyncFnOnce() -> xila::io_error::Result<()>,
+    item: impl FnOnce() -> ItemStatic,
 ) {
+    // Only the item construction is generic: one copy of the file system
+    // steps serves every application.
+    if prepare_entry(virtual_file_system, task, path).await {
+        create_entry(virtual_file_system, task, path, item()).await;
+    }
+}
+
+/// Removes the entry of an earlier boot. Returns whether the path is free.
+async fn prepare_entry(
+    virtual_file_system: &'static VirtualFileSystem,
+    task: task::TaskIdentifier,
+    path: &'static str,
+) -> bool {
     match virtual_file_system
         .get_statistics_for_task(task, &path)
         .await
@@ -155,30 +165,37 @@ async fn mount_application(
             // An earlier boot's mount: replace it.
             if let Err(error) = virtual_file_system.remove(task, path).await {
                 log::warning!("Xila: {path} is not mounted: cannot replace the old entry: {error}");
-                return;
+                return false;
             }
+            true
         }
         Ok(statistics) => {
             log::warning!(
                 "Xila: {path} is not mounted: it holds a {:?}, which is kept",
                 statistics.kind
             );
-            return;
+            false
         }
-        Err(xila::io_error::Kind::NotFound) => {}
+        Err(xila::io_error::Kind::NotFound) => true,
         Err(error) => {
             log::warning!("Xila: {path} is not mounted: {error}");
-            return;
+            false
         }
     }
-    if let Err(error) = mount().await {
-        log::warning!("Xila: {path} is not mounted: {error}");
-        return;
-    }
+}
+
+/// Creates the entry with its final permissions: one LittleFS write fewer
+/// than a separate `set_permissions`.
+async fn create_entry(
+    virtual_file_system: &'static VirtualFileSystem,
+    task: task::TaskIdentifier,
+    path: &'static str,
+    item: ItemStatic,
+) {
     if let Err(error) = virtual_file_system
-        .set_permissions(task, path, Permissions::EXECUTABLE)
+        .mount_static_with_permissions(task, path, item, Permissions::EXECUTABLE)
         .await
     {
-        log::warning!("Xila: {path} cannot be made executable: {error}");
+        log::warning!("Xila: {path} is not mounted: {error}");
     }
 }
