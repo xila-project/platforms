@@ -3704,9 +3704,9 @@ dependencies = [
 
 [[package]]
 name = "nanoglia"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3b346697273f3cfc9aef0a1a3ed67e6f05b1c35b99bfc505fa916d3c5297cce"
+checksum = "bfec07ee0db8e8bf4b4733725d01fb0f4267f12096c9ef220fdad3a86897fe59"
 dependencies = [
  "nanoglia-cmsis-nn",
  "nanoglia-core",
@@ -3717,9 +3717,9 @@ dependencies = [
 
 [[package]]
 name = "nanoglia-cmsis-nn"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4592d8884272d19a396878b6ddda161842c7fe4fef7ccbb269c244e40dc6701a"
+checksum = "d84c84737c219c516936557756b9d5350c8c20a2c17b5389b27bb120bc2f89a3"
 dependencies = [
  "nanoglia-cmsis-nn-sys",
  "nanoglia-core",
@@ -3727,27 +3727,27 @@ dependencies = [
 
 [[package]]
 name = "nanoglia-cmsis-nn-sys"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4990efefb997dcf0e3c409c840aa3eba37290150ad72de42de55eb3fa5d3d7ab"
+checksum = "28f5359873c57873d52cec721b4a9107ff279793e9e76bfa65e0658fe1f98bc7"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "nanoglia-core"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0722bb50efb3ecb9c9c2291fba28d72a8cabe1c2625524dc11a52e2a783fd9de"
+checksum = "4d8612c5abcc6e5c5becd85e205ed5cb221c8decb379513902ef741af7eee1ba"
 dependencies = [
  "allocator-api2 0.4.0",
 ]
 
 [[package]]
 name = "nanoglia-esp-nn"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d712f55ca8b24042d2f8bfc099899a297e726de63f0ba55ffabf8b843b45f36f"
+checksum = "34f6bc43138fb38624bc38803acfb2116a2792f95586cfaa514bd2cc12a66634"
 dependencies = [
  "nanoglia-cmsis-nn",
  "nanoglia-core",
@@ -3765,9 +3765,9 @@ dependencies = [
 
 [[package]]
 name = "nanoglia-kernels"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1f364964062ef160e294f6ea4b03b9569b0110f09eec34296b9c7d006057e7f"
+checksum = "24f7134de437bc14e389117f53ca4348f8836254261b65c10be8e489bf5cfbb7"
 dependencies = [
  "libm",
  "nanoglia-core",
@@ -3775,9 +3775,9 @@ dependencies = [
 
 [[package]]
 name = "nanoglia-tflite"
-version = "0.1.3"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ddb84ca1e651f0a4e2ca364de388de71b6a304212c2fe0da585f6bd75ccc5ea3"
+checksum = "0b7c5f4b6b1473712418fd665394d7360db1af73f972e3f54e0bb54bf373c0d9"
 dependencies = [
  "nanoglia-core",
 ]
