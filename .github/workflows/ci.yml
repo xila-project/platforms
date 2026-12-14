@@ -63,6 +63,8 @@ jobs:
         run: mise run test:serial-provisioning
       - name: "Test | Filesystem seed"
         run: mise run test:seed
+      - name: "Test | Console file transfer"
+        run: mise run test:development-transfer
       - name: "Test | Native firmware"
         run: mise run firmware:test
       - name: "Test | Profiling"

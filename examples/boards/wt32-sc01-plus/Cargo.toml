@@ -41,6 +41,9 @@ xila = { workspace = true, default-features = false, features = [
 # (xila-project/core#900).
 crash = ["firmware/crash"]
 watchdog = ["firmware/watchdog"]
+# Console file transfer: the `transfer` executable (`xila device`). Off by
+# default. Root enables it on the board with `transfer enable`.
+development_transfer = ["firmware/development_transfer"]
 # Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # The default engine: WAMR classic with default features disabled

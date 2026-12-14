@@ -1,6 +1,7 @@
 //! The optional native applications, the WebAssembly runtime
 //! (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package installer
-//! (`package-installer` feature) and statically linked C executables
+//! (`package-installer` feature), the console transfer responder
+//! (`development_transfer` feature) and statically linked C executables
 //! (`native-linked` feature) mounted under `/applications/executables/`.
 //!
 //! They are mounted at `/applications/executables/<name>`, where the seed
@@ -97,6 +98,15 @@ pub(crate) async fn mount(
         task,
         "/applications/executables/package",
         package::PackageExecutable,
+    )
+    .await;
+    #[cfg(feature = "development_transfer")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/transfer",
+        transfer_application::TransferExecutable,
     )
     .await;
     #[cfg(feature = "storage-format")]

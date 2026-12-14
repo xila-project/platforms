@@ -30,6 +30,12 @@ native-dev = ["xila/native-dev"]
 # Statically linked C programs mounted under `/applications/executables`.
 # Selects `layout-native.toml` (576 KiB firmware flash, 384 KiB LittleFS).
 native-linked = ["dep:c_demo", "dep:hexdump", "xila/native-linked"]
+# Console file transfer: the `transfer` executable (`xila device`). Off by
+# default. Root enables it on the board with `transfer enable`.
+development_transfer = [
+  "dep:transfer_application",
+  "transfer_application/development_transfer",
+]
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 # This board has no network: turn off the default features of Core and the shell.
@@ -39,6 +45,7 @@ xila = { workspace = true, default-features = false, features = [
 c_demo = { workspace = true, optional = true }
 hexdump = { workspace = true, optional = true }
 command_line_shell = { workspace = true, default-features = false }
+transfer_application = { workspace = true, optional = true }
 device = { workspace = true, optional = true }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_peripherals = { workspace = true, features = [

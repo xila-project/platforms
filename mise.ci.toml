@@ -35,6 +35,9 @@ extends = "ci:rust"
 [tasks."test:seed"]
 extends = "ci:rust"
 
+[tasks."test:development-transfer"]
+extends = "ci:rust"
+
 [tasks."check:browser"]
 extends = "ci:browser"
 
@@ -217,7 +220,12 @@ run = "python3 tools/ci/package_board.py wt32-sc01"
 
 [tasks."release:wt32-sc01-plus"]
 description = "Build and validate the default WT32-SC01 Plus release files"
-depends = ["build:wt32-sc01-plus-application", "image:wt32-sc01-plus"]
+# The package catalog of the website needs the console file transfer
+# (documentation/decisions/0061).
+depends = [
+  "build:wt32-sc01-plus-application --features development_transfer",
+  "image:wt32-sc01-plus",
+]
 run = "python3 tools/ci/package_board.py wt32-sc01-plus"
 
 [tasks."release:development-publish"]

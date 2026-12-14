@@ -26,6 +26,7 @@ extern crate alloc;
     feature = "wasm-engine-wasmi",
     feature = "wasm-engine-wamr",
     feature = "package-installer",
+    feature = "development_transfer",
     feature = "storage-format",
     feature = "native-linked"
 ))]
@@ -834,6 +835,7 @@ async fn start(task_manager: &'static task::Manager) {
         feature = "wasm-engine-wasmi",
         feature = "wasm-engine-wamr",
         feature = "package-installer",
+        feature = "development_transfer",
         feature = "storage-format",
         feature = "native-linked"
     ))]

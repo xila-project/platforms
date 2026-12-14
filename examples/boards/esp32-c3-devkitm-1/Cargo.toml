@@ -29,6 +29,9 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 default = ["watchdog", "wifi"]
 wifi = ["firmware/wifi-command"]
 watchdog = ["firmware/watchdog"]
+# Console file transfer: the `transfer` executable (`xila device`). Off by
+# default. Root enables it on the board with `transfer enable`.
+development_transfer = ["firmware/development_transfer"]
 
 [[bin]]
 name = "esp32_c3_devkitm_1"

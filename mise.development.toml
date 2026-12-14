@@ -49,6 +49,9 @@ extends = "dev:browser"
 [tasks."test:seed"]
 extends = "dev:rust"
 
+[tasks."test:development-transfer"]
+extends = "dev:rust"
+
 [tasks."image:native"]
 extends = "dev:rust"
 

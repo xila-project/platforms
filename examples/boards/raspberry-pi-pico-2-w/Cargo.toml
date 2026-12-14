@@ -22,6 +22,12 @@ watchdog = [
 # The message of a panic or fault, kept in RAM across the reset and logged at
 # the next start. Takes 256 bytes of RAM.
 crash-report = []
+# Console file transfer: the `transfer` executable (`xila device`). Off by
+# default. Root enables it on the board with `transfer enable`.
+development_transfer = [
+  "dep:transfer_application",
+  "transfer_application/development_transfer",
+]
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 # This board has no network yet (platforms#456): turn off the default features
@@ -30,6 +36,7 @@ xila = { workspace = true, default-features = false, features = [
   "task_metrics",
 ] }
 command_line_shell = { workspace = true, default-features = false }
+transfer_application = { workspace = true, optional = true }
 device = { workspace = true, optional = true }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_peripherals = { workspace = true }

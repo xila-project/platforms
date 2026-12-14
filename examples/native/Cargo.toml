@@ -47,6 +47,7 @@ drivers_shared = { workspace = true }
 drivers_native = { workspace = true }
 drivers_headless = { workspace = true }
 startup_application = { package = "xila-startup-application", path = "../../firmware/startup_application" }
+transfer_application = { workspace = true, optional = true }
 audio = { workspace = true, optional = true }
 getargs = { version = "0.5" }
 getargs-derive = { workspace = true }
@@ -76,6 +77,12 @@ human-interface = [
   "drivers_std/human-interface",
   "drivers_peripherals/human-interface",
 ]
+# Console file transfer: the `transfer` executable (`xila device`). Off by
+# default. Root enables it on the board with `transfer enable`.
+development_transfer = [
+  "dep:transfer_application",
+  "transfer_application/development_transfer",
+]
 profiling = ["drivers_std/profiling"]
 heaptrack = ["drivers_std/heaptrack"]
 # Developer-only handler that runs raw ELF files from the file system as native
@@ -92,3 +99,9 @@ task = { workspace = true, features = ["test_harness"] }
 testing = { workspace = true }
 testing_support = { workspace = true }
 wasmi = { version = "2.0.2", default-features = false }
+
+# The pseudo terminal test of the `development_transfer` feature.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+console_protocol = { workspace = true }
+libc = "0.2"
+sha2 = { version = "0.11", default-features = false }
