@@ -170,7 +170,8 @@ click --role buttonmatrix --button 7
 wait-for --role slider --name Volume --value 42 --enabled true
 ```
 
-The example assumes an existing account, so it clicks the `Login` button. On a
+The example assumes an existing account named `administrator`, so it clicks the
+`Login` button. On a
 fresh image there is no account yet: the button is `Create account`, with
 `New password` and `Confirm the new password` fields.
 

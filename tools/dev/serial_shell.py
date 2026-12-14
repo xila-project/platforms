@@ -2,11 +2,11 @@
 """Drive a Xila board's serial command-line shell: log in, then run commands.
 
 The tool logs in with the account given by --user and the password read from
---password-file, then sends the lines read from standard input, one per line.
+--password-file. Then it sends the lines read from standard input, one per line.
 The line `<empty>` sends an empty line, for prompts that take no input.
 Everything the board prints is written to standard output with ANSI escape
-sequences stripped. The password is redacted from the transcript, so it is
-never printed. Redaction replaces exact matches of the password text only; it
+sequences stripped. The password is redacted from the transcript. Redaction
+replaces exact matches of the password text only; it
 does not hide altered or partial echoes of it.
 
     python3 tools/dev/serial_shell.py --user alice --password-file alice-password.txt /dev/ttyUSB0 <<'COMMANDS'

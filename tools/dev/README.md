@@ -34,12 +34,11 @@ dependency. Each helper restores the port's settings when it exits. Linux only.
 ### `serial_shell.py` - run commands in the board's serial shell
 
 Logs in on the board's serial console with `--user` and the password read from
-`--password-file` (one line), then sends the lines read from standard input to
-the board's shell, one per line. The line `<empty>` sends an empty line, for
+`--password-file` (one line). Then it sends the lines read from standard input
+to the board's shell, one per line. The line `<empty>` sends an empty line, for
 prompts that take no input. The transcript of everything the board prints is
 written to standard output with ANSI escape sequences stripped. The password is
-redacted from it, so it is never printed. Redaction hides exact matches of the
-password text only.
+redacted from it. Redaction hides exact matches of the password text only.
 
 ```sh
 python3 tools/dev/serial_shell.py --user alice --password-file alice-password.txt /dev/ttyUSB0 <<'COMMANDS'
