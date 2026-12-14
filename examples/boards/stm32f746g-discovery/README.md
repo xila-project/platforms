@@ -13,7 +13,7 @@ checks on a board.
 |---|---|
 | Internal flash, 1 MiB | Firmware |
 | QSPI flash, 16 MiB | Root file system (LittleFS) |
-| Internal SRAM, 320 KiB | Static data, heap and a 32 KiB stack |
+| Internal SRAM, 320 KiB | A 32 KiB stack at the bottom, then static data and heap |
 | SDRAM, 8 MiB | Second heap region, for allocations of 4 KiB or more |
 | USART1, ST-LINK virtual serial port | Console and log, 115,200 baud, 8N1 |
 | RNG | `/devices/random/source` |
@@ -82,6 +82,7 @@ rule is in
 |---|---|---|
 | `sdram` | On | Adds the SDRAM to the heap |
 | `watchdog` | Off | Starts the independent watchdog with a 30 s period |
+| `test-stack-overflow` | Off | Test only: overflows the main stack at the start |
 
 The watchdog runs from the internal low speed oscillator, so the real period is
 between 20 s and 56 s. Build with it:
@@ -101,6 +102,32 @@ The task builds the firmware, installs the pinned Renode and runs
 account creation, file write, reboot, login and file read. The logs are in
 `target/renode/stm32f746g-discovery`. The platform description and the script
 are in [`tools/dev/renode`](../../../tools/dev/renode).
+
+## Stack guard
+
+The 32 KiB main stack takes the bottom of the SRAM, from `0x20000000` to
+`0x20008000`, and grows down. The static data and the heap are above it. The
+memory protection unit forbids every access to the 32 KiB of reserved addresses
+below the SRAM. A stack overflow therefore causes a fault at the first write
+below the SRAM, for any stack frame smaller than 32 KiB. The fault is a memory
+management fault, or a hard fault when interrupts are masked, for example in a
+critical section. The fault handler moves the stack pointer back to the top of
+the main stack, then prints this report and resets the board:
+
+```text
+Xila panic: memory management fault: main stack overflow (access at 0x1fffff98)
+```
+
+The guard does not cover the coroutine stacks, which are in the heap
+([Platforms #496](https://github.com/xila-project/platforms/issues/496)).
+
+```sh
+mise run test:stm32f746g-discovery-stack-guard
+```
+
+The task builds the firmware with the `test-stack-overflow` feature and checks
+in Renode that the overflow faults in the guard. The logs are in
+`target/renode/stm32f746g-discovery-stack-guard`.
 
 ## Design decisions
 

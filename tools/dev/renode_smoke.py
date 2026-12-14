@@ -1,10 +1,14 @@
 """Boot the STM32F746G-DISCO firmware in Renode and check two sessions.
 
-    renode_smoke.py RENODE FIRMWARE_ELF RUNS_DIRECTORY
+    renode_smoke.py [--stack-overflow] RENODE FIRMWARE_ELF RUNS_DIRECTORY
 
 The first boot formats the QSPI flash, creates the account and writes a file.
 The shell then reboots the board, and the second session reads the file back.
 The run keeps `uart.log` and `renode.log` in RUNS_DIRECTORY.
+
+With `--stack-overflow`, the firmware is a build with the `test-stack-overflow`
+feature, which overflows the main stack at the start. The check then waits for
+the report of the stack guard.
 """
 
 import argparse
@@ -33,6 +37,14 @@ TIMEOUT = 180
 MINIMUM_FREE_HEAP = 8 * 1024 * 1024
 FILE = b"/users/administrator/smoke.txt"
 CONTENT = "Xila keeps this file"
+PANIC = "Xila panic:"
+STACK_OVERFLOW = re.compile(
+    r"Xila panic: memory management fault: main stack overflow \(access at (0x[0-9a-f]+)\)"
+)
+# The main stack starts at the bottom of the SRAM. The guard region covers the
+# 32 KiB below it.
+SRAM = 0x2000_0000
+STACK_GUARD = range(SRAM - 32 * 1024, SRAM)
 
 
 class Emulator:
@@ -104,8 +116,33 @@ def check(emulator, uart, deadline):
     print("Second session: the account and the file survived the reboot", flush=True)
 
 
+def check_stack_overflow(emulator, uart, deadline):
+    while time.monotonic() < deadline:
+        log = uart.read_text(errors="replace")
+        start = log.find(PANIC)
+        end = log.find("\n", start)
+        if start >= 0 and end >= 0:
+            report = log[start:end].strip()
+            match = STACK_OVERFLOW.fullmatch(report)
+            if match is None:
+                raise SmokeError(f"expected a stack overflow report, got {report!r}")
+            address = int(match.group(1), 16)
+            if address not in STACK_GUARD:
+                raise SmokeError(f"the overflow faulted at {address:#010x}, outside the guard")
+            print(f"The stack overflow faulted in the guard at {address:#010x}", flush=True)
+            return
+        if emulator.poll() is not None:
+            raise SmokeError(f"Renode exited with {emulator.returncode}")
+        time.sleep(0.2)
+    raise SmokeError("timed out waiting for the stack overflow report")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--stack-overflow", action="store_true",
+        help="check the stack guard of a `test-stack-overflow` build",
+    )
     parser.add_argument("renode", type=Path)
     parser.add_argument("firmware", type=Path)
     parser.add_argument("runs", type=Path)
@@ -138,7 +175,10 @@ def main():
                 if process.poll() is not None or time.monotonic() > deadline:
                     raise SmokeError("Renode did not create the console log")
                 time.sleep(0.2)
-            check(emulator, uart, deadline)
+            if arguments.stack_overflow:
+                check_stack_overflow(emulator, uart, deadline)
+            else:
+                check(emulator, uart, deadline)
         except SmokeError as error:
             print(f"Renode smoke test failed: {error}. Logs are in {runs}", file=sys.stderr)
             if uart.exists():

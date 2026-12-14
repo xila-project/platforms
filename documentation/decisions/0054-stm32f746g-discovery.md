@@ -33,15 +33,28 @@ yet. The internal flash has sectors of 32 KiB, 128 KiB and 256 KiB.
   flash model, which the Renode platform of this microcontroller lacks. CI
   boots the firmware, logs in, reboots and reads a file back.
 - The watchdog stays off until a test on a board confirms it.
+- The 32 KiB main stack takes the bottom of the SRAM and grows down to
+  `0x20000000`. The static data and the heap are above it. A memory protection
+  unit region forbids every access to the 32 KiB of reserved addresses below
+  the SRAM, so a stack overflow causes a fault at its first write, for any
+  stack frame smaller than 32 KiB. The fault is a memory management fault. With
+  interrupts masked (PRIMASK, for example in a critical section), the memory
+  management fault cannot preempt and escalates to a hard fault. The fault
+  handler moves the stack pointer back to the top of the main stack before its
+  first push, then reports the overflow and resets the board.
+  The stack is in the DTCM, which has no wait state and no cache
+  ([platforms#474](https://github.com/xila-project/platforms/issues/474)).
 
 ## Impact on the design priorities
 
 RAM: the SDRAM adds 8 MiB of heap for one region descriptor in the allocator.
-Flash memory: the headless firmware takes 367,040 bytes of 1 MiB (2026-12-13).
-Static RAM is 1,672 bytes. CPU time: a subsector erase blocks the executor for
-250 ms typically and 800 ms at most. Stability: the emulator checks the startup,
-the storage and the console. It does not check the clocks, the SDRAM timing, the
-flash timing or the caches.
+Flash memory: the headless firmware takes 368,208 bytes of 1 MiB (CI size
+report, 2026-12-14). Static RAM is 1,672 bytes. CPU time: a subsector erase
+blocks the executor for 250 ms typically and 800 ms at most. The stack guard
+adds 312 bytes of flash memory and no RAM: the guard region covers reserved
+addresses. Stability: the emulator checks the startup, the storage, the console
+and the stack guard. It does not check the clocks, the SDRAM timing, the flash
+timing or the caches.
 
 ## Alternatives that were rejected
 
@@ -51,6 +64,11 @@ flash timing or the caches.
   programs the block, so the code has no user.
 - SDRAM as the only heap: it is slower than the internal SRAM, and a fault in
   its initialization would stop the system.
+- A guard region between the heap and a stack at the top of the SRAM: a region
+  of 32 bytes costs no RAM, but a stack frame larger than the region writes
+  past it into the heap. A larger region takes the same amount of heap.
+- The `flip-link` linker wrapper: it gives the same layout, but adds a tool to
+  the link step. The stack size is fixed, so the build script places it.
 
 ## Consequences
 

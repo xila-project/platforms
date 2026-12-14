@@ -5,6 +5,11 @@
 //! as the NOR and PSRAM banks of the FMC or the memory-mapped QUADSPI area
 //! here, can stall the bus. The SDRAM area is device memory by default: it is
 //! neither cached nor open to unaligned accesses.
+//!
+//! A region without access also covers the 32 KiB of reserved addresses below
+//! the internal SRAM. A main stack at the bottom of the SRAM grows down into
+//! this region: an overflow then causes a fault at the first write, for any
+//! stack frame smaller than 32 KiB.
 
 use cortex_m::{
     asm,
@@ -22,6 +27,11 @@ const FULL_ACCESS: u32 = 0b011 << 24;
 #[cfg(feature = "sdram")]
 const CACHED: u32 = (0b001 << 19) | (1 << 17) | (1 << 16);
 const REGION_ENABLE: u32 = 1 << 0;
+
+/// Start of the internal SRAM of the STM32F7.
+const SRAM: u32 = 0x2000_0000;
+/// Base 2 logarithm of the size of the stack guard region.
+const STACK_GUARD_BITS: u32 = 15;
 
 /// Size field of a region of `2^bits` bytes.
 const fn size(bits: u32) -> u32 {
@@ -41,7 +51,8 @@ unsafe fn set_region(protection: &mut MPU, number: u32, base: u32, attributes: u
     }
 }
 
-/// Protects the external memory areas, then enables the caches.
+/// Protects the external memory areas and the addresses below the SRAM, then
+/// enables the caches.
 ///
 /// `sdram_bits` is the base 2 logarithm of the SDRAM size.
 ///
@@ -53,7 +64,8 @@ pub fn initialize(#[cfg(feature = "sdram")] sdram_bits: u32) {
     // SAFETY: the start of the firmware owns the core peripherals.
     let mut core = unsafe { Peripherals::steal() };
     asm::dmb();
-    // SAFETY: the regions cover external memory only, which nothing uses yet.
+    // SAFETY: the regions cover external memory, which nothing uses yet, and
+    // reserved addresses.
     unsafe {
         core.MPU.ctrl.write(0);
         // NOR and PSRAM banks of the FMC, and memory-mapped QUADSPI, 256 MiB
@@ -66,6 +78,13 @@ pub fn initialize(#[cfg(feature = "sdram")] sdram_bits: u32) {
             2,
             0xC000_0000,
             NEVER_EXECUTE | FULL_ACCESS | CACHED | size(sdram_bits),
+        );
+        // Reserved addresses below the SRAM: no access.
+        set_region(
+            &mut core.MPU,
+            3,
+            SRAM - (1 << STACK_GUARD_BITS),
+            NEVER_EXECUTE | size(STACK_GUARD_BITS),
         );
         core.MPU
             .ctrl
