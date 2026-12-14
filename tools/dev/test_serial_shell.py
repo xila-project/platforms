@@ -33,7 +33,7 @@ class LoginTests(unittest.TestCase):
             "serial_shell.send", return_value=b"user@xila:/$ "
         ) as send:
             with self.assertRaises(ShellError):
-                log_in(None, "test_user", "fixture")
+                log_in(None, "test_user", "fixture", timeout=0)
             send.assert_called_once()
 
     def test_login_times_out_without_a_user_name_prompt(self):
