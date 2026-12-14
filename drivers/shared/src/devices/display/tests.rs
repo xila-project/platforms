@@ -17,15 +17,16 @@ use file_system::{
 use io_error::Kind;
 use mipidsi::{
     Builder, NoResetPin,
-    interface::Interface,
+    interface::{Interface, InterfaceKind, NonBlockingInterface, StartPixelsError},
     models::ST7796,
+    nb,
     options::{ColorOrder, Orientation, Rotation},
 };
 use shared::AnyByLayout;
 
 use super::{
-    BacklightScreenDevice, MipidsiScreenDevice, ParallelBus, ParallelInterface, STAGING_SIZE,
-    continuation_command,
+    BacklightScreenDevice, LentPixels, MipidsiScreenDevice, ParallelBus, ParallelInterface,
+    STAGING_SIZE, continuation_command,
 };
 
 /// One bus write: the command, a copy of the data and where the data was.
@@ -474,185 +475,138 @@ fn a_failed_transfer_drops_frames_instead_of_failing_the_flush() {
     assert_eq!(*writes.borrow(), writes_after_failure);
 }
 
-#[derive(Debug, PartialEq, Eq)]
-struct WindowFlush {
-    bounds: (u16, u16, u16, u16),
-    address: usize,
-    length: usize,
-}
-
+/// An interface that sends pixels in the background. A transfer runs until the
+/// next use of the bus, or until `wait_pixels` was polled twice.
 #[derive(Default)]
-struct MockAsynchronousState {
-    commands: Vec<(u8, Vec<u8>)>,
-    sync_pixels: Vec<Vec<u8>>,
-    window_flushes: Vec<WindowFlush>,
-    in_flight: bool,
-    waits: usize,
-    fail_window: bool,
+struct BackgroundState {
+    commands: Vec<u8>,
+    /// Address and length of each background transfer.
+    starts: Vec<(usize, usize)>,
+    /// Polls left until the running transfer ends, if one runs.
+    running: Option<usize>,
+    lent: Option<LentPixels>,
+    fail_start: bool,
+    fail_wait: bool,
 }
 
 #[derive(Clone, Default)]
-struct MockAsynchronousBus(Rc<RefCell<MockAsynchronousState>>);
+struct BackgroundInterface(Rc<RefCell<BackgroundState>>);
 
-// SAFETY: tests drive the mock bus on one thread.
-unsafe impl Send for MockAsynchronousBus {}
+// SAFETY: tests drive the mock interface on one thread.
+unsafe impl Send for BackgroundInterface {}
 
-impl super::AsynchronousDisplayBus for MockAsynchronousBus {
+impl Interface for BackgroundInterface {
+    type Word = u8;
     type Error = ();
 
-    fn send_command(&mut self, command: u8, arguments: &[u8]) -> Result<(), Self::Error> {
+    const KIND: InterfaceKind = InterfaceKind::Serial4Line;
+
+    fn send_command(&mut self, command: u8, _: &[u8]) -> Result<(), ()> {
         let mut state = self.0.borrow_mut();
-        if state.in_flight {
-            state.in_flight = false;
-            state.waits += 1;
-        }
-        state.commands.push((command, arguments.to_vec()));
+        state.running = None;
+        state.commands.push(command);
         Ok(())
     }
 
-    fn send_pixels(&mut self, data: &[u8]) -> Result<(), Self::Error> {
-        let mut state = self.0.borrow_mut();
-        if state.in_flight {
-            state.in_flight = false;
-            state.waits += 1;
-        }
-        state.sync_pixels.push(data.to_vec());
-        Ok(())
-    }
-
-    unsafe fn start_window_pixels(
+    fn send_pixels<const N: usize>(
         &mut self,
-        x_start: u16,
-        y_start: u16,
-        x_end: u16,
-        y_end: u16,
-        data: &[u8],
-    ) -> Result<bool, Self::Error> {
-        let mut state = self.0.borrow_mut();
-        if state.in_flight {
-            state.in_flight = false;
-            state.waits += 1;
-        }
-        if state.fail_window {
-            return Err(());
-        }
-        state.window_flushes.push(WindowFlush {
-            bounds: (x_start, y_start, x_end, y_end),
-            address: data.as_ptr() as usize,
-            length: data.len(),
-        });
-        state.in_flight = true;
-        Ok(true)
+        _: impl IntoIterator<Item = [u8; N]>,
+    ) -> Result<(), ()> {
+        Ok(())
     }
 
-    fn wait_for_transfer(&mut self) -> Result<(), Self::Error> {
-        let mut state = self.0.borrow_mut();
-        if state.in_flight {
-            state.in_flight = false;
-            state.waits += 1;
-        }
+    fn send_repeated_pixel<const N: usize>(&mut self, _: [u8; N], _: u32) -> Result<(), ()> {
         Ok(())
     }
 }
 
-#[test]
-fn serial_interface_initialises_st7796_and_releases_bus() {
-    let bus = MockAsynchronousBus::default();
-    let display = Builder::new(ST7796, super::SerialInterface::new(bus.clone()))
+impl NonBlockingInterface for BackgroundInterface {
+    type Buffer = LentPixels;
+
+    fn start_pixels(&mut self, buffer: LentPixels) -> Result<(), StartPixelsError<(), LentPixels>> {
+        let mut state = self.0.borrow_mut();
+        if state.fail_start {
+            return Err(StartPixelsError { error: (), buffer });
+        }
+        // SAFETY: the slice starts the transfer of `buffer`.
+        let data = unsafe { buffer.as_slice() };
+        state.starts.push((data.as_ptr() as usize, data.len()));
+        state.running = Some(2);
+        state.lent = Some(buffer);
+        Ok(())
+    }
+
+    fn wait_pixels(&mut self) -> nb::Result<Option<LentPixels>, ()> {
+        let mut state = self.0.borrow_mut();
+        if state.fail_wait {
+            return Err(nb::Error::Other(()));
+        }
+        if let Some(polls @ 1..) = state.running {
+            state.running = Some(polls - 1);
+            return Err(nb::Error::WouldBlock);
+        }
+        state.running = None;
+        Ok(state.lent.take())
+    }
+}
+
+fn background_screen(
+    interface: &BackgroundInterface,
+) -> MipidsiScreenDevice<BackgroundInterface, ST7796, NoResetPin> {
+    let display = Builder::new(ST7796, interface.clone())
         .display_size(320, 480)
-        .orientation(Orientation {
-            rotation: Rotation::Deg90,
-            mirrored: true,
-        })
-        .color_order(ColorOrder::Bgr)
         .init(&mut NoDelay)
         .unwrap();
-    let (interface, _, _) = display.release();
-    let _bus = interface.release();
-    let commands = &bus.0.borrow().commands;
-    assert!(commands.iter().any(|(command, _)| *command == 0x29));
-    assert!(
-        commands
-            .iter()
-            .any(|(command, arguments)| *command == 0x36 && arguments == &[0x28])
-    );
+    interface.0.borrow_mut().commands.clear();
+    MipidsiScreenDevice::new(display, Point::new(320, 480))
 }
 
 #[test]
-fn asynchronous_screen_device_overlaps_and_waits_cleanly() {
-    let bus = MockAsynchronousBus::default();
-    let screen = super::AsynchronousScreenDevice::new(bus.clone(), (), Point::new(480, 320));
-    let buffer_one = vec![0xAA; 480 * 20 * 2];
-    let buffer_two = vec![0x55; 480 * 20 * 2];
+fn a_background_flush_returns_before_the_transfer_ends() {
+    let interface = BackgroundInterface::default();
+    let screen = background_screen(&interface);
+    let buffers = [vec![0xAA; 320 * 20 * 2], vec![0x55; 320 * 20 * 2]];
+    let areas = [
+        Area::new(Point::new(0, 0), Point::new(319, 19)),
+        Area::new(Point::new(0, 20), Point::new(319, 39)),
+    ];
 
-    let pending_one = unsafe {
-        screen.start_flush(
-            Area::new(Point::new(0, 0), Point::new(479, 19)),
-            &buffer_one,
-        )
-    };
-    assert!(pending_one);
-    assert!(bus.0.borrow().in_flight);
-    assert_eq!(bus.0.borrow().waits, 0);
+    for (area, buffer) in areas.into_iter().zip(&buffers) {
+        // SAFETY: `buffer` outlives the wait below.
+        assert!(unsafe { screen.start_flush(area, buffer) });
+        assert!(interface.0.borrow().running.is_some());
+        screen.wait_for_flush();
+        assert!(interface.0.borrow().running.is_none());
+        assert!(interface.0.borrow().lent.is_none());
+    }
 
-    screen.wait_for_flush();
-    assert!(!bus.0.borrow().in_flight);
-    assert_eq!(bus.0.borrow().waits, 1);
-
-    let pending_two = unsafe {
-        screen.start_flush(
-            Area::new(Point::new(0, 20), Point::new(479, 39)),
-            &buffer_two,
-        )
-    };
-    assert!(pending_two);
+    let state = interface.0.borrow();
+    assert_eq!(state.commands, [0x2A, 0x2B, 0x2C, 0x2A, 0x2B, 0x2C]);
+    // Each transfer reads the caller's buffer itself.
     assert_eq!(
-        bus.0.borrow().window_flushes,
-        vec![
-            WindowFlush {
-                bounds: (0, 0, 479, 19),
-                address: buffer_one.as_ptr() as usize,
-                length: buffer_one.len(),
-            },
-            WindowFlush {
-                bounds: (0, 20, 479, 39),
-                address: buffer_two.as_ptr() as usize,
-                length: buffer_two.len(),
-            },
-        ]
+        state.starts,
+        buffers.map(|buffer| (buffer.as_ptr() as usize, buffer.len()))
     );
-    screen.wait_for_flush();
-    assert_eq!(bus.0.borrow().waits, 2);
 }
 
 #[test]
-fn asynchronous_screen_device_synchronous_write_waits_before_returning() {
-    let bus = MockAsynchronousBus::default();
-    let screen = super::AsynchronousScreenDevice::new(bus.clone(), (), Point::new(480, 320));
-    let mut area = Area::new(Point::new(0, 0), Point::new(9, 9));
-    screen
-        .control_sync(
-            SET_DRAWING_AREA::IDENTIFIER,
-            AnyByLayout::from_mutable(&mut area),
-            AnyByLayout::NONE,
-        )
-        .unwrap();
-    let pixels = vec![0x22; 10 * 10 * 2];
-    assert_eq!(screen.write_sync(&pixels, 0), Ok(pixels.len()));
-    assert!(!bus.0.borrow().in_flight);
-    assert_eq!(bus.0.borrow().waits, 1);
-}
+fn a_failed_background_flush_stops_the_screen() {
+    for fail_start in [true, false] {
+        let interface = BackgroundInterface::default();
+        let screen = background_screen(&interface);
+        interface.0.borrow_mut().fail_start = fail_start;
+        interface.0.borrow_mut().fail_wait = !fail_start;
+        let buffer = vec![0; 10 * 10 * 2];
+        let area = Area::new(Point::new(0, 0), Point::new(9, 9));
 
-#[test]
-fn asynchronous_screen_device_failure_marks_failed_and_clears_pending() {
-    let bus = MockAsynchronousBus::default();
-    bus.0.borrow_mut().fail_window = true;
-    let screen = super::AsynchronousScreenDevice::new(bus, (), Point::new(480, 320));
-    let pixels = vec![0; 10 * 10 * 2];
-    let pending =
-        unsafe { screen.start_flush(Area::new(Point::new(0, 0), Point::new(9, 9)), &pixels) };
-    assert!(!pending);
-    assert!(screen.has_failed());
+        // SAFETY: `buffer` outlives the wait below.
+        let started = unsafe { screen.start_flush(area, &buffer) };
+        assert_eq!(started, !fail_start);
+        screen.wait_for_flush();
+        assert!(screen.has_failed());
+        // SAFETY: a failed screen starts no transfer.
+        assert!(!unsafe { screen.start_flush(area, &buffer) });
+    }
 }
 
 #[test]

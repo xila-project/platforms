@@ -41,9 +41,7 @@ memory = { workspace = true, optional = true }
 # the Cortex-M targets below sets its handler and interface counts.
 embassy-usb = { version = "0.6.0", default-features = false, optional = true }
 little_fs = { workspace = true, optional = true }
-# `Display::set_pixels_raw` (almindor/mipidsi#205) is not released yet: switch
-# to the next crates.io release once it is out.
-mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false, optional = true }
+mipidsi = { workspace = true, optional = true }
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 cortex-m = { version = "0.7", optional = true }

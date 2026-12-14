@@ -26,7 +26,7 @@ esp-println = { version = "0.19", default-features = false, features = [
   "esp32",
   "uart",
 ] }
-mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "5ed6df58d9b8a2b9037221bc03de1328340eaf47", default-features = false }
+mipidsi = { workspace = true }
 static_cell = "2"
 xila = { workspace = true, default-features = false }
 

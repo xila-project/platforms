@@ -55,6 +55,10 @@ firmware_update = { package = "xila-firmware-update", git = "https://github.com/
 neural_network = { package = "xila-neural-network", git = "https://github.com/xila-project/core", branch = "main" }
 drivers_neural_network = { package = "xila-drivers-neural-network", git = "https://github.com/xila-project/core", branch = "main" }
 nanoglia = { version = "0.3", default-features = false }
+# `Display::set_pixels_raw` (almindor/mipidsi#205) and `NonBlockingInterface`
+# (almindor/mipidsi#207) are not released yet: switch to the next crates.io
+# release once it is out (platforms#205).
+mipidsi = { git = "https://github.com/almindor/mipidsi", rev = "3bf5c6bd14e7cdfa3e3fffd94e0fdccbb416acae", default-features = false }
 xila = { git = "https://github.com/xila-project/core", branch = "main" }
 local_time = { package = "xila-local-time", git = "https://github.com/xila-project/core", branch = "main" }
 xila_http = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }

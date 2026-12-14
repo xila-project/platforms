@@ -13,11 +13,12 @@ use file_system::{
 use io_error::{Kind, Result};
 use mipidsi::{
     Display,
-    interface::{Interface, InterfacePixelFormat},
+    interface::{Interface, InterfacePixelFormat, NonBlockingInterface},
     models::Model,
 };
 use shared::AnyByLayout;
 
+use super::LentPixels;
 use crate::devices::screen::check_area;
 
 /// Bytes per pixel in the panel's RGB565 wire format.
@@ -68,6 +69,10 @@ where
 /// LVGL renders in that byte order (`RGB565_SWAPPED` on little-endian chips),
 /// so each flush is one `set_pixels_raw` call: one address window and one
 /// write of LVGL's buffer.
+///
+/// With a [`NonBlockingInterface`], [`start_flush`](Self::start_flush) and
+/// [`wait_for_flush`](Self::wait_for_flush) let LVGL render into a second draw
+/// buffer while the interface sends the first one.
 pub struct MipidsiScreenDevice<DisplayInterface: Interface, PanelModel: Model, ResetPin: OutputPin>
 where
     PanelModel::ColorFormat: InterfacePixelFormat<DisplayInterface::Word>,
@@ -107,6 +112,74 @@ where
     pub fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
+
+    /// A failed transfer drops this frame and the next ones rather than
+    /// failing the flush: the panel stays as it is, and the other sessions
+    /// keep running.
+    fn fail(&self, error: impl core::fmt::Debug) {
+        self.failed.store(true, Ordering::Release);
+        log::error!("The screen stopped after a failed transfer: {error:?}");
+    }
+}
+
+impl<DisplayInterface, PanelModel, ResetPin>
+    MipidsiScreenDevice<DisplayInterface, PanelModel, ResetPin>
+where
+    DisplayInterface: NonBlockingInterface<Word = u8, Buffer = LentPixels>,
+    PanelModel: Model,
+    PanelModel::ColorFormat: InterfacePixelFormat<u8>,
+    ResetPin: OutputPin,
+{
+    /// Starts to send `buffer` to `area`, without a copy. Returns `true` when
+    /// the transfer started: call [`wait_for_flush`](Self::wait_for_flush)
+    /// before the next use of `buffer`.
+    ///
+    /// # Safety
+    ///
+    /// When this returns `true`, `buffer` must stay valid and unmodified until
+    /// [`wait_for_flush`](Self::wait_for_flush) returns.
+    pub unsafe fn start_flush(&self, area: Area, buffer: &[u8]) -> bool {
+        if self.has_failed() || check_area(&area, &self.resolution).is_err() {
+            return false;
+        }
+        let pixels = usize::from(area.get_width()) * usize::from(area.get_height());
+        let Some(data) = buffer.get(..pixels * BYTES_PER_PIXEL) else {
+            return false;
+        };
+        let (start, end) = (area.get_point_1(), area.get_point_2());
+        self.state
+            .with(|state| {
+                // SAFETY: the caller keeps `data` valid and unmodified until
+                // `wait_for_flush` returns, after the end of the transfer.
+                let pixels = unsafe { LentPixels::new(data) };
+                let result = state.display.set_pixels_raw_start(
+                    start.get_x() as u16,
+                    start.get_y() as u16,
+                    end.get_x() as u16,
+                    end.get_y() as u16,
+                    pixels,
+                );
+                if let Err(error) = &result {
+                    self.fail(&error.error);
+                }
+                Ok(result.is_ok())
+            })
+            .unwrap_or(false)
+    }
+
+    /// Waits for the end of the transfer that
+    /// [`start_flush`](Self::start_flush) started.
+    pub fn wait_for_flush(&self) {
+        if self.has_failed() {
+            return;
+        }
+        let _ = self.state.with(|state| {
+            if let Err(error) = mipidsi::nb::block!(state.display.set_pixels_raw_wait()) {
+                self.fail(error);
+            }
+            Ok(())
+        });
+    }
 }
 
 impl<DisplayInterface, PanelModel, ResetPin> DirectBaseOperations
@@ -142,12 +215,8 @@ where
                     end.get_y() as u16,
                     data,
                 );
-                // A failed transfer drops this frame and the next ones rather
-                // than failing the flush: the panel stays as it is, and the
-                // other sessions keep running.
                 if let Err(error) = result {
-                    self.failed.store(true, Ordering::Release);
-                    log::error!("The screen stopped after a failed transfer: {error:?}");
+                    self.fail(error);
                 }
                 Ok(buffer.len())
             })
@@ -200,193 +269,5 @@ where
     PanelModel: Model + Send,
     PanelModel::ColorFormat: InterfacePixelFormat<u8>,
     ResetPin: OutputPin + Send,
-{
-}
-
-struct AsynchronousState<Bus> {
-    bus: Bus,
-    area: Area,
-}
-
-/// A Xila screen device backed by an [`super::AsynchronousDisplayBus`].
-///
-/// The [`DirectCharacterDevice`] implementation remains synchronous for
-/// generic callers, while [`start_flush`](Self::start_flush) and
-/// [`wait_for_flush`](Self::wait_for_flush) let LVGL double-buffered flushes
-/// overlap DMA transfers with rendering.
-pub struct AsynchronousScreenDevice<Bus, ResetPin> {
-    resolution: Point,
-    state: Exclusive<AsynchronousState<Bus>>,
-    /// Kept alive for the lifetime of the panel so the pin state is preserved.
-    _reset: ResetPin,
-    /// Set after a transfer failed: later frames are dropped.
-    failed: AtomicBool,
-}
-
-impl<Bus: super::AsynchronousDisplayBus, ResetPin> AsynchronousScreenDevice<Bus, ResetPin> {
-    /// Wraps an already-initialised panel bus and its reset pin.
-    pub fn new(bus: Bus, reset: ResetPin, resolution: Point) -> Self {
-        Self {
-            resolution,
-            state: Exclusive::new(AsynchronousState {
-                bus,
-                area: Area::default(),
-            }),
-            _reset: reset,
-            failed: AtomicBool::new(false),
-        }
-    }
-
-    /// Whether a transfer to the panel failed. The device then drops every
-    /// frame so rendering and the rest of the system keep running.
-    pub fn has_failed(&self) -> bool {
-        self.failed.load(Ordering::Acquire)
-    }
-
-    /// Starts flushing `buffer` to `area`. Returns `true` when an asynchronous
-    /// transfer is in flight and [`wait_for_flush`](Self::wait_for_flush) must
-    /// be called before reusing `buffer`.
-    ///
-    /// # Safety
-    ///
-    /// When this returns `true`, `buffer` must stay valid and unmodified until
-    /// [`wait_for_flush`](Self::wait_for_flush) returns.
-    pub unsafe fn start_flush(&self, area: Area, buffer: &[u8]) -> bool {
-        if self.has_failed() || check_area(&area, &self.resolution).is_err() {
-            return false;
-        }
-        let pixels = usize::from(area.get_width()) * usize::from(area.get_height());
-        let Some(data) = buffer.get(..pixels * BYTES_PER_PIXEL) else {
-            return false;
-        };
-        let (start, end) = (area.get_point_1(), area.get_point_2());
-        self.state
-            .with(|state| {
-                // SAFETY: caller guarantees `data` outlives the transfer until
-                // `wait_for_flush` completes.
-                let result = unsafe {
-                    state.bus.start_window_pixels(
-                        start.get_x() as u16,
-                        start.get_y() as u16,
-                        end.get_x() as u16,
-                        end.get_y() as u16,
-                        data,
-                    )
-                };
-                match result {
-                    Ok(pending) => Ok(pending),
-                    Err(error) => {
-                        self.failed.store(true, Ordering::Release);
-                        log::error!("The screen stopped after a failed transfer: {error:?}");
-                        Ok(false)
-                    }
-                }
-            })
-            .unwrap_or(false)
-    }
-
-    /// Waits for any in-flight asynchronous flush to finish.
-    pub fn wait_for_flush(&self) {
-        if self.has_failed() {
-            return;
-        }
-        let _ = self.state.with(|state| {
-            if let Err(error) = state.bus.wait_for_transfer() {
-                self.failed.store(true, Ordering::Release);
-                log::error!("The screen stopped after a failed transfer: {error:?}");
-            }
-            Ok(())
-        });
-    }
-}
-
-impl<Bus, ResetPin> DirectBaseOperations for AsynchronousScreenDevice<Bus, ResetPin>
-where
-    Bus: super::AsynchronousDisplayBus + Send,
-    ResetPin: Send + Sync,
-{
-    fn read(&self, _: &mut Context<'_>, _: &mut [u8], _: Size) -> Poll<Result<usize>> {
-        Poll::Ready(Err(Kind::Unsupported))
-    }
-
-    fn write(&self, _: &mut Context<'_>, buffer: &[u8], _: Size) -> Poll<Result<usize>> {
-        file_system::ready(|| {
-            if self.has_failed() {
-                return Ok(buffer.len());
-            }
-            self.state.with(|state| {
-                let (start, end) = (state.area.get_point_1(), state.area.get_point_2());
-                let pixels =
-                    usize::from(state.area.get_width()) * usize::from(state.area.get_height());
-                let data = buffer
-                    .get(..pixels * BYTES_PER_PIXEL)
-                    .ok_or(Kind::InvalidArgument)?;
-                // SAFETY: `wait_for_transfer` runs immediately below before
-                // returning, so `data` outlives the transfer.
-                let result = unsafe {
-                    state.bus.start_window_pixels(
-                        start.get_x() as u16,
-                        start.get_y() as u16,
-                        end.get_x() as u16,
-                        end.get_y() as u16,
-                        data,
-                    )
-                }
-                .and_then(|pending| {
-                    if pending {
-                        state.bus.wait_for_transfer()
-                    } else {
-                        Ok(())
-                    }
-                });
-                if let Err(error) = result {
-                    self.failed.store(true, Ordering::Release);
-                    log::error!("The screen stopped after a failed transfer: {error:?}");
-                }
-                Ok(buffer.len())
-            })
-        })
-    }
-
-    fn control(
-        &self,
-        _: &mut Context<'_>,
-        command: ControlCommandIdentifier,
-        input: &AnyByLayout,
-        output: &mut AnyByLayout,
-    ) -> Poll<Result<()>> {
-        file_system::ready(|| match command {
-            SET_DRAWING_AREA::IDENTIFIER => {
-                let area = *SET_DRAWING_AREA::cast_input(input)?;
-                check_area(&area, &self.resolution)?;
-                self.state.with(|state| {
-                    state.area = area;
-                    Ok(())
-                })
-            }
-            GET_RESOLUTION::IDENTIFIER => {
-                *GET_RESOLUTION::cast_output(output)? = self.resolution;
-                Ok(())
-            }
-            WAS_RESIZED::IDENTIFIER => {
-                *WAS_RESIZED::cast_output(output)? = 0;
-                Ok(())
-            }
-            _ => Err(Kind::Unsupported),
-        })
-    }
-}
-
-impl<Bus, ResetPin> MountOperations for AsynchronousScreenDevice<Bus, ResetPin>
-where
-    Bus: super::AsynchronousDisplayBus + Send,
-    ResetPin: Send + Sync,
-{
-}
-
-impl<Bus, ResetPin> DirectCharacterDevice for AsynchronousScreenDevice<Bus, ResetPin>
-where
-    Bus: super::AsynchronousDisplayBus + Send,
-    ResetPin: Send + Sync,
 {
 }
