@@ -80,3 +80,4 @@ draft waits for platforms#246.
 | [0059](0059-cancel-hidden-native-input-as-end-of-input.md) | Cancel hidden native input as end of input | Accepted (supersedes 0057) | 2026-12-13 |
 | [0060](0060-speaker-dma-while-audio-is-queued.md) | Run the speaker DMA only while a stream has queued audio | Accepted (supersedes 0051) | 2026-12-14 |
 | [0061](0061-console-file-transfer-in-plus-images.md) | Enable the console file transfer in the WT32-SC01 Plus release files | Accepted | 2026-12-14 |
+| [0062](0062-run-language-models-with-states.md) | Run language models with states | Accepted | 2026-12-14 |
