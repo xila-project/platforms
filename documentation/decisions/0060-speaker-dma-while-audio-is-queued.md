@@ -22,8 +22,10 @@ applications#509.
 ## Decision
 
 Run the DMA only while a started stream has queued frames, or while a closed
-stream still drains. A write, a start and a flush start the output task when
-it is stopped, and reserve the DMA storage. When no started stream has queued
+stream still drains. A write, a start or a flush that leaves a started stream
+with queued frames starts the output task when it is stopped, and reserves the
+DMA storage. A prefill write to a paused stream, a start of an empty stream and
+a flush of an empty or paused stream reserve nothing. When no started stream has queued
 frames, the task sends the drain blocks of silence. Then it stops the DMA and
 frees the storage, also when streams stay open. Core reports the queued
 frames with `AudioSystem::has_queued_frames`.
@@ -31,6 +33,11 @@ frames with `AudioSystem::has_queued_frames`.
 The task makes its last check for queued frames under the activity lock. The
 device starts the output under the same lock, after the write or the start.
 Thus a write that adds frames while the task stops starts the task again.
+
+A closed stream waits in the closing list only while the output task runs,
+because only that task releases the closing streams. When the task is stopped,
+the close releases the mixer slot at once. A failed start puts the stream back
+in pause.
 
 ## Impact on the design priorities
 
@@ -43,8 +50,13 @@ Flash memory: 364 more bytes on the WT32-SC01 Plus (`.text` +348, `.rodata`
 CPU time: an open stream that plays nothing uses no processor time. With
 Serpent open, the processor load went from 21.5% to 3.4%.
 
-Security and stability: no change. The task stops the DMA before it frees the
-storage.
+Security and stability: the task stops the DMA before it frees the storage.
+The driver now reserves the 8,288 bytes of DMA storage on the internal heap
+again after each pause, not once for each open. When the internal heap is
+full, this reservation can fail during a session, for example in Synth
+between two notes. The write, the start or the flush then returns
+`OutOfMemory` (a write that queued frames returns its progress), and Synth
+switches to its silent mode until the user selects "Retry audio".
 
 ## Alternatives that were rejected
 
