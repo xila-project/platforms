@@ -609,9 +609,13 @@ impl BaseOperations for Playback {
             match command {
                 START::IDENTIFIER => {
                     if let Err(error) = self.start_output() {
-                        // A failed START leaves the stream paused.
-                        if let Some(handle) = stream.context.get_private_data_of_type::<Stream>() {
-                            let _ = handle.stop();
+                        // A failed START leaves the stream paused. Clear the
+                        // flag only when the pause succeeds, so that it
+                        // matches the state of the Core stream.
+                        if let Some(handle) = stream.context.get_private_data_of_type::<Stream>()
+                            && handle.stop().is_ok()
+                        {
+                            stream.started = false;
                         }
                         return Poll::Ready(Err(error));
                     }

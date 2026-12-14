@@ -48,7 +48,7 @@ Flash memory: 452 more bytes of `.text` on the WT32-SC01 Plus, measured
 against `main` with the same lockfile.
 
 CPU time: an open stream that plays nothing uses no processor time. With
-Serpent open, the processor load went from 21.5% to 3.4%. A start of an empty
+Serpent open, the processor load went from 21.5% to 3.7%. A start of an empty
 stream also starts no DMA.
 
 Security and stability: the task stops the DMA before it frees the storage.
