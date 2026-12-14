@@ -1,3 +1,4 @@
+use super::HiddenKey;
 use crate::io::map_error;
 use file_system::{
     ControlCommand, ControlCommandIdentifier,
@@ -90,7 +91,15 @@ fn set_attributes(descriptor: BorrowedFd<'_>, requested: TerminalAttributes) -> 
         } else {
             updated.c_lflag &= !libc::ECHO;
             if requested.is_canonical() {
-                updated.c_lflag |= libc::ECHONL;
+                updated.c_lflag |= libc::ECHONL | libc::IEXTEN;
+                // The interrupt and end-of-file keys end the line as bytes,
+                // which `hidden_key` reads. A signal would power Xila off.
+                // An end of file would be lost if the host read started
+                // before this change.
+                updated.c_cc[libc::VEOL] = original.c_cc[libc::VINTR];
+                updated.c_cc[libc::VEOL2] = original.c_cc[libc::VEOF];
+                updated.c_cc[libc::VINTR] = libc::_POSIX_VDISABLE;
+                updated.c_cc[libc::VEOF] = libc::_POSIX_VDISABLE;
             }
             // The native example does not handle SIGQUIT, so its default
             // action would end the process with echo off.
@@ -105,6 +114,31 @@ fn set_attributes(descriptor: BorrowedFd<'_>, requested: TerminalAttributes) -> 
     }
     *saved = (requested != original_attributes).then_some(original);
     Ok(())
+}
+
+/// Returns the key that ended `line`, if the host read `line` as hidden input.
+/// A key writes the line break that Enter writes.
+pub(super) fn hidden_key(descriptor: BorrowedFd<'_>, line: &[u8]) -> Option<HiddenKey> {
+    let &last = line.last()?;
+    let settings = read_settings(descriptor).ok()?;
+    if settings.c_lflag & (libc::ICANON | libc::ECHO) != libc::ICANON
+        || last == libc::_POSIX_VDISABLE
+    {
+        return None;
+    }
+    let key = if last == settings.c_cc[libc::VEOL] {
+        HiddenKey::Cancel
+    } else if last == settings.c_cc[libc::VEOL2] {
+        HiddenKey::EndOfInput
+    } else {
+        return None;
+    };
+    if matches!(key, HiddenKey::Cancel) || line.len() == 1 {
+        // SAFETY: The descriptor is borrowed and the buffer holds one byte.
+        // A failed write only loses the line break.
+        unsafe { libc::write(descriptor.as_raw_fd(), b"\n".as_ptr().cast(), 1) };
+    }
+    Some(key)
 }
 
 fn read_settings(descriptor: BorrowedFd<'_>) -> Result<libc::termios> {

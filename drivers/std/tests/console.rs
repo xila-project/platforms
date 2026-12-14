@@ -11,12 +11,15 @@ use file_system::{
 use shared::AnyByLayout;
 use std::{
     env,
-    io::{IsTerminal, stdin},
+    fs::File,
+    io::{BufRead, BufReader, IsTerminal, Write, stdin},
     mem::MaybeUninit,
     os::fd::{FromRawFd, OwnedFd},
     process::{Command, Stdio},
     ptr,
     task::{Context, Poll, Waker},
+    thread,
+    time::{Duration, Instant},
 };
 
 fn control<C: ControlCommand>(_: C, input: &C::Input) -> io_error::Result<C::Output>
@@ -45,6 +48,122 @@ fn host_terminal_settings() -> libc::termios {
     );
     // SAFETY: A successful tcgetattr initialized settings.
     unsafe { settings.assume_init() }
+}
+
+/// Returns the master and slave descriptors of a new pseudo-terminal.
+fn open_pseudo_terminal() -> (OwnedFd, OwnedFd) {
+    let mut master = -1;
+    let mut slave = -1;
+    // SAFETY: The pointers can receive descriptors. The optional buffers are null.
+    assert_eq!(
+        unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            )
+        },
+        0,
+        "{}",
+        std::io::Error::last_os_error()
+    );
+    // SAFETY: openpty returned two new descriptors.
+    unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) }
+}
+
+fn poll_read(buffer: &mut [u8]) -> Poll<io_error::Result<usize>> {
+    let mut context = Context::from_waker(Waker::noop());
+    StandardInDevice.read(&mut context, buffer, 0)
+}
+
+/// Waits for the next read and returns its bytes.
+fn read() -> Vec<u8> {
+    let mut buffer = [0; 64];
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Poll::Ready(count) = poll_read(&mut buffer) {
+            return buffer[..count.unwrap()].to_vec();
+        }
+        assert!(Instant::now() < deadline, "no input from the terminal");
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
+#[test]
+fn console_hidden_input_keys() {
+    const CHILD: &str = "XILA_TEST_CONSOLE_HIDDEN_INPUT_KEYS";
+    // The child asks the parent to type each of these, in order.
+    const KEYS: [&str; 7] = [
+        "\x04",
+        "secret\x03",
+        "ab\x04",
+        "cd\n",
+        "\x04",
+        "text\n",
+        "\x03\x04",
+    ];
+
+    if env::var_os(CHILD).is_some() {
+        let mut keys = 0..;
+        let mut type_next = || println!("type {}", keys.next().unwrap());
+        let cooked = control(GET_TERMINAL_ATTRIBUTES, &()).unwrap();
+
+        // The line editor leaves a host read that started in raw mode.
+        control(SET_TERMINAL_ATTRIBUTES, &TerminalAttributes::RAW).unwrap();
+        assert!(poll_read(&mut [0; 1]).is_pending());
+        thread::sleep(Duration::from_millis(100));
+        control(SET_TERMINAL_ATTRIBUTES, &cooked.with_echo(false)).unwrap();
+
+        // End of input on an empty line reaches that read.
+        type_next();
+        assert_eq!(read(), b"");
+        // Interrupt drops the line.
+        type_next();
+        assert_eq!(read(), b"");
+        // End of input after some bytes sends them.
+        type_next();
+        assert_eq!(read(), b"ab");
+        type_next();
+        assert_eq!(read(), b"cd\n");
+        type_next();
+        assert_eq!(read(), b"");
+
+        // Standard input does not end, and nothing of a cancelled line stays.
+        control(SET_TERMINAL_ATTRIBUTES, &cooked).unwrap();
+        type_next();
+        assert_eq!(read(), b"text\n");
+
+        // Raw input keeps the keys as bytes.
+        control(SET_TERMINAL_ATTRIBUTES, &TerminalAttributes::RAW).unwrap();
+        type_next();
+        let mut bytes = read();
+        while bytes.len() < 2 {
+            bytes.extend(read());
+        }
+        assert_eq!(bytes, b"\x03\x04");
+        control(SET_TERMINAL_ATTRIBUTES, &cooked).unwrap();
+        return;
+    }
+
+    let (master, slave) = open_pseudo_terminal();
+    let mut master = File::from(master);
+    let mut child = Command::new(env::current_exe().unwrap())
+        .args(["--exact", "console_hidden_input_keys", "--nocapture"])
+        .env(CHILD, "")
+        .stdin(slave)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    for line in BufReader::new(child.stdout.take().unwrap()).lines() {
+        // The test harness writes the test name on the same line.
+        if let Some((_, index)) = line.unwrap().rsplit_once("type ") {
+            let keys = KEYS[index.parse::<usize>().unwrap()];
+            master.write_all(keys.as_bytes()).unwrap();
+        }
+    }
+    assert!(child.wait().unwrap().success());
 }
 
 #[test]
@@ -97,9 +216,17 @@ fn console_password_prompt() {
             host_terminal_settings().c_lflag & (libc::ECHO | libc::ICANON | libc::ECHONL),
             libc::ICANON | libc::ECHONL
         );
+        let hidden_settings = host_terminal_settings();
+        for index in [libc::VQUIT, libc::VINTR, libc::VEOF] {
+            assert_eq!(hidden_settings.c_cc[index], libc::_POSIX_VDISABLE);
+        }
         assert_eq!(
-            host_terminal_settings().c_cc[libc::VQUIT],
-            libc::_POSIX_VDISABLE
+            hidden_settings.c_cc[libc::VEOL],
+            host_settings.c_cc[libc::VINTR]
+        );
+        assert_eq!(
+            hidden_settings.c_cc[libc::VEOL2],
+            host_settings.c_cc[libc::VEOF]
         );
 
         control(SET_TERMINAL_ATTRIBUTES, &saved).unwrap();
@@ -119,25 +246,8 @@ fn console_password_prompt() {
         return;
     }
 
-    let mut master = -1;
-    let mut slave = -1;
-    // SAFETY: The pointers can receive descriptors. The optional buffers are null.
-    assert_eq!(
-        unsafe {
-            libc::openpty(
-                &mut master,
-                &mut slave,
-                ptr::null_mut(),
-                ptr::null_mut(),
-                ptr::null_mut(),
-            )
-        },
-        0,
-        "{}",
-        std::io::Error::last_os_error()
-    );
-    // SAFETY: openpty returned two new descriptors. Keep the master open while the child runs.
-    let (_master, slave) = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+    // Keep the master open while the child runs.
+    let (_master, slave) = open_pseudo_terminal();
 
     for (expected, input) in [("terminal", Stdio::from(slave)), ("pipe", Stdio::piped())] {
         let status = Command::new(env::current_exe().unwrap())

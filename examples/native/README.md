@@ -31,6 +31,10 @@ data you want to keep.
 A new installation has no account. The first login asks for a user name, a
 password and its confirmation, then creates that account in the `sudo` group
 and starts its session.
+
+On Linux and macOS, Ctrl+C cancels a password prompt. Ctrl+D on an empty line
+does the same. At the login prompt, this stops Xila.
+
 Existing accounts and passwords load on subsequent starts, except on disks made
 before Core derived passwords with PBKDF2
 ([core#1166](https://github.com/xila-project/core/pull/1166)). Accounts on such a

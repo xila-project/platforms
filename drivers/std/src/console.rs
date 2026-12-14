@@ -36,6 +36,15 @@ pub fn install_terminal_restore_hook() {
     }));
 }
 
+/// A key that ends a line of hidden input.
+#[cfg_attr(not(unix), expect(dead_code))]
+enum HiddenKey {
+    /// The host interrupt key, usually Ctrl+C.
+    Cancel,
+    /// The host end-of-file key, usually Ctrl+D.
+    EndOfInput,
+}
+
 /// Host standard input bytes buffered ahead of Xila readers.
 const INPUT_CAPACITY: usize = 4096;
 
@@ -43,6 +52,8 @@ const INPUT_CAPACITY: usize = 4096;
 struct Input {
     buffer: VecDeque<u8>,
     end: bool,
+    /// A key ended hidden input: the next read returns zero bytes once.
+    end_hidden_line: bool,
     error: Option<io::ErrorKind>,
     waker: Option<Waker>,
 }
@@ -92,10 +103,27 @@ impl InputReader {
                 }
             }
             let result = stdin().read(&mut chunk);
+            #[cfg(unix)]
+            let hidden_key = result.as_ref().ok().and_then(|&count| {
+                use std::os::fd::AsFd;
+                terminal::hidden_key(stdin().as_fd(), &chunk[..count])
+            });
+            #[cfg(not(unix))]
+            let hidden_key: Option<HiddenKey> = None;
             let mut input = self.lock();
             match result {
                 Ok(0) => input.end = true,
-                Ok(count) => input.buffer.extend(&chunk[..count]),
+                Ok(count) => match hidden_key {
+                    None => input.buffer.extend(&chunk[..count]),
+                    // Drop every byte of the cancelled line.
+                    Some(HiddenKey::Cancel) => {
+                        input.buffer.clear();
+                        input.end_hidden_line = true;
+                    }
+                    Some(HiddenKey::EndOfInput) if count == 1 => input.end_hidden_line = true,
+                    // As in an ordinary line, the key sends the bytes before it.
+                    Some(HiddenKey::EndOfInput) => input.buffer.extend(&chunk[..count - 1]),
+                },
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
                 Err(error) => input.error = Some(error.kind()),
             }
@@ -125,6 +153,9 @@ impl InputReader {
             }
             self.space.notify_one();
             return core::task::Poll::Ready(Ok(count));
+        }
+        if core::mem::take(&mut input.end_hidden_line) {
+            return core::task::Poll::Ready(Ok(0));
         }
         if let Some(kind) = input.error {
             return core::task::Poll::Ready(Err(map_error(kind.into())));
