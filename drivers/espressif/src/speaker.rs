@@ -84,8 +84,8 @@ struct DmaStorage {
 
 struct DmaAllocation(NonNull<DmaStorage>);
 
-// SAFETY: the allocation moves from the opening task to the output task.
-// Only the output task accesses it.
+// SAFETY: the allocation moves from the task that writes, starts or flushes
+// a stream to the output task. Only the output task accesses it.
 unsafe impl Send for DmaAllocation {}
 
 impl DmaAllocation {
@@ -224,10 +224,10 @@ fn new_system() -> Result<Pin<&'static System>> {
 }
 
 /// Mounts the PCM device and starts its DMA task. The task runs the I2S DMA
-/// only while a stream has audio to play: a write, a start or a flush starts
-/// it, and it stops after the drain blocks when no started stream has queued
-/// frames. An open stream that plays nothing then costs no processor time.
-/// A DMA underrun is recovered
+/// only while a started stream has queued frames: a write, a start or a flush
+/// that leaves such frames starts it, and it stops after the drain blocks when
+/// no started stream has queued frames. An open stream that plays nothing then
+/// costs no processor time. A DMA underrun is recovered
 /// by the task; only a failure that a restart cannot fix, such as a restart
 /// that keeps failing or a mixer error, reports an I/O error, including to
 /// clients with an open stream.
@@ -459,7 +459,9 @@ impl Drop for PlaybackStream {
         self.state.activity.lock(|activity| {
             let mut activity = activity.borrow_mut();
             activity.open -= 1;
-            if self.started && !self.state.failed.load(Ordering::Acquire) {
+            // Only the running output task releases closing streams. Without
+            // it, the stream releases its mixer slot here, with its queue.
+            if self.started && activity.allocated && !self.state.failed.load(Ordering::Acquire) {
                 // A closing stream still owns its mixer slot, so a free entry
                 // always exists for a stream that is moving out of a context.
                 if let Some(entry) = activity.closing.iter_mut().find(|entry| entry.is_none()) {
@@ -478,14 +480,15 @@ impl Playback {
         Ok(())
     }
 
-    /// Starts the DMA task when it is stopped. Call it after an operation
-    /// that can give a started stream queued frames: the task stops only when
-    /// it finds none under the activity lock, so it cannot miss them.
+    /// Starts the DMA task when it is stopped and a started stream has queued
+    /// frames. Call it after an operation that can give a started stream
+    /// queued frames: the task stops only when it finds none under the
+    /// activity lock, so it cannot miss them.
     fn start_output(&self) -> Result<()> {
         let allocation = self.state.activity.lock(|activity| -> Result<_> {
             self.check_output()?;
             let mut activity = activity.borrow_mut();
-            if activity.allocated {
+            if activity.allocated || !activity.needs_mixing(&self.system) {
                 return Ok(None);
             }
             let allocation = DmaAllocation::new()?;
@@ -605,8 +608,14 @@ impl BaseOperations for Playback {
         if matches!(result, Poll::Ready(Ok(()))) {
             match command {
                 START::IDENTIFIER => {
+                    if let Err(error) = self.start_output() {
+                        // A failed START leaves the stream paused.
+                        if let Some(handle) = stream.context.get_private_data_of_type::<Stream>() {
+                            let _ = handle.stop();
+                        }
+                        return Poll::Ready(Err(error));
+                    }
                     stream.started = true;
-                    self.start_output()?;
                 }
                 STOP::IDENTIFIER => stream.started = false,
                 _ => {}
