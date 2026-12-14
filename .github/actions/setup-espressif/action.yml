@@ -7,8 +7,9 @@ inputs:
     description: Install the Espressif Xtensa toolchain instead of the stable Rust toolchain
     required: true
   cache-generation:
-    description: Job-specific build cache generation key
-    required: true
+    description: Build cache generation key; empty keeps the build cache off
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -35,5 +36,6 @@ runs:
       uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
       with:
         toolchain-task: ${{ inputs.xtensa == 'true' && 'ci:toolchain-espressif' || 'ci:toolchain' }}
+        cache-enabled: ${{ inputs.cache-generation != '' }}
         cache-mode: objects
         cache-generation: ${{ inputs.cache-generation }}

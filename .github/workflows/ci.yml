@@ -233,6 +233,9 @@ jobs:
         run: mise run test:browser-http
       - name: "Test | Browser drivers in Chrome"
         run: mise run test:browser-drivers
+  # The Espressif jobs cache the toolchain. A matrix row with `cache` also uses
+  # the build cache, and rows with the same value share one entry. The
+  # repository cache limit does not hold an entry for each row.
   espressif-emulator:
     # Advisory while the emulator check settles: not in the `required` gate.
     name: "Test / ${{ matrix.name }} emulator"
@@ -253,6 +256,7 @@ jobs:
           - chip: esp32s3
             name: ESP32-S3
             task: test:esp32-s3-qemu
+            cache: esp32s3
             sdk-packages: ci:packages-espressif-sdk
           - chip: esp32c3
             name: ESP32-C3
@@ -271,7 +275,7 @@ jobs:
         uses: ./.github/actions/setup-espressif
         with:
           xtensa: ${{ matrix.chip == 'esp32s3' }}
-          cache-generation: v1-platforms-emulator-${{ matrix.chip }}
+          cache-generation: ${{ matrix.cache && format('v1-platforms-{0}', matrix.cache) || '' }}
       - name: "Setup | Native QEMU libraries"
         run: mise run ci:packages-espressif
       - name: "Setup | Native SDK packages"
@@ -347,7 +351,6 @@ jobs:
             xtensa: false
             graphics: false
             task: check:esp32-p4-function-ev-board-watchdog
-            cache: esp32-p4-watchdog
           - board: wt32-sc01
             name: WT32-SC01
             xtensa: true
@@ -360,18 +363,17 @@ jobs:
             xtensa: true
             graphics: true
             task: check:wt32-sc01-wifi
-            cache: wt32-sc01-wifi
           - board: wt32-sc01
             name: WT32-SC01 (feature removal)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-feature-removal
-            cache: wt32-sc01-feature-removal
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
             xtensa: true
             graphics: true
             task: release:wt32-sc01-plus
+            cache: esp32s3
             size-report: true
             stack-frames: true
           - board: wt32-sc01
@@ -391,19 +393,19 @@ jobs:
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-usb-human-interface
-            cache: wt32-sc01-plus-usb-human-interface
+            cache: esp32s3
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (Improv provisioning)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-improv
-            cache: wt32-sc01-plus-improv
+            cache: esp32s3
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (linked C programs)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-native-linked
-            cache: wt32-sc01-plus-native-linked
+            cache: esp32s3
             sdk-packages: ci:packages-espressif-sdk
     steps:
       - name: "Setup | Checkout sources"
@@ -414,7 +416,7 @@ jobs:
         uses: ./.github/actions/setup-espressif
         with:
           xtensa: ${{ matrix.xtensa }}
-          cache-generation: v1-platforms-board-${{ matrix.cache || matrix.board }}
+          cache-generation: ${{ matrix.cache && format('v1-platforms-{0}', matrix.cache) || '' }}
       - name: "Setup | Native build and flasher dependencies"
         run: mise run ci:packages-espressif
       - name: "Setup | Native SDK packages"
