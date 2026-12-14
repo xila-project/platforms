@@ -20,8 +20,10 @@ Measured on 2026-12-14, `release-embedded` profile, Platforms 7c850ba8 with Core
 | WT32-SC01 Plus | on | 2,792,480 (+58,240) | 236,908 (+224) |
 | WT32-SC01 | off | 2,032,528 | 106,728 |
 | WT32-SC01 | on | 2,090,384 (+57,856) | 106,724 (-4) |
+| Nano 33 BLE | off | 355,720 | 2,140 |
+| Nano 33 BLE | on | 394,168 (+38,448) | 2,140 |
 
-With the feature off, static RAM, `.data` and `.bss` are identical to the continuous integration build of `main` (run 49339430895), and neither image is larger.
+With the feature off, static RAM, `.data` and `.bss` of the two WT32 boards are identical to the continuous integration build of `main` (run 49339430895), and neither image is larger. The Nano 33 BLE values with the feature off come from the continuous integration build of `main` (run 49348089713).
 
 The budgets of the Plus are 3,604,480 bytes of flash and 241,664 bytes of static RAM.
 
@@ -42,7 +44,7 @@ The release files of the WT32-SC01 and the Nano 33 BLE keep the feature off. The
 ## Alternatives that were rejected
 
 - Enable the feature by default in the board crate: rejected. Every local build would get the responder.
-- Enable it on every published board: rejected. It costs 57,856 bytes of flash on the WT32-SC01 without a use in the website.
+- Enable it on every published board: rejected. It costs 57,856 bytes of flash on the WT32-SC01 and 38,448 bytes on the Nano 33 BLE without a use in the website.
 - A second set of Plus release files with the feature: rejected. It doubles the files that the website offers.
 
 ## Consequences
