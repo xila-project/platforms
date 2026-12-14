@@ -52,8 +52,9 @@ password: `. The helper answers those with `--user` and the password file. The
 first account's primary group is its own private group, and it also gets
 membership in the `sudo` group. On a device with an existing account, the
 console asks `User name: ` and `Password: ` and the helper answers those.
-Open the port at the user name prompt; if the board has already printed
-that prompt before the port opens, reset the board with the port open.
+Start the helper before the board prints the user name prompt. If the board has
+already printed that prompt before the port opens, reset the board with the
+port open.
 
 ### `esp32_reset_capture.py` - reset an ESP32 and capture its boot log
 
@@ -80,8 +81,9 @@ join the network. The Wi-Fi driver saves the profile on a successful connection.
 python3 tools/dev/provision_wifi.py --password-file account-password.txt /dev/ttyUSB0 network-name.txt passphrase.txt
 ```
 
-Open the port at the user name prompt. If the board has already printed that
-prompt before the port opens, reset the board with the port open.
+Start the helper before the board prints the user name prompt. If the board has
+already printed that prompt before the port opens, reset the board with the
+port open.
 Pass `--user NAME` to choose the account name. The default is `administrator`.
 Use `--first-login` to require a fresh image, or `--already-root` to use an
 existing root shell. Use an empty passphrase file for an open network.
