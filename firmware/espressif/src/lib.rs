@@ -483,6 +483,11 @@ async fn start(task_manager: &'static task::Manager) {
 
     #[cfg(feature = "neural-network")]
     {
+        // stories260K takes 506,768 bytes (applications#512).
+        #[cfg(feature = "neural-network-language-model")]
+        const MAXIMUM_MODEL_SIZE: usize = 1024 * 1024;
+        #[cfg(not(feature = "neural-network-language-model"))]
+        const MAXIMUM_MODEL_SIZE: usize = 256 * 1024;
         virtual_file_system::hierarchy::ignore_already_exists_error(
             virtual_file_system
                 .create_directory(task, &"/devices/nn")
@@ -495,7 +500,7 @@ async fn start(task_manager: &'static task::Manager) {
             task,
             "/devices/nn/cpu",
             drivers_shared::devices::neural_network::Target::Cpu,
-            256 * 1024,
+            MAXIMUM_MODEL_SIZE,
         )
         .await
         .expect("Failed to mount CPU neural network loader");
