@@ -662,9 +662,7 @@ async fn start(task_manager: &'static task::Manager) {
     if has_entropy_source {
         authentication::seed::initialize_seeded(&authentication_context).await
     } else {
-        log::warning!(
-            "First account creation is disabled because no entropy source is available"
-        );
+        log::warning!("First account creation is disabled because no entropy source is available");
         authentication::load_all_users_and_groups(&authentication_context).await
     }
     .expect("Failed to load the accounts");
