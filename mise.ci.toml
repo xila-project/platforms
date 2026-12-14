@@ -48,6 +48,17 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
 fi
 '''
 
+[tasks."ci:toolchain-espressif"]
+description = "Prepare the pinned Espressif toolchain and report it as the build cache compiler"
+depends = ["setup:espressif-rust"]
+run = '''
+set -eu
+rustup run esp rustc --version
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "version=esp" >> "$GITHUB_OUTPUT"
+fi
+'''
+
 [tasks."ci:build-applications"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
   "rustfmt",

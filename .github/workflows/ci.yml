@@ -241,6 +241,11 @@ jobs:
     permissions:
       contents: read
       actions: read
+    env:
+      # Keep incremental compilation off, so that firmware from the build cache
+      # is the same as firmware from a clean build.
+      MBX_EAGER_INCREMENTAL: "0"
+      MBX_SHARED_INCREMENTAL: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -262,18 +267,16 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: "Setup | Activate mise"
-        uses: jdx/mise-action@v5.2.2
+      - name: "Setup | Toolchain and build cache"
+        uses: ./.github/actions/setup-espressif
         with:
-          version: "2026.12.0"
+          xtensa: ${{ matrix.chip == 'esp32s3' }}
+          cache-generation: v1-platforms-emulator-${{ matrix.chip }}
       - name: "Setup | Native QEMU libraries"
         run: mise run ci:packages-espressif
       - name: "Setup | Native SDK packages"
         if: matrix.sdk-packages
         run: mise run ${{ matrix.sdk-packages }}
-      - name: "Setup | Espressif Rust and GCC toolchain"
-        if: matrix.chip == 'esp32s3'
-        run: mise run setup:espressif-rust
       - name: "Setup | Locked npm dependencies"
         if: matrix.chip == 'esp32s3'
         run: mise run ci:deps-npm
@@ -318,6 +321,11 @@ jobs:
       contents: read
       # Read the size report of the base branch from its workflow runs.
       actions: read
+    env:
+      # Keep incremental compilation off, so that release files from the build
+      # cache are the same as release files from a clean build.
+      MBX_EAGER_INCREMENTAL: "0"
+      MBX_SHARED_INCREMENTAL: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -339,6 +347,7 @@ jobs:
             xtensa: false
             graphics: false
             task: check:esp32-p4-function-ev-board-watchdog
+            cache: esp32-p4-watchdog
           - board: wt32-sc01
             name: WT32-SC01
             xtensa: true
@@ -351,11 +360,13 @@ jobs:
             xtensa: true
             graphics: true
             task: check:wt32-sc01-wifi
+            cache: wt32-sc01-wifi
           - board: wt32-sc01
             name: WT32-SC01 (feature removal)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-feature-removal
+            cache: wt32-sc01-feature-removal
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
             xtensa: true
@@ -368,45 +379,48 @@ jobs:
             xtensa: true
             graphics: true
             task: check:wt32-sc01-literal-loads
+            cache: wt32-sc01-literal-loads
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (literal loads)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-literal-loads
+            cache: wt32-sc01-plus-literal-loads
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB human interface)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-usb-human-interface
+            cache: wt32-sc01-plus-usb-human-interface
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (Improv provisioning)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-improv
+            cache: wt32-sc01-plus-improv
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (linked C programs)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-native-linked
+            cache: wt32-sc01-plus-native-linked
             sdk-packages: ci:packages-espressif-sdk
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: "Setup | Activate mise"
-        uses: jdx/mise-action@v5.2.2
+      - name: "Setup | Toolchain and build cache"
+        uses: ./.github/actions/setup-espressif
         with:
-          version: "2026.12.0"
+          xtensa: ${{ matrix.xtensa }}
+          cache-generation: v1-platforms-board-${{ matrix.cache || matrix.board }}
       - name: "Setup | Native build and flasher dependencies"
         run: mise run ci:packages-espressif
       - name: "Setup | Native SDK packages"
         # Boards that link C programs build the native SDK, which needs Zstandard.
         if: matrix.sdk-packages
         run: mise run ${{ matrix.sdk-packages }}
-      - name: "Setup | Espressif Rust and GCC toolchain"
-        if: matrix.xtensa
-        run: mise run setup:espressif-rust
       - name: "Setup | Locked npm dependencies"
         # Xila's graphics converts its fonts with the locked `lv_font_conv`.
         if: matrix.graphics
