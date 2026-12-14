@@ -245,7 +245,8 @@ impl Console {
 #[test]
 fn a_host_copies_a_file_over_the_console() {
     let directory = Directory(
-        std::env::temp_dir().join(format!("xila-native-transfer-{}", std::process::id())),
+        std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("xila-native-transfer-{}", std::process::id())),
     );
     fs::create_dir(&directory.0).unwrap();
     let seed_path = directory.0.join("seed.img");

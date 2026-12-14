@@ -38,7 +38,7 @@ The release files of the WT32-SC01 and the Nano 33 BLE keep the feature off. The
 - Flash memory: 58,240 bytes on the Plus, which leaves 812,000 bytes of its budget.
 - RAM: 224 bytes of static RAM on the Plus, which leaves 4,756 bytes of its budget. A session also uses heap while it runs. It is not measured on a board.
 - CPU time: none while no session runs.
-- Security and stability: a released image can now receive files over the console. A session needs the login of the shell, root or a `sudo` group member, and the marker file that root creates. A fresh image has no marker. The serial port needs physical access or a page that the visitor allows to open the port.
+- Security and stability: a released image can now receive files over the console. A session needs the login of the shell, root or a `sudo` group member, and the marker file that root creates. A fresh image has no marker. The serial port needs physical access or a page that the visitor allows to open the port. A session acts as root: it can write and read any file, password hashes included, and run any program with any arguments. This includes `package install --allow-untrusted` and a replacement of the trust files, so a session can skip the package signature chain.
 - Maintainability: one task argument.
 
 ## Alternatives that were rejected
@@ -50,10 +50,11 @@ The release files of the WT32-SC01 and the Nano 33 BLE keep the feature off. The
 ## Consequences
 
 - A change of `development_transfer` code counts against the Plus budgets in every pull request, because continuous integration builds `release:wt32-sc01-plus`.
-- The release files of the Plus are development pre-releases today. Core decision 0347 keeps the responder out of release images. Before the first tagged release, decide again if the release files of that version keep the feature.
+- The release files of the Plus are development pre-releases today. Core decision 0347 keeps the responder out of release images, so this record and 0347 disagree for release files. Before the first tagged release, decide again if the release files of that version keep the feature: https://github.com/xila-project/core/issues/1248.
 
 ## References
 
 - `mise.ci.toml`, `examples/boards/wt32-sc01-plus/Cargo.toml`.
 - https://github.com/xila-project/tools/issues/30.
 - https://github.com/xila-project/website/issues/218.
+- https://github.com/xila-project/core/issues/1248.
