@@ -15,6 +15,12 @@
 //!
 //! A failure never stops the start-up: the application is left out, with a
 //! warning, and the sessions start.
+//!
+//! The LittleFS calls complete synchronously, so this start-up task would hold
+//! the executor for the whole sequence: about 0.8 s on the classic WT32-SC01,
+//! during which the boot splash drew one frame. The task yields after each
+//! file system call, so that a frame that is due renders in between
+//! (xila-project/platforms#506).
 
 use alloc::boxed::Box;
 use xila::{
@@ -157,13 +163,16 @@ async fn prepare_entry(
     task: task::TaskIdentifier,
     path: &'static str,
 ) -> bool {
-    match virtual_file_system
+    let statistics = virtual_file_system
         .get_statistics_for_task(task, &path)
-        .await
-    {
+        .await;
+    task::yield_now().await;
+    match statistics {
         Ok(statistics) if statistics.kind == Kind::CharacterDevice => {
             // An earlier boot's mount: replace it.
-            if let Err(error) = virtual_file_system.remove(task, path).await {
+            let removed = virtual_file_system.remove(task, path).await;
+            task::yield_now().await;
+            if let Err(error) = removed {
                 log::warning!("Xila: {path} is not mounted: cannot replace the old entry: {error}");
                 return false;
             }
@@ -198,4 +207,5 @@ async fn create_entry(
     {
         log::warning!("Xila: {path} is not mounted: {error}");
     }
+    task::yield_now().await;
 }
