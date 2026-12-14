@@ -39,7 +39,7 @@ Clock's settings directory is provisioned per user at
 (`/users/alice` for an account named `alice`). Its saved preferences and
 alarm follow the persistence limits of the selected disk. Accounts saved
 before homes were recorded keep their numeric home: on such a saved disk the
-account's home stays `/users/1000`, so Clock and other application
+first account's home stays `/users/1000`, so Clock and other application
 settings remain there. Loading accounts never rewrites the saved records; use
 a new saved disk to get the named home. A saved disk made before Core derived
 passwords with PBKDF2 ([core#1166](https://github.com/xila-project/core/pull/1166))
