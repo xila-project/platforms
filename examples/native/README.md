@@ -29,8 +29,9 @@ installation, choose a different disk path. Do not delete a disk that contains
 data you want to keep.
 
 A new installation has no account. The first login asks for a user name, a
-password and its confirmation, then creates that account in the `sudo` group
-and starts its session.
+password and its confirmation, then creates that account and starts its
+session. The account's primary group is its own private group, and it also
+gets membership in the `sudo` group.
 
 On Linux and macOS, Ctrl+C cancels a password prompt. Ctrl+D on an empty line
 does the same. At the login prompt, this stops Xila.

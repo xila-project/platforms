@@ -46,12 +46,13 @@ whoami
 COMMANDS
 ```
 
-A fresh image has no account: the console prints `No account exists. Create an
+A fresh image has no account. The console prints `No account exists. Create an
 account.`, then asks `User name: `, `New password: ` and `Confirm the new
-password: `, and the helper answers them with `--user` and the password file,
-creating the first account in the `sudo` group. On a device with an existing
-account, the console asks `User name: ` and `Password: ` and the helper answers
-those. Open the port at the user name prompt; if the board has already printed
+password: `. The helper answers those with `--user` and the password file. The
+first account's primary group is its own private group, and it also gets
+membership in the `sudo` group. On a device with an existing account, the
+console asks `User name: ` and `Password: ` and the helper answers those.
+Open the port at the user name prompt; if the board has already printed
 that prompt before the port opens, reset the board with the port open.
 
 ### `esp32_reset_capture.py` — reset an ESP32 and capture its boot log

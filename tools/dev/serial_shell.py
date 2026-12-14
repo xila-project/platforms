@@ -12,13 +12,14 @@ never printed.
     whoami
     COMMANDS
 
-A fresh image has no account: the console prints `No account exists. Create an
+A fresh image has no account. The console prints `No account exists. Create an
 account.`, then asks `User name: `, `New password: ` and `Confirm the new
-password: `, and the tool answers them with --user and the password file,
-creating the first account in the `sudo` group. On a device with an existing
-account, the console asks `User name: ` and `Password: ` and the tool answers
-those. For Wi-Fi provisioning, use provision_wifi.py to keep the serial
-transcript out of the tool output.
+password: `. The tool answers those with --user and the password file. The
+first account's primary group is its own private group, and it also gets
+membership in the `sudo` group. On a device with an existing account, the
+console asks `User name: ` and `Password: ` and the tool answers those. For
+Wi-Fi provisioning, use provision_wifi.py to keep the serial transcript out of
+the tool output.
 
 Standard library only, Python 3. The serial device has no default: pass the
 board's console port explicitly.
