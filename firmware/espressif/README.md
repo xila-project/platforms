@@ -124,6 +124,7 @@ entry when the report says that no frame matches it.
 - [0051. Allocate speaker DMA on demand](../../documentation/decisions/0051-speaker-dma-on-demand.md)
 - [0053. Use reclaimed bootloader SRAM for the Espressif heap](../../documentation/decisions/0053-reclaim-bootloader-ram.md)
 - [0056. Limit the stack frame of each WT32 firmware function](../../documentation/decisions/0056-boot-stack-frame-limit.md)
+- [0060. Run the speaker DMA only while a stream has queued audio](../../documentation/decisions/0060-speaker-dma-while-audio-is-queued.md)
 
 ## Serial Wi-Fi provisioning
 

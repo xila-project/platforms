@@ -1,6 +1,6 @@
 # 0051. Allocate speaker DMA on demand
 
-- Status: Accepted
+- Status: Superseded by 0060
 - Date: 2026-12-08
 - Source: Recorded (https://github.com/xila-project/platforms/issues/395)
 - Crates: `xila-drivers-espressif`, `xila-firmware-espressif`

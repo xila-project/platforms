@@ -144,8 +144,13 @@ struct Activity {
 }
 
 impl Activity {
-    fn needs_mixing(&self) -> bool {
-        self.open != 0 || self.closing.iter().any(Option::is_some)
+    /// Returns true while the next block can hold audio: a started stream has
+    /// queued frames, or a closed stream still drains. An open stream with an
+    /// empty queue gives silence, so the output can stop. While a writer holds
+    /// the mixer lock, frames can arrive, so the output continues.
+    fn needs_mixing(&self, system: &System) -> bool {
+        self.closing.iter().any(Option::is_some)
+            || (self.open != 0 && system.has_queued_frames().unwrap_or(true))
     }
 }
 
@@ -218,7 +223,11 @@ fn new_system() -> Result<Pin<&'static System>> {
     Ok(Pin::static_ref(system))
 }
 
-/// Mounts the PCM device and starts its DMA task. A DMA underrun is recovered
+/// Mounts the PCM device and starts its DMA task. The task runs the I2S DMA
+/// only while a stream has audio to play: a write, a start or a flush starts
+/// it, and it stops after the drain blocks when no started stream has queued
+/// frames. An open stream that plays nothing then costs no processor time.
+/// A DMA underrun is recovered
 /// by the task; only a failure that a restart cannot fix, such as a restart
 /// that keeps failing or a mixer error, reports an I/O error, including to
 /// clients with an open stream.
@@ -271,7 +280,7 @@ async fn transmit(
 ) -> core::result::Result<(), &'static str> {
     let mut last_underrun_log: Option<Instant> = None;
     loop {
-        // No DMA or timer runs while this task waits for an open.
+        // No DMA or timer runs while this task waits for audio to play.
         let allocation = state.start.wait().await;
         transmitter = transmit_session(
             transmitter,
@@ -310,7 +319,7 @@ async fn transmit_session(
                 for _ in 0..available_blocks {
                     let needs_mixing = state
                         .activity
-                        .lock(|activity| activity.borrow().needs_mixing());
+                        .lock(|activity| activity.borrow().needs_mixing(&system));
                     if needs_mixing {
                         mix_block(system, output, &mut mixed)?;
                         state.release_drained_streams();
@@ -331,11 +340,12 @@ async fn transmit_session(
                 }
 
                 if drain == 0 {
-                    // Serialize the last idle check with open. An open that wins
-                    // this race keeps the existing transfer and its allocation.
+                    // Serialize the last idle check with `start_output`. A write
+                    // or a start that wins this race keeps the existing transfer
+                    // and its allocation.
                     match state.activity.lock(|activity| {
                         let mut activity = activity.borrow_mut();
-                        if activity.needs_mixing() {
+                        if activity.needs_mixing(&system) {
                             return Err((transfer, allocation));
                         }
                         let (transmitter, _) = transfer.stop();
@@ -467,6 +477,26 @@ impl Playback {
         }
         Ok(())
     }
+
+    /// Starts the DMA task when it is stopped. Call it after an operation
+    /// that can give a started stream queued frames: the task stops only when
+    /// it finds none under the activity lock, so it cannot miss them.
+    fn start_output(&self) -> Result<()> {
+        let allocation = self.state.activity.lock(|activity| -> Result<_> {
+            self.check_output()?;
+            let mut activity = activity.borrow_mut();
+            if activity.allocated {
+                return Ok(None);
+            }
+            let allocation = DmaAllocation::new()?;
+            activity.allocated = true;
+            Ok(Some(allocation))
+        })?;
+        if let Some(allocation) = allocation {
+            self.state.start.signal(allocation);
+        }
+        Ok(())
+    }
 }
 
 impl BaseOperations for Playback {
@@ -478,18 +508,10 @@ impl BaseOperations for Playback {
         let stream = self.system.get_ref().open_stream()?;
         let stream = Box::write(allocate_context()?, stream);
         let playback_stream = allocate_context()?;
-        let allocation = self.state.activity.lock(|activity| -> Result<_> {
+        self.state.activity.lock(|activity| -> Result<_> {
             self.check_output()?;
-            let mut activity = activity.borrow_mut();
-            let allocation = if activity.allocated {
-                None
-            } else {
-                let allocation = DmaAllocation::new()?;
-                activity.allocated = true;
-                Some(allocation)
-            };
-            activity.open += 1;
-            Ok(allocation)
+            activity.borrow_mut().open += 1;
+            Ok(())
         })?;
 
         let mut inner = Context::new_empty();
@@ -502,9 +524,6 @@ impl BaseOperations for Playback {
                 state: self.state,
             },
         ));
-        if let Some(allocation) = allocation {
-            self.state.start.signal(allocation);
-        }
         Ok(())
     }
 
@@ -536,8 +555,19 @@ impl BaseOperations for Playback {
         let stream = context
             .get_private_data_mutable_of_type::<PlaybackStream>()
             .ok_or(IoErrorKind::BadDescriptor)?;
-        self.device
-            .write(&mut stream.context, task, buffer, position)
+        let result = self
+            .device
+            .write(&mut stream.context, task, buffer, position);
+        // A failed start after accepted frames still reports the progress.
+        // The frames stay queued, and the next write, start or flush starts
+        // the output again.
+        if let Poll::Ready(Ok(count)) = result
+            && let Err(error) = self.start_output()
+            && count == 0
+        {
+            return Poll::Ready(Err(error));
+        }
+        result
     }
 
     fn flush(&self, context: &mut Context, task: &mut TaskContext<'_>) -> Poll<Result<()>> {
@@ -545,6 +575,7 @@ impl BaseOperations for Playback {
         let stream = context
             .get_private_data_mutable_of_type::<PlaybackStream>()
             .ok_or(IoErrorKind::BadDescriptor)?;
+        self.start_output()?;
         self.device.flush(&mut stream.context, task)
     }
 
@@ -573,7 +604,10 @@ impl BaseOperations for Playback {
             .control(&mut stream.context, task, command, input, output);
         if matches!(result, Poll::Ready(Ok(()))) {
             match command {
-                START::IDENTIFIER => stream.started = true,
+                START::IDENTIFIER => {
+                    stream.started = true;
+                    self.start_output()?;
+                }
                 STOP::IDENTIFIER => stream.started = false,
                 _ => {}
             }
