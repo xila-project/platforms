@@ -335,7 +335,8 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
         .expect("Failed to mount the header peripherals");
 
     // - Accounts. A file system this start just formatted is a first
-    // installation: only then may the default account be created.
+    // installation: only then is the seed marker written, so that the first
+    // login creates the first account.
     if formatted {
         let mut marker = File::open(
             virtual_file_system,

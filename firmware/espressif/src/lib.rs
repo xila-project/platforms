@@ -633,7 +633,8 @@ async fn start(task_manager: &'static task::Manager) {
     }
 
     // - Accounts. A file system this start just formatted is a first
-    // installation: only then may the default account be created.
+    // installation: only then is the seed marker written, so that the first
+    // login creates the first account.
     if formatted && has_entropy_source {
         let mut marker = File::open(
             virtual_file_system,
@@ -662,7 +663,7 @@ async fn start(task_manager: &'static task::Manager) {
         authentication::seed::initialize_seeded(&authentication_context).await
     } else {
         log::warning!(
-            "Default account creation is disabled because no entropy source is available"
+            "First account creation is disabled because no entropy source is available"
         );
         authentication::load_all_users_and_groups(&authentication_context).await
     }
