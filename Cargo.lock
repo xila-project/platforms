@@ -7544,7 +7544,7 @@ dependencies = [
 [[package]]
 name = "xila-console-protocol"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/core?branch=main#26d145ca7293c9be2f933c56d81338fbe278be16"
+source = "git+https://github.com/xila-project/core?branch=main#9fb7694fd1aab8c68352c6d8c77d7c0293777294"
 
 [[package]]
 name = "xila-crash"
@@ -8644,7 +8644,7 @@ dependencies = [
 [[package]]
 name = "xila-transfer-application"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#521f63494396d2bd6f07320843e6294578a45840"
+source = "git+https://github.com/xila-project/applications?branch=main#f1c5946e0bffb31e343e71eb6904a9ab81c30ce8"
 dependencies = [
  "embassy-time",
  "embedded-i18n",
