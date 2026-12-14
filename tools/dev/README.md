@@ -3,7 +3,7 @@
 Helper scripts for working on Xila boards from a host computer. The Python
 tools are standard library only, run with Python 3 and are executable
 directly; pass the board's serial device explicitly, for example
-`/dev/ttyUSB0` — none of them has a default device path.
+`/dev/ttyUSB0`; none of them has a default device path.
 
 The build and flash helpers (`build_espressif_image.sh`,
 `build_esp32c6_sdk_images.sh`, `check_espressif.sh`,
@@ -28,29 +28,35 @@ compiler flags that keep local source paths out of the image
 
 All three helpers talk to the board's UART console (115200 baud, 8N1, raw)
 over a USB-to-UART bridge on the host, using only the standard library
-(`termios`, and `fcntl` for the modem lines) — no pyserial or other
+(`termios`, and `fcntl` for the modem lines), no pyserial or other
 dependency. Each helper restores the port's settings when it exits. Linux only.
 
-### `serial_shell.py` — run commands in the board's serial shell
+### `serial_shell.py` - run commands in the board's serial shell
 
-Sends the lines read from standard input to the board's shell, one per line.
-Start them with the login: the user name, then the password. The line
-`<empty>` sends an empty line, for prompts that take no input. The transcript
-of everything the board prints is written to standard output with ANSI escape
-sequences stripped.
+Logs in on the board's serial console with `--user` and the password read from
+`--password-file` (one line). Then it sends the lines read from standard input
+to the board's shell, one per line. The line `<empty>` sends an empty line, for
+prompts that take no input. The transcript of everything the board prints is
+written to standard output with ANSI escape sequences stripped. The password is
+redacted from it. Redaction hides exact matches of the password text only.
 
 ```sh
-python3 tools/dev/serial_shell.py /dev/ttyUSB0 <<'COMMANDS'
-administrator
-<account password>
+python3 tools/dev/serial_shell.py --user alice --password-file alice-password.txt /dev/ttyUSB0 <<'COMMANDS'
 whoami
 COMMANDS
 ```
 
-On a fresh image, enter the new account name, password and confirmation.
-For an existing account, enter its name and password once.
+A fresh image has no account. The console prints `No account exists. Create an
+account.`, then asks `User name: `, `New password: ` and `Confirm the new
+password: `. The helper answers those with `--user` and the password file. The
+first account's primary group is its own private group, and it also gets
+membership in the `sudo` group. On a device with an existing account, the
+console asks `User name: ` and `Password: ` and the helper answers those.
+Start the helper before the board prints the user name prompt. If the board has
+already printed that prompt before the port opens, reset the board with the
+port open.
 
-### `esp32_reset_capture.py` — reset an ESP32 and capture its boot log
+### `esp32_reset_capture.py` - reset an ESP32 and capture its boot log
 
 Resets the chip through the RTS line of the USB-to-UART bridge and prints
 the boot log. It works for any ESP32 behind a bridge that follows the
@@ -75,8 +81,9 @@ join the network. The Wi-Fi driver saves the profile on a successful connection.
 python3 tools/dev/provision_wifi.py --password-file account-password.txt /dev/ttyUSB0 network-name.txt passphrase.txt
 ```
 
-Open the port at the user name prompt. If the board has already printed that
-prompt before the port opens, reset the board with the port open.
+Start the helper before the board prints the user name prompt. If the board has
+already printed that prompt before the port opens, reset the board with the
+port open.
 Pass `--user NAME` to choose the account name. The default is `administrator`.
 Use `--first-login` to require a fresh image, or `--already-root` to use an
 existing root shell. Use an empty passphrase file for an open network.

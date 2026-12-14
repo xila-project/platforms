@@ -110,8 +110,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                       'Test read-only root, host mounts, state persistence, and exit status',
                       'Exercise Xila CLI shell over stdin'):
             self.assertIn(check, pr)
-        # The shell smoke checks the home recorded in the seeded account, in
-        # the PR build and in the release build alike.
+        # The shell smoke checks the home of the account created at the first
+        # login, in the PR build and in the release build alike.
         for home_check in (
             r"echo home=$HOME\ncd $HOME\npwd\n",
             "grep -Eq '(^|[[:space:]])home=/users/administrator[[:space:]]*$'",

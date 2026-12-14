@@ -29,8 +29,9 @@ installation, choose a different disk path. Do not delete a disk that contains
 data you want to keep.
 
 A new installation has no account. The first login asks for a user name, a
-password and its confirmation, then creates that account in the `sudo` group
-and starts its session.
+password and its confirmation, then creates that account and starts its
+session. The account's primary group is its own private group, and it also
+gets membership in the `sudo` group.
 
 On Linux and macOS, Ctrl+C cancels a password prompt. Ctrl+D on an empty line
 does the same. At the login prompt, this stops Xila.
@@ -168,6 +169,11 @@ wait-for --role buttonmatrix --button 7 --stable-ms 150 --timeout-ms 5000
 click --role buttonmatrix --button 7
 wait-for --role slider --name Volume --value 42 --enabled true
 ```
+
+The example assumes an existing account named `administrator`, so it clicks the
+`Login` button. On a
+fresh image there is no account yet: the button is `Create account`, with
+`New password` and `Confirm the new password` fields.
 
 `find` requires exactly one matching visible element and a complete tree.
 `click` resolves a unique control under the graphics lock, hit-tests its current
@@ -360,7 +366,8 @@ Local patches rewrite Cargo.lock; do not commit those source substitutions.
 
 The host runtime links `xila-c-demo` from Applications and mounts
 `/applications/executables/c_demo`. Log in to the terminal (on a fresh image,
-log in as `administrator` and set its first password), then run:
+create the first account at the login prompt: user name, new password and
+confirmation), then run:
 
 ```text
 /applications/executables/c_demo hello world

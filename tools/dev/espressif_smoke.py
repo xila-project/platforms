@@ -13,10 +13,11 @@ inputs added, and fails when a logged linked stack high-water mark crosses
 the linked stack size of xila-hexdump. A third S3 run adds the Wi-Fi profile.
 The ESP32-C3 runs check the login prompt on blank and existing storage.
 The ESP32-C6 run stops at the login prompt of a first boot. Without an entropy
-source, the firmware cannot create the default account, so a second C6 run
-boots the first run's image with a seeded account and two native SDK images
-installed: it logs in, runs the `riscv32imac` example from the shell and
-checks that the loader refuses the image that needs an absent extension.
+source, the first login cannot create an account, so a second C6 run
+boots the first run's image with an account seeded into the image and
+two native SDK images installed: it logs in, runs the `riscv32imac` example
+from the shell and checks that the loader refuses the image that needs an
+absent extension.
 The crash test checks and keeps the report imported after the software reset.
 """
 
@@ -626,10 +627,10 @@ def add_native_sdk_images(image, destination, sdk_image, refused_image):
     """Install the smoke account and the two native SDK images into the C6 image.
 
     The C6 QEMU machine has no entropy source, so the firmware cannot create
-    the default account at the login prompt (and the salt needs the random
-    device), so the account record is seeded instead, with the PBKDF2-SHA256
-    password hash Core's authentication writes. The images go into the
-    account's home, executable by its owner.
+    an account at the login prompt (no seed marker is processed, and the salt
+    needs the random device), so the account record is seeded instead, with
+    the PBKDF2-SHA256 password hash Core's authentication writes. The images
+    go into the account's home, executable by its owner.
     """
     from littlefs import LittleFS, UserContext
 

@@ -30,8 +30,12 @@ The Espressif firmware (`firmware/espressif`), the native runtime
   `{"command": "/applications/executables/wasm", "arguments": ["/data/shared/kiosk.wasm"], "user": "kiosk"}`.
 - `user`: the account the application runs as. It must exist. There is no
   fallback to root: write `"user": "root"` explicitly to run as root, which is
-  rarely a good idea. Seeded images create the `administrator` account at
-  first boot.
+  rarely a good idea. A fresh image has no account: create one at the first
+  login on the serial console (the console prints `No account exists. Create
+  an account.`, then asks `User name: `, `New password: ` and `Confirm the new
+  password: `), or seed one into the image like the Clock profile's `clock`
+  account. That account has the password hash `!`, Core's login-disabled hash,
+  so it cannot log in.
 
 Other keys, such as `$schema`, are ignored.
 

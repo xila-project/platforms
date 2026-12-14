@@ -30,7 +30,7 @@ pub struct Board {
     /// `/devices/random/source`.
     pub random_device: RandomDevice,
     /// Whether `random_device` is a secure entropy source. Without one, the
-    /// firmware does not create the default account.
+    /// firmware does not offer the creation of the first account.
     pub has_entropy_source: bool,
     /// Whether to check at boot that the random device returns changing values.
     pub check_random_device: bool,
