@@ -10,6 +10,8 @@
 #[cfg(any(feature = "usb-console", feature = "uart-console"))]
 mod device;
 pub mod logic;
+#[cfg(feature = "serial-console-output")]
+pub mod output;
 #[cfg(feature = "uart-console")]
 pub mod uart;
 #[cfg(feature = "usb-console")]

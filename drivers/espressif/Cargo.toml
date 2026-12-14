@@ -114,7 +114,7 @@ one_wire = ["dep:peripherals", "peripherals/one_wire"]
 
 # Shell runtime drivers.
 console = [
-  "dep:drivers_shared",
+  "drivers_shared/serial-console-output",
   "dep:embassy-futures",
   "dep:embedded-io-async",
   "dep:embassy-sync",

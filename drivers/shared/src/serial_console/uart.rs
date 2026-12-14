@@ -69,7 +69,7 @@ impl<R: Read, W: Write> UartConsoleRunner<R, W> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::serial_console::{LOGGER, StandardInDevice};
+    use crate::serial_console::{LOGGER, StandardInDevice, StandardOutDevice};
     use core::cell::RefCell;
     use core::future::poll_fn;
     use embassy_futures::{block_on, select::select, yield_now};
@@ -129,10 +129,11 @@ mod tests {
             let count = poll_fn(|context| StandardInDevice.read(context, &mut input, 0)).await;
             assert_eq!(&input[..count.unwrap()], b"ls\r");
 
+            let written = poll_fn(|context| StandardOutDevice.write(context, b"prompt ", 0)).await;
+            assert_eq!(written.unwrap(), 7);
             LOGGER.write(format_args!("ready"));
-            while sent.borrow().as_slice() != b"ready\r\n" {
-                yield_now().await;
-            }
+            yield_now().await;
+            assert_eq!(sent.borrow().as_slice(), b"prompt ready\r\n");
         };
         block_on(select(runner.run(), check));
     }
