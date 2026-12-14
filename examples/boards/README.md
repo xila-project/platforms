@@ -221,12 +221,13 @@ names-plus-form build, and the new default saves 5,548 bytes.
 Build with `--no-default-features` and the features you need, for example
 `--no-default-features --features time-zone-offset-form,time-zone-names-europe`.
 
-The firmware writes the seed marker to a freshly formatted file system only
-when the board has a secure entropy source. A fresh image on such hardware lets
-the first login create the account. If you keep the account-free file system
-from the old boot-only firmware, it will stay account-free after upgrading.
-Back up any files you need before using a fresh image on hardware with an
-entropy source.
+On an ESP32 board, the firmware writes the seed marker to a freshly formatted
+file system only when the board has a secure entropy source. On every other
+board, each fresh format writes the marker. A fresh image lets the first login
+create the account. If you keep the account-free file system from the old
+boot-only firmware, it will stay account-free after upgrading. Back up any
+files you need before using a fresh image on an ESP32 board with an entropy
+source.
 
 ## Storage at boot
 
