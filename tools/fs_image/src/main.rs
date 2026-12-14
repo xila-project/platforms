@@ -241,7 +241,7 @@ fn profile(name: &str, native_runtime: NativeRuntime) -> Result<Profile, Box<dyn
         applications: Profile::parse_list(applications)?,
         shortcuts,
         // The official registry, trusted by its root key (fingerprint
-        // f0df 8609 b382 1414 7e39 51c0 b40b c2ea), so `package install` works
+        // f43a eae1 24d3 19fd 6a4e 9bfd e519 b518), so `package install` works
         // without a trust prompt. Versions start at 0 and only increase.
         repositories: vec![ProfileFile {
             name: "xila.json".into(),

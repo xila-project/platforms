@@ -37,9 +37,10 @@ reference `native.img` is built with `--native-runtime unix`.
 The official package registry is seeded as the `xila` repository
 ([`repositories/xila.json`](repositories/xila.json), in
 `/configuration/system/packages/repositories/`), pinned to its root key
-`AJEDFQ2MPtUO0vu/BnC7xX5Ag8sBuq6DF5+ShKfCQgU=` (fingerprint
-`f0df 8609 b382 1414 7e39 51c0 b40b c2ea`), so `sudo package install <name>` needs no
-trust prompt.
+(suite `ed25519+slh-dsa-sha2-128s`, fingerprint
+`f43a eae1 24d3 19fd 6a4e 9bfd e519 b518`), so `sudo package install <name>` needs no
+trust prompt. The firmware needs the feature `package-slh-dsa-sha2-128s` to
+verify this key.
 
 Each application is seeded as a self-contained bundle at
 `/applications/bundles/<package-id>/` (`.xila/manifest.json`, `executables/`,
@@ -132,3 +133,4 @@ Design decisions that concern this crate:
 - [0012.  Official seed images contain released, signed application bundles](../../documentation/decisions/0012-seed-signed-bundles.md)
 - [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
+- [0063.  Verify hybrid package signatures on the WT32 boards](../../documentation/decisions/0063-verify-hybrid-signatures-on-wt32-boards.md)

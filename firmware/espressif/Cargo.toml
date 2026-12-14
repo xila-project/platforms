@@ -140,8 +140,8 @@ wasm-engine-wamr = ["dep:wasm", "wasm/engine_wamr"]
 # applications that its seed image carries already extracted.
 package-installer = ["dep:package"]
 # Ed25519 plus SLH-DSA-SHA2-128s hybrid package signatures in the installer
-# (xila-project/package_manager#123). Off on every board until the installer
-# stack margin is approved for that board.
+# (xila-project/package_manager#123). The WT32-SC01 and WT32-SC01 Plus enable
+# it by default (decision 0063).
 package-slh-dsa-sha2-128s = ["package-installer", "package/slh-dsa-sha2-128s"]
 # PCM playback over I2S at `/devices/audio/playback` (ESP32-S3).
 speaker = ["drivers_espressif/speaker"]

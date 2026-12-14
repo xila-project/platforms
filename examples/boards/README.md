@@ -694,7 +694,7 @@ The build compiles WAMR with Espressif Clang: `tools/dev/build_espressif_image.s
 defaults `WAMR_ESP_CLANG` to the clang of the pinned `esp` toolchain. To build
 the same profile with Wasmi instead, disable the default features and name
 the default ones again with the engine swapped:
-`mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,screen-idle,watchdog`.
+`mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog`.
 When both engine features are enabled, the build selects WAMR.
 The `host.xila_task_metrics` guest import exists on the Wasmi host only: the
 WAMR host registers just `host.xila_graphics_call_retry` and `host.hello`
@@ -719,13 +719,12 @@ fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
 Merge would use 21 of them and Serpent 24. Both games together do not fit, so
 the seed leaves them out
 ([#411](https://github.com/xila-project/platforms/issues/411)). The installer lets users
-install packages on the board. With the default features, it verifies only
-Ed25519 package signatures. Every Applications publisher key is now an Ed25519
-plus SLH-DSA-SHA2-128s hybrid key, so `package install` of Tile Merge, Serpent
-and of the 0.5.1 and 0.6.0 application updates fails on the board until the
-firmware enables `package-slh-dsa-sha2-128s`
-([package_manager#123](https://github.com/xila-project/package_manager/issues/123)).
-The same applies to the WT32-SC01 Plus. Hardware validation is pending. See [#375](https://github.com/xila-project/platforms/issues/375).
+install packages on the board. The official registry and the official packages
+use Ed25519 plus SLH-DSA-SHA2-128s hybrid keys. The default features of the
+WT32-SC01 and WT32-SC01 Plus include `package-slh-dsa-sha2-128s`, which verifies
+them
+([decision 0063](../../documentation/decisions/0063-verify-hybrid-signatures-on-wt32-boards.md)).
+Hardware validation is pending. See [#375](https://github.com/xila-project/platforms/issues/375).
 
 **Wi-Fi.** The default firmware has no Wi-Fi, so Settings has no Network tab.
 Wi-Fi does not link together with the default features: the code overflows the

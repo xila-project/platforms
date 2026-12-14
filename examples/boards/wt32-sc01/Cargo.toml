@@ -55,6 +55,7 @@ default = [
   "neural-network",
   "time-zone-offset-form",
   "package-installer",
+  "package-slh-dsa-sha2-128s",
   "screen-idle",
   "watchdog",
 ]
@@ -70,6 +71,9 @@ wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 # The on-device package installer. The seed contains extracted applications.
 # See examples/boards/README.md and platforms#375.
 package-installer = ["firmware/package-installer"]
+# Verify Ed25519 plus SLH-DSA-SHA2-128s hybrid signatures in the installer.
+# The official registry and the official packages need it (decision 0063).
+package-slh-dsa-sha2-128s = ["firmware/package-slh-dsa-sha2-128s"]
 neural-network = ["firmware/neural-network"]
 # The operators and states of language models such as stories260K, used by the
 # Story Writer application (applications#512). Off by default on this board: it
