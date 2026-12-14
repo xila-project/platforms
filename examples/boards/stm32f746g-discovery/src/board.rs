@@ -69,9 +69,9 @@ pub fn initialize(memory: &MemoryManager) -> Board {
         #[cfg(feature = "sdram")]
         sdram::SIZE_BITS,
     );
-    // A stack overflow causes a memory management fault. The processor enters
-    // its handler without the exception frame, and records the failed stacking
-    // (MSTKERR in CFSR).
+    // A stack overflow causes a memory management fault, or a hard fault when
+    // interrupts are masked. The processor enters the handler without the
+    // exception frame, and records the failed stacking (MSTKERR in CFSR).
     // SAFETY: the start of the firmware owns the core peripherals.
     unsafe { cortex_m::Peripherals::steal() }
         .SCB
@@ -379,8 +379,9 @@ const FAULT_STACK_SIZE: usize = 2048;
 // report does not overwrite it. The system resets after the report, so the
 // overwritten stack does not matter.
 //
-// The entry reads only the main stack pointer. The process stack pointer is
-// never used: coroutines switch the main stack pointer.
+// The entry reads only the main stack pointer. The firmware never selects the
+// process stack pointer (CONTROL.SPSEL stays 0), so all thread code, including
+// the coroutines, runs on the main stack pointer.
 core::arch::global_asm!(
     ".section .text.fault_entry, \"ax\", %progbits",
     ".global HardFault",
