@@ -295,6 +295,14 @@ cargo clippy --locked -p xila-startup-application --all-targets -- -D warnings
 cargo nextest run --locked -p xila-native-example --test startup_application --test wasm_task_metrics
 """
 
+[tasks."test:development-transfer"]
+description = "Test the console file transfer of the native example on a pseudo terminal"
+run = """
+set -eu
+cargo clippy --locked -p xila-native-example --features development_transfer --all-targets -- -D warnings
+cargo test --locked -p xila-native-example --features development_transfer --test transfer
+"""
+
 [tasks."image:native"]
 description = "Create a native seed from the released bundles in bundles.lock.json, or from XILA_BUNDLES_DIR"
 run = '''

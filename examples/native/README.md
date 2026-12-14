@@ -402,6 +402,15 @@ error; another SIGINT/SIGTERM then forces the exit, losing only data LittleFS
 had not committed. Runtime services (graphics, network, Debug) are not joined
 and end with the process.
 
+## Console file transfer
+
+The Cargo feature `development_transfer` adds the `transfer` executable. It is
+off by default. Run `sudo transfer enable`, then `sudo transfer serve`, to
+receive files over the console.
+
+`mise run test:development-transfer` runs a session on a pseudo terminal. A
+host logs in, sends a file, reads it back and runs `package list`.
+
 ## Crash reports
 
 A panic saves a pending report beside the disk image. The default name is the

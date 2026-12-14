@@ -87,6 +87,7 @@ log = { package = "xila-log", git = "https://github.com/xila-project/core", bran
 shared = { package = "xila-shared", git = "https://github.com/xila-project/core", branch = "main" }
 network = { package = "xila-network", git = "https://github.com/xila-project/core", branch = "main" }
 debug_protocol = { package = "xila-debug-protocol", git = "https://github.com/xila-project/core", branch = "main" }
+console_protocol = { package = "xila-console-protocol", git = "https://github.com/xila-project/core", branch = "main" }
 peripherals = { package = "xila-peripherals", git = "https://github.com/xila-project/core", branch = "main" }
 testing = { package = "xila-testing", git = "https://github.com/xila-project/core", branch = "main", features = [
   "environment",
@@ -125,6 +126,7 @@ settings = { package = "xila-settings", git = "https://github.com/xila-project/a
 debug_application = { package = "xila-debug-application", git = "https://github.com/xila-project/applications", branch = "main" }
 activity = { package = "xila-activity", git = "https://github.com/xila-project/applications", branch = "main" }
 package = { package = "xila-package-application", git = "https://github.com/xila-project/applications", branch = "main" }
+transfer_application = { package = "xila-transfer-application", git = "https://github.com/xila-project/applications", branch = "main" }
 
 # - External crates
 miniserde = { version = "0.1" }

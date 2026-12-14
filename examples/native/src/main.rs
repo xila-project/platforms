@@ -548,6 +548,11 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 package::PackageExecutable
             ),
             (&"/applications/executables/c_demo", c_demo::CDemoExecutable),
+            #[cfg(feature = "development_transfer")]
+            (
+                &"/applications/executables/transfer",
+                transfer_application::TransferExecutable
+            ),
             #[cfg(unix)]
             (
                 &"/applications/executables/debug",

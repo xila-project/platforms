@@ -35,6 +35,9 @@ extends = "ci:rust"
 [tasks."test:seed"]
 extends = "ci:rust"
 
+[tasks."test:development-transfer"]
+extends = "ci:rust"
+
 [tasks."check:browser"]
 extends = "ci:browser"
 

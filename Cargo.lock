@@ -7434,6 +7434,7 @@ dependencies = [
  "xila-drivers-peripherals",
  "xila-drivers-raspberry-pi",
  "xila-drivers-shared",
+ "xila-transfer-application",
 ]
 
 [[package]]
@@ -7454,6 +7455,7 @@ dependencies = [
  "xila-drivers-peripherals",
  "xila-drivers-shared",
  "xila-drivers-stmicroelectronics",
+ "xila-transfer-application",
 ]
 
 [[package]]
@@ -7538,6 +7540,11 @@ dependencies = [
  "xila-time-zone",
  "xila_http",
 ]
+
+[[package]]
+name = "xila-console-protocol"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/core?branch=main#26d145ca7293c9be2f933c56d81338fbe278be16"
 
 [[package]]
 name = "xila-crash"
@@ -8004,6 +8011,7 @@ dependencies = [
  "xila-stackful",
  "xila-startup-application",
  "xila-terminal",
+ "xila-transfer-application",
  "xila-wasm",
 ]
 
@@ -8232,6 +8240,7 @@ dependencies = [
  "xila-drivers-shared",
  "xila-hexdump",
  "xila-peripherals",
+ "xila-transfer-application",
 ]
 
 [[package]]
@@ -8240,13 +8249,16 @@ version = "0.1.0"
 dependencies = [
  "getargs",
  "getargs-derive",
+ "libc",
  "serde_json",
+ "sha2",
  "wasmi",
  "xila",
  "xila-activity",
  "xila-audio",
  "xila-c-demo",
  "xila-command-line-shell",
+ "xila-console-protocol",
  "xila-debug-application",
  "xila-device",
  "xila-drivers-core",
@@ -8264,6 +8276,7 @@ dependencies = [
  "xila-terminal",
  "xila-testing",
  "xila-testing-support",
+ "xila-transfer-application",
  "xila-wasm",
 ]
 
@@ -8626,6 +8639,23 @@ dependencies = [
  "xila-memory",
  "xila-tools-host-block-device",
  "xila-users",
+]
+
+[[package]]
+name = "xila-transfer-application"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/applications?branch=main#521f63494396d2bd6f07320843e6294578a45840"
+dependencies = [
+ "embassy-time",
+ "embedded-i18n",
+ "sha2",
+ "xila-console-protocol",
+ "xila-executable",
+ "xila-file-system",
+ "xila-io-error",
+ "xila-task",
+ "xila-users",
+ "xila-virtual-file-system",
 ]
 
 [[package]]
