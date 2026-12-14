@@ -786,6 +786,20 @@ login then sets the user's level from Settings, which never goes below about
 10 %. Other boards, and the native and browser examples, report brightness as
 unsupported, and Settings hides its slider there.
 
+## Software renderer formats
+
+`config/lvgl/lv_conf.h` compiles LVGL blend code only for the pixel formats
+that Xila draws: `RGB565`, `RGB565_SWAPPED`, `ARGB8888` and `A8`. A board that
+draws another format, for example images or canvas buffers, enables
+`xila/graphics_software_draw_<format>`, in its `Cargo.toml` or with
+`--features`. A horizontal gradient needs
+`xila/graphics_software_draw_rgb888`. A draw in a format without its feature
+draws nothing, and the build reports no error. See the
+[Core graphics README](https://github.com/xila-project/core/blob/main/subsystems/graphics/README.md#software-renderer-formats).
+
+[core#1006](https://github.com/xila-project/core/issues/1006) records the flash
+memory that this set saves on the WT32-SC01.
+
 ## Screen idle
 
 Both WT32-SC01 boards enable the `screen-idle` board feature by default. It
