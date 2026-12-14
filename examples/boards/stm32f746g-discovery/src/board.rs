@@ -378,6 +378,9 @@ const FAULT_STACK_SIZE: usize = 2048;
 // In these cases, the frame is far from the top of the main stack, so the
 // report does not overwrite it. The system resets after the report, so the
 // overwritten stack does not matter.
+//
+// The entry reads only the main stack pointer. The process stack pointer is
+// never used: coroutines switch the main stack pointer.
 core::arch::global_asm!(
     ".section .text.fault_entry, \"ax\", %progbits",
     ".global HardFault",

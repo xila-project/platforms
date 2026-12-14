@@ -36,8 +36,9 @@ yet. The internal flash has sectors of 32 KiB, 128 KiB and 256 KiB.
 - The 32 KiB main stack takes the bottom of the SRAM and grows down to
   `0x20000000`. The static data and the heap are above it. A memory protection
   unit region forbids every access to the 32 KiB of reserved addresses below
-  the SRAM, so a stack overflow causes a memory management fault at its first
-  write. The fault handler moves the stack pointer back to the top of the main
+  the SRAM, so a stack overflow causes a fault at its first write. The fault is
+  a memory management fault, or a hard fault when the overflow occurs with
+  interrupts masked, for example in a critical section. The fault handler moves the stack pointer back to the top of the main
   stack before its first push, then reports the overflow and resets the board.
   The stack is in the DTCM, which has no wait state and no cache
   ([platforms#474](https://github.com/xila-project/platforms/issues/474)).
@@ -47,8 +48,8 @@ yet. The internal flash has sectors of 32 KiB, 128 KiB and 256 KiB.
 RAM: the SDRAM adds 8 MiB of heap for one region descriptor in the allocator.
 Flash memory: the headless firmware takes 367,040 bytes of 1 MiB (2026-12-13).
 Static RAM is 1,672 bytes. CPU time: a subsector erase blocks the executor for
-250 ms typically and 800 ms at most. The stack guard adds 232 bytes of flash
-memory and no RAM: the guard region covers reserved addresses. Stability: the
+250 ms typically and 800 ms at most. The stack guard adds 312 bytes of flash
+memory (CI size reports: 367,896 to 368,208 bytes) and no RAM: the guard region covers reserved addresses. Stability: the
 emulator checks the startup, the storage, the console and the stack guard. It does not check the clocks, the SDRAM timing, the
 flash timing or the caches.
 

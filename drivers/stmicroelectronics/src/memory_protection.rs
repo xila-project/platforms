@@ -8,8 +8,8 @@
 //!
 //! A region without access also covers the 32 KiB of reserved addresses below
 //! the internal SRAM. A main stack at the bottom of the SRAM grows down into
-//! this region: an overflow then causes a memory management fault at the first
-//! write, whatever the size of the stack frame.
+//! this region: an overflow then causes a fault at the first write, for any
+//! stack frame smaller than 32 KiB.
 
 use cortex_m::{
     asm,

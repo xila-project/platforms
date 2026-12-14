@@ -108,8 +108,10 @@ are in [`tools/dev/renode`](../../../tools/dev/renode).
 The 32 KiB main stack takes the bottom of the SRAM, from `0x20000000` to
 `0x20008000`, and grows down. The static data and the heap are above it. The
 memory protection unit forbids every access to the 32 KiB of reserved addresses
-below the SRAM. A stack overflow therefore causes a memory management fault at
-the first write below the SRAM, for any stack frame smaller than 32 KiB. The
+below the SRAM. A stack overflow therefore causes a fault at the first write
+below the SRAM, for any stack frame smaller than 32 KiB. The fault is a memory
+management fault, or a hard fault when interrupts are masked, for example in a
+critical section. The
 fault handler moves the stack pointer back to the top of the main stack, then
 prints this report and resets the board:
 
