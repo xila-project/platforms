@@ -26,7 +26,10 @@ use embassy_sync::waitqueue::AtomicWaker;
 use embedded_io::{ErrorType, Read, Write};
 use peripherals::uart::{Capabilities, Config, Error, Parity, StopBits, UartControl};
 
-use super::super::logic::{UART_BAUD_RATES, UART_CAPABILITIES, uart_baud_rate};
+use super::super::logic::{
+    UART_BAUD_RATES, UART_CAPABILITIES, UartTransmitter as Transmitter, uart_baud_rate,
+    uart_transmit_interrupts, uart_transmit_service,
+};
 
 const BAUD_RATES: [Baudrate; UART_BAUD_RATES.len()] = [
     Baudrate::Baud1200,
@@ -115,8 +118,13 @@ impl<U: Instance> Handler<U::Interrupt> for NordicUartInterrupt<U> {
             events.receive.wake();
         }
 
-        let finished = interrupts.dmatxend() && registers.events_dma().tx().end().read() != 0;
-        let stopped = interrupts.txstopped() && registers.events_txstopped().read() != 0;
+        let (finished, stopped) = uart_transmit_service(
+            (interrupts.dmatxend(), interrupts.txstopped()),
+            (
+                registers.events_dma().tx().end().read() != 0,
+                registers.events_txstopped().read() != 0,
+            ),
+        );
         if finished || stopped {
             registers.intenclr().write(|writer| {
                 writer.set_dmatxend(finished);
@@ -125,13 +133,6 @@ impl<U: Instance> Handler<U::Interrupt> for NordicUartInterrupt<U> {
             events.transmit.wake();
         }
     }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Transmitter {
-    Idle,
-    Sending,
-    Stopping,
 }
 
 /// EasyDMA UART. Embassy keeps the receive ring running. One transmit buffer
@@ -243,9 +244,20 @@ impl NordicUart {
         count
     }
 
+    fn arm_transmit_interrupts(&self) {
+        let (finished, stopped) = uart_transmit_interrupts(self.transmitter);
+        self.registers.intenset().write(|writer| {
+            writer.set_dmatxend(finished);
+            writer.set_txstopped(stopped);
+        });
+    }
+
     fn stop_transmission(&mut self) {
         self.registers.events_txstopped().write_value(0);
         self.transmitter = Transmitter::Stopping;
+        // A task that waits for the DMA end of the aborted transfer needs the
+        // TXSTOPPED interrupt too, because the stop produces no DMA end.
+        self.arm_transmit_interrupts();
         self.registers.tasks_dma().tx().stop().write_value(1);
     }
 
@@ -263,11 +275,12 @@ impl NordicUart {
 impl Drop for NordicUart {
     fn drop(&mut self) {
         self.cancel_read();
-        self.cancel_transmit();
         // Stop EasyDMA before the receiver drops and disables the peripheral.
         if self.transmitter != Transmitter::Stopping {
             self.stop_transmission();
         }
+        // Detach the waker and disable the interrupts that the stop armed.
+        self.cancel_transmit();
         while !self.transmitter_idle() {
             core::hint::spin_loop();
         }
@@ -338,10 +351,7 @@ impl UartControl for NordicUart {
             return Poll::Ready(Ok(()));
         }
         self.events.transmit.register(context.waker());
-        self.registers.intenset().write(|writer| {
-            writer.set_dmatxend(self.transmitter == Transmitter::Sending);
-            writer.set_txstopped(self.transmitter == Transmitter::Stopping);
-        });
+        self.arm_transmit_interrupts();
         if self.transmitter_idle() {
             Poll::Ready(Ok(()))
         } else {
