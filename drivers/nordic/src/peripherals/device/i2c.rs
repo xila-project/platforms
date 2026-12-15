@@ -135,7 +135,7 @@ impl I2c<SevenBitAddress> for NordicI2cBus<'_> {
     ) -> Result<(), Error> {
         let controller = &mut *self.controller;
         if matches!(operations, [Operation::Write(bytes)] if bytes.is_empty()) {
-            if address > 0x7f {
+            if !(0x08..=0x77).contains(&address) {
                 return Err(Error::Unsupported);
             }
             controller.finish_stop()?;
@@ -256,10 +256,14 @@ impl Controller {
         // through open-drain GPIO, where the ninth clock gives the ACK directly.
         self.enable(false);
         let result = self.send_probe_address(address);
-        let stopped = self.stop_lines();
+        let stopped = if result == Err(Error::ArbitrationLoss) {
+            // Both lines are released. Leave the bus to the other controller.
+            Ok(())
+        } else {
+            self.stop_lines()
+        };
         self.enable(true);
-        stopped?;
-        result
+        result.and(stopped)
     }
 
     fn send_probe_address(&mut self, address: u8) -> Result<(), Error> {
@@ -268,7 +272,8 @@ impl Controller {
         let address_byte = address << 1;
         for bit in (0..8).rev() {
             self.clock.set_low();
-            if address_byte & (1 << bit) != 0 {
+            let released = address_byte & (1 << bit) != 0;
+            if released {
                 self.data.set_high();
             } else {
                 self.data.set_low();
@@ -276,6 +281,9 @@ impl Controller {
             line_delay();
             self.clock.set_high();
             self.wait_for_clock()?;
+            if released && self.data.is_low() {
+                return Err(Error::ArbitrationLoss);
+            }
             line_delay();
         }
 
