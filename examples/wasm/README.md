@@ -28,8 +28,8 @@ and the time the browser executor waits between polls.
 
 ## Running guest WebAssembly applications
 
-Calculator, Clock, Digits, Pixel Painter, Serpent, Synth, Text Editor, Tile Merge
-and Weather are provisioned in
+Calculator, Clock, Digits, Pixel Painter, Serpent, Story Writer, Synth, Text Editor,
+Tile Merge and Weather are provisioned in
 `seed.img` at build time, along with their shortcuts. Memory starts with that
 image on every page load. A new saved disk starts with the same image and
 commits it after mounting LittleFS and initializing accounts.
@@ -285,6 +285,18 @@ those bundles. Serve it as `seed.img` beside the matching browser runtime. Reloa
 or create a saved disk to use the new seed while retaining older saved disks. The guest uses Xila's VFS NN API inside the browser host,
 without WebGPU or a separate JavaScript inference engine.
 
+## Story Writer
+
+Story Writer runs the 260-thousand-parameter language model stories260K through
+the same loader node. The default `neural-network` feature already holds what it
+needs: all nanoglia operators, the states of the key and value caches
+(`neural-network-states`) and a loader limit of 2 MiB, which is more than the
+model size. The browser example needs no separate language model feature. The
+board feature `neural-network-language-model` exists because boards pick single
+operators and a smaller loader limit (decision 0062). The model needs about
+850 KB of memory while it is open. `mise run image:browser` includes the pinned,
+signed Story Writer release in the reference image.
+
 ## Design decisions
 
 Design decisions that concern this crate:
@@ -301,3 +313,4 @@ Design decisions that concern this crate:
 - [0030.  Boot directly into one startup application](../../documentation/decisions/0030-startup-application.md)
 - [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
+- [0064.  Seed Story Writer in the browser and native images](../../documentation/decisions/0064-seed-story-writer-in-browser-and-native-images.md)

@@ -44,8 +44,8 @@ the old disk away, to start again from the seed image. Explicit pending installa
 state permits completion after interruption without resetting saved credentials.
 Applications and shortcuts are already in the image; startup performs no guest
 compilation or bundled application installation. The native bundle includes
-Calculator, Clock, Digits, Pixel Painter, Serpent, Synth, Text Editor, Tile
-Merge and Weather. Updating the reference image does
+Calculator, Clock, Digits, Pixel Painter, Serpent, Story Writer, Synth, Text Editor,
+Tile Merge and Weather. Updating the reference image does
 not replace applications on existing disks.
 
 See the [profiling guide](../../tools/profiling/README.md) to prepare and select
@@ -345,7 +345,7 @@ cd repositories/applications
 cargo build --config /tmp/xila-local.toml --target wasm32-wasip1 \
   --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather \
   -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits \
-  -p xila-tile-merge -p xila-serpent
+  -p xila-tile-merge -p xila-serpent -p xila-story-writer
 cd ../platforms
 tools/bundle_applications.sh ../applications \
   ../applications/target/wasm32-wasip1/release-wasm target/digits-bundles
@@ -440,3 +440,4 @@ Design decisions that concern this crate:
 - [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
+- [0064. Seed Story Writer in the browser and native images](../../documentation/decisions/0064-seed-story-writer-in-browser-and-native-images.md)

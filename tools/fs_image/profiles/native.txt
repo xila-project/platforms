@@ -3,6 +3,7 @@ clock
 digits
 pixel_painter
 serpent
+story_writer
 synth
 text_editor
 tile_merge

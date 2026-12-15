@@ -492,11 +492,7 @@ mod tests {
 
         let board_profile = profile("wt32-sc01-plus", NativeRuntime::Unix).unwrap();
         let browser_profile = profile("wasm", NativeRuntime::Unix).unwrap();
-        // Only this profile seeds Story Writer.
-        let mut shared = board_profile.applications.clone();
-        shared.retain(|application| application != "story_writer");
-        assert_eq!(shared.len() + 1, board_profile.applications.len());
-        assert_eq!(shared, browser_profile.applications);
+        assert_eq!(board_profile.applications, browser_profile.applications);
         let shortcut_names: Vec<&str> = board_profile
             .shortcuts
             .iter()
