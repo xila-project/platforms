@@ -27,6 +27,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 xila = { workspace = true, default-features = false }
 
 [features]
+pulse-width-modulation = ["firmware/pwm"]
 watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.

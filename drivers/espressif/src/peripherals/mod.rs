@@ -46,6 +46,9 @@ pub mod pins;
     )
 ))]
 pub mod pwm;
+#[cfg(all(feature = "pwm", feature = "esp32p4"))]
+#[path = "pwm/remote_control.rs"]
+pub mod pwm;
 #[cfg(feature = "spi")]
 pub mod spi;
 #[cfg(feature = "uart")]

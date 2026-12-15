@@ -64,7 +64,7 @@ pub struct Board {
     /// Optional SAR ADC endpoint, mounted at `/devices/adc/main`.
     pub adc: Option<EspAdc>,
     #[cfg(feature = "pwm")]
-    /// Optional LEDC endpoint, mounted at `/devices/pwm/main`.
+    /// Optional pulse-width modulation endpoint, mounted at `/devices/pwm/main`.
     pub pwm: Option<&'static EspPwm>,
     /// The standard-speed bus mounted at `/devices/one_wire/one_wire0`.
     #[cfg(feature = "one_wire")]
