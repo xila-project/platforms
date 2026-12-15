@@ -101,8 +101,8 @@ neural-network-esp-nn = ["neural-network", "nanoglia/esp-nn"]
 neural-network-states = ["neural-network-core"]
 # Language models exported by nanoglia's `tools/llm-export` recipe (llama2.c
 # checkpoints such as stories260K): float32 activations, int8 weights, caches as
-# states. Include the fused attention kernel and the operators used when
-# nanoglia inlines a composite.
+# states. Include the fused attention kernel (`op-stablehlo-composite`) and the
+# operators that expand a composite that cannot be fused.
 neural-network-language-model = [
   "neural-network-states",
   "nanoglia/op-add",
