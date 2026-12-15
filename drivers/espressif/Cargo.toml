@@ -108,6 +108,17 @@ gpio = [
   "peripherals/gpio",
 ]
 i2c = ["dep:embedded-hal", "dep:peripherals", "peripherals/i2c"]
+# I2S sample stream over the esp-hal transmitter with DMA (ESP32-S3), for
+# `drivers_peripherals::i2s::mount_i2s`.
+i2s = [
+  "esp32s3",
+  "dep:embassy-sync",
+  "dep:embassy-time",
+  "dep:log",
+  "dep:peripherals",
+  "dep:task",
+  "peripherals/i2s",
+]
 spi = ["dep:embedded-hal", "dep:peripherals", "peripherals/spi"]
 pwm = ["dep:embedded-hal", "dep:peripherals", "peripherals/pwm"]
 uart = ["dep:embedded-io", "dep:peripherals", "peripherals/uart"]

@@ -51,6 +51,10 @@ pub struct Board {
     /// Opens the I2S transmitter on the executor that runs the speaker task.
     #[cfg(feature = "speaker")]
     pub speaker: Box<dyn FnOnce() -> drivers_espressif::speaker::Transmitter + Send>,
+    /// The I2S transmitter mounted at `/devices/i2s/<name>`. `None` mounts no
+    /// I2S device.
+    #[cfg(feature = "i2s")]
+    pub i2s: Option<drivers_espressif::peripherals::i2s::Node>,
     /// The screen, on boards that have one. The firmware drives it when it is
     /// built with the `display` feature.
     pub display: Option<Display>,
