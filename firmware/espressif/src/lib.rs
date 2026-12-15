@@ -295,6 +295,8 @@ async fn start(task_manager: &'static task::Manager) {
         can,
         #[cfg(feature = "analog-input")]
         adc,
+        #[cfg(feature = "dac")]
+        dac,
         #[cfg(feature = "pwm")]
         pwm,
         #[cfg(feature = "one_wire")]
@@ -634,6 +636,12 @@ async fn start(task_manager: &'static task::Manager) {
             Ok(()) => log::information!("Xila: I2S mounted at /devices/i2s/{name}"),
             Err(error) => log::error!("Xila: I2S setup failed: {error:?}"),
         }
+    }
+    #[cfg(feature = "dac")]
+    if let Some(dac) = dac {
+        drivers_peripherals::dac::mount_dac(virtual_file_system, task, "main", dac)
+            .await
+            .expect("Failed to mount the DAC output");
     }
     #[cfg(feature = "pwm")]
     if let Some(pwm) = pwm {

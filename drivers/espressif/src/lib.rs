@@ -99,6 +99,9 @@ const _: () = assert!(
     "several Espressif chip features are enabled; enable exactly one"
 );
 
+#[cfg(all(feature = "dac", not(any(feature = "esp32", feature = "esp32s2"))))]
+compile_error!("the DAC adapter supports ESP32 and ESP32-S2");
+
 const _: () = assert!(
     !(cfg!(feature = "usb-serial") && !cfg!(feature = "esp32s3")),
     "the usb-serial feature requires the esp32s3 chip feature"

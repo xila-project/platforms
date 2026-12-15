@@ -43,6 +43,8 @@ watchdog = ["firmware/watchdog"]
 development_transfer = ["firmware/development_transfer"]
 # Reserve two expansion pins for a CAN transceiver.
 can = ["firmware/can"]
+# Reserve GPIO25 for the DAC1 output. This cannot be combined with CAN.
+dac = ["firmware/dac"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
 can-loopback = ["can"]
 one_wire = ["firmware/one_wire"]
