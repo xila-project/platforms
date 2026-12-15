@@ -7,4 +7,6 @@ mod logic;
 pub mod one_wire;
 
 #[cfg(all(target_arch = "arm", target_os = "none"))]
-pub use device::{NordicAdc, NordicI2c, NordicPwm, NordicSpi, NordicUart, NordicUartWakers};
+pub use device::{NordicAdc, NordicI2c, NordicPwm, NordicSpi};
+#[cfg(all(target_arch = "arm", target_os = "none", feature = "uart"))]
+pub use device::{NordicUart, NordicUartInterrupt};
