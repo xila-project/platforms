@@ -10,6 +10,7 @@ pub mod adc;
         feature = "esp32c3",
         feature = "esp32c6",
         feature = "esp32h2",
+        feature = "esp32p4",
         feature = "esp32s2",
         feature = "esp32s3",
     ),
