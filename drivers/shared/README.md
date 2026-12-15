@@ -12,3 +12,17 @@ Espressif and STM32 enable `serial-console-output` for their own transports.
 Their writers wait for space. The logger queues whole lines and drops messages
 when the queue fills. During an interactive session, the log gate skips
 informational messages and limits warnings and errors.
+
+## Virtual GPIO
+
+The `virtual-gpio` Cargo feature mounts four virtual GPIO lines at
+`/devices/gpio/pin0` to `/devices/gpio/pin3`. The native and browser examples
+enable it by default, because these targets have no GPIO hardware. The lines
+use the same GPIO device contract as a board, so a program such as Hardware
+Lab runs unchanged.
+
+- Two virtual wires connect `pin0` to `pin1` and `pin2` to `pin3`. A line
+  reads the level that the other end of its wire drives.
+- When nothing drives a wire, the pull resistors set the level, and a floating
+  wire reads low. An open-drain output drives only the low level.
+- `pin3` is an input only.
