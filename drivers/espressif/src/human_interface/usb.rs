@@ -1,50 +1,40 @@
-//! The composite USB device of the ESP32-S3: CDC-ACM (the console) and HID (the
-//! human interface emulation) on the USB OTG controller, over `embassy-usb` on
-//! esp-hal's OTG driver.
-//!
-//! The ESP32-S3 has one USB PHY, shared by the USB Serial/JTAG controller and the
-//! USB OTG controller, so a board whose USB port carries the console through the
-//! OTG controller runs the console as the CDC-ACM interface of this composite
-//! device, and the USB Serial/JTAG controller stays unused.
+//! The human interface class of the USB device (feature `usb-human-interface`):
+//! a keyboard, a media remote, a mouse and system control, as one HID interface
+//! with numbered reports, next to the CDC-ACM console of [`crate::usb_device`].
 
 use core::cell::RefCell;
 use core::future::poll_fn;
-use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use core::sync::atomic::{AtomicU8, Ordering};
 use core::task::Poll;
 
 use critical_section::Mutex;
-use embassy_futures::join::{join, join3};
+use embassy_futures::join::join;
 use embassy_futures::select::{Either, select};
 use embassy_sync::waitqueue::WakerRegistration;
-use embassy_usb::class::cdc_acm::device::{
-    CdcAcmClass, Config as CdcAcmConfig, ControlChanged, Receiver, Sender, State as CdcAcmState,
-};
+use embassy_usb::Builder;
 use embassy_usb::class::hid::device::{
     Config as HidConfig, HidReader, HidReaderWriter, HidWriter, ReadError, RequestHandler,
     State as HidState,
 };
 use embassy_usb::class::hid::{HidBootProtocol, HidSubclass, ReportId};
 use embassy_usb::control::OutResponse;
-use embassy_usb::{Builder, Handler, UsbDevice};
 use esp_hal::peripherals::USB_FS;
-use esp_hal::usb::otg::embassy_usb_device::{Config as OtgConfig, Driver as OtgDriver};
-use esp_hal::usb::otg::{Usb, UsbFsDm, UsbFsDp};
+use esp_hal::usb::otg::{UsbFsDm, UsbFsDp};
 use io_error::Kind;
 use peripherals::human_interface::{
     Error, HumanInterfaceController, REPORT_DESCRIPTOR, REPORT_IDENTIFIER_CONSUMER,
     REPORT_IDENTIFIER_KEYBOARD, REPORT_IDENTIFIER_MOUSE, REPORT_IDENTIFIER_SYSTEM,
 };
+use peripherals::usb_device::UsbDeviceClass;
 
 use super::logic::{
-    BusEvent, CONTROL_BUFFER_SIZE, ConnectionState, ENDPOINT_MAX_PACKET_SIZE,
-    ENDPOINT_OUT_BUFFER_SIZE, HID_POLL_MILLISECONDS, REPORT_QUEUE_CAPACITY, ReportDirection,
+    BusEvent, ConnectionState, HID_POLL_MILLISECONDS, REPORT_QUEUE_CAPACITY, ReportDirection,
     ReportQueue, frame_report, get_report_response, led_indicators_from_control_payload,
     led_indicators_from_output_report, release_report,
 };
 use crate::console::ConsolePort;
-
-/// The USB OTG full-speed driver type this module builds the device on.
-type Otg = OtgDriver<'static>;
+use crate::usb_device::sizes::ENDPOINT_MAX_PACKET_SIZE;
+use crate::usb_device::{Otg, UsbDeviceConfig};
 
 /// The four report identifiers of [`REPORT_DESCRIPTOR`], to send the release
 /// reports when the host comes back.
@@ -54,29 +44,6 @@ const REPORT_IDENTIFIERS: [u8; 4] = [
     REPORT_IDENTIFIER_MOUSE,
     REPORT_IDENTIFIER_SYSTEM,
 ];
-
-/// USB identifiers and strings of the composite device.
-#[derive(Debug, Clone, Copy)]
-pub struct UsbHumanInterfaceConfig {
-    pub vendor_id: u16,
-    pub product_id: u16,
-    pub manufacturer: Option<&'static str>,
-    pub product: Option<&'static str>,
-    pub serial_number: Option<&'static str>,
-}
-
-impl Default for UsbHumanInterfaceConfig {
-    fn default() -> Self {
-        Self {
-            // The test identifiers of pid.codes, as the Nordic USB console uses.
-            vendor_id: 0x1209,
-            product_id: 0x0001,
-            manufacturer: Some("Xila"),
-            product: Some("Xila USB console and human interface"),
-            serial_number: None,
-        }
-    }
-}
 
 struct ReportState {
     queue: ReportQueue<REPORT_QUEUE_CAPACITY>,
@@ -91,7 +58,6 @@ static REPORT_QUEUE: Mutex<RefCell<ReportState>> = Mutex::new(RefCell::new(Repor
 }));
 /// Keyboard LED bitmask last reported by the host.
 static INDICATORS: AtomicU8 = AtomicU8::new(0);
-static INITIALIZED: AtomicBool = AtomicBool::new(false);
 
 /// Runs `function` with the connection state and the report queue, under one
 /// critical section. Every access takes the two in this order.
@@ -108,7 +74,7 @@ fn with_usb_state<T>(function: impl FnOnce(&mut ConnectionState, &mut ReportStat
 /// state (not a resume: the host is still there and its LED state is still
 /// valid), and when the host comes back, one all-zero release report per
 /// identifier is queued, so that no key stays held.
-fn apply_bus_event(event: BusEvent) {
+pub(crate) fn apply_bus_event(event: BusEvent) {
     with_usb_state(|connection, state| {
         let outcome = connection.apply(event);
         if outcome.invalidate {
@@ -168,81 +134,6 @@ impl RequestHandler for HidRequestHandler {
     }
 }
 
-/// Follows the USB bus events: bus reset, configuration, suspend and power. esp-hal
-/// forces VBUSVALID, so an unplugged cable shows up as a suspend, not as a power
-/// removal, and embassy-usb does not disable the endpoints on suspend, so the
-/// connection state has to be tracked here.
-struct BusEventHandler;
-
-impl Handler for BusEventHandler {
-    fn enabled(&mut self, enabled: bool) {
-        if !enabled {
-            apply_bus_event(BusEvent::PowerRemoved);
-        }
-    }
-
-    fn reset(&mut self) {
-        apply_bus_event(BusEvent::Reset);
-    }
-
-    fn configured(&mut self, configured: bool) {
-        apply_bus_event(if configured {
-            BusEvent::Configured
-        } else {
-            BusEvent::Unconfigured
-        });
-    }
-
-    fn suspended(&mut self, suspended: bool) {
-        apply_bus_event(if suspended {
-            BusEvent::Suspended
-        } else {
-            BusEvent::Resumed
-        });
-    }
-}
-
-struct UsbBuffers {
-    config_descriptor: [u8; 256],
-    bos_descriptor: [u8; 16],
-    msos_descriptor: [u8; 16],
-    control: [u8; CONTROL_BUFFER_SIZE],
-    endpoint_out: [u8; ENDPOINT_OUT_BUFFER_SIZE],
-    cdc_state: CdcAcmState<'static>,
-    hid_state: HidState<'static>,
-    hid_request_handler: HidRequestHandler,
-    bus_event_handler: BusEventHandler,
-}
-
-static mut USB_BUFFERS: UsbBuffers = UsbBuffers {
-    config_descriptor: [0; 256],
-    bos_descriptor: [0; 16],
-    msos_descriptor: [0; 16],
-    control: [0; CONTROL_BUFFER_SIZE],
-    endpoint_out: [0; ENDPOINT_OUT_BUFFER_SIZE],
-    cdc_state: CdcAcmState::new(),
-    hid_state: HidState::new(),
-    hid_request_handler: HidRequestHandler,
-    bus_event_handler: BusEventHandler,
-};
-
-/// The runner of the composite device, stored by [`UsbHumanInterface::new`] and
-/// taken once by the console task through [`take_runner`]. The embassy-usb types it
-/// owns are not `Send`, so the runner does not travel inside `ConsolePort` (which
-/// the firmware keeps in a static): it stays here until the console task takes it.
-static mut USB_RUNNER: Option<UsbCompositeRunner> = None;
-
-/// Takes the runner that [`UsbHumanInterface::new`] stored. `None` when it was
-/// already taken.
-pub(crate) fn take_runner() -> Option<UsbCompositeRunner> {
-    // SAFETY: `UsbHumanInterface::new` writes the slot once (guarded by
-    // INITIALIZED) before the console task starts, and the console task calls
-    // this once, so the access to the slot is exclusive. `take` on the raw place
-    // moves the runner out and leaves `None`, so a second call returns `None`
-    // instead of copying the value.
-    unsafe { (*core::ptr::addr_of_mut!(USB_RUNNER)).take() }
-}
-
 /// The human interface emulation controller of the composite USB device.
 ///
 /// It only touches the shared connection state and report queue: the USB runner
@@ -280,11 +171,48 @@ impl HumanInterfaceController for UsbHumanInterfaceController {
     }
 }
 
-/// The composite USB device: the CDC-ACM console and the HID human interface
-/// emulation on the USB OTG controller.
+struct HidBuffers {
+    state: HidState<'static>,
+    request_handler: HidRequestHandler,
+}
+
+static mut HID_BUFFERS: HidBuffers = HidBuffers {
+    state: HidState::new(),
+    request_handler: HidRequestHandler,
+};
+
+/// The HID interface of the human interface emulation.
+pub(crate) struct HumanInterfaceClass;
+
+impl UsbDeviceClass<'static, Otg> for HumanInterfaceClass {
+    type Registered = HidRunner;
+
+    fn register(self, builder: &mut Builder<'static, Otg>) -> HidRunner {
+        // SAFETY: `crate::usb_device::start` registers the class at most once in
+        // the system's lifetime, so no other reference to HID_BUFFERS exists.
+        let buffers = unsafe { &mut *core::ptr::addr_of_mut!(HID_BUFFERS) };
+        let (reader, writer) = HidReaderWriter::<Otg, 64, 64>::new(
+            builder,
+            &mut buffers.state,
+            HidConfig {
+                report_descriptor: REPORT_DESCRIPTOR,
+                request_handler: Some(&mut buffers.request_handler),
+                poll_ms: HID_POLL_MILLISECONDS,
+                max_packet_size: ENDPOINT_MAX_PACKET_SIZE as u16,
+                hid_subclass: HidSubclass::No,
+                hid_boot_protocol: HidBootProtocol::None,
+                interface_name: None,
+            },
+        )
+        .split();
+        HidRunner { reader, writer }
+    }
+}
+
+/// The USB device with the CDC-ACM console and the human interface emulation.
 pub struct UsbHumanInterface {
-    /// The console port: the CDC-ACM interface of the composite device, handed to
-    /// the firmware's `Board`.
+    /// The console port: the CDC-ACM interface of the device, handed to the
+    /// firmware's `Board`.
     pub console: ConsolePort,
     /// The human interface controller, mounted at
     /// `/devices/human_interface/emulation` through the upper half.
@@ -292,7 +220,7 @@ pub struct UsbHumanInterface {
 }
 
 impl UsbHumanInterface {
-    /// Builds the composite device on the USB OTG full-speed controller.
+    /// Builds the device on the USB OTG full-speed controller.
     ///
     /// `data_plus` and `data_minus` are the USB D+ and D- pins (GPIO 20 and GPIO 19
     /// on the ESP32-S3). Call once: the USB PHY is a singleton.
@@ -300,74 +228,9 @@ impl UsbHumanInterface {
         peripheral: USB_FS<'static>,
         data_plus: impl UsbFsDp + 'static,
         data_minus: impl UsbFsDm + 'static,
-        config: UsbHumanInterfaceConfig,
+        config: UsbDeviceConfig,
     ) -> Result<Self, Kind> {
-        if INITIALIZED.swap(true, Ordering::SeqCst) {
-            return Err(Kind::ResourceBusy);
-        }
-
-        let usb = Usb::new_fs(peripheral, data_plus, data_minus);
-        // SAFETY: INITIALIZED ensures this block runs at most once in the system's
-        // lifetime, so no other reference to USB_BUFFERS exists.
-        let buffers = unsafe { &mut *core::ptr::addr_of_mut!(USB_BUFFERS) };
-        let driver = OtgDriver::new(usb, &mut buffers.endpoint_out, OtgConfig::default());
-
-        let mut usb_config = embassy_usb::Config::new(config.vendor_id, config.product_id);
-        usb_config.manufacturer = config.manufacturer;
-        usb_config.product = config.product;
-        usb_config.serial_number = config.serial_number;
-        usb_config.max_power = 100;
-        usb_config.max_packet_size_0 = ENDPOINT_MAX_PACKET_SIZE as u8;
-
-        let mut builder = Builder::new(
-            driver,
-            usb_config,
-            &mut buffers.config_descriptor,
-            &mut buffers.bos_descriptor,
-            &mut buffers.msos_descriptor,
-            &mut buffers.control,
-        );
-
-        // Both CDC-ACM endpoints take the maximum packet size of the packet
-        // buffers, instead of the default of `CdcAcmConfig::new()`, which
-        // takes it from the device speed: the endpoints and the buffers
-        // cannot differ.
-        let mut cdc_config = CdcAcmConfig::new();
-        cdc_config.out_endpoint_options.max_packet_size = Some(ENDPOINT_MAX_PACKET_SIZE as u16);
-        cdc_config.in_endpoint_options.max_packet_size = Some(ENDPOINT_MAX_PACKET_SIZE as u16);
-        let cdc_class = CdcAcmClass::new(&mut builder, &mut buffers.cdc_state, cdc_config);
-        let hid = HidReaderWriter::<Otg, 64, 64>::new(
-            &mut builder,
-            &mut buffers.hid_state,
-            HidConfig {
-                report_descriptor: REPORT_DESCRIPTOR,
-                request_handler: Some(&mut buffers.hid_request_handler),
-                poll_ms: HID_POLL_MILLISECONDS,
-                max_packet_size: ENDPOINT_MAX_PACKET_SIZE as u16,
-                hid_subclass: HidSubclass::No,
-                hid_boot_protocol: HidBootProtocol::None,
-                interface_name: None,
-            },
-        );
-        builder.handler(&mut buffers.bus_event_handler);
-        let usb_device = builder.build();
-
-        let (cdc_sender, cdc_receiver, cdc_control) = cdc_class.split_with_control();
-        let (hid_reader, hid_writer) = hid.split();
-
-        // SAFETY: INITIALIZED ensures this runs at most once, so the slot is
-        // written exactly once, before the console task takes the runner.
-        unsafe {
-            core::ptr::addr_of_mut!(USB_RUNNER).write(Some(UsbCompositeRunner {
-                usb: usb_device,
-                cdc_sender,
-                cdc_receiver,
-                cdc_control,
-                hid_reader,
-                hid_writer,
-            }));
-        }
-
+        crate::usb_device::start(peripheral, data_plus, data_minus, config)?;
         Ok(Self {
             console: ConsolePort::UsbComposite,
             controller: UsbHumanInterfaceController::new(),
@@ -375,94 +238,16 @@ impl UsbHumanInterface {
     }
 }
 
-/// Runs the composite device: the USB stack, the CDC-ACM console pump and the HID
-/// report pump. The firmware's console task runs it.
-pub struct UsbCompositeRunner {
-    usb: UsbDevice<'static, Otg>,
-    cdc_sender: Sender<'static, Otg>,
-    cdc_receiver: Receiver<'static, Otg>,
-    cdc_control: ControlChanged<'static>,
-    hid_reader: HidReader<'static, Otg, 64>,
-    hid_writer: HidWriter<'static, Otg, 64>,
+/// Runs the HID report pump. The USB device runner runs it with the console.
+pub(crate) struct HidRunner {
+    reader: HidReader<'static, Otg, 64>,
+    writer: HidWriter<'static, Otg, 64>,
 }
 
-impl UsbCompositeRunner {
-    /// Runs the USB device until the firmware stops.
-    pub async fn run(self) -> ! {
-        let Self {
-            mut usb,
-            cdc_sender,
-            cdc_receiver,
-            cdc_control,
-            hid_reader,
-            hid_writer,
-        } = self;
-        let usb_future = usb.run();
-        let console_future = pump_console(cdc_sender, cdc_receiver, cdc_control);
-        let hid_future = pump_hid(hid_reader, hid_writer);
-        join3(usb_future, console_future, hid_future).await;
-        loop {
-            core::future::pending::<()>().await;
-        }
+impl HidRunner {
+    pub(crate) async fn run(self) {
+        pump_hid(self.reader, self.writer).await;
     }
-}
-
-/// Pumps the CDC-ACM endpoints into the console's input and output queues, like the
-/// USB Serial/JTAG transport of [`crate::console`] does.
-async fn pump_console(
-    mut sender: Sender<'static, Otg>,
-    mut receiver: Receiver<'static, Otg>,
-    control: ControlChanged<'static>,
-) {
-    let receive_future = async {
-        let mut packet = [0u8; ENDPOINT_MAX_PACKET_SIZE];
-        let mut last_warning = None;
-        loop {
-            match receiver.read_packet(&mut packet).await {
-                Ok(count) if count > 0 => {
-                    if crate::console::accept_input(&mut packet[..count]) {
-                        crate::console::report_overflow(&mut last_warning);
-                    }
-                }
-                Ok(_) => {}
-                Err(_) => receiver.wait_connection().await,
-            }
-        }
-    };
-
-    let transmit_future = async {
-        let mut packet = [0u8; ENDPOINT_MAX_PACKET_SIZE];
-        loop {
-            if !control.dtr() {
-                // The host has no terminal open: keep the queued output until one
-                // does, as the USB Serial/JTAG transport waits for the port too.
-                control.control_changed().await;
-                continue;
-            }
-            let count = crate::console::next_output(&mut packet).await;
-            let ends_on_full_packet = count == packet.len() && crate::console::output_is_empty();
-            match sender.write_packet(&packet[..count]).await {
-                Ok(()) => {
-                    if ends_on_full_packet {
-                        // A transfer that ends on a full packet needs an empty one
-                        // for the host to deliver it.
-                        let _ = sender.write_packet(&[]).await;
-                    }
-                    if crate::console::output_is_empty() {
-                        crate::console::finish_transmission();
-                    }
-                }
-                // The bus is not configured: the packet is lost, as a failed write
-                // cannot be queued again.
-                Err(_) => {
-                    crate::console::finish_transmission();
-                    control.control_changed().await;
-                }
-            }
-        }
-    };
-
-    join(receive_future, transmit_future).await;
 }
 
 /// Sends the queued HID reports on the interrupt IN endpoint and reads the LED
