@@ -932,16 +932,22 @@ the two pins in this table. It removes their GPIO device nodes.
 | WT32-SC01 Plus | J5 pin 7 (GPIO 14) | J5 pin 8 (GPIO 21) |
 
 For a CAN bus, connect the pins to a transceiver with 3.3 V logic.
-For a single-board self-test, build with `can-loopback` and connect
-transmit to receive with a jumper. This build selects open-drain transmit
-and pull-ups at startup. A mode change leaves the pin drive mode unchanged.
-Self-test can drive the physical bus through a connected transceiver.
+For a single-board bench self-test without a transceiver, build with
+`can-loopback` and connect transmit to receive with a jumper. This build
+selects open-drain transmit and pull-ups at startup, leaves the pin drive
+mode unchanged across rate changes, and rejects normal mode at runtime
+with `Unsupported`. Without `can-loopback`, transmit stays push-pull and
+self-test can still drive a connected transceiver.
 
 Use `SET_CONFIGURATION` to select 125, 250, 500 or 1,000 kbit/s.
 Use `SET_MODE` to select normal, listen-only or loopback mode.
-Listen-only mode rejects writes. A rate or mode change keeps the
-acceptance filters and can discard queued frames. A rejected request
-leaves the previous settings and filters in use.
+Listen-only mode rejects writes. A rate, mode or filter change works
+even from bus-off, keeps the acceptance filters across configuration
+changes, halts and drops any in-flight frame already accepted for
+transmit, drains received frames from the hardware FIFO and software
+buffer, and resets both error counters to 0 (the listen-only errata sets
+the receive counter to 128 on ESP32, ESP32-S2, ESP32-S3 and ESP32-C3).
+A rejected request leaves the previous settings and filters in use.
 
 Classic remote frames request 0 to 8 bytes and carry no data.
 For a loopback test, send a data frame and then a remote frame.

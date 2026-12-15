@@ -2,8 +2,8 @@
 mod logic;
 
 use logic::{
-    BitRate, FilterList, ReceiveBuffer, TwaiFrame, capabilities, check_configuration,
-    map_transfer_error,
+    BitRate, FilterList, ReceiveBuffer, TwaiDevice, TwaiFrame, apply_filters, apply_open,
+    capabilities, check_configuration, map_transfer_error,
 };
 use peripherals::can::{
     AcceptanceFilter, BusConfiguration, ClassicFrame, Error, ErrorKind, ExtendedId, Filtering,
@@ -18,7 +18,7 @@ const CONFIGURATION: BusConfiguration = BusConfiguration {
 
 #[test]
 fn the_controller_accepts_the_four_classic_rates_in_all_three_modes() {
-    let limits = capabilities();
+    let limits = capabilities(false);
     assert!(limits.classic && !limits.fd);
     assert_eq!(limits.maximum_nominal_bit_rate, 1_000_000);
     assert_eq!(limits.maximum_data_bit_rate, None);
@@ -31,15 +31,35 @@ fn the_controller_accepts_the_four_classic_rates_in_all_three_modes() {
             (1_000_000, BitRate::Kilobits1000),
         ] {
             assert_eq!(
-                check_configuration(BusConfiguration {
-                    nominal_bit_rate,
-                    mode,
-                    ..CONFIGURATION
-                }),
+                check_configuration(
+                    false,
+                    BusConfiguration {
+                        nominal_bit_rate,
+                        mode,
+                        ..CONFIGURATION
+                    }
+                ),
                 Ok(expected)
             );
         }
     }
+
+    let loopback_limits = capabilities(true);
+    assert!(!loopback_limits.normal && loopback_limits.listen_only && loopback_limits.loopback);
+    assert_eq!(
+        check_configuration(true, CONFIGURATION),
+        Err(Error::Unsupported)
+    );
+    assert_eq!(
+        check_configuration(
+            true,
+            BusConfiguration {
+                mode: Mode::Loopback,
+                ..CONFIGURATION
+            }
+        ),
+        Ok(BitRate::Kilobits500)
+    );
 }
 
 #[test]
@@ -52,14 +72,173 @@ fn invalid_rates_and_flexible_data_rates_fail_validation() {
         (500_000, Some(500_000), Error::Unsupported),
     ] {
         assert_eq!(
-            check_configuration(BusConfiguration {
-                nominal_bit_rate,
-                data_bit_rate,
-                ..CONFIGURATION
-            }),
+            check_configuration(
+                false,
+                BusConfiguration {
+                    nominal_bit_rate,
+                    data_bit_rate,
+                    ..CONFIGURATION
+                }
+            ),
             Err(error)
         );
     }
+}
+
+struct FakeTwai {
+    bus_off: bool,
+    tx_error_count: u8,
+    rx_error_count: u8,
+    fifo_frames: usize,
+    restarts: usize,
+    bit_rate: BitRate,
+    mode: Mode,
+    filter: Option<AcceptanceFilter>,
+}
+
+impl TwaiDevice for FakeTwai {
+    fn restart(&mut self, bit_rate: BitRate, mode: Mode, filter: Option<AcceptanceFilter>) {
+        self.bus_off = false;
+        self.tx_error_count = 0;
+        self.rx_error_count = 0;
+        self.fifo_frames = 0;
+        self.restarts += 1;
+        self.bit_rate = bit_rate;
+        self.mode = mode;
+        self.filter = filter;
+    }
+}
+
+#[test]
+fn configuration_and_filter_changes_restart_from_bus_off_and_drain_queues() {
+    let standard = AcceptanceFilter::Standard {
+        identifier: StandardId::new(0x125).unwrap(),
+        mask: StandardId::MAX,
+    };
+    let mut filters = FilterList::new(&[standard]).unwrap();
+    let buffer = ReceiveBuffer::new();
+    let pending = ClassicFrame::new(StandardId::new(0x125).unwrap(), &[1]).unwrap();
+    assert_eq!(buffer.probe(|| Ok(pending)), Ok(()));
+
+    let mut current = CONFIGURATION;
+    let mut device = FakeTwai {
+        bus_off: true,
+        tx_error_count: 255,
+        rx_error_count: 140,
+        fifo_frames: 3,
+        restarts: 0,
+        bit_rate: BitRate::Kilobits500,
+        mode: Mode::Normal,
+        filter: filters.hardware_filter(),
+    };
+
+    // An unsupported request leaves bus-off, queues and settings intact.
+    assert_eq!(
+        apply_open(
+            &mut device,
+            &buffer,
+            &mut current,
+            &filters,
+            false,
+            BusConfiguration {
+                nominal_bit_rate: 499_999,
+                ..CONFIGURATION
+            },
+        ),
+        Err(Error::Unsupported)
+    );
+    assert!(device.bus_off);
+    assert_eq!(device.restarts, 0);
+    assert_eq!(device.fifo_frames, 3);
+    assert_eq!(buffer.probe(|| panic!("slot was cleared")), Ok(()));
+
+    // A valid rate change restarts from bus-off, drains the FIFO and slot,
+    // resets the error counters and keeps the active filter.
+    let updated = BusConfiguration {
+        nominal_bit_rate: 250_000,
+        ..CONFIGURATION
+    };
+    assert_eq!(
+        apply_open(&mut device, &buffer, &mut current, &filters, false, updated),
+        Ok(true)
+    );
+    assert!(!device.bus_off);
+    assert_eq!(device.restarts, 1);
+    assert_eq!(device.tx_error_count, 0);
+    assert_eq!(device.rx_error_count, 0);
+    assert_eq!(device.fifo_frames, 0);
+    assert_eq!(device.bit_rate, BitRate::Kilobits250);
+    assert_eq!(device.filter, Some(standard));
+    assert_eq!(current, updated);
+    assert_eq!(
+        buffer.read(&filters, 0, || Err(nb::Error::WouldBlock)),
+        Err(nb::Error::WouldBlock)
+    );
+
+    // Filter replacement also restarts from bus-off and drains the FIFO.
+    device.bus_off = true;
+    device.fifo_frames = 2;
+    assert_eq!(
+        apply_filters(&mut device, &buffer, current, &mut filters, &[], false),
+        Ok(Filtering::Unfiltered)
+    );
+    assert!(!device.bus_off);
+    assert_eq!(device.restarts, 2);
+    assert_eq!(device.fifo_frames, 0);
+    assert_eq!(device.filter, None);
+}
+
+#[test]
+fn loopback_open_drain_startup_refuses_normal_mode_at_runtime() {
+    let filters = FilterList::empty();
+    let buffer = ReceiveBuffer::<ClassicFrame>::new();
+    let mut current = BusConfiguration {
+        mode: Mode::Loopback,
+        ..CONFIGURATION
+    };
+    let mut device = FakeTwai {
+        bus_off: false,
+        tx_error_count: 0,
+        rx_error_count: 0,
+        fifo_frames: 1,
+        restarts: 0,
+        bit_rate: BitRate::Kilobits500,
+        mode: Mode::Loopback,
+        filter: None,
+    };
+
+    assert_eq!(
+        apply_open(
+            &mut device,
+            &buffer,
+            &mut current,
+            &filters,
+            true,
+            CONFIGURATION
+        ),
+        Err(Error::Unsupported)
+    );
+    assert_eq!(device.restarts, 0);
+    assert_eq!(current.mode, Mode::Loopback);
+
+    let faster_loopback = BusConfiguration {
+        nominal_bit_rate: 1_000_000,
+        mode: Mode::Loopback,
+        ..CONFIGURATION
+    };
+    assert_eq!(
+        apply_open(
+            &mut device,
+            &buffer,
+            &mut current,
+            &filters,
+            true,
+            faster_loopback
+        ),
+        Ok(true)
+    );
+    assert_eq!(device.restarts, 1);
+    assert_eq!(device.bit_rate, BitRate::Kilobits1000);
 }
 
 type TestFrame = TwaiFrame<ClassicFrame>;
