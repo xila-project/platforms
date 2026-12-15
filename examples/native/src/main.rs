@@ -256,6 +256,11 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .expect("Failed to mount neural network backend information");
     }
 
+    #[cfg(feature = "virtual-gpio")]
+    drivers_shared::devices::virtual_gpio::mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the virtual GPIO lines");
+
     #[cfg(unix)]
     if graphics_manager.is_some() {
         virtual_file_system::hierarchy::ignore_already_exists_error(

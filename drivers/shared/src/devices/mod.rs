@@ -22,6 +22,8 @@ pub mod terminal;
 #[cfg(feature = "touch-ft6336")]
 pub mod touch;
 mod unsynchronized_time;
+#[cfg(feature = "virtual-gpio")]
+pub mod virtual_gpio;
 #[cfg(feature = "pointer_wheel")]
 mod wheel_steps;
 

@@ -275,6 +275,11 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .expect("Failed to mount neural network backend information");
     }
 
+    #[cfg(feature = "virtual-gpio")]
+    drivers_shared::devices::virtual_gpio::mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the virtual GPIO lines");
+
     let document = web_sys::window()
         .and_then(|window| window.document())
         .expect("Failed to find the browser document");

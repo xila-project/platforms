@@ -34,6 +34,9 @@ embedded-io-async = { workspace = true, optional = true }
 embedded-io = { workspace = true, optional = true }
 
 embedded-hal = { workspace = true, optional = true }
+# Virtual GPIO lines of the host targets (feature `virtual-gpio`).
+peripherals = { workspace = true, optional = true }
+drivers_peripherals = { workspace = true, optional = true }
 # Heap manager of the Cortex-M driver crates (feature `cortex-m-heap`).
 linked_list_allocator = { workspace = true, optional = true }
 memory = { workspace = true, optional = true }
@@ -148,6 +151,17 @@ uart-console = [
   "dep:embedded-io-async",
   "dep:embassy-futures",
   "serial-console-output",
+]
+# Four virtual GPIO lines, wired in pairs, at /devices/gpio/pin0 to pin3 for
+# the native and browser targets, which have no GPIO hardware.
+virtual-gpio = [
+  "dep:embedded-hal",
+  "dep:peripherals",
+  "peripherals/gpio",
+  "dep:drivers_peripherals",
+  "drivers_peripherals/gpio",
+  "dep:task",
+  "dep:virtual_file_system",
 ]
 # FocalTech FT6336U capacitive touch controller on I²C.
 touch-ft6336 = ["dep:embedded-hal"]
