@@ -1,5 +1,7 @@
 use embedded_hal::{i2c::Operation as I2cOperation, spi::Operation as SpiOperation};
-use peripherals::{i2c, pwm, spi, uart};
+#[cfg(any(test, feature = "uart"))]
+use peripherals::uart;
+use peripherals::{i2c, pwm, spi};
 
 pub(super) const I2C_MAX_FREQUENCY_HZ: u32 = 390_000;
 
@@ -128,11 +130,13 @@ impl PwmPeriod {
     }
 }
 
+#[cfg(any(test, feature = "uart"))]
 pub(super) const UART_BAUD_RATES: [u32; 18] = [
     1200, 2400, 4800, 9600, 14_400, 19_200, 28_800, 31_250, 38_400, 56_000, 57_600, 76_800,
     115_200, 230_400, 250_000, 460_800, 921_600, 1_000_000,
 ];
 
+#[cfg(any(test, feature = "uart"))]
 pub(super) const UART_CAPABILITIES: uart::Capabilities = uart::Capabilities {
     min_baud_rate: UART_BAUD_RATES[0],
     max_baud_rate: UART_BAUD_RATES[17],
@@ -140,13 +144,47 @@ pub(super) const UART_CAPABILITIES: uart::Capabilities = uart::Capabilities {
     data_six: false,
     data_seven: false,
     data_eight: true,
-    stop_two: false,
-    parity_even: false,
+    stop_two: true,
+    parity_even: true,
     parity_odd: false,
     rts_cts: false,
     xon_xoff: false,
 };
 
+/// State of the UART transmitter.
+#[cfg(any(test, feature = "uart"))]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum UartTransmitter {
+    Idle,
+    /// EasyDMA sends the transmit buffer.
+    Sending,
+    /// STOPTX is requested. Only TXSTOPPED ends this state.
+    Stopping,
+}
+
+/// Transmit interrupts, as `(DMA end, stopped)`, that a task needs to wait for
+/// the end of the current transmitter state.
+#[cfg(any(test, feature = "uart"))]
+pub(super) const fn uart_transmit_interrupts(state: UartTransmitter) -> (bool, bool) {
+    (
+        matches!(state, UartTransmitter::Sending),
+        matches!(state, UartTransmitter::Stopping),
+    )
+}
+
+/// Decision of the interrupt handler for the transmit events, as
+/// `(DMA end, stopped)`. Each element is true when the handler must disable
+/// the interrupt, and the handler wakes the transmit task when either is true.
+/// An event counts only when its interrupt is enabled.
+#[cfg(any(test, feature = "uart"))]
+pub(super) const fn uart_transmit_service(
+    enabled: (bool, bool),
+    events: (bool, bool),
+) -> (bool, bool) {
+    (enabled.0 && events.0, enabled.1 && events.1)
+}
+
+#[cfg(any(test, feature = "uart"))]
 pub(super) fn uart_baud_rate(configuration: &uart::Config) -> Result<usize, uart::Error> {
     UART_CAPABILITIES.check(configuration)?;
     UART_BAUD_RATES
@@ -272,6 +310,48 @@ mod tests {
     }
 
     #[test]
+    fn uart_transmit_waiter_wakes_after_a_requested_stop() {
+        // A write or drain pends while EasyDMA sends. It waits for the DMA end.
+        let waiting = uart_transmit_interrupts(UartTransmitter::Sending);
+        assert_eq!(waiting, (true, false));
+        // Stopping the transmission aborts the transfer. Only TXSTOPPED follows,
+        // so the stop must also enable that interrupt.
+        let stopping = uart_transmit_interrupts(UartTransmitter::Stopping);
+        assert_eq!(stopping, (false, true));
+        let enabled = (waiting.0 || stopping.0, waiting.1 || stopping.1);
+        assert_eq!(uart_transmit_service(enabled, (false, true)), (false, true));
+        // Without the stop arming, the handler ignores TXSTOPPED: the lost wake.
+        assert_eq!(
+            uart_transmit_service(waiting, (false, true)),
+            (false, false)
+        );
+    }
+
+    #[test]
+    fn uart_transmit_handler_reacts_only_to_enabled_events() {
+        assert_eq!(
+            uart_transmit_interrupts(UartTransmitter::Idle),
+            (false, false)
+        );
+        assert_eq!(
+            uart_transmit_service((true, false), (true, true)),
+            (true, false)
+        );
+        assert_eq!(
+            uart_transmit_service((true, true), (true, true)),
+            (true, true)
+        );
+        assert_eq!(
+            uart_transmit_service((true, true), (false, false)),
+            (false, false)
+        );
+        assert_eq!(
+            uart_transmit_service((false, false), (true, true)),
+            (false, false)
+        );
+    }
+
+    #[test]
     fn uart_accepts_only_supported_baud_rates_and_framing() {
         let mut configuration = uart::Config::default();
         for (index, baud_rate) in UART_BAUD_RATES.into_iter().enumerate() {
@@ -284,7 +364,11 @@ mod tests {
             Err(uart::Error::UnsupportedBaudRate)
         );
         configuration.baud_rate = 115_200;
+        configuration.stop_bits = uart::StopBits::Two;
         configuration.parity = uart::Parity::Even;
+        assert_eq!(uart_baud_rate(&configuration), Ok(12));
+
+        configuration.parity = uart::Parity::Odd;
         assert_eq!(
             uart_baud_rate(&configuration),
             Err(uart::Error::UnsupportedParity)
