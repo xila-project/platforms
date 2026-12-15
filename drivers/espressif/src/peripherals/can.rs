@@ -1,8 +1,8 @@
 //! Classic CAN over esp-hal's TWAI0 driver.
 //!
-//! The bit rate and mode are fixed when the driver takes the peripheral and
-//! pins. Filters can change while the device is mounted. A filter change
-//! restarts TWAI and can discard queued frames.
+//! A change to the bit rate, mode or filter list restarts TWAI and can
+//! discard queued frames. The pin drive mode stays as set at construction.
+//! Self-test can drive the physical bus.
 //!
 //! To report read readiness after exact filtering, `readiness` probes the
 //! hardware receive FIFO and buffers at most one accepted frame or receive
@@ -25,12 +25,16 @@ use esp_hal::{
 };
 use peripherals::can::{
     AcceptanceFilter, BusConfiguration, BusState, BusStatus, CanController, Capabilities, Error,
-    ErrorKind, Filtering, Mode, Readiness,
+    ErrorKind, Filtering, Frame, Mode, Readiness,
 };
 
 use logic::{
-    BitRate, FilterList, ReceiveBuffer, capabilities, check_configuration, map_transfer_error,
+    BitRate, FilterList, ReceiveBuffer, RemoteHeader, capabilities, check_configuration,
+    map_transfer_error,
 };
+
+/// Classic CAN frame with a separate length for remote requests.
+pub type CanFrame = logic::TwaiFrame<EspTwaiFrame>;
 
 type ReadinessCallback = fn();
 
@@ -57,31 +61,11 @@ impl EspCan {
         transmit: impl PeripheralOutput<'static>,
         configuration: BusConfiguration,
     ) -> Result<Self, Error> {
-        check_configuration(configuration, configuration)?;
-        let bit_rate = match BitRate::try_from(configuration.nominal_bit_rate)? {
-            BitRate::Kilobits125 => BaudRate::B125K,
-            BitRate::Kilobits250 => BaudRate::B250K,
-            BitRate::Kilobits500 => BaudRate::B500K,
-            BitRate::Kilobits1000 => BaudRate::B1000K,
-        };
-        let mut driver = match configuration.mode {
-            Mode::Normal => {
-                TwaiConfiguration::new(peripheral, receive, transmit, bit_rate, TwaiMode::Normal)
-            }
-            Mode::ListenOnly => TwaiConfiguration::new(
-                peripheral,
-                receive,
-                transmit,
-                bit_rate,
-                TwaiMode::ListenOnly,
-            ),
-            Mode::Loopback => TwaiConfiguration::new_no_transceiver(
-                peripheral,
-                receive,
-                transmit,
-                bit_rate,
-                TwaiMode::SelfTest,
-            ),
+        let (bit_rate, mode) = settings(configuration)?;
+        let mut driver = if configuration.mode == Mode::Loopback {
+            TwaiConfiguration::new_no_transceiver(peripheral, receive, transmit, bit_rate, mode)
+        } else {
+            TwaiConfiguration::new(peripheral, receive, transmit, bit_rate, mode)
         };
 
         // Install the handler before enabling any sources. The handler masks
@@ -96,7 +80,7 @@ impl EspCan {
         })
     }
 
-    /// Returns the fixed configuration for the CAN device node.
+    /// Returns the current configuration for the CAN device node.
     pub fn configuration(&self) -> BusConfiguration {
         self.configuration
     }
@@ -130,35 +114,134 @@ impl EspCan {
             }
         }
     }
+
+    fn restart(
+        &mut self,
+        configuration: BusConfiguration,
+        filter: Option<AcceptanceFilter>,
+    ) -> Result<(), Error> {
+        // Check the entire request before consuming the running driver.
+        let (bit_rate, mode) = settings(configuration)?;
+        critical_section::with(|section| {
+            if self.twai_mut().is_bus_off() {
+                return Err(Error::BusOff);
+            }
+            let mut driver = self.twai.get_mut().take().expect("TWAI is running").stop();
+            driver.set_baud_rate(bit_rate);
+            driver.set_operating_mode(mode);
+            match filter {
+                Some(AcceptanceFilter::Standard { identifier, mask }) => {
+                    driver.set_filter(SingleStandardFilter::new_from_code_mask(
+                        identifier.into(),
+                        mask.into(),
+                        false,
+                        false,
+                        [0; 2],
+                        [0; 2],
+                    ));
+                }
+                Some(AcceptanceFilter::Extended { identifier, mask }) => {
+                    driver.set_filter(SingleExtendedFilter::new_from_code_mask(
+                        identifier.into(),
+                        mask.into(),
+                        false,
+                        false,
+                    ));
+                }
+                None => driver.set_filter(SingleStandardFilter::new(
+                    b"xxxxxxxxxxx",
+                    b"x",
+                    [b"xxxxxxxx", b"xxxxxxxx"],
+                )),
+            }
+            *self.twai.get_mut() = Some(driver.start());
+            self.received.clear();
+            self.configuration = configuration;
+            BUS_ERROR.borrow(section).set(false);
+            if CALLBACK.borrow(section).get().is_some() {
+                rearm_receive();
+            }
+            Ok(())
+        })
+    }
+
+    // esp-hal 1.3.0 cannot construct a remote frame with a nonzero
+    // requested length or self-reception. Keep its transmit checks and
+    // write only the remote header for these cases (platforms#330).
+    fn transmit_remote(&mut self, header: RemoteHeader) -> nb::Result<(), Error> {
+        let registers = TWAI0::regs();
+        let status = registers.status().read();
+        if status.bus_off_st().bit_is_set() {
+            return Err(Error::BusOff.into());
+        }
+        if status.tx_buf_st().bit_is_clear() {
+            let driver = self.twai_mut();
+            if driver.transmit_error_count() >= 128 || driver.receive_error_count() >= 128 {
+                registers
+                    .cmd()
+                    .write(|command| command.abort_tx().set_bit());
+                return Err(Error::Bus(ErrorKind::Other).into());
+            }
+            return Err(nb::Error::WouldBlock);
+        }
+        for (index, &byte) in header.bytes().iter().enumerate() {
+            // SAFETY: Each of the first five data registers holds one byte.
+            registers
+                .data(index)
+                .write(|data| unsafe { data.tx_byte().bits(byte) });
+        }
+        registers.cmd().write(|command| {
+            if header.self_reception() {
+                command.self_rx_req().set_bit()
+            } else {
+                command.tx_req().set_bit()
+            }
+        });
+        Ok(())
+    }
 }
 
 impl CanController for EspCan {
-    type Frame = EspTwaiFrame;
+    type Frame = CanFrame;
 
     fn capabilities(&self) -> Capabilities {
-        capabilities(self.configuration)
+        capabilities()
     }
 
     fn open(&mut self, configuration: BusConfiguration) -> Result<(), Error> {
-        check_configuration(self.configuration, configuration)
+        if self.configuration != configuration {
+            self.restart(configuration, self.filters.hardware_filter())?;
+            notify();
+        }
+        Ok(())
     }
 
-    fn try_transmit(&mut self, frame: &EspTwaiFrame) -> nb::Result<(), Error> {
-        let frame = match self.configuration.mode {
+    fn try_transmit(&mut self, frame: &CanFrame) -> nb::Result<(), Error> {
+        let loopback = match self.configuration.mode {
             Mode::ListenOnly => return Err(Error::Unsupported.into()),
-            Mode::Loopback => {
-                if frame.is_remote_request() {
-                    return Err(Error::Unsupported.into());
-                }
-                &EspTwaiFrame::new_self_reception(frame.identifier(), frame.data())
-                    .ok_or(Error::InvalidArgument)?
-            }
-            Mode::Normal => frame,
+            Mode::Normal => false,
+            Mode::Loopback => true,
         };
-        self.twai_mut().transmit(frame).map_err(map_error)
+        let inner = &frame.inner;
+        // The HAL can send the original frame when its length and
+        // self-reception bit already match this request.
+        if !loopback && !inner.is_self_reception() && inner.data_length_code() == frame.dlc() {
+            return self.twai_mut().transmit(inner).map_err(map_error);
+        }
+        if let Some(header) = frame.remote_header(loopback) {
+            return self.transmit_remote(header);
+        }
+        let data = if loopback {
+            EspTwaiFrame::new_self_reception(inner.identifier(), inner.data())
+        } else {
+            // A frame received in self-test can be sent again in normal mode.
+            EspTwaiFrame::new(inner.identifier(), inner.data())
+        }
+        .ok_or(Error::InvalidArgument)?;
+        self.twai_mut().transmit(&data).map_err(map_error)
     }
 
-    fn try_receive(&mut self) -> nb::Result<EspTwaiFrame, Error> {
+    fn try_receive(&mut self) -> nb::Result<CanFrame, Error> {
         let status = TWAI0::regs().status().read();
         if status.bus_off_st().bit_is_set() {
             return Err(Error::BusOff.into());
@@ -194,7 +277,7 @@ impl CanController for EspCan {
         if matches!(result, Err(nb::Error::WouldBlock)) && self.available_messages() > 0 {
             notify();
         }
-        result
+        result.map(CanFrame::received)
     }
 
     fn readiness(&self) -> Readiness {
@@ -253,45 +336,8 @@ impl CanController for EspCan {
 
     fn set_filters(&mut self, filters: &[AcceptanceFilter]) -> Result<Filtering, Error> {
         let filters = FilterList::new(filters)?;
-        critical_section::with(|section| {
-            if self.twai_mut().is_bus_off() {
-                return Err(Error::BusOff);
-            }
-            let mut driver = self.twai.get_mut().take().expect("TWAI is running").stop();
-            match filters.hardware_filter() {
-                Some(AcceptanceFilter::Standard { identifier, mask }) => {
-                    driver.set_filter(SingleStandardFilter::new_from_code_mask(
-                        identifier.into(),
-                        mask.into(),
-                        false,
-                        false,
-                        [0; 2],
-                        [0; 2],
-                    ));
-                }
-                Some(AcceptanceFilter::Extended { identifier, mask }) => {
-                    driver.set_filter(SingleExtendedFilter::new_from_code_mask(
-                        identifier.into(),
-                        mask.into(),
-                        false,
-                        false,
-                    ));
-                }
-                None => driver.set_filter(SingleStandardFilter::new(
-                    b"xxxxxxxxxxx",
-                    b"x",
-                    [b"xxxxxxxx", b"xxxxxxxx"],
-                )),
-            }
-            *self.twai.get_mut() = Some(driver.start());
-            self.received.clear();
-            self.filters = filters;
-            BUS_ERROR.borrow(section).set(false);
-            if CALLBACK.borrow(section).get().is_some() {
-                rearm_receive();
-            }
-            Ok(())
-        })?;
+        self.restart(self.configuration, filters.hardware_filter())?;
+        self.filters = filters;
         notify();
         Ok(self.filters.filtering())
     }
@@ -336,6 +382,21 @@ impl Drop for EspCan {
     }
 }
 
+fn settings(configuration: BusConfiguration) -> Result<(BaudRate, TwaiMode), Error> {
+    let bit_rate = match check_configuration(configuration)? {
+        BitRate::Kilobits125 => BaudRate::B125K,
+        BitRate::Kilobits250 => BaudRate::B250K,
+        BitRate::Kilobits500 => BaudRate::B500K,
+        BitRate::Kilobits1000 => BaudRate::B1000K,
+    };
+    let mode = match configuration.mode {
+        Mode::Normal => TwaiMode::Normal,
+        Mode::ListenOnly => TwaiMode::ListenOnly,
+        Mode::Loopback => TwaiMode::SelfTest,
+    };
+    Ok((bit_rate, mode))
+}
+
 fn map_error(error: nb::Error<EspTwaiError>) -> nb::Error<Error> {
     map_transfer_error(error, |error| match error {
         EspTwaiError::BusOff => Some(Error::BusOff),
@@ -360,7 +421,7 @@ const INTERRUPTS: [TwaiInterrupt; 5] = [
 
 // The blocking HAL can bind a handler but exposes no public API to inspect
 // readiness, acknowledge interrupts or mask the receive source. Use its PAC
-// registers for those operations. The HAL still handles frame I/O.
+// registers for those operations.
 fn enable_interrupts(enabled: bool) {
     TWAI0::regs().int_ena().modify(|_, enable| {
         for source in INTERRUPTS {
