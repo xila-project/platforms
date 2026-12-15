@@ -498,8 +498,8 @@ raw 4096-byte-block LittleFS image. The task reads the image size from the
 The task downloads the signed bundles that
 [bundles.lock.json](../../tools/fs_image/profiles/bundles.lock.json) pins and
 verifies them. Set `XILA_BUNDLES_DIR` only when testing locally built bundles.
-`tools/bundle_applications.sh` does not package Story Writer: add its bundle
-yourself, or the task stops.
+`tools/bundle_applications.sh` packages Story Writer with the other applications
+of the native and browser profiles.
 See the [seed image documentation](../../tools/fs_image/README.md) for the
 bundle inputs.
 Writing the image at the partition offset replaces its existing contents.

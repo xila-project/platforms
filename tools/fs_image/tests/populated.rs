@@ -112,6 +112,7 @@ fn browser_and_native_bundles_contain_their_declared_apps() {
         "text_editor",
         "tile_merge",
         "serpent",
+        "story_writer",
     ] {
         write_bundle(&bundles, app);
     }
@@ -140,11 +141,20 @@ fn browser_and_native_bundles_contain_their_declared_apps() {
             String::from_utf8_lossy(&output.stderr)
         );
         let text = String::from_utf8_lossy(&output.stdout);
-        assert!(text.contains("calculator,clock,digits,pixel_painter,serpent,synth,text_editor"));
+        assert!(text.contains(
+            "calculator,clock,digits,pixel_painter,serpent,story_writer,synth,text_editor"
+        ));
         let image = fs::read(f.0.join(format!("{image_name}.img"))).unwrap();
         let contains = |content: &[u8]| image.windows(content.len()).any(|bytes| bytes == content);
         assert!(text.contains(",tile_merge,"), "{image_name}");
-        for app in ["digits", "serpent", "synth", "text_editor", "tile_merge"] {
+        for app in [
+            "digits",
+            "serpent",
+            "story_writer",
+            "synth",
+            "text_editor",
+            "tile_merge",
+        ] {
             for content in [
                 format!("guest fixture for {app}"),
                 format!("shortcut for {app}"),
@@ -228,6 +238,7 @@ fn missing_bundle_is_an_error_without_output() {
         "digits",
         "pixel_painter",
         "serpent",
+        "story_writer",
         "synth",
     ] {
         write_bundle(&bundles, app);
@@ -313,6 +324,7 @@ fn both_profiles_require_the_digits_bundle() {
         "text_editor",
         "tile_merge",
         "serpent",
+        "story_writer",
         "weather",
     ] {
         write_bundle(&bundles, app);

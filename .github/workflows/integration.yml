@@ -104,7 +104,6 @@ jobs:
         run: |
           python3 platforms/tools/ci/package_seed_check.py \
             --applications "$GITHUB_WORKSPACE/applications" \
-            --package-manager "$GITHUB_WORKSPACE/package-manager" \
             --wasm-dir "$CARGO_TARGET_DIR/wasm32-wasip1/release-wasm" \
             --builder "$CARGO_TARGET_DIR/debug/xila-package" \
             --preparer "$CARGO_TARGET_DIR/debug/xila-prepare-applications" \

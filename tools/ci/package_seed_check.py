@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Exercise the package-manager-to-seed pipeline with already built guests.
 
-Packages each guest with the reusable workflow's packager, extracts the
+Packages each guest like Applications' release workflow, extracts the
 archives through prepare_seed.py, and checks that the resulting images equal
 those built from locally bundled guests (tools/bundle_applications.sh).
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,12 +14,12 @@ import subprocess
 import tempfile
 
 PLATFORMS = Path(__file__).resolve().parents[2]
-APPS = ("calculator", "clock", "digits", "pixel_painter", "serpent", "synth", "text_editor", "tile_merge", "weather")
+APPS = ("calculator", "clock", "digits", "pixel_painter", "serpent", "story_writer", "synth", "text_editor", "tile_merge", "weather")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("applications", "package-manager", "wasm-dir", "builder", "preparer", "fs-image"):
+    for name in ("applications", "wasm-dir", "builder", "preparer", "fs-image"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="xila-package-seed-check-") as directory:
@@ -29,15 +30,20 @@ def main() -> None:
             package = manifest["name"]
             version = manifest["version"]
             filename = f"{package}-{version}-wasm32-wasip1.xpk"
+            # The same steps as Applications' release workflow: stage the guest
+            # with its shortcuts and data files, then build, verify and archive.
+            stage = root / f"{app}-stage"
             subprocess.run([
-                "python3", str(args.package_manager / "tools/package_wasm.py"),
-                "--wasm-root", str(args.wasm_dir), "--wasm-path", f"{app}.wasm",
-                "--manifest-root", str(args.applications), "--manifest-path", f"packaging/{app}.json",
-                "--shortcuts-directory", f"executables/{app}/shortcuts",
-                "--staging", str(root / f"{app}-stage"), "--manifest-output", str(root / f"{app}.json"),
-                "--output", str(root / "packages"), "--builder", str(args.builder),
+                "python3", str(args.applications / "tools/ci/stage_package.py"),
+                "--application", app, "--wasm-directory", str(args.wasm_dir), "--output", str(stage),
             ], check=True)
-            checksum = (root / "packages" / f"{filename}.sha256").read_text().split()[0]
+            bundle = root / "packages" / f"{filename.removesuffix('.xpk')}.app"
+            (root / "packages").mkdir(exist_ok=True)
+            subprocess.run([str(args.builder), "bundle", "build", str(stage), str(bundle)], check=True)
+            subprocess.run([str(args.builder), "bundle", "verify", str(bundle)], check=True)
+            archive = root / "packages" / filename
+            subprocess.run([str(args.builder), "bundle", "archive", str(bundle), str(archive)], check=True)
+            checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
             lock["applications"][app] = {"name": package, "version": version,
                                          "archive": f"packages/{filename}", "sha256": checksum}
         lockfile = root / "bundles.lock.json"
