@@ -111,7 +111,7 @@ The hardware boards mount these endpoints on their expansion connectors.
 | ESP32-C3-DevKitM-1 | Reserved for entropy | Unavailable |
 | WT32-SC01 | GPIO 34 with `analog-input` | IO33 |
 | WT32-SC01 Plus | GPIO 10 with `analog-input` | J5 pin 4, GPIO 11 |
-| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | J1 pin 11, GPIO 21 with `pulse-width-modulation` |
+| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | J1 pin 15, GPIO 6 with `pulse-width-modulation` |
 
 Each input uses ADC1 logical channel 0, 12 bits and 11 dB attenuation.
 Plain reads return raw codes. `READ_MILLIVOLTS` uses line fitting on ESP32
@@ -128,7 +128,7 @@ resolution. The output starts at 1 kHz and zero duty. The frequency setting
 accepts 200 Hz to 20 kHz. The display backlight uses timer 0 and channel 0.
 
 On the ESP32-P4X, enable `pulse-width-modulation` to reserve RMT channel 0
-and GPIO 21. The output starts low at a nominal 1 kHz. Set a frequency
+and GPIO 6 (J1 pin 15, with the ground on pin 14). The output starts low at a nominal 1 kHz. Set a frequency
 from 16 Hz to 20 kHz and a duty from 0 to 1000 per mille. The period is a
 whole number of ticks of 0.5 microsecond (100 Hz and above) or 2
 microseconds (below 100 Hz). The duty step is one tick, and a nonzero duty

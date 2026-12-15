@@ -16,8 +16,24 @@ Zero duration is an end marker, so a pair never contains a zero.
 
 ## Decision
 
-Use RMT channel 0 to repeat one pulse on GPIO 21 ([J1 pin 11](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4x-function-ev-board/user_guide.html#header-block)).
-The pin has no other function on the board and is not a strapping pin.
+Use RMT channel 0 to repeat one pulse on GPIO 6 ([J1 pin 15](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4x-function-ev-board/user_guide.html#header-block)).
+Pin 14 next to it is a ground for a measurement. The J1 table of the user
+guide lists the pin as a plain GPIO. The pin choice follows these rules:
+
+- The pin is not a strapping pin (GPIO 34 to 38).
+- The board firmware uses no other function of the pin. The other features
+  use GPIO 20 (ADC1), GPIO 37 and 38 (UART0) and, in
+  [platforms#539](https://github.com/xila-project/platforms/pull/539), GPIO 21
+  and 22 (CAN). The user guide gives GPIO 7 and 8 to the codec and camera
+  I2C, GPIO 26 and 27 to the display adapter and GPIO 0, 1 and 45 to
+  functions that are off in the default hardware.
+- GPIO 2 to 5 stay free for JTAG.
+
+The first draft used GPIO 21 and conflicted with the CAN pins. The board
+crate lists every pin that it gives to a driver. The build stops with
+a constant evaluation error when two entries are equal, so two features
+cannot share a pin again. The schematic was not read. The choice rests on
+the user guide.
 
 - Tick rate: 2 MHz from 100 Hz to 20 kHz. At 20 kHz a period has 100 ticks,
   so a step of 1 per mille is below one tick and the finest step is one tick.
