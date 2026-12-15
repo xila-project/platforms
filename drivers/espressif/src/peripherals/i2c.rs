@@ -99,8 +99,16 @@ impl embedded_hal::i2c::I2c<SevenBitAddress> for EspI2cBus<'_> {
         operations: &mut [Operation<'_>],
     ) -> Result<(), Error> {
         let bus = self.bus.as_mut().ok_or(Error::Busy)?;
-        embedded_hal::i2c::I2c::<SevenBitAddress>::transaction(bus, address, operations)
-            .map_err(map_error)
+        let probe = matches!(operations, [Operation::Write(bytes)] if bytes.is_empty());
+        embedded_hal::i2c::I2c::<SevenBitAddress>::transaction(bus, address, operations).map_err(
+            |error| match error {
+                // Some chips cannot distinguish an address NACK from a data NACK.
+                HalError::AcknowledgeCheckFailed(_) if probe => {
+                    Error::NoAcknowledge(NoAcknowledge::Address)
+                }
+                _ => map_error(error),
+            },
+        )
     }
 }
 
