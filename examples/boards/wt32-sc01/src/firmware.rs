@@ -53,6 +53,11 @@ const CPU_CLOCK: CpuClock = CpuClock::_240MHz;
 #[esp_hal::main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CPU_CLOCK));
+    #[cfg(feature = "analog-input")]
+    let (random_device, converter) =
+        RandomDevice::seeded(peripherals.RNG, peripherals.ADC1, peripherals.I2S0)
+            .expect("Failed to seed the random generator");
+
     let reservation = INTERNAL_HEAP.init_with(|| [MaybeUninit::uninit(); INTERNAL_HEAP_SIZE]);
     // SAFETY: the reservation is exclusive and linked into internal data SRAM.
     let heap = unsafe { firmware::initialize_heap_from_slice(reservation) };
@@ -167,6 +172,9 @@ fn main() -> ! {
         console: serial.into(),
         flash_storage: FlashStorage::new(peripherals.FLASH),
         storage: STORAGE,
+        #[cfg(feature = "analog-input")]
+        random_device,
+        #[cfg(not(feature = "analog-input"))]
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1, peripherals.I2S0),
         has_entropy_source: true,
         check_random_device: true,
@@ -200,6 +208,12 @@ fn main() -> ! {
             peripherals.GPIO25,
             cfg!(feature = "can-loopback"),
         )),
+        #[cfg(feature = "analog-input")]
+        adc: Some(
+            drivers_espressif::peripherals::adc::EspAdc::new(converter, peripherals.GPIO34, 110)
+                .expect("Failed to configure the analog input"),
+        ),
+        #[cfg(not(feature = "analog-input"))]
         adc: None,
         pwm: Some(Box::leak(Box::new(
             EspPwm::new(ledc, peripherals.GPIO33).expect("Failed to configure the PWM output"),

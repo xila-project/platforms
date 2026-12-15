@@ -7,12 +7,23 @@ mod logic;
 
 use alloc::boxed::Box;
 
+#[cfg(not(any(
+    feature = "esp32",
+    feature = "esp32c2",
+    feature = "esp32s2",
+    feature = "esp32s31"
+)))]
+use esp_hal::analog::adc::AdcCalCurve as Voltage;
+#[cfg(any(feature = "esp32", feature = "esp32c2", feature = "esp32s2"))]
+use esp_hal::analog::adc::AdcCalLine as Voltage;
+#[cfg(not(feature = "esp32s31"))]
+use esp_hal::analog::adc::AdcCalScheme;
 use esp_hal::{
     analog::adc::{Adc, AdcChannel, AdcConfig, Attenuation},
     gpio::AnalogPin,
     peripherals::ADC1,
 };
-use peripherals::adc::{AdcController, Error};
+use peripherals::adc::{AdcController, Capabilities, Error};
 
 use logic::Chip;
 
@@ -41,7 +52,8 @@ select_chip! {
 
 /// An ADC1 input. Logical channel zero selects the pin passed to [`Self::new`].
 pub struct EspAdc {
-    sample: Box<dyn FnMut() -> Result<u16, Error> + Send>,
+    calibrated: bool,
+    sample: Box<dyn FnMut(bool) -> Result<u16, Error> + Send>,
 }
 
 impl EspAdc {
@@ -60,20 +72,39 @@ impl EspAdc {
         let attenuation = to_hal_attenuation(attenuation)?;
         let mut configuration = AdcConfig::new();
 
-        // Basic calibration uses eFuse bias data when available and keeps the
-        // samples in ADC codes. Line and curve fitting return millivolts.
+        // Both voltage schemes include the channel correction. Apply exactly
+        // one scheme to the uncorrected code from the same pin.
+        #[cfg(not(feature = "esp32s31"))]
+        let voltage =
+            Voltage::<ADC1<'static>>::new_cal_with_channel(attenuation, pin.adc_channel()).ok();
+        #[cfg(not(feature = "esp32s31"))]
+        let calibrated = voltage.is_some();
+        #[cfg(feature = "esp32s31")]
+        let calibrated = false;
+
         #[cfg(not(any(feature = "esp32", feature = "esp32s31")))]
-        let mut pin = configuration
-            .enable_pin_with_cal::<_, esp_hal::analog::adc::AdcCalBasic<_>>(pin, attenuation)
-            .map_err(|_| Error::Other)?;
+        let basic = esp_hal::analog::adc::AdcCalBasic::<ADC1<'static>>::new_cal_with_channel(
+            attenuation,
+            pin.adc_channel(),
+        )
+        .map_err(|_| Error::Other)?;
 
-        #[cfg(any(feature = "esp32", feature = "esp32s31"))]
         let mut pin = configuration.enable_pin(pin, attenuation);
-
         let mut adc = Adc::new(adc, configuration).map_err(|_| Error::Other)?;
-        let sample =
-            Box::new(move || nb::block!(adc.read_oneshot(&mut pin)).map_err(|_| Error::Other));
-        Ok(Self { sample })
+        let sample = Box::new(move |millivolts: bool| {
+            if millivolts && !calibrated {
+                return Err(Error::Unsupported);
+            }
+            let code = nb::block!(adc.read_oneshot(&mut pin)).map_err(|_| Error::Other)?;
+            #[cfg(not(feature = "esp32s31"))]
+            if millivolts {
+                return Ok(voltage.as_ref().ok_or(Error::Unsupported)?.adc_val(code));
+            }
+            #[cfg(not(any(feature = "esp32", feature = "esp32s31")))]
+            let code = basic.adc_val(code);
+            Ok(code)
+        });
+        Ok(Self { calibrated, sample })
     }
 }
 
@@ -90,11 +121,25 @@ impl AdcController for EspAdc {
         None
     }
 
+    fn capabilities(&self) -> Capabilities {
+        Capabilities {
+            calibrated_voltage: self.calibrated,
+            ..Capabilities::default()
+        }
+    }
+
+    fn read_millivolts(&mut self, channel: u8) -> Result<u32, Error> {
+        if channel != 0 {
+            return Err(Error::InvalidChannel);
+        }
+        (self.sample)(true).map(u32::from)
+    }
+
     fn read_raw(&mut self, channel: u8) -> Result<u16, Error> {
         if channel != 0 {
             return Err(Error::InvalidChannel);
         }
-        (self.sample)()
+        (self.sample)(false)
     }
 }
 

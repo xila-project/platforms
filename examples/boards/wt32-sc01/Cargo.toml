@@ -31,6 +31,7 @@ static_cell = "2"
 xila = { workspace = true, default-features = false }
 
 [features]
+analog-input = ["drivers_espressif/seeded-random"]
 # Retain crash reports in RTC slow memory across a reset and import them at
 # boot. Off by default: this board has the least flash headroom of the
 # supported boards (xila-project/core#900).

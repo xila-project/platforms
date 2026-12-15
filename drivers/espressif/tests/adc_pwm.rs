@@ -68,3 +68,9 @@ fn pwm_reservation_is_exclusive_until_released() {
     reservation.release();
     assert!(reservation.acquire());
 }
+
+#[test]
+fn header_inputs_are_on_adc1() {
+    assert_eq!(Chip::Esp32.adc1_channel(34), Some(6));
+    assert_eq!(Chip::Esp32S3.adc1_channel(10), Some(9));
+}

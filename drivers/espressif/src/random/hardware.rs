@@ -38,3 +38,53 @@ impl RandomDevice {
         })
     }
 }
+
+#[cfg(all(feature = "seeded-random", any(feature = "esp32", feature = "esp32s3")))]
+#[path = "generator.rs"]
+mod generator;
+
+#[cfg(all(feature = "seeded-random", any(feature = "esp32", feature = "esp32s3")))]
+impl RandomDevice {
+    /// Seed once before radio startup. The borrowed converter returns to the
+    /// caller only after the hardware entropy source has stopped (issue 339).
+    pub fn seeded(
+        random: RNG<'static>,
+        mut converter: ADC1<'static>,
+        #[cfg(feature = "esp32")] i2s: I2S0<'static>,
+    ) -> Result<(Self, ADC1<'static>), Kind> {
+        use core::cell::RefCell;
+        use critical_section::Mutex;
+        use esp_hal::rng::Rng;
+        use zeroize::Zeroizing;
+
+        static KEY: Mutex<RefCell<[u8; 32]>> = Mutex::new(RefCell::new([0; 32]));
+        let source = TrngSource::new(
+            random,
+            converter.reborrow(),
+            #[cfg(feature = "esp32")]
+            i2s,
+        );
+        {
+            let random = Trng::try_new().map_err(|_| Kind::DeviceUnavailable)?;
+            let mut key = Zeroizing::new([0; 32]);
+            for _ in 0..3 {
+                let mut seed = Zeroizing::new([0; 32]);
+                random.read(&mut *seed);
+                generator::step(&mut key, &seed, &mut []);
+            }
+            critical_section::with(|section| KEY.borrow_ref_mut(section).copy_from_slice(&*key));
+        }
+        source.try_disable().map_err(|_| Kind::DeviceUnavailable)?;
+        let device = Self::from_entropy_source(|buffer| {
+            // Wi-Fi can disable radio entropy during this read. Never hold a
+            // Trng guard after startup. Sample outside the cross-core lock.
+            generator::fill(
+                buffer,
+                |input| Rng::new().read(input),
+                |action| critical_section::with(|section| action(&mut KEY.borrow_ref_mut(section))),
+            );
+            Ok(())
+        });
+        Ok((device, converter))
+    }
+}
