@@ -5,7 +5,7 @@ use embassy_nrf::{
     pwm::{DutyCycle, Instance, Prescaler, SimpleConfig, SimplePwm},
 };
 use embedded_hal::pwm::{ErrorType, SetDutyCycle};
-use peripherals::pwm::{Capabilities, ChannelId, Error, PwmController};
+use peripherals::pwm::{Capabilities, ChannelCapabilities, ChannelId, Error, PwmController};
 
 use super::{
     super::logic::{PWM_MAX_DUTY, PWM_MAX_FREQUENCY_HZ, PWM_MIN_FREQUENCY_HZ, PwmPeriod},
@@ -16,6 +16,26 @@ struct Output {
     driver: SimplePwm<'static>,
     period: PwmPeriod,
     duty: u16,
+    enabled: bool,
+    inverted: bool,
+}
+
+impl Output {
+    fn refresh(&mut self) {
+        // SimplePwm::disable leaves the previous level on the pin. A zero
+        // compare value drives the inactive level for either polarity.
+        let compare = if self.enabled {
+            self.period.compare(self.duty)
+        } else {
+            0
+        };
+        let duty = if self.inverted {
+            DutyCycle::normal(compare)
+        } else {
+            DutyCycle::inverted(compare)
+        };
+        self.driver.set_duty(0, duty);
+    }
 }
 
 /// One PWM output with its own hardware counter and frequency.
@@ -41,6 +61,8 @@ impl NordicPwm {
                 driver,
                 period,
                 duty: 0,
+                enabled: true,
+                inverted: false,
             }),
             reserved: AtomicBool::new(false),
         })
@@ -59,6 +81,30 @@ impl PwmController for NordicPwm {
         }
     }
 
+    fn channel_capabilities(&self, _: ChannelId) -> ChannelCapabilities {
+        ChannelCapabilities {
+            enable: true,
+            polarity: true,
+            ..ChannelCapabilities::default()
+        }
+    }
+
+    fn set_enabled(&self, channel: ChannelId, enabled: bool) -> Result<(), Error> {
+        validate_channel(channel)?;
+        let mut output = self.output.take().ok_or(Error::Busy)?;
+        output.enabled = enabled;
+        output.refresh();
+        Ok(())
+    }
+
+    fn set_inverted(&self, channel: ChannelId, inverted: bool) -> Result<(), Error> {
+        validate_channel(channel)?;
+        let mut output = self.output.take().ok_or(Error::Busy)?;
+        output.inverted = inverted;
+        output.refresh();
+        Ok(())
+    }
+
     fn open(&self, channel: ChannelId) -> Result<Self::Channel<'_>, Error> {
         validate_channel(channel)?;
         self.reserved
@@ -71,11 +117,10 @@ impl PwmController for NordicPwm {
         validate_channel(channel)?;
         let period = PwmPeriod::from_frequency(frequency_hz)?;
         let mut output = self.output.take().ok_or(Error::Busy)?;
-        let compare = period.compare(output.duty);
         output.driver.set_prescaler(prescaler(period));
         output.driver.set_max_duty(period.top);
-        output.driver.set_duty(0, DutyCycle::inverted(compare));
         output.period = period;
+        output.refresh();
         Ok(())
     }
 
@@ -104,9 +149,8 @@ impl SetDutyCycle for NordicPwmChannel<'_> {
 
     fn set_duty_cycle(&mut self, duty: u16) -> Result<(), Error> {
         let mut output = self.0.output.take().ok_or(Error::Busy)?;
-        let compare = output.period.compare(duty);
-        output.driver.set_duty(0, DutyCycle::inverted(compare));
         output.duty = duty;
+        output.refresh();
         Ok(())
     }
 }
