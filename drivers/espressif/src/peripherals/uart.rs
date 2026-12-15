@@ -1,29 +1,19 @@
-//! UART endpoint over esp-hal's blocking driver.
+//! ESP UART endpoint with interrupt-driven device node operations.
 //!
-//! [`EspUart`] owns the driver and implements the peripherals UART contract:
-//! `embedded_io::{Read, Write}` plus `UartControl`. esp-hal blocks inside
-//! `read` and `write`, so non-blocking mode checks `read_ready` and
-//! `write_ready` first and returns `WouldBlock` instead of waiting.
-//!
-//! Limits of this endpoint:
-//! - RTS/CTS hardware flow control is not offered: it needs the RTS and CTS
-//!   pins, which chip initialisation does not assign yet;
-//! - `flush_rx` drains the receive FIFO by reading it;
-//! - `flush_tx` fails with `Error::Io`. esp-hal resets the FIFOs only inside
-//!   `apply_config`, which also drives TX low briefly, so it cannot discard
-//!   queued output cleanly; waiting for it to drain is no substitute, since
-//!   after an XOFF from the peer it may never drain;
-//! - `configure` goes through `apply_config`, so it drops data still queued in
-//!   either FIFO;
-//! - `embedded_io::Write::flush` waits for transmission without a bound, so
-//!   it can block indefinitely while XON/XOFF holds the output.
+//! The endpoint uses the HAL configuration and interrupt handler. Applying a
+//! new configuration can discard data that remains in the hardware FIFOs.
+//! TX discard is unavailable because resetting the FIFO also disturbs the line.
 
+use core::task::{Context, Poll, Waker};
 use embedded_io::{ErrorType, Read, Write};
 use esp_hal::{
     Blocking,
+    asynch::AtomicWaker,
+    gpio::interconnect::{PeripheralInput, PeripheralOutput},
+    peripherals::UART0,
     uart::{
-        Config as HalConfig, DataBits as HalDataBits, Parity as HalParity, RxError,
-        StopBits as HalStopBits, SwFlowControl, Uart as HalUart,
+        Config as HalConfig, DataBits as HalDataBits, Instance, Parity as HalParity, RxConfig,
+        RxError, StopBits as HalStopBits, SwFlowControl, Uart as HalUart,
     },
 };
 use peripherals::uart::{
@@ -57,33 +47,99 @@ const XOFF_THRESHOLD: u8 = 100;
 /// Owned UART endpoint.
 pub struct EspUart {
     uart: HalUart<'static, Blocking>,
+    registers: usize,
+    receive_waker: &'static AtomicWaker,
+    transmit_waker: &'static AtomicWaker,
     config: Config,
     nonblocking: bool,
 }
 
 impl EspUart {
-    /// Applies `config` to the driver. On failure the driver is handed back
-    /// with the error, so the caller can retry with other settings.
-    pub fn new(
-        mut uart: HalUart<'static, Blocking>,
-        config: Config,
-    ) -> Result<Self, (Error, HalUart<'static, Blocking>)> {
-        let hal_config = match CAPABILITIES
-            .check(&config)
-            .and_then(|()| to_hal_config(&config))
-        {
-            Ok(hal_config) => hal_config,
-            Err(error) => return Err((error, uart)),
-        };
-        if uart.apply_config(&hal_config).is_err() {
-            return Err((Error::Io, uart));
-        }
-
+    pub fn new(instance: impl Instance + 'static, config: Config) -> Result<Self, Error> {
+        CAPABILITIES.check(&config)?;
+        let (information, state) = instance.parts();
+        let registers = information.register_block.expose_provenance();
+        let mut uart = HalUart::new(instance, to_hal_config(&config)?).map_err(|_| Error::Io)?;
+        uart.set_interrupt_handler(information.async_handler);
         Ok(Self {
             uart,
+            registers,
+            receive_waker: &state.rx_waker,
+            transmit_waker: &state.tx_waker,
             config,
             nonblocking: false,
         })
+    }
+
+    pub fn with_rx(mut self, pin: impl PeripheralInput<'static>) -> Self {
+        self.uart = self.uart.with_rx(pin);
+        self
+    }
+
+    pub fn with_tx(mut self, pin: impl PeripheralOutput<'static>) -> Self {
+        self.uart = self.uart.with_tx(pin);
+        self
+    }
+
+    fn set_receive_interrupts(&self, enable: bool) {
+        // SAFETY: the register address comes from the owned UART instance.
+        // All normal UART instances use the register layout of UART0.
+        let registers = unsafe { &*UART0::ptr().with_addr(self.registers) };
+        critical_section::with(|_| {
+            if enable {
+                // Report fresh receive progress. Keep pending line errors for the read.
+                registers.int_clr().write(|writer| {
+                    writer
+                        .rxfifo_full()
+                        .clear_bit_by_one()
+                        .rxfifo_tout()
+                        .clear_bit_by_one()
+                });
+            }
+            registers.int_ena().modify(|_, writer| {
+                writer
+                    .rxfifo_full()
+                    .bit(enable)
+                    .rxfifo_tout()
+                    .bit(enable)
+                    .rxfifo_ovf()
+                    .bit(enable)
+                    .frm_err()
+                    .bit(enable)
+                    .parity_err()
+                    .bit(enable)
+                    .glitch_det()
+                    .bit(enable)
+                    .brk_det()
+                    .bit(enable)
+            });
+        });
+    }
+
+    fn set_transmit_interrupts(&self, space: bool, done: bool) {
+        // SAFETY: the register address comes from the owned UART instance.
+        let registers = unsafe { &*UART0::ptr().with_addr(self.registers) };
+        critical_section::with(|_| {
+            registers
+                .int_clr()
+                .write(|writer| writer.txfifo_empty().bit(space).tx_done().bit(done));
+            registers
+                .int_ena()
+                .modify(|_, writer| writer.txfifo_empty().bit(space).tx_done().bit(done));
+        });
+    }
+
+    fn transmitter_idle(&self) -> bool {
+        // SAFETY: the register address comes from the owned UART instance.
+        let registers = unsafe { &*UART0::ptr().with_addr(self.registers) };
+        if registers.status().read().txfifo_cnt().bits() != 0 {
+            return false;
+        }
+        #[cfg(feature = "esp32")]
+        let state = registers.status().read().st_utx_out().bits();
+        #[cfg(not(feature = "esp32"))]
+        let state = registers.fsm_status().read().st_utx_out().bits();
+        state == 0
     }
 }
 
@@ -96,10 +152,12 @@ impl Read for EspUart {
         if buffer.is_empty() {
             return Ok(0);
         }
-        if self.nonblocking && !self.uart.read_ready() {
-            return Err(Error::WouldBlock);
+        if self.nonblocking {
+            return match self.uart.read_buffered(buffer).map_err(map_rx_error)? {
+                0 => Err(Error::WouldBlock),
+                count => Ok(count),
+            };
         }
-
         self.uart.read(buffer).map_err(map_rx_error)
     }
 }
@@ -122,6 +180,66 @@ impl Write for EspUart {
 }
 
 impl UartControl for EspUart {
+    fn poll_read(
+        &mut self,
+        context: &mut Context<'_>,
+        buffer: &mut [u8],
+    ) -> Poll<Result<usize, Error>> {
+        if buffer.is_empty() {
+            return Poll::Ready(Ok(0));
+        }
+        let count = self.uart.read_buffered(buffer).map_err(map_rx_error)?;
+        if count != 0 {
+            return Poll::Ready(Ok(count));
+        }
+
+        self.receive_waker.register(context.waker());
+        self.set_receive_interrupts(true);
+        match self.uart.read_buffered(buffer).map_err(map_rx_error)? {
+            0 => Poll::Pending,
+            count => Poll::Ready(Ok(count)),
+        }
+    }
+
+    fn poll_write(
+        &mut self,
+        context: &mut Context<'_>,
+        buffer: &[u8],
+    ) -> Poll<Result<usize, Error>> {
+        if buffer.is_empty() {
+            return Poll::Ready(Ok(0));
+        }
+        if !self.uart.write_ready() {
+            self.transmit_waker.register(context.waker());
+            self.set_transmit_interrupts(true, false);
+            if !self.uart.write_ready() {
+                return Poll::Pending;
+            }
+        }
+        Poll::Ready(self.uart.write(buffer).map_err(|_| Error::Io))
+    }
+
+    fn poll_drain(&mut self, context: &mut Context<'_>) -> Poll<Result<(), Error>> {
+        if !self.transmitter_idle() {
+            self.transmit_waker.register(context.waker());
+            self.set_transmit_interrupts(false, true);
+            if !self.transmitter_idle() {
+                return Poll::Pending;
+            }
+        }
+        Poll::Ready(Ok(()))
+    }
+
+    fn cancel_read(&mut self) {
+        self.set_receive_interrupts(false);
+        self.receive_waker.register(Waker::noop());
+    }
+
+    fn cancel_transmit(&mut self) {
+        self.set_transmit_interrupts(false, false);
+        self.transmit_waker.register(Waker::noop());
+    }
+
     fn capabilities(&self) -> Capabilities {
         CAPABILITIES
     }
@@ -196,6 +314,7 @@ fn to_hal_config(config: &Config) -> Result<HalConfig, Error> {
     };
 
     Ok(HalConfig::default()
+        .with_rx(RxConfig::default().with_fifo_full_threshold(1))
         .with_baudrate(config.baud_rate)
         .with_data_bits(data_bits)
         .with_parity(parity)
