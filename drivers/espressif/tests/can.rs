@@ -1,9 +1,10 @@
 #[path = "../src/peripherals/can/logic.rs"]
 mod logic;
 
-use logic::{BitRate, FilterList, check_configuration, map_transfer_error};
+use logic::{BitRate, FilterList, ReceiveBuffer, check_configuration, map_transfer_error};
 use peripherals::can::{
-    AcceptanceFilter, BusConfiguration, Error, ErrorKind, ExtendedId, Filtering, Mode, StandardId,
+    AcceptanceFilter, BusConfiguration, ClassicFrame, Error, ErrorKind, ExtendedId, Filtering,
+    Frame, Mode, StandardId,
 };
 
 const CONFIGURATION: BusConfiguration = BusConfiguration {
@@ -84,5 +85,102 @@ fn the_error_mapping_keeps_bus_off_overrun_and_would_block_distinct() {
     assert_eq!(
         map_transfer_error::<ErrorKind>(nb::Error::WouldBlock, |_| unreachable!()),
         nb::Error::WouldBlock
+    );
+}
+
+#[test]
+fn readiness_discards_only_rejected_frames_and_preserves_receive_order() {
+    let identifier = StandardId::new(0x125).unwrap();
+    let alias = ExtendedId::new(0x125 << 18).unwrap();
+    let standard = AcceptanceFilter::Standard {
+        identifier,
+        mask: StandardId::MAX,
+    };
+    let extended = AcceptanceFilter::Extended {
+        identifier: ExtendedId::MAX,
+        mask: ExtendedId::MAX,
+    };
+    for filters in [&[standard][..], &[standard, extended]] {
+        let filters = FilterList::new(filters).unwrap();
+        let buffer = ReceiveBuffer::new();
+        let rejected = ClassicFrame::new(alias, &[0]).unwrap();
+        let first = ClassicFrame::new(identifier, &[1]).unwrap();
+        let second = ClassicFrame::new_remote(identifier, 8).unwrap();
+        let mut frames = [rejected, rejected, first, second].into_iter();
+        let mut receive = || frames.next().ok_or(nb::Error::WouldBlock);
+
+        // Only the first frame was pending at entry.
+        assert_eq!(
+            buffer.probe(|| buffer.read(&filters, 1, &mut receive)),
+            Err(nb::Error::WouldBlock)
+        );
+        assert_eq!(
+            buffer.probe(|| buffer.read(&filters, 3, &mut receive)),
+            Ok(())
+        );
+        assert_eq!(
+            buffer.probe(|| panic!("read past a buffered frame")),
+            Ok(())
+        );
+        assert_eq!(buffer.read(&filters, 1, &mut receive), Ok(first));
+        assert_eq!(buffer.read(&filters, 1, &mut receive), Ok(second));
+        assert_eq!(
+            buffer.read(&filters, 0, &mut receive),
+            Err(nb::Error::WouldBlock)
+        );
+    }
+}
+
+#[test]
+fn software_filter_rejects_an_entire_batch_before_the_next_wakeup() {
+    let filters = FilterList::new(&[
+        AcceptanceFilter::Standard {
+            identifier: StandardId::ZERO,
+            mask: StandardId::MAX,
+        },
+        AcceptanceFilter::Extended {
+            identifier: ExtendedId::MAX,
+            mask: ExtendedId::MAX,
+        },
+    ])
+    .unwrap();
+    let buffer = ReceiveBuffer::new();
+    let rejected = ClassicFrame::new(StandardId::MAX, &[]).unwrap();
+    let mut attempts = 0;
+    assert_eq!(
+        buffer.probe(|| buffer.read(&filters, 7, || {
+            attempts += 1;
+            Ok(rejected)
+        })),
+        Err(nb::Error::WouldBlock)
+    );
+    assert_eq!(attempts, 7);
+    let accepted = ClassicFrame::new(ExtendedId::MAX, &[42]).unwrap();
+    assert_eq!(
+        buffer.probe(|| buffer.read(&filters, 1, || Ok(accepted))),
+        Ok(())
+    );
+    buffer.clear();
+    assert_eq!(
+        buffer.read(&filters, 0, || Err(nb::Error::WouldBlock)),
+        Err(nb::Error::WouldBlock)
+    );
+}
+
+#[test]
+fn probes_preserve_receive_errors_but_do_not_latch_bus_off() {
+    let filters = FilterList::empty();
+    let buffer = ReceiveBuffer::<ClassicFrame>::new();
+    assert_eq!(
+        buffer.probe(|| Err(Error::BusOff.into())),
+        Err(Error::BusOff.into())
+    );
+    let overrun = nb::Error::Other(Error::Bus(ErrorKind::Overrun));
+    assert_eq!(buffer.probe(|| Err(overrun)), Err(overrun));
+    assert_eq!(buffer.probe(|| unreachable!()), Err(overrun));
+    assert_eq!(buffer.read(&filters, 0, || unreachable!()), Err(overrun));
+    assert_eq!(
+        buffer.probe(|| Err(nb::Error::WouldBlock)),
+        Err(nb::Error::WouldBlock)
     );
 }
