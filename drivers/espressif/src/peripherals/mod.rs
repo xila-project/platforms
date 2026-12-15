@@ -15,6 +15,8 @@ pub mod adc;
     ),
 ))]
 pub mod can;
+#[cfg(all(feature = "dac", any(feature = "esp32", feature = "esp32s2")))]
+pub mod dac;
 #[cfg(feature = "i2c")]
 pub mod i2c;
 #[cfg(all(

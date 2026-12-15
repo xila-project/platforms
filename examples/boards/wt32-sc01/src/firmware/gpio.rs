@@ -55,6 +55,16 @@ const MODULE_MEMORY: &[u8] = &[6, 7, 8, 9, 10, 11, 16, 17];
 
 /// PWM output on the expansion connector.
 const PWM: &[u8] = &[33];
+const DAC_PINS: u64 = if cfg!(feature = "dac") {
+    pins_mask(&[25])
+} else {
+    0
+};
+const CAN_PINS: u64 = if cfg!(feature = "can") {
+    pins_mask(&[25, 26])
+} else {
+    0
+};
 
 /// Every pin that a function of the board uses. Some of them are on the
 /// connectors too, as the figure shows.
@@ -76,15 +86,10 @@ const _: () = assert!(
     "An exposed GPIO pin is also used by the board"
 );
 
-const EXPOSED_MASK: u64 = pins_mask(&EXPOSED)
-    & if cfg!(feature = "can") {
-        !pins_mask(&[25, 26])
-    } else {
-        u64::MAX
-    };
+const EXPOSED_MASK: u64 = pins_mask(&EXPOSED) & !CAN_PINS & !DAC_PINS;
 
 // SAFETY: the mask excludes pins outside `EXPOSED` and reserves the pins
-// used by CAN and 1-Wire when their features are enabled.
+// used by CAN, the DAC output and 1-Wire when their features are enabled.
 static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !EXPOSED_MASK | ONE_WIRE_PINS) };
 
 /// The controller of the expansion connector pins.

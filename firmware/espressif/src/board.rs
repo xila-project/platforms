@@ -2,6 +2,8 @@
 
 #[cfg(feature = "speaker")]
 use alloc::boxed::Box;
+#[cfg(feature = "dac")]
+use drivers_espressif::peripherals::dac::EspDac;
 #[cfg(feature = "pwm")]
 use drivers_espressif::peripherals::pwm::EspPwm;
 use drivers_espressif::{
@@ -63,6 +65,9 @@ pub struct Board {
     pub can: Option<drivers_espressif::peripherals::can::EspCan>,
     /// Optional SAR ADC endpoint, mounted at `/devices/adc/main`.
     pub adc: Option<EspAdc>,
+    /// Optional DAC endpoint, mounted at `/devices/dac/main`.
+    #[cfg(feature = "dac")]
+    pub dac: Option<EspDac>,
     #[cfg(feature = "pwm")]
     /// Optional LEDC endpoint, mounted at `/devices/pwm/main`.
     pub pwm: Option<&'static EspPwm>,
