@@ -111,7 +111,19 @@ The hardware boards mount these endpoints on their expansion connectors.
 | ESP32-C3-DevKitM-1 | Reserved for entropy | Unavailable |
 | WT32-SC01 | GPIO 34 with `analog-input` | IO33 |
 | WT32-SC01 Plus | GPIO 10 with `analog-input` | J5 pin 4, GPIO 11 |
-| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | Unavailable |
+| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | J1 pin 7, GPIO 23 with `pulse-width-modulation` |
+
+Pins of the ESP32-P4X-Function-EV-Board features. A pin has one owner,
+because esp-hal hands out each pin once.
+
+| Feature | GPIO | J1 pin |
+|---|---|---|
+| Console (UART0) | 37 transmit, 38 receive | 8, 10 |
+| `/devices/adc/main` | 20 | 13 |
+| `/devices/pwm/main` with `pulse-width-modulation` | 23 | 7 |
+
+GPIO 6 is not free. The schematic (v1.52, page 2) routes it through R30 to
+the on-board ESP32-C6 (signal `C6_WAKEUP`).
 
 Each input uses ADC1 logical channel 0, 12 bits and 11 dB attenuation.
 Plain reads return raw codes. `READ_MILLIVOLTS` uses line fitting on ESP32
@@ -123,11 +135,19 @@ Both WT32 boards reserve ADC1 for entropy by default. The experimental
 `analog-input` feature seeds a software generator at startup before it
 releases ADC1. See [decision 0066](../../documentation/decisions/0066-wt32-analog-input.md).
 
-The PWM node uses LEDC low-speed timer 1 and channel 1, with 10-bit duty
+The WT32 PWM node uses LEDC low-speed timer 1 and channel 1, with 10-bit duty
 resolution. The output starts at 1 kHz and zero duty. The frequency setting
 accepts 200 Hz to 20 kHz. The display backlight uses timer 0 and channel 0.
-The ESP32-P4 build uses esp-hal 1.3.0, which provides neither the LEDC nor
-the MCPWM driver for that chip.
+
+On the ESP32-P4X, enable `pulse-width-modulation` to reserve RMT channel 0
+and GPIO 23 (J1 pin 7, with the ground on pin 6). The output starts low at a nominal 1 kHz. Set a frequency
+from 16 Hz to 20 kHz and a duty from 0 to 1000 per mille. The period is a
+whole number of ticks of 0.5 microsecond (100 Hz and above) or 2
+microseconds (below 100 Hz). The duty step is one tick, and a nonzero duty
+keeps at least one tick. The readback frequency is the nearest hertz of the
+real period. For example 3000 Hz reads back 2999 Hz. Changing the waveform
+can cut the current pulse short. See
+[decision 0067](../../documentation/decisions/0067-p4-hardware-pulses.md).
 
 The ESP32-S3, ESP32-C3 and ESP32-C6 QEMU boards omit these devices because
 their QEMU models lack the peripheral support needed by the drivers.

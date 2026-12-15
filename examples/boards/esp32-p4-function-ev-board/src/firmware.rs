@@ -51,6 +51,21 @@ fn main() -> ! {
                 .expect("the build date fits in a signed timestamp"),
         ),
     ));
+    #[cfg(feature = "pulse-width-modulation")]
+    let pwm = {
+        use drivers_espressif::peripherals::pwm::EspPwm;
+        use esp_hal::rmt::{Rmt, RmtConfig};
+        let peripheral =
+            Rmt::new(peripherals.RMT, RmtConfig::default()).expect("Failed to initialize RMT");
+        // J1 pin 7, GPIO 23.
+        let output = EspPwm::new(
+            Box::leak(Box::new(peripheral)),
+            peripherals.RMT_CH0,
+            peripherals.GPIO23,
+        )
+        .expect("Failed to configure the PWM output");
+        Box::leak(Box::new(output))
+    };
     firmware::run(Board {
         name: "ESP32-P4X-Function-EV-Board",
         console: serial.into(),
@@ -94,6 +109,8 @@ fn main() -> ! {
         display: None,
         sd_card: None,
         gpio: None,
+        #[cfg(feature = "pulse-width-modulation")]
+        pwm: Some(pwm),
         adc: Some(
             EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110)
                 .expect("Failed to configure the ADC input"),
