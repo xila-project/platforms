@@ -121,7 +121,7 @@ nominal reference when factory data is absent.
 
 Both WT32 boards reserve ADC1 for entropy by default. The experimental
 `analog-input` feature seeds a software generator at startup before it
-releases ADC1. See [decision 0065](../../documentation/decisions/0065-wt32-analog-input.md).
+releases ADC1. See [decision 0066](../../documentation/decisions/0066-wt32-analog-input.md).
 
 The PWM node uses LEDC low-speed timer 1 and channel 1, with 10-bit duty
 resolution. The output starts at 1 kHz and zero duty. The frequency setting

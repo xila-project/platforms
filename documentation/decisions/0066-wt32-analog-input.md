@@ -1,4 +1,4 @@
-# 0065. Release ADC1 after seeding the optional WT32 random source
+# 0066. Release ADC1 after seeding the optional WT32 random source
 
 - Status: Proposed
 - Date: 2026-12-15
