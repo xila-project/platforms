@@ -1,7 +1,7 @@
 use core::cell::Cell;
 
 use peripherals::can::{
-    AcceptanceFilter, BusConfiguration, Capabilities, Error, ErrorKind, Filtering, Frame, Id,
+    AcceptanceFilter, BusConfiguration, Capabilities, Error, ErrorKind, Filtering, Frame, Id, Mode,
     StandardId,
 };
 
@@ -30,7 +30,7 @@ impl TryFrom<u32> for BitRate {
     }
 }
 
-pub(super) const fn capabilities() -> Capabilities {
+pub(super) const fn capabilities(open_drain_transmit: bool) -> Capabilities {
     Capabilities {
         classic: true,
         fd: false,
@@ -39,15 +39,56 @@ pub(super) const fn capabilities() -> Capabilities {
         hardware_filters: 1,
         hardware_filter_distinguishes_formats: false,
         software_filter_limit: FILTER_LIMIT as u16,
-        normal: true,
+        normal: !open_drain_transmit,
         listen_only: true,
         loopback: true,
     }
 }
 
-pub(super) fn check_configuration(configuration: BusConfiguration) -> Result<BitRate, Error> {
-    capabilities().check_configuration(configuration)?;
+pub(super) fn check_configuration(
+    open_drain_transmit: bool,
+    configuration: BusConfiguration,
+) -> Result<BitRate, Error> {
+    capabilities(open_drain_transmit).check_configuration(configuration)?;
     BitRate::try_from(configuration.nominal_bit_rate)
+}
+
+pub(super) trait TwaiDevice {
+    fn restart(&mut self, bit_rate: BitRate, mode: Mode, filter: Option<AcceptanceFilter>);
+}
+
+pub(super) fn apply_open<D: TwaiDevice>(
+    device: &mut D,
+    received: &ReceiveBuffer<impl Frame + Copy>,
+    current: &mut BusConfiguration,
+    filters: &FilterList,
+    open_drain_transmit: bool,
+    requested: BusConfiguration,
+) -> Result<bool, Error> {
+    let bit_rate = check_configuration(open_drain_transmit, requested)?;
+    if *current == requested {
+        return Ok(false);
+    }
+    device.restart(bit_rate, requested.mode, filters.hardware_filter());
+    received.clear();
+    *current = requested;
+    Ok(true)
+}
+
+pub(super) fn apply_filters<D: TwaiDevice>(
+    device: &mut D,
+    received: &ReceiveBuffer<impl Frame + Copy>,
+    configuration: BusConfiguration,
+    filters: &mut FilterList,
+    requested: &[AcceptanceFilter],
+    open_drain_transmit: bool,
+) -> Result<Filtering, Error> {
+    let next = FilterList::new(requested)?;
+    let bit_rate = check_configuration(open_drain_transmit, configuration)?;
+    device.restart(bit_rate, configuration.mode, next.hardware_filter());
+    received.clear();
+    *filters = next;
+    Ok(filters.filtering())
 }
 
 /// A classic frame with the requested length separate from the payload.
