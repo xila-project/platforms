@@ -63,6 +63,17 @@ both connectors.
 | `/devices/gpio/pin35` | IO35 (I2S_ASDOUT) | Input only |
 | `/devices/gpio/pin36` | SENSOR_VP | Input only |
 
+## DAC output
+
+Enable the board's `dac` feature to mount `/devices/dac/main`. It uses DAC1
+on IO25 (GPIO 25). The feature is off by default. It reserves GPIO25 and
+removes that pin from the GPIO devices. Do not combine `dac` with `can`, which
+uses GPIO25 and GPIO26.
+
+Write a little-endian `u16` raw code to set the output. The code range is
+0 through 255. Use the `GET_INFO` control command to read the resolution and
+the `DISABLE` command to turn off the output.
+
 The chip samples the strapping pins at reset. At reset, the firmware does not
 run and the pins have their internal pull resistors only, so only an external
 circuit can change the sampled level:

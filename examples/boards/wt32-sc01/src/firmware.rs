@@ -10,6 +10,8 @@ use core::{cell::RefCell, mem::MaybeUninit, panic::PanicInfo};
 use critical_section::Mutex;
 
 use alloc::boxed::Box;
+#[cfg(feature = "dac")]
+use drivers_espressif::peripherals::dac::EspDac;
 use drivers_espressif::peripherals::pwm::{self, EspPwm};
 use drivers_espressif::random::RandomDevice;
 use esp_hal::{
@@ -23,6 +25,9 @@ use firmware::{Board, ExternalMemory, MemoryReport, StoragePartition, parse_deci
 use static_cell::StaticCell;
 
 esp_bootloader_esp_idf::esp_app_desc!();
+
+#[cfg(all(feature = "dac", feature = "can"))]
+compile_error!("the DAC reserves GPIO25, which the CAN feature uses");
 
 #[cfg(feature = "crash")]
 fn crash_metadata() -> firmware::crash::Metadata {
@@ -110,6 +115,8 @@ fn main() -> ! {
     });
 
     let ledc = pwm::initialize(peripherals.LEDC);
+    #[cfg(feature = "dac")]
+    let dac = EspDac::new(peripherals.DAC1, peripherals.GPIO25);
     let (display, report) = match screen::start(
         screen::Pins {
             spi: peripherals.SPI2,
@@ -201,6 +208,8 @@ fn main() -> ! {
             cfg!(feature = "can-loopback"),
         )),
         adc: None,
+        #[cfg(feature = "dac")]
+        dac: Some(dac),
         pwm: Some(Box::leak(Box::new(
             EspPwm::new(ledc, peripherals.GPIO33).expect("Failed to configure the PWM output"),
         ))),
