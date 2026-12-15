@@ -3,6 +3,10 @@
 //! The bit rate and mode are fixed when the driver takes the peripheral and
 //! pins. Filters can change while the device is mounted. A filter change
 //! restarts TWAI and can discard queued frames.
+//!
+//! To report read readiness after exact filtering, `readiness` probes the
+//! hardware receive FIFO and buffers at most one accepted frame or receive
+//! error until the next `try_receive` call.
 
 mod logic;
 
@@ -34,6 +38,9 @@ static CALLBACK: Mutex<Cell<Option<ReadinessCallback>>> = Mutex::new(Cell::new(N
 static BUS_ERROR: Mutex<Cell<bool>> = Mutex::new(Cell::new(false));
 
 /// Owns the chip's first TWAI controller.
+///
+/// `readiness` drains rejected frames from the hardware FIFO and buffers at
+/// most one accepted frame or receive error until `try_receive`.
 pub struct EspCan {
     twai: RefCell<Option<Twai<'static, Blocking>>>,
     received: ReceiveBuffer<EspTwaiFrame>,
@@ -77,8 +84,8 @@ impl EspCan {
             ),
         };
 
-        // Install the handler before enabling any sources. A receive interrupt
-        // stays asserted until the receive buffer is empty.
+        // Install the handler before enabling any sources. The handler masks
+        // Receive until the task drains the FIFO.
         driver.set_interrupt_handler(interrupt_handler);
 
         Ok(Self {
@@ -98,6 +105,14 @@ impl EspCan {
         self.twai.get_mut().as_mut().expect("TWAI is running")
     }
 
+    fn available_messages(&self) -> u8 {
+        self.twai
+            .borrow()
+            .as_ref()
+            .expect("TWAI is running")
+            .num_available_messages()
+    }
+
     fn receive_frame(&self) -> nb::Result<EspTwaiFrame, Error> {
         let mut driver = self.twai.borrow_mut();
         let twai = driver.as_mut().expect("TWAI is running");
@@ -105,6 +120,15 @@ impl EspCan {
             .read(&self.filters, twai.num_available_messages(), || {
                 twai.receive().map_err(map_error)
             })
+    }
+
+    fn receive_until_empty(&self) -> nb::Result<EspTwaiFrame, Error> {
+        loop {
+            match self.receive_frame() {
+                Err(nb::Error::WouldBlock) if self.available_messages() > 0 => continue,
+                other => return other,
+            }
+        }
     }
 }
 
@@ -142,10 +166,18 @@ impl CanController for EspCan {
 
         let result = if has_overrun() {
             // The original ESP32 has no per-entry miss flag. esp-hal
-            // releases each lost entry and clears the flag at the end.
+            // releases each lost entry and clears the flag at the end, but
+            // returns WouldBlock when the FIFO is already empty.
             #[cfg(feature = "esp32")]
             {
-                self.twai_mut().receive().map_err(map_error)
+                if self.available_messages() == 0 {
+                    TWAI0::regs()
+                        .cmd()
+                        .write(|command| command.clr_overrun().set_bit());
+                    Err(Error::Bus(ErrorKind::Overrun).into())
+                } else {
+                    self.receive_frame()
+                }
             }
             #[cfg(not(feature = "esp32"))]
             {
@@ -156,9 +188,12 @@ impl CanController for EspCan {
             Err(Error::Bus(ErrorKind::Other).into())
         } else {
             // esp-hal 1.3 releases an overrun entry itself.
-            self.receive_frame()
+            self.receive_until_empty()
         };
         rearm_after_receive();
+        if matches!(result, Err(nb::Error::WouldBlock)) && self.available_messages() > 0 {
+            notify();
+        }
         result
     }
 
@@ -169,15 +204,31 @@ impl CanController for EspCan {
             has_overrun() || critical_section::with(|section| BUS_ERROR.borrow(section).get());
         let mut read = error;
         if !bus_off && !error {
-            match self.received.probe(|| self.receive_frame()) {
-                Ok(()) => read = true,
-                // The interrupt handler masks Receive until we drain the FIFO.
-                // A rejected batch must not hide the next accepted frame.
-                Err(nb::Error::WouldBlock) => rearm_after_receive(),
-                Err(nb::Error::Other(Error::BusOff)) => bus_off = true,
-                Err(nb::Error::Other(_)) => {
-                    read = true;
-                    error = true;
+            loop {
+                match self.received.probe(|| self.receive_until_empty()) {
+                    Ok(()) => {
+                        read = true;
+                        break;
+                    }
+                    // The interrupt handler masks Receive until the FIFO is
+                    // drained. Check again after enabling Receive so a frame
+                    // that arrives right before re-arm is not missed even if
+                    // Receive is edge-triggered.
+                    Err(nb::Error::WouldBlock) => {
+                        rearm_after_receive();
+                        if self.available_messages() == 0 {
+                            break;
+                        }
+                    }
+                    Err(nb::Error::Other(Error::BusOff)) => {
+                        bus_off = true;
+                        break;
+                    }
+                    Err(nb::Error::Other(_)) => {
+                        read = true;
+                        error = true;
+                        break;
+                    }
                 }
             }
         }

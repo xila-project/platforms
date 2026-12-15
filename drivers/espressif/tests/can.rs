@@ -4,7 +4,7 @@ mod logic;
 use logic::{BitRate, FilterList, ReceiveBuffer, check_configuration, map_transfer_error};
 use peripherals::can::{
     AcceptanceFilter, BusConfiguration, ClassicFrame, Error, ErrorKind, ExtendedId, Filtering,
-    Frame, Mode, StandardId,
+    Frame, Id, Mode, StandardId,
 };
 
 const CONFIGURATION: BusConfiguration = BusConfiguration {
@@ -181,6 +181,161 @@ fn probes_preserve_receive_errors_but_do_not_latch_bus_off() {
     assert_eq!(buffer.read(&filters, 0, || unreachable!()), Err(overrun));
     assert_eq!(
         buffer.probe(|| Err(nb::Error::WouldBlock)),
+        Err(nb::Error::WouldBlock)
+    );
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct RawFrame {
+    identifier: Id,
+    remote: bool,
+    dlc: usize,
+}
+
+impl Frame for RawFrame {
+    fn new(identifier: impl Into<Id>, data: &[u8]) -> Option<Self> {
+        (data.len() <= 8).then(|| Self {
+            identifier: identifier.into(),
+            remote: false,
+            dlc: data.len(),
+        })
+    }
+
+    fn new_remote(identifier: impl Into<Id>, length: usize) -> Option<Self> {
+        Some(Self {
+            identifier: identifier.into(),
+            remote: true,
+            dlc: length,
+        })
+    }
+
+    fn is_extended(&self) -> bool {
+        matches!(self.identifier, Id::Extended(_))
+    }
+
+    fn is_remote_frame(&self) -> bool {
+        self.remote
+    }
+
+    fn id(&self) -> Id {
+        self.identifier
+    }
+
+    fn dlc(&self) -> usize {
+        self.dlc
+    }
+
+    fn data(&self) -> &[u8] {
+        &[]
+    }
+}
+
+#[test]
+fn extended_frame_is_accepted_after_dropped_frame_in_same_pass() {
+    let standard = AcceptanceFilter::Standard {
+        identifier: StandardId::new(0x125).unwrap(),
+        mask: StandardId::MAX,
+    };
+    let extended_id = ExtendedId::new(0x123_4567).unwrap();
+    let extended = AcceptanceFilter::Extended {
+        identifier: extended_id,
+        mask: ExtendedId::MAX,
+    };
+    let filters = FilterList::new(&[standard, extended]).unwrap();
+    let buffer = ReceiveBuffer::new();
+    let dropped = ClassicFrame::new(StandardId::new(0x124).unwrap(), &[1]).unwrap();
+    let accepted = ClassicFrame::new(extended_id, &[2, 3]).unwrap();
+    let mut frames = [dropped, accepted].into_iter();
+    let mut receive = || frames.next().ok_or(nb::Error::WouldBlock);
+
+    assert_eq!(
+        buffer.probe(|| buffer.read(&filters, 2, &mut receive)),
+        Ok(())
+    );
+    assert_eq!(buffer.read(&filters, 0, &mut receive), Ok(accepted));
+    assert_eq!(
+        buffer.read(&filters, 0, &mut receive),
+        Err(nb::Error::WouldBlock)
+    );
+}
+
+#[test]
+fn partial_masks_accept_dont_care_bits_and_reject_mismatches() {
+    let standard = AcceptanceFilter::Standard {
+        identifier: StandardId::new(0x124).unwrap(),
+        mask: StandardId::new(0x7fc).unwrap(),
+    };
+    let extended = AcceptanceFilter::Extended {
+        identifier: ExtendedId::new(0x123_4560).unwrap(),
+        mask: ExtendedId::new(0x1fff_fff8).unwrap(),
+    };
+    let filters = FilterList::new(&[standard, extended]).unwrap();
+    let buffer = ReceiveBuffer::new();
+    let dropped_standard = ClassicFrame::new(StandardId::new(0x128).unwrap(), &[0]).unwrap();
+    let accepted_standard = ClassicFrame::new(StandardId::new(0x127).unwrap(), &[1]).unwrap();
+    let dropped_extended = ClassicFrame::new(ExtendedId::new(0x123_4568).unwrap(), &[2]).unwrap();
+    let accepted_extended = ClassicFrame::new(ExtendedId::new(0x123_4567).unwrap(), &[3]).unwrap();
+    let mut frames = [
+        dropped_standard,
+        accepted_standard,
+        dropped_extended,
+        accepted_extended,
+    ]
+    .into_iter();
+    let mut receive = || frames.next().ok_or(nb::Error::WouldBlock);
+
+    assert_eq!(
+        buffer.probe(|| buffer.read(&filters, 4, &mut receive)),
+        Ok(())
+    );
+    assert_eq!(
+        buffer.read(&filters, 0, &mut receive),
+        Ok(accepted_standard)
+    );
+    assert_eq!(
+        buffer.probe(|| buffer.read(&filters, 2, &mut receive)),
+        Ok(())
+    );
+    assert_eq!(
+        buffer.read(&filters, 0, &mut receive),
+        Ok(accepted_extended)
+    );
+}
+
+#[test]
+fn remote_frame_with_dlc_above_eight_is_saved_as_bus_other_error() {
+    let filters = FilterList::empty();
+    let buffer = ReceiveBuffer::<RawFrame>::new();
+    let invalid = RawFrame::new_remote(StandardId::new(0x125).unwrap(), 9).unwrap();
+    let error = nb::Error::Other(Error::Bus(ErrorKind::Other));
+
+    assert_eq!(
+        buffer.probe(|| buffer.read(&filters, 1, || Ok(invalid))),
+        Err(error)
+    );
+    assert_eq!(buffer.probe(|| unreachable!()), Err(error));
+    assert_eq!(buffer.read(&filters, 0, || unreachable!()), Err(error));
+    assert_eq!(
+        buffer.probe(|| Err(nb::Error::WouldBlock)),
+        Err(nb::Error::WouldBlock)
+    );
+}
+
+#[test]
+fn read_checks_one_frame_even_when_pending_is_zero() {
+    let filters = FilterList::empty();
+    let buffer = ReceiveBuffer::new();
+    let accepted = ClassicFrame::new(StandardId::new(0x125).unwrap(), &[9]).unwrap();
+    let mut frames = [accepted].into_iter();
+    let mut receive = || frames.next().ok_or(nb::Error::WouldBlock);
+
+    assert_eq!(
+        buffer.probe(|| buffer.read(&filters, 0, &mut receive)),
+        Ok(())
+    );
+    assert_eq!(buffer.read(&filters, 0, &mut receive), Ok(accepted));
+    assert_eq!(
+        buffer.read(&filters, 0, &mut receive),
         Err(nb::Error::WouldBlock)
     );
 }

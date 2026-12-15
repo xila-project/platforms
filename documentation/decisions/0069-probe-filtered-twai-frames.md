@@ -24,9 +24,24 @@ interrupt until the task can make progress.
 
 ## Impact on the design priorities
 
-On the WT32-SC01 Plus with `can`, the application image grows by 2,576
-bytes and static data grows by 16 bytes. The slot requires no allocation.
-The number of rejected frames on the bus cannot extend one pass.
+- RAM and flash memory: on the WT32-SC01 Plus with `can`, the application
+  image grows by 2,912 bytes and static data grows by 16 bytes. The slot
+  requires no heap allocation.
+- CPU time: each `readiness` call runs one HAL receive check on the idle
+  path and one per rejected frame, and enters a critical section to
+  re-arm the receive interrupt when the FIFO is empty.
+- Security and stability: the slot holds at most one frame or receive
+  error, and identifier-format and remote data-length validation remain in
+  the calling task. To avoid depending on a level-triggered Receive
+  interrupt after a rejected batch, `readiness` and `try_receive` drain
+  until `num_available_messages()` is zero and `readiness` checks the
+  count again after re-arming `rx_int_ena`. On the original ESP32 (which
+  has no per-entry `miss_st` flag), an active overrun status with an empty
+  FIFO clears `clr_overrun` directly so `readiness` and `try_receive`
+  cannot diverge, and a non-empty FIFO routes through the filtered
+  receive path.
+- Maintainability: the adapter wraps `Twai` in a `RefCell` and isolates
+  queue probing and filter matching in `ReceiveBuffer`.
 
 ## Alternatives that were rejected
 
@@ -40,9 +55,12 @@ The number of rejected frames on the bus cannot extend one pass.
 
 Repeated probes return the same pending result. A successful filter
 replacement discards the slot. After a pass that rejects all frames,
-the task enables the receive interrupt again.
+the task drains any frames that arrived during the pass, enables the
+receive interrupt again, and re-checks the queue count.
 
 ## References
 
 - [Read readiness after exact filtering](https://github.com/xila-project/platforms/issues/333)
+- [Hardware validation on WT32-SC01 and WT32-SC01 Plus](https://github.com/xila-project/platforms/issues/535)
+- [Automated QEMU SocketCAN tests](https://github.com/xila-project/platforms/issues/536)
 - [Espressif drivers](0019-espressif-esp-hal.md)
