@@ -933,6 +933,10 @@ it removes those pins from `/devices/gpio`.
 | WT32-SC01 Plus | J5 pin 7 (GPIO 14) | J5 pin 8 (GPIO 21) |
 | ESP32-P4 Function EV Board | J1 pin 11 (GPIO 21) | J1 pin 12 (GPIO 22) |
 
+The ESP32-P4 Function EV Board has no on-board transceiver, so connect J1
+pins 11 and 12 (next to the ADC input on J1 pin 13) to an external 3.3 V
+transceiver; pulse-width modulation uses J1 pin 7 (GPIO 23) and avoids pin 11.
+
 For a CAN bus, connect the pins to a transceiver with 3.3 V logic.
 For a single-board bench self-test without a transceiver, build with
 `can-loopback` and connect transmit to receive with a jumper. This build
