@@ -940,7 +940,7 @@ The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the m
 ## CAN
 
 Enable `can` on a WT32-SC01 or WT32-SC01 Plus to mount
-`/devices/can/can0`. The board uses classic CAN at 500 kbit/s and reserves
+`/devices/can/can0`. The board starts classic CAN at 500 kbit/s and reserves
 the two pins in this table. It removes their GPIO device nodes.
 
 | Board | Transmit | Receive |
@@ -948,14 +948,23 @@ the two pins in this table. It removes their GPIO device nodes.
 | WT32-SC01 | IO25 (GPIO 25) | IO26 (GPIO 26) |
 | WT32-SC01 Plus | J5 pin 7 (GPIO 14) | J5 pin 8 (GPIO 21) |
 
-For a CAN bus, connect the pins to a transceiver with 3.3 V logic. For
-single-board self-test, build with `can-loopback` and connect transmit to
-receive with a jumper. Send a classic data frame and poll for a readable
-frame with the same identifier and data.
+For a CAN bus, connect the pins to a transceiver with 3.3 V logic.
+For a single-board self-test, build with `can-loopback` and connect
+transmit to receive with a jumper. This build selects open-drain transmit
+and pull-ups at startup. A mode change leaves the pin drive mode unchanged.
+Self-test can drive the physical bus through a connected transceiver.
 
-The bit rate and mode are fixed when the board initializes TWAI. Applications
-can change the acceptance filters at runtime. See
-[the CAN device ABI](https://github.com/xila-project/core/blob/dace53c9fe7f97313815331827278829f9fe32b5/devices/src/can.rs)
+Use `SET_CONFIGURATION` to select 125, 250, 500 or 1,000 kbit/s.
+Use `SET_MODE` to select normal, listen-only or loopback mode.
+Listen-only mode rejects writes. A rate or mode change keeps the
+acceptance filters and can discard queued frames. A rejected request
+leaves the previous settings and filters in use.
+
+Classic remote frames request 0 to 8 bytes and carry no data.
+For a loopback test, send a data frame and then a remote frame.
+Read both frames. Check the identifier format, identifier, data and
+requested length against the transmitted values. See
+[the CAN device interface](https://github.com/xila-project/core/blob/04a17ecae8a874ad6b6b8ab6cfe6c7ecef97312f/devices/src/can.rs)
 for the frame format and control commands.
 
 ## WebAssembly launch limits

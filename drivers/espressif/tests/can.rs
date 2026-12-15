@@ -1,7 +1,10 @@
 #[path = "../src/peripherals/can/logic.rs"]
 mod logic;
 
-use logic::{BitRate, FilterList, ReceiveBuffer, check_configuration, map_transfer_error};
+use logic::{
+    BitRate, FilterList, ReceiveBuffer, TwaiFrame, capabilities, check_configuration,
+    map_transfer_error,
+};
 use peripherals::can::{
     AcceptanceFilter, BusConfiguration, ClassicFrame, Error, ErrorKind, ExtendedId, Filtering,
     Frame, Id, Mode, StandardId,
@@ -14,30 +17,99 @@ const CONFIGURATION: BusConfiguration = BusConfiguration {
 };
 
 #[test]
-fn the_controller_accepts_only_its_fixed_classic_configuration() {
-    assert_eq!(BitRate::try_from(500_000), Ok(BitRate::Kilobits500));
-    assert_eq!(BitRate::try_from(0), Err(Error::InvalidArgument));
-    assert_eq!(BitRate::try_from(499_999), Err(Error::Unsupported));
-    assert_eq!(check_configuration(CONFIGURATION, CONFIGURATION), Ok(()));
-    for requested in [
-        BusConfiguration {
-            nominal_bit_rate: 250_000,
-            ..CONFIGURATION
-        },
-        BusConfiguration {
-            mode: Mode::Loopback,
-            ..CONFIGURATION
-        },
-        BusConfiguration {
-            data_bit_rate: Some(500_000),
-            ..CONFIGURATION
-        },
+fn the_controller_accepts_the_four_classic_rates_in_all_three_modes() {
+    let limits = capabilities();
+    assert!(limits.classic && !limits.fd);
+    assert_eq!(limits.maximum_nominal_bit_rate, 1_000_000);
+    assert_eq!(limits.maximum_data_bit_rate, None);
+    assert!(limits.normal && limits.listen_only && limits.loopback);
+    for mode in [Mode::Normal, Mode::ListenOnly, Mode::Loopback] {
+        for (nominal_bit_rate, expected) in [
+            (125_000, BitRate::Kilobits125),
+            (250_000, BitRate::Kilobits250),
+            (500_000, BitRate::Kilobits500),
+            (1_000_000, BitRate::Kilobits1000),
+        ] {
+            assert_eq!(
+                check_configuration(BusConfiguration {
+                    nominal_bit_rate,
+                    mode,
+                    ..CONFIGURATION
+                }),
+                Ok(expected)
+            );
+        }
+    }
+}
+
+#[test]
+fn invalid_rates_and_flexible_data_rates_fail_validation() {
+    for (nominal_bit_rate, data_bit_rate, error) in [
+        (0, None, Error::InvalidArgument),
+        (499_999, None, Error::Unsupported),
+        (1_000_001, None, Error::Unsupported),
+        (500_000, Some(0), Error::InvalidArgument),
+        (500_000, Some(500_000), Error::Unsupported),
     ] {
         assert_eq!(
-            check_configuration(CONFIGURATION, requested),
-            Err(Error::Unsupported)
+            check_configuration(BusConfiguration {
+                nominal_bit_rate,
+                data_bit_rate,
+                ..CONFIGURATION
+            }),
+            Err(error)
         );
     }
+}
+
+type TestFrame = TwaiFrame<ClassicFrame>;
+
+#[test]
+fn remote_frames_keep_all_classic_request_lengths_without_a_payload() {
+    for identifier in [
+        Id::Standard(StandardId::new(0x125).unwrap()),
+        Id::Extended(ExtendedId::new(0x1234567).unwrap()),
+    ] {
+        for length in 0..=8 {
+            let frame = TestFrame::new_remote(identifier, length).unwrap();
+            let received =
+                TestFrame::received(ClassicFrame::new_remote(identifier, length).unwrap());
+            for frame in [frame, received] {
+                assert!(frame.is_remote_frame());
+                assert_eq!(frame.id(), identifier);
+                assert_eq!(frame.dlc(), length);
+                assert!(frame.data().is_empty());
+                for loopback in [false, true] {
+                    let header = frame.remote_header(loopback).unwrap();
+                    let flags = (length as u8) | if loopback { 0x50 } else { 0x40 };
+                    match identifier {
+                        Id::Standard(_) => assert_eq!(header.bytes(), [flags, 0x24, 0xa0]),
+                        Id::Extended(_) => {
+                            assert_eq!(header.bytes(), [flags | 0x80, 0x09, 0x1a, 0x2b, 0x38])
+                        }
+                    }
+                    assert_eq!(header.self_reception(), loopback);
+                }
+            }
+        }
+        assert!(TestFrame::new_remote(identifier, 9).is_none());
+        assert!(TestFrame::new_remote(identifier, usize::MAX).is_none());
+    }
+}
+
+#[test]
+fn data_frames_keep_the_vendor_payload_and_never_request_remote_transmission() {
+    let data = [1, 2, 3, 4, 5, 6, 7, 8];
+    for length in 0..=8 {
+        let frame = TestFrame::new(ExtendedId::MAX, &data[..length]).unwrap();
+        assert_eq!(frame.dlc(), length);
+        assert!(frame.is_extended());
+        assert!(!frame.is_remote_frame());
+        assert_eq!(frame.data(), &data[..length]);
+        assert!(frame.remote_header(false).is_none());
+        assert!(frame.remote_header(true).is_none());
+    }
+    assert!(TestFrame::new(StandardId::ZERO, &[0; 9]).is_none());
 }
 
 #[test]

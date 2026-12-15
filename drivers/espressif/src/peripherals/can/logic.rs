@@ -1,7 +1,7 @@
 use core::cell::Cell;
 
 use peripherals::can::{
-    AcceptanceFilter, BusConfiguration, Capabilities, Error, ErrorKind, Filtering, Frame, Id, Mode,
+    AcceptanceFilter, BusConfiguration, Capabilities, Error, ErrorKind, Filtering, Frame, Id,
     StandardId,
 };
 
@@ -30,30 +30,119 @@ impl TryFrom<u32> for BitRate {
     }
 }
 
-pub(super) fn capabilities(configuration: BusConfiguration) -> Capabilities {
+pub(super) const fn capabilities() -> Capabilities {
     Capabilities {
         classic: true,
         fd: false,
-        maximum_nominal_bit_rate: configuration.nominal_bit_rate,
+        maximum_nominal_bit_rate: 1_000_000,
         maximum_data_bit_rate: None,
         hardware_filters: 1,
         hardware_filter_distinguishes_formats: false,
         software_filter_limit: FILTER_LIMIT as u16,
-        normal: configuration.mode == Mode::Normal,
-        listen_only: configuration.mode == Mode::ListenOnly,
-        loopback: configuration.mode == Mode::Loopback,
+        normal: true,
+        listen_only: true,
+        loopback: true,
     }
 }
 
-pub(super) fn check_configuration(
-    fixed: BusConfiguration,
-    requested: BusConfiguration,
-) -> Result<(), Error> {
-    capabilities(fixed).check_configuration(requested)?;
-    if requested.nominal_bit_rate != fixed.nominal_bit_rate {
-        return Err(Error::Unsupported);
+pub(super) fn check_configuration(configuration: BusConfiguration) -> Result<BitRate, Error> {
+    capabilities().check_configuration(configuration)?;
+    BitRate::try_from(configuration.nominal_bit_rate)
+}
+
+/// A classic frame with the requested length separate from the payload.
+/// esp-hal 1.3.0 can construct only zero-length remote frames (platforms#330).
+#[derive(Clone, Copy, Debug)]
+pub struct TwaiFrame<F> {
+    pub(super) inner: F,
+    length: u8,
+}
+
+impl<F: Frame> Frame for TwaiFrame<F> {
+    fn new(identifier: impl Into<Id>, data: &[u8]) -> Option<Self> {
+        F::new(identifier, data).map(Self::received)
     }
-    Ok(())
+
+    fn new_remote(identifier: impl Into<Id>, length: usize) -> Option<Self> {
+        if length > 8 {
+            return None;
+        }
+        Some(Self {
+            inner: F::new_remote(identifier, 0)?,
+            length: length as u8,
+        })
+    }
+
+    fn is_extended(&self) -> bool {
+        self.inner.is_extended()
+    }
+
+    fn is_remote_frame(&self) -> bool {
+        self.inner.is_remote_frame()
+    }
+
+    fn id(&self) -> Id {
+        self.inner.id()
+    }
+
+    fn dlc(&self) -> usize {
+        usize::from(self.length)
+    }
+
+    fn data(&self) -> &[u8] {
+        self.inner.data()
+    }
+}
+
+const EXTENDED_FORMAT: u8 = 1 << 7;
+const REMOTE_REQUEST: u8 = 1 << 6;
+const SELF_RECEPTION: u8 = 1 << 4;
+
+impl<F: Frame> TwaiFrame<F> {
+    pub(super) fn received(inner: F) -> Self {
+        Self {
+            length: inner.dlc() as u8,
+            inner,
+        }
+    }
+
+    pub(super) fn remote_header(&self, loopback: bool) -> Option<RemoteHeader> {
+        if !self.is_remote_frame() {
+            return None;
+        }
+        let mut flags = REMOTE_REQUEST | self.length;
+        if loopback {
+            flags |= SELF_RECEPTION;
+        }
+        // TWAI stores the identifier most significant bit first, left
+        // aligned in two or four registers. A remote frame has no payload.
+        Some(RemoteHeader(match self.id() {
+            Id::Standard(identifier) => {
+                let [high, low] = (identifier.as_raw() << 5).to_be_bytes();
+                [flags, high, low, 0, 0]
+            }
+            Id::Extended(identifier) => {
+                let [first, second, third, fourth] = (identifier.as_raw() << 3).to_be_bytes();
+                [flags | EXTENDED_FORMAT, first, second, third, fourth]
+            }
+        }))
+    }
+}
+
+pub(super) struct RemoteHeader([u8; 5]);
+
+impl RemoteHeader {
+    pub(super) fn bytes(&self) -> &[u8] {
+        if self.0[0] & EXTENDED_FORMAT == 0 {
+            &self.0[..3]
+        } else {
+            &self.0
+        }
+    }
+
+    pub(super) fn self_reception(&self) -> bool {
+        self.0[0] & SELF_RECEPTION != 0
+    }
 }
 
 pub(super) struct FilterList {
