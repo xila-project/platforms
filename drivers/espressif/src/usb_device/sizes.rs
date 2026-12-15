@@ -22,5 +22,11 @@ pub const SERIAL_CONFIGURATION_DESCRIPTOR_SIZE: usize = 128;
 /// Configuration descriptor with the human interface class.
 pub const COMPOSITE_CONFIGURATION_DESCRIPTOR_SIZE: usize = 256;
 
-/// Largest control request: the HID report descriptor read.
-pub const CONTROL_BUFFER_SIZE: usize = 256;
+/// Control buffer of the CDC-ACM console. The largest control request is the
+/// line coding (7 bytes). The buffer also builds the string descriptors, which
+/// it cuts when they are longer.
+pub const SERIAL_CONTROL_BUFFER_SIZE: usize = 64;
+
+/// Control buffer with the human interface class. The largest control request is
+/// the read of the HID report descriptor.
+pub const COMPOSITE_CONTROL_BUFFER_SIZE: usize = 256;

@@ -265,6 +265,7 @@ pub(crate) fn accept_input(bytes: &mut [u8]) -> bool {
 fn queue_terminal_input(bytes: &[u8]) -> bool {
     with_input(|input| {
         // Preserve bytes already queued and drop any new bytes that do not fit.
+        // The USB consoles could wait for room instead: xila-project/platforms#543.
         let accepted = input.queue.push_slice(bytes);
         if accepted != 0 {
             input.readers.wake();

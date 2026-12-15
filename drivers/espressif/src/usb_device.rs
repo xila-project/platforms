@@ -31,8 +31,9 @@ use crate::console::ConsolePort;
 pub(crate) mod sizes;
 
 use sizes::{
-    COMPOSITE_CONFIGURATION_DESCRIPTOR_SIZE, COMPOSITE_OUT_BUFFER_SIZE, CONTROL_BUFFER_SIZE,
-    ENDPOINT_MAX_PACKET_SIZE, SERIAL_CONFIGURATION_DESCRIPTOR_SIZE, SERIAL_OUT_BUFFER_SIZE,
+    COMPOSITE_CONFIGURATION_DESCRIPTOR_SIZE, COMPOSITE_CONTROL_BUFFER_SIZE,
+    COMPOSITE_OUT_BUFFER_SIZE, ENDPOINT_MAX_PACKET_SIZE, SERIAL_CONFIGURATION_DESCRIPTOR_SIZE,
+    SERIAL_CONTROL_BUFFER_SIZE, SERIAL_OUT_BUFFER_SIZE,
 };
 
 /// The USB OTG full-speed driver type the device is built on.
@@ -44,6 +45,12 @@ const CONFIGURATION_DESCRIPTOR_SIZE: usize = if HUMAN_INTERFACE {
     COMPOSITE_CONFIGURATION_DESCRIPTOR_SIZE
 } else {
     SERIAL_CONFIGURATION_DESCRIPTOR_SIZE
+};
+
+const CONTROL_BUFFER_SIZE: usize = if HUMAN_INTERFACE {
+    COMPOSITE_CONTROL_BUFFER_SIZE
+} else {
+    SERIAL_CONTROL_BUFFER_SIZE
 };
 
 const OUT_BUFFER_SIZE: usize = if HUMAN_INTERFACE {
@@ -121,8 +128,9 @@ impl Handler for BusEvents {
 
 static BUS_STATE: BusState = BusState::new();
 
-/// The bus state of the device, for the status node. The state is empty until a
-/// host configures the device.
+/// The bus state of the device, for the status node. esp-hal forces VBUSVALID, so
+/// `ENABLED` is set as soon as the device starts, and a removed cable shows as
+/// `SUSPENDED`.
 pub fn bus_state() -> &'static BusState {
     &BUS_STATE
 }

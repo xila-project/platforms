@@ -28,15 +28,21 @@ mod composite_device {
 
     use super::logic::HID_POLL_MILLISECONDS;
     use super::sizes::{
-        COMPOSITE_CONFIGURATION_DESCRIPTOR_SIZE, COMPOSITE_OUT_BUFFER_SIZE, CONTROL_BUFFER_SIZE,
-        ENDPOINT_MAX_PACKET_SIZE, SERIAL_CONFIGURATION_DESCRIPTOR_SIZE, SERIAL_OUT_BUFFER_SIZE,
+        COMPOSITE_CONFIGURATION_DESCRIPTOR_SIZE, COMPOSITE_CONTROL_BUFFER_SIZE,
+        COMPOSITE_OUT_BUFFER_SIZE, ENDPOINT_MAX_PACKET_SIZE, SERIAL_CONFIGURATION_DESCRIPTOR_SIZE,
+        SERIAL_CONTROL_BUFFER_SIZE, SERIAL_OUT_BUFFER_SIZE,
     };
 
     struct NoOpHandler;
 
     impl Handler for NoOpHandler {}
 
-    fn build(out_buffer_size: usize, descriptor_size: usize, with_human_interface: bool) {
+    fn build(
+        out_buffer_size: usize,
+        descriptor_size: usize,
+        control_buffer_size: usize,
+        with_human_interface: bool,
+    ) {
         let storage: &'static StateStorage<7> =
             Box::leak(Box::new(StateStorage::new(CriticalSectionRawMutex::new())));
         // The registers are never read: building allocates endpoints only.
@@ -59,7 +65,7 @@ mod composite_device {
         let bos_descriptor: &'static mut [u8] = Box::leak(vec![0u8; 16].into_boxed_slice());
         let msos_descriptor: &'static mut [u8] = Box::leak(vec![0u8; 16].into_boxed_slice());
         let control: &'static mut [u8] =
-            Box::leak(vec![0u8; CONTROL_BUFFER_SIZE].into_boxed_slice());
+            Box::leak(vec![0u8; control_buffer_size].into_boxed_slice());
 
         let mut configuration = embassy_usb::Config::new(0x1209, 0x0001);
         configuration.max_packet_size_0 = ENDPOINT_MAX_PACKET_SIZE as u8;
@@ -103,6 +109,7 @@ mod composite_device {
         build(
             COMPOSITE_OUT_BUFFER_SIZE,
             COMPOSITE_CONFIGURATION_DESCRIPTOR_SIZE,
+            COMPOSITE_CONTROL_BUFFER_SIZE,
             true,
         );
     }
@@ -112,6 +119,7 @@ mod composite_device {
         build(
             SERIAL_OUT_BUFFER_SIZE,
             SERIAL_CONFIGURATION_DESCRIPTOR_SIZE,
+            SERIAL_CONTROL_BUFFER_SIZE,
             false,
         );
     }
