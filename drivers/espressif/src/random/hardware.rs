@@ -78,11 +78,11 @@ impl RandomDevice {
         let device = Self::from_entropy_source(|buffer| {
             // Wi-Fi can disable radio entropy during this read. Never hold a
             // Trng guard after startup. Sample outside the cross-core lock.
-            let mut input = Zeroizing::new([0; 32]);
-            Rng::new().read(&mut *input);
-            critical_section::with(|section| {
-                generator::step(&mut KEY.borrow_ref_mut(section), &input, buffer);
-            });
+            generator::fill(
+                buffer,
+                |input| Rng::new().read(input),
+                |action| critical_section::with(|section| action(&mut KEY.borrow_ref_mut(section))),
+            );
             Ok(())
         });
         Ok((device, converter))

@@ -47,3 +47,29 @@ fn each_seed_chunk_and_each_register_read_affects_the_result() {
         assert_ne!(output, other_output);
     }
 }
+
+#[test]
+fn a_long_request_uses_one_fresh_key_for_each_block() {
+    use std::cell::{Cell, RefCell};
+    let key = RefCell::new([0; 32]);
+    let samples = Cell::new(0);
+    let locks = Cell::new(0);
+    let mut buffer = [0; 100];
+    generator::fill(
+        &mut buffer,
+        |input| {
+            // A sample must not run while the key is borrowed.
+            assert!(key.try_borrow_mut().is_ok());
+            samples.set(samples.get() + 1);
+            *input = [samples.get() as u8; 32];
+        },
+        |action| {
+            locks.set(locks.get() + 1);
+            action(&mut key.borrow_mut());
+        },
+    );
+    assert_eq!((samples.get(), locks.get()), (4, 4));
+    assert_ne!(buffer[..32], buffer[32..64]);
+    assert_ne!(buffer[64..96], buffer[..32]);
+    assert!(buffer[96..].iter().any(|byte| *byte != 0));
+}
