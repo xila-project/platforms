@@ -1,8 +1,16 @@
 //! ESP UART endpoint with interrupt-driven device node operations.
 //!
 //! The endpoint uses the HAL configuration and interrupt handler. Applying a
-//! new configuration can discard data that remains in the hardware FIFOs.
-//! TX discard is unavailable because resetting the FIFO also disturbs the line.
+//! new configuration resets both hardware FIFOs. `configure` therefore returns
+//! `WouldBlock` until the transmitter is idle, so that no accepted byte is lost.
+//!
+//! `FLUSH_TX` is unavailable and returns an input/output error. The HAL resets
+//! the transmit FIFO only inside `apply_config`, which also resets the receive
+//! FIFO. On the ESP32, the reset of `UART1` and `UART2` cannot remove unsent
+//! bytes, and the reset of `UART0` disturbs the TX line (platforms#532).
+//!
+//! `DRAIN` waits for an empty transmit FIFO and an idle transmitter, without a
+//! timeout. With XON/XOFF flow control, a peer can hold it indefinitely.
 
 use core::task::{Context, Poll, Waker};
 use embedded_io::{ErrorType, Read, Write};
@@ -129,10 +137,17 @@ impl EspUart {
         });
     }
 
+    fn transmit_fifo_count(&self) -> u32 {
+        // SAFETY: the register address comes from the owned UART instance.
+        let registers = unsafe { &*UART0::ptr().with_addr(self.registers) };
+        // The field is 8 bits wide on the ESP32 and wider on other chips.
+        u32::from(registers.status().read().txfifo_cnt().bits())
+    }
+
     fn transmitter_idle(&self) -> bool {
         // SAFETY: the register address comes from the owned UART instance.
         let registers = unsafe { &*UART0::ptr().with_addr(self.registers) };
-        if registers.status().read().txfifo_cnt().bits() != 0 {
+        if self.transmit_fifo_count() != 0 {
             return false;
         }
         #[cfg(feature = "esp32")]
@@ -220,14 +235,26 @@ impl UartControl for EspUart {
     }
 
     fn poll_drain(&mut self, context: &mut Context<'_>) -> Poll<Result<(), Error>> {
-        if !self.transmitter_idle() {
+        if self.transmitter_idle() {
+            return Poll::Ready(Ok(()));
+        }
+        if self.transmit_fifo_count() != 0 {
+            // TX_DONE is raised when the FIFO empties. Arming clears the old
+            // event, so the next event comes from the bytes that are queued now.
             self.transmit_waker.register(context.waker());
             self.set_transmit_interrupts(false, true);
-            if !self.transmitter_idle() {
+            if self.transmitter_idle() {
+                return Poll::Ready(Ok(()));
+            }
+            if self.transmit_fifo_count() != 0 {
                 return Poll::Pending;
             }
         }
-        Poll::Ready(Ok(()))
+        // The FIFO is empty and the last frame is still in the shift register.
+        // On the ESP32, TX_DONE can precede the end of that frame and no later
+        // event reports it. Poll again at once. This lasts at most one frame.
+        context.waker().wake_by_ref();
+        Poll::Pending
     }
 
     fn cancel_read(&mut self) {
@@ -250,8 +277,16 @@ impl UartControl for EspUart {
 
     fn configure(&mut self, config: Config) -> Result<(), Error> {
         CAPABILITIES.check(&config)?;
+        let hal_configuration = to_hal_config(&config)?;
+        if config == self.config {
+            return Ok(());
+        }
+        if !self.transmitter_idle() {
+            // Applying a configuration resets the FIFOs and drops unsent bytes.
+            return Err(Error::WouldBlock);
+        }
         self.uart
-            .apply_config(&to_hal_config(&config)?)
+            .apply_config(&hal_configuration)
             .map_err(|_| Error::Io)?;
         self.config = config;
 
@@ -279,9 +314,11 @@ impl UartControl for EspUart {
     }
 
     fn flush_tx(&mut self) -> Result<(), Error> {
-        // Discarding queued output needs a FIFO reset, which esp-hal only does
-        // in `apply_config` with a glitch on TX. Waiting for it to drain is not
-        // a substitute: with XON/XOFF the peer can stop transmission indefinitely.
+        // Discarding queued output needs a transmit FIFO reset, which esp-hal only
+        // does in `apply_config` together with a receive FIFO reset. See the
+        // module documentation and platforms#532. Waiting for the FIFO to drain
+        // is not a substitute: with XON/XOFF the peer can stop transmission
+        // indefinitely.
         Err(Error::Io)
     }
 }
