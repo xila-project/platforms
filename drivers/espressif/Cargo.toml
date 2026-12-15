@@ -14,6 +14,11 @@ io_error.workspace = true
 aligned = { version = "0.4", optional = true }
 audio = { workspace = true, optional = true }
 block-device-driver = { version = "0.2", optional = true }
+chacha20 = { version = "0.10.2", default-features = false, features = [
+  "rng",
+  "zeroize",
+], optional = true }
+zeroize = { version = "1", default-features = false, optional = true }
 critical-section = { workspace = true }
 crash = { workspace = true, optional = true }
 drivers_peripherals = { workspace = true, optional = true }
@@ -169,6 +174,7 @@ real-time-clock = [
   "peripherals/real-time-clock",
 ]
 random = ["dep:file_system", "dep:static_cell"]
+seeded-random = ["random", "dep:chacha20", "dep:zeroize"]
 # Operating system watchdog on timer group 1.
 watchdog = [
   "dep:esp-hal",

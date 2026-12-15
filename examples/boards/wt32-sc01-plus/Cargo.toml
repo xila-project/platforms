@@ -36,6 +36,7 @@ xila = { workspace = true, default-features = false, features = [
 ] }
 
 [features]
+analog-input = ["drivers_espressif/seeded-random"]
 # Retain crash reports in RTC slow memory across a reset and import them at
 # boot. Off by default: the feature costs 43,952 bytes of flash on this board
 # (xila-project/core#900).

@@ -10,6 +10,8 @@ use embassy_nrf::{
 use super::super::logic::{ADC_FULL_SCALE_MILLIVOLTS, ADC_RESOLUTION_BITS, adc_code};
 
 /// One single-ended SAADC input. Construction performs hardware offset calibration.
+/// The gain and reference stay fixed. Core converts the corrected raw code
+/// using the nominal full scale. The HAL has no runtime configuration setter.
 pub struct NordicAdc(Saadc<'static, 1>);
 
 impl NordicAdc {

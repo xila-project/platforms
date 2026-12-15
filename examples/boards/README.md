@@ -109,19 +109,19 @@ The hardware boards mount these endpoints on their expansion connectors.
 | Board | `/devices/adc/main` | `/devices/pwm/main` |
 |---|---|---|
 | ESP32-C3-DevKitM-1 | Reserved for entropy | Unavailable |
-| WT32-SC01 | Reserved for entropy | IO33 |
-| WT32-SC01 Plus | Reserved for entropy | J5 pin 4, GPIO 11 |
+| WT32-SC01 | GPIO 34 with `analog-input` | IO33 |
+| WT32-SC01 Plus | GPIO 10 with `analog-input` | J5 pin 4, GPIO 11 |
 | ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | Unavailable |
 
-The ESP32-P4X ADC node exposes one input as logical channel 0. The board
-sets 12-bit resolution and approximately 11 dB attenuation. The esp-hal basic
-calibration scheme uses factory data in eFuse when available. It measures the
-offset against an internal ground reference otherwise. The node returns ADC
-codes. The current interface reports millivolts only for converters with a
-fixed reference voltage.
+Each input uses ADC1 logical channel 0, 12 bits and 11 dB attenuation.
+Plain reads return raw codes. `READ_MILLIVOLTS` uses line fitting on ESP32
+and curve fitting on ESP32-S3 and ESP32-P4. If calibration data is missing,
+the node can still return raw codes. The ESP32 line fit can use the vendor's
+nominal reference when factory data is absent.
 
-Both WT32 boards reserve the SAR ADC for the secure random number generator.
-ADC2 can also conflict with Wi-Fi on the ESP32, ESP32-S2 and ESP32-S3.
+Both WT32 boards reserve ADC1 for entropy by default. The experimental
+`analog-input` feature seeds a software generator at startup before it
+releases ADC1. See [decision 0065](../../documentation/decisions/0065-wt32-analog-input.md).
 
 The PWM node uses LEDC low-speed timer 1 and channel 1, with 10-bit duty
 resolution. The output starts at 1 kHz and zero duty. The frequency setting

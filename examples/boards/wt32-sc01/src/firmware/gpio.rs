@@ -76,6 +76,13 @@ const _: () = assert!(
     "An exposed GPIO pin is also used by the board"
 );
 
+const ANALOG_INPUT: u64 = if cfg!(feature = "analog-input") {
+    pins_mask(&[34])
+} else {
+    0
+};
+const _: () = assert!(ANALOG_INPUT & !pins_mask(&EXPOSED) == 0);
+
 const EXPOSED_MASK: u64 = pins_mask(&EXPOSED)
     & if cfg!(feature = "can") {
         !pins_mask(&[25, 26])
@@ -84,8 +91,8 @@ const EXPOSED_MASK: u64 = pins_mask(&EXPOSED)
     };
 
 // SAFETY: the mask excludes pins outside `EXPOSED` and reserves the pins
-// used by CAN and 1-Wire when their features are enabled.
-static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !EXPOSED_MASK | ONE_WIRE_PINS) };
+// used by CAN, the analog input and 1-Wire when their features are enabled.
+static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !EXPOSED_MASK | ONE_WIRE_PINS | ANALOG_INPUT) };
 
 /// The controller of the expansion connector pins.
 pub(super) fn controller() -> &'static Gpio {

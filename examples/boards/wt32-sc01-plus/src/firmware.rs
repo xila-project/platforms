@@ -116,6 +116,10 @@ fn initialize_heap() -> &'static drivers_espressif::memory::MemoryManager {
 #[esp_hal::main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CPU_CLOCK));
+    #[cfg(feature = "analog-input")]
+    let (random_device, converter) = RandomDevice::seeded(peripherals.RNG, peripherals.ADC1)
+        .expect("Failed to seed the random generator");
+
     #[cfg(not(all(feature = "transport_layer_security", feature = "usb-human-interface")))]
     let heap = firmware::initialize_heap();
     #[cfg(all(feature = "transport_layer_security", feature = "usb-human-interface"))]
@@ -247,6 +251,9 @@ fn main() -> ! {
         console,
         flash_storage: FlashStorage::new(peripherals.FLASH),
         storage: STORAGE,
+        #[cfg(feature = "analog-input")]
+        random_device,
+        #[cfg(not(feature = "analog-input"))]
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
         has_entropy_source: true,
         check_random_device: true,
@@ -301,6 +308,12 @@ fn main() -> ! {
         speaker,
         #[cfg(feature = "usb-human-interface")]
         human_interface: Some(usb_human_interface.controller),
+        #[cfg(feature = "analog-input")]
+        adc: Some(
+            drivers_espressif::peripherals::adc::EspAdc::new(converter, peripherals.GPIO10, 110)
+                .expect("Failed to configure the analog input"),
+        ),
+        #[cfg(not(feature = "analog-input"))]
         adc: None,
         pwm: Some(Box::leak(Box::new(
             EspPwm::new(ledc, peripherals.GPIO11).expect("Failed to configure the PWM output"),

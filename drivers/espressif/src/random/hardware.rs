@@ -38,3 +38,49 @@ impl RandomDevice {
         })
     }
 }
+
+#[cfg(all(feature = "seeded-random", any(feature = "esp32", feature = "esp32s3")))]
+impl RandomDevice {
+    /// Seed once before radio startup. The borrowed converter returns to the
+    /// caller only after the hardware entropy source has stopped (issue 339).
+    pub fn seeded(
+        random: RNG<'static>,
+        mut converter: ADC1<'static>,
+        #[cfg(feature = "esp32")] i2s: I2S0<'static>,
+    ) -> Result<(Self, ADC1<'static>), Kind> {
+        use chacha20::{
+            ChaCha20Rng,
+            rand_core::{Rng, SeedableRng},
+        };
+        use core::cell::RefCell;
+        use critical_section::Mutex;
+        use zeroize::Zeroizing;
+
+        static GENERATOR: Mutex<RefCell<Option<ChaCha20Rng>>> = Mutex::new(RefCell::new(None));
+        let source = TrngSource::new(
+            random,
+            converter.reborrow(),
+            #[cfg(feature = "esp32")]
+            i2s,
+        );
+        let mut seed = Zeroizing::new([0; 32]);
+        Trng::try_new()
+            .map_err(|_| Kind::DeviceUnavailable)?
+            .read(&mut *seed);
+        source.try_disable().map_err(|_| Kind::DeviceUnavailable)?;
+        let generator = ChaCha20Rng::from_seed(*seed);
+        critical_section::with(|section| GENERATOR.borrow(section).replace(Some(generator)));
+        let device = Self::from_entropy_source(|buffer| {
+            critical_section::with(|section| {
+                GENERATOR
+                    .borrow(section)
+                    .borrow_mut()
+                    .as_mut()
+                    .ok_or(Kind::DeviceUnavailable)?
+                    .fill_bytes(buffer);
+                Ok(())
+            })
+        });
+        Ok((device, converter))
+    }
+}

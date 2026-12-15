@@ -137,3 +137,12 @@ Design decisions that concern this crate:
 ## Flashing with nanoflash
 
 The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.
+
+## Optional analog input
+
+The experimental `analog-input` feature reserves GPIO 34 for
+`/devices/adc/main` and removes it from the GPIO controller. The default
+firmware keeps the hardware entropy source active. The optional firmware
+seeds ChaCha20 from that source before it gives ADC1 to the input driver.
+It does not reseed after startup. See [issue 339](https://github.com/xila-project/platforms/issues/339)
+for the outstanding board checks.
