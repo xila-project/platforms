@@ -17,7 +17,7 @@ use esp_hal::{
     peripherals::LEDC,
     time::Rate,
 };
-use peripherals::pwm::{Capabilities, ChannelId, Error, PwmController};
+use peripherals::pwm::{Capabilities, ChannelCapabilities, ChannelId, Error, PwmController};
 
 use self::logic::{DUTY_BITS, MAXIMUM_DUTY, Reservation, hardware_duty};
 
@@ -42,6 +42,8 @@ struct State {
     timer: Timer<'static, LowSpeed>,
     frequency_hz: u32,
     reservation: Reservation,
+    duty: u16,
+    enabled: bool,
 }
 
 // SAFETY: the channel refers to an immutable timer for duty and timer number.
@@ -88,6 +90,8 @@ impl EspPwm {
                 timer,
                 frequency_hz: INITIAL_FREQUENCY,
                 reservation: Reservation::default(),
+                duty: 0,
+                enabled: true,
             })),
         })
     }
@@ -107,6 +111,26 @@ impl PwmController for EspPwm {
             max_frequency_hz: MAXIMUM_FREQUENCY,
             max_duty_cycle: MAXIMUM_DUTY,
         }
+    }
+
+    fn channel_capabilities(&self, _: ChannelId) -> ChannelCapabilities {
+        ChannelCapabilities {
+            enable: true,
+            ..ChannelCapabilities::default()
+        }
+    }
+
+    fn set_enabled(&self, channel: ChannelId, enabled: bool) -> Result<(), Error> {
+        check_channel(channel)?;
+        self.with_state(|state| {
+            let duty = if enabled { state.duty } else { 0 };
+            state
+                .channel
+                .set_duty_cycle(duty)
+                .map_err(|_| Error::Other)?;
+            state.enabled = enabled;
+            Ok(())
+        })
     }
 
     fn open(&self, channel: ChannelId) -> Result<Self::Channel<'_>, Error> {
@@ -173,7 +197,15 @@ impl SetDutyCycle for EspPwmChannel<'_> {
 
     fn set_duty_cycle(&mut self, duty: u16) -> Result<(), Error> {
         let duty = hardware_duty(duty).ok_or(Error::InvalidDuty)?;
-        self.0
-            .with_state(|state| state.channel.set_duty_cycle(duty).map_err(|_| Error::Other))
+        self.0.with_state(|state| {
+            if state.enabled {
+                state
+                    .channel
+                    .set_duty_cycle(duty)
+                    .map_err(|_| Error::Other)?;
+            }
+            state.duty = duty;
+            Ok(())
+        })
     }
 }
