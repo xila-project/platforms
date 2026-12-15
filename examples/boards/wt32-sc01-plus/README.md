@@ -101,9 +101,13 @@ them:
 - Default build: the console, the logger and panic messages use the USB
   Serial/JTAG controller, which the host sees as `303a:1001`. espflash can
   reset the board into download mode over this controller.
+- With the `usb-serial` feature: the PHY is given to the USB OTG controller,
+  and the console runs over a CDC-ACM interface (`1209:0001`, product
+  `Xila USB console`). The status of the bus is readable at
+  `/devices/usb/usb0`. See "Return to the boot console" below.
 - With the `usb-human-interface` feature: the PHY is given to the USB OTG
   controller, and one composite USB device carries both the console (CDC-ACM)
-  and the human interface emulation (HID). The device then acts as a USB
+  and the human interface emulation (HID). The feature includes `usb-serial`. The device then acts as a USB
   keyboard, media remote, mouse and system control toward the computer it is
   plugged into, and applications drive it through
   `/devices/human_interface/emulation`.
@@ -120,6 +124,13 @@ Or build the firmware ELF only (as CI does):
 ```sh
 mise run check:wt32-sc01-plus-usb-human-interface
 ```
+
+The `usb-serial` feature gives the PHY to the USB OTG controller in the same
+way, with the CDC-ACM console only. Build it with
+`mise run build:wt32-sc01-plus -- --features usb-serial`. The features are off
+by default: the default firmware keeps the USB Serial/JTAG console. The
+instructions below to enter download mode and to return to the default firmware
+apply to both features.
 
 The USB Serial/JTAG controller cannot reset the board into download mode
 while this firmware runs. To enter download mode, hold BOOT, press and release
