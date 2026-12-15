@@ -44,7 +44,8 @@ impl Settings {
         (self.tick_rate_hz() + ticks / 2) / ticks
     }
 
-    /// Returns the two (level, duration) halves of one period. Any nonzero
+    /// Returns the two (level, duration) halves of one period. A waveform that
+    /// changes level starts with the inactive level. Any nonzero
     /// duty below the maximum keeps at least one tick of each level.
     /// A constant level uses both halves, so each fits 15 bits.
     pub fn parts(self) -> [(bool, u16); 2] {
@@ -68,9 +69,12 @@ impl Settings {
             let first = self.ticks / 2;
             return [(level, first), (level, self.ticks - first)];
         }
+        // The inactive level comes first. A stop leaves the pin at the idle
+        // level, which is the first level of the pulse. This way a running
+        // output that is switched off does not hold its active level.
         [
-            (!self.inverted, active),
             (self.inverted, self.ticks - active),
+            (!self.inverted, active),
         ]
     }
 }

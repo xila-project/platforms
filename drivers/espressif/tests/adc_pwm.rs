@@ -124,6 +124,12 @@ fn pulse_period_and_duty_fit_one_hardware_code() {
                     _ => rounded.clamp(1, u32::from(ticks) - 1),
                 };
                 assert_eq!(u32::from(active), expected);
+                // A waveform with two levels starts at the inactive level. A stop
+                // leaves the pin at that level, so a switched off output never
+                // holds its active level.
+                if parts[0].0 != parts[1].0 {
+                    assert_eq!(parts[0].0, inverted);
+                }
                 let disabled = settings_with(settings, false);
                 assert!(disabled.parts().iter().all(|(high, _)| *high == inverted));
             }

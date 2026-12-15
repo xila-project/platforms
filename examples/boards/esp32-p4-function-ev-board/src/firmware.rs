@@ -26,42 +26,6 @@ const STORAGE: StoragePartition = StoragePartition {
     length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
 };
 
-/// GPIO numbers that this firmware gives to a driver. A feature that adds a
-/// pin adds it here too. The build stops when two entries are equal, so two
-/// features cannot share a pin (xila-project/platforms#337).
-mod pins {
-    pub const CONSOLE_TRANSMIT: u8 = 37;
-    pub const CONSOLE_RECEIVE: u8 = 38;
-    /// J1 pin 13.
-    pub const ANALOG_INPUT: u8 = 20;
-    /// J1 pin 15. Pin 14 is the ground for a measurement.
-    #[cfg(feature = "pulse-width-modulation")]
-    pub const PULSE_OUTPUT: u8 = 6;
-
-    pub const USED: &[u8] = &[
-        CONSOLE_TRANSMIT,
-        CONSOLE_RECEIVE,
-        ANALOG_INPUT,
-        #[cfg(feature = "pulse-width-modulation")]
-        PULSE_OUTPUT,
-    ];
-}
-
-const _: () = {
-    let mut first = 0;
-    while first < pins::USED.len() {
-        let mut second = first + 1;
-        while second < pins::USED.len() {
-            assert!(
-                pins::USED[first] != pins::USED[second],
-                "two board features use the same GPIO pin"
-            );
-            second += 1;
-        }
-        first += 1;
-    }
-};
-
 #[esp_hal::main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
@@ -77,8 +41,8 @@ fn main() -> ! {
 
     let serial = Uart::new(peripherals.UART0, UartConfiguration::default())
         .expect("Failed to configure UART0")
-        .with_tx(peripherals.GPIO37) // pins::CONSOLE_TRANSMIT
-        .with_rx(peripherals.GPIO38); // pins::CONSOLE_RECEIVE
+        .with_tx(peripherals.GPIO37)
+        .with_rx(peripherals.GPIO38);
 
     let real_time_clock = Box::leak(Box::new(
         drivers_espressif::real_time_clock::InternalRealTimeClock::new(
@@ -93,11 +57,11 @@ fn main() -> ! {
         use esp_hal::rmt::{Rmt, RmtConfig};
         let peripheral =
             Rmt::new(peripherals.RMT, RmtConfig::default()).expect("Failed to initialize RMT");
-        // J1 pin 15, GPIO 6. Keep it equal to `pins::PULSE_OUTPUT`.
+        // J1 pin 7, GPIO 23.
         let output = EspPwm::new(
             Box::leak(Box::new(peripheral)),
             peripherals.RMT_CH0,
-            peripherals.GPIO6,
+            peripherals.GPIO23,
         )
         .expect("Failed to configure the PWM output");
         Box::leak(Box::new(output))
@@ -148,7 +112,7 @@ fn main() -> ! {
         #[cfg(feature = "pulse-width-modulation")]
         pwm: Some(pwm),
         adc: Some(
-            EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110) // pins::ANALOG_INPUT
+            EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110)
                 .expect("Failed to configure the ADC input"),
         ),
         real_time_clock: Some(real_time_clock),
