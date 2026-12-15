@@ -124,9 +124,10 @@ channels for continuous reception.
   segments. Adjacent segments in the same direction share an address phase.
   A change in direction sends a repeated START. The longest read run and
   the longest write run must fit together in the 128-byte DMA buffer.
-  The same limit applies to writes from flash and RAM. A single empty write
-  returns `Unsupported`. TWIM can acknowledge a zero-length write
-  without generating LASTTX or STOPPED. See [#332](https://github.com/xila-project/platforms/issues/332).
+  The same limit applies to writes from flash and RAM. The driver returns
+  `Unsupported` for any zero-length read or write. TWIM can acknowledge a
+  zero-length write without generating LASTTX or STOPPED.
+  See [#332](https://github.com/xila-project/platforms/issues/332).
 
   A transfer that stalls returns a timeout. If the controller still waits
   for STOP, requests return a timeout until the target releases the clock.
