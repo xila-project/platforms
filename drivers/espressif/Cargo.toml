@@ -15,7 +15,7 @@ aligned = { version = "0.4", optional = true }
 audio = { workspace = true, optional = true }
 block-device-driver = { version = "0.2", optional = true }
 chacha20 = { version = "0.10.2", default-features = false, features = [
-  "rng",
+  "cipher",
   "zeroize",
 ], optional = true }
 zeroize = { version = "1", default-features = false, optional = true }
@@ -72,6 +72,11 @@ task = { workspace = true, optional = true }
 virtual_file_system = { workspace = true, optional = true }
 
 [dev-dependencies]
+chacha20 = { version = "0.10.2", default-features = false, features = [
+  "cipher",
+  "zeroize",
+] }
+zeroize = { version = "1", default-features = false }
 device = { workspace = true }
 io_error.workspace = true
 file_system = { workspace = true }
