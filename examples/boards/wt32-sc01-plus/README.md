@@ -375,6 +375,18 @@ code: on 2026-12-20 its `.text` was 15,242 bytes smaller than in the released
 build. A check of the released build itself, with debug information, passed
 on the same day (decision 0079).
 
+## MQTT client
+
+The MQTT client is off by default. To include it, pass `--features mqtt`. The
+firmware then mounts `/devices/network/mqtt_client`. The option adds 44,648
+bytes of flash memory and 72 bytes of static RAM to the default firmware.
+Connections over TLS need the `transport_layer_security` feature and
+`XILA_TLS_ANCHOR_PUBLIC_KEY` at build time. With TLS,
+the option adds 47,336 bytes of flash memory. An idle session holds about
+7.2 KiB of heap. A TLS session also holds one of the two TLS slots, which the
+HTTPS client shares. See the
+[firmware feature list](../../../firmware/espressif/README.md#other-features).
+
 ## Time synchronization
 
 When Wi-Fi is enabled, the firmware sets the UTC clock from the network with

@@ -121,6 +121,8 @@ storage-format = ["firmware/storage-format"]
 transport_layer_security = ["firmware/transport_layer_security"]
 improv = ["firmware/improv"]
 wifi-command = ["firmware/wifi-command"]
+# The MQTT client device at `/devices/network/mqtt_client` (core#1258).
+mqtt = ["firmware/mqtt"]
 time-zone-command = ["firmware/time-zone-command"]
 time-zone-offset-form = ["firmware/time-zone-offset-form"]
 time-zone-names-africa = ["firmware/time-zone-names-africa"]
