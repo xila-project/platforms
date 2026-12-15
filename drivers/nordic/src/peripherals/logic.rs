@@ -1,5 +1,7 @@
 use embedded_hal::{i2c::Operation as I2cOperation, spi::Operation as SpiOperation};
-use peripherals::{i2c, pwm, spi, uart};
+#[cfg(any(test, feature = "uart"))]
+use peripherals::uart;
+use peripherals::{i2c, pwm, spi};
 
 pub(super) const I2C_MAX_FREQUENCY_HZ: u32 = 390_000;
 
@@ -128,11 +130,13 @@ impl PwmPeriod {
     }
 }
 
+#[cfg(any(test, feature = "uart"))]
 pub(super) const UART_BAUD_RATES: [u32; 18] = [
     1200, 2400, 4800, 9600, 14_400, 19_200, 28_800, 31_250, 38_400, 56_000, 57_600, 76_800,
     115_200, 230_400, 250_000, 460_800, 921_600, 1_000_000,
 ];
 
+#[cfg(any(test, feature = "uart"))]
 pub(super) const UART_CAPABILITIES: uart::Capabilities = uart::Capabilities {
     min_baud_rate: UART_BAUD_RATES[0],
     max_baud_rate: UART_BAUD_RATES[17],
@@ -140,13 +144,14 @@ pub(super) const UART_CAPABILITIES: uart::Capabilities = uart::Capabilities {
     data_six: false,
     data_seven: false,
     data_eight: true,
-    stop_two: false,
-    parity_even: false,
+    stop_two: true,
+    parity_even: true,
     parity_odd: false,
     rts_cts: false,
     xon_xoff: false,
 };
 
+#[cfg(any(test, feature = "uart"))]
 pub(super) fn uart_baud_rate(configuration: &uart::Config) -> Result<usize, uart::Error> {
     UART_CAPABILITIES.check(configuration)?;
     UART_BAUD_RATES
@@ -284,7 +289,12 @@ mod tests {
             Err(uart::Error::UnsupportedBaudRate)
         );
         configuration.baud_rate = 115_200;
+        configuration.baud_rate = 115_200;
+        configuration.stop_bits = uart::StopBits::Two;
         configuration.parity = uart::Parity::Even;
+        assert_eq!(uart_baud_rate(&configuration), Ok(12));
+
+        configuration.parity = uart::Parity::Odd;
         assert_eq!(
             uart_baud_rate(&configuration),
             Err(uart::Error::UnsupportedParity)

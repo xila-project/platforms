@@ -8,8 +8,9 @@ rust-version.workspace = true
 workspace = true
 
 [features]
-default = ["nrf52840", "usb-console"]
+default = ["nrf52840", "uart", "usb-console"]
 nrf52840 = ["embassy-nrf/nrf52840"]
+uart = ["embassy-nrf/unstable-pac", "peripherals/uart"]
 watchdog = ["peripherals/watchdog", "task/watchdog"]
 usb-console = ["drivers_shared/usb-console"]
 one_wire = ["embassy-nrf/unstable-pac", "peripherals/one_wire"]
@@ -23,7 +24,6 @@ peripherals = { workspace = true, features = [
   "i2c",
   "pwm",
   "spi",
-  "uart",
 ] }
 embedded-hal.workspace = true
 embedded-io.workspace = true
