@@ -31,6 +31,10 @@ xila = { workspace = true, default-features = false }
 # seeded generator from platforms#524 is added (platforms#545).
 analog-input = ["firmware/analog-input"]
 watchdog = ["firmware/watchdog"]
+# Reserve two J1 expansion pins for an external CAN transceiver.
+can = ["firmware/can"]
+# Use the same pins with a TX-to-RX jumper and no transceiver.
+can-loopback = ["can"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
 development_transfer = ["firmware/development_transfer"]

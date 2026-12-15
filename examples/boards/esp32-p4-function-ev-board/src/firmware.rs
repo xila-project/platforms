@@ -95,6 +95,13 @@ fn main() -> ! {
         display: None,
         sd_card: None,
         gpio: None,
+        #[cfg(feature = "can")]
+        can: Some(firmware::can_controller(
+            peripherals.TWAI0,
+            peripherals.GPIO22,
+            peripherals.GPIO21,
+            cfg!(feature = "can-loopback"),
+        )),
         #[cfg(feature = "analog-input")]
         adc: Some(
             EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110)
