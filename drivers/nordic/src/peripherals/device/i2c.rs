@@ -1,6 +1,3 @@
-extern crate alloc;
-
-use alloc::vec::Vec;
 use core::{
     ptr::NonNull,
     slice,
@@ -76,7 +73,6 @@ impl NordicI2c {
             data: Flex::new(data),
             clock: Flex::new(clock),
             buffer: NonNull::from(buffer),
-            large_buffer: Vec::new(),
             active: false,
         };
         controller.configure_lines();
@@ -139,17 +135,19 @@ impl I2c<SevenBitAddress> for NordicI2cBus<'_> {
     ) -> Result<(), Error> {
         let (receive, transmit) = i2c_buffer_lengths(address, operations)?;
         let controller = &mut *self.controller;
+        if receive + transmit > controller.buffer.len() {
+            return Err(Error::Unsupported);
+        }
         controller.finish_stop()?;
         controller.clear_bus()?;
-        let buffer = controller.prepare_buffer(receive + transmit)?;
+        let buffer = controller.buffer.cast::<u8>().as_ptr();
         controller
             .registers
             .address()
             .write(|value| value.set_address(address));
 
-        // SAFETY: prepare_buffer provides a DMA-accessible allocation with
-        // disjoint areas for the largest receive and transmit runs. The
-        // controller owns it until STOPPED, including after a timeout.
+        // SAFETY: the permanent DMA buffer has disjoint areas for the largest
+        // receive and transmit runs. It cannot be reused until STOPPED.
         let result = unsafe {
             controller.run(
                 operations,
@@ -158,12 +156,11 @@ impl I2c<SevenBitAddress> for NordicI2cBus<'_> {
                 self.byte_microseconds,
             )
         };
-        if let Err(error) = result {
+        if result.is_err() {
             controller.request_stop();
-            controller.finish_stop()?;
-            return Err(error);
         }
-        controller.finish_stop()
+        let stopped = controller.finish_stop();
+        result.and(stopped)
     }
 }
 
@@ -178,7 +175,6 @@ struct Controller {
     data: Flex<'static>,
     clock: Flex<'static>,
     buffer: NonNull<[u8]>,
-    large_buffer: Vec<u8>,
     active: bool,
 }
 
@@ -250,17 +246,6 @@ impl Controller {
             }
         }
         Ok(())
-    }
-
-    fn prepare_buffer(&mut self, length: usize) -> Result<*mut u8, Error> {
-        if length <= self.buffer.len() {
-            return Ok(self.buffer.cast::<u8>().as_ptr());
-        }
-        self.large_buffer
-            .try_reserve_exact(length)
-            .map_err(|_| Error::Other)?;
-        self.large_buffer.resize(length, 0);
-        Ok(self.large_buffer.as_mut_ptr())
     }
 
     /// The pointers must provide disjoint areas large enough for each phase.
@@ -365,24 +350,36 @@ impl Controller {
         let registers = self.registers;
         loop {
             if registers.events_error().read() != 0 {
-                let errors = registers.errorsrc().read();
-                return Err(if errors.anack() {
-                    Error::NoAcknowledge(NoAcknowledge::Address)
-                } else if errors.dnack() {
-                    Error::NoAcknowledge(NoAcknowledge::Data)
+                return Err(self.transfer_error().unwrap_or(Error::Bus));
+            }
+            let stopped = registers.events_stopped().read() != 0;
+            if stopped || (!stop && registers.events_suspended().read() != 0) {
+                // A NACK can arrive between the ERROR and completion reads.
+                if let Some(error) = self.transfer_error() {
+                    return Err(error);
+                }
+                return if stopped == stop {
+                    Ok(())
                 } else {
-                    Error::Bus
-                });
-            }
-            if registers.events_stopped().read() != 0 {
-                return if stop { Ok(()) } else { Err(Error::Bus) };
-            }
-            if !stop && registers.events_suspended().read() != 0 {
-                return Ok(());
+                    Err(Error::Bus)
+                };
             }
             if Instant::now() >= deadline {
                 return Err(Error::Timeout);
             }
+        }
+    }
+
+    fn transfer_error(&self) -> Option<Error> {
+        let errors = self.registers.errorsrc().read();
+        if errors.anack() {
+            Some(Error::NoAcknowledge(NoAcknowledge::Address))
+        } else if errors.dnack() {
+            Some(Error::NoAcknowledge(NoAcknowledge::Data))
+        } else if errors.overrun() {
+            Some(Error::Bus)
+        } else {
+            None
         }
     }
 
@@ -411,7 +408,6 @@ impl Controller {
             fence(Ordering::SeqCst);
             self.active = false;
         }
-        self.large_buffer = Vec::new();
         Ok(())
     }
 }
@@ -420,10 +416,6 @@ impl Drop for Controller {
     fn drop(&mut self) {
         if self.finish_stop().is_ok() {
             self.enable(false);
-        } else {
-            // The peripheral can still access either allocation after drop.
-            // Keep the temporary allocation alive. The board buffer is permanent.
-            core::mem::forget(core::mem::take(&mut self.large_buffer));
         }
     }
 }
