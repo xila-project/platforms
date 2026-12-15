@@ -71,6 +71,11 @@ impl HttpsClientDevice {
         }
     }
 
+    /// The TLS service of this device. Other devices share its connection slots.
+    pub const fn service(&self) -> &'static Service {
+        self.service
+    }
+
     /// Configure verified HTTPS using the hexadecimal publisher public key.
     pub fn configure(
         manager: &'static network::Manager,
