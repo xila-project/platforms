@@ -15,3 +15,10 @@ function = "drivers_espressif::speaker::new_system"
 maximum_bytes = 21504
 issue = "https://github.com/xila-project/core/issues/1198"
 reason = "`System::new` returns the audio mixer of about 20 KiB by value, so this function builds it on the stack before it moves to the heap. The frame exists only during the speaker mount. Core needs an in-place constructor. Measured 20,624 bytes on 2026-12-13 (Platforms 5aca6433)."
+
+[[allow]]
+boards = ["wt32-sc01-plus"]
+function = "xila_package_verification::suite::verify_slh_dsa"
+maximum_bytes = 20480
+issue = "https://github.com/xila-project/package_manager/issues/145"
+reason = "The `slh-dsa` crate verifies with its buffers on the stack. The frame exists only during a signature check. Measured 19,904 bytes on 2026-12-14 (Platforms 7c850ba8, package_manager 3efbc9e)."

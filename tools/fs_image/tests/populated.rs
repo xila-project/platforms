@@ -165,7 +165,7 @@ fn browser_and_native_bundles_contain_their_declared_apps() {
             "{image_name}: Debug shortcut"
         );
         assert!(contains(
-            br#""name":"xila","url":"https://registry.xila.dev","root_key":"AJEDFQ2MPtUO0vu/BnC7xX5Ag8sBuq6DF5+ShKfCQgU=""#
+            br#""name":"xila","url":"https://registry.xila.dev","root_key":"ed25519+slh-dsa-sha2-128s:g03hug8YWsYOhS9pogpnnsB58IOBHA0WAiygQxDNNB9BSetMbjvFESQI3nZr2nXZKAFaxScAfX3F0qLmjRTgAA==""#
         ));
     }
 }
