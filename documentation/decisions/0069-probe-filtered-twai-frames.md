@@ -1,4 +1,4 @@
-# 0067. Keep one accepted CAN frame across readiness probes
+# 0069. Keep one accepted CAN frame across readiness probes
 
 - Status: Accepted
 - Date: 2026-12-15
