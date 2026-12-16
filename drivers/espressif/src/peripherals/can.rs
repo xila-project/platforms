@@ -3,7 +3,7 @@
 //! A changed bit rate, mode or filter list restarts TWAI, even from
 //! bus-off (leaving reset mode and starting recovery). A restart is
 //! expected to halt and drop any in-flight transmit frame already
-//! accepted by `try_transmit`; platforms#535 verifies this on hardware.
+//! accepted by `try_transmit`; platforms#535 tracks the hardware check.
 //! The restart also drains the hardware receive FIFO and software buffer,
 //! clears pending bus and overrun errors, and resets both error counters
 //! to 0 (the listen-only errata sets the receive counter to 128 on ESP32,

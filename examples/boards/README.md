@@ -949,7 +949,7 @@ the receive counter to 128 on ESP32, ESP32-S2, ESP32-S3 and ESP32-C3).
 A restart is expected to halt and drop any in-flight frame already
 accepted for transmit;
 [platforms#535](https://github.com/xila-project/platforms/issues/535)
-verifies this on hardware.
+tracks the hardware check.
 A rejected request leaves the previous settings and filters in use.
 
 Classic remote frames request 0 to 8 bytes and carry no data.
