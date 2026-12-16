@@ -85,6 +85,11 @@ pub(super) fn apply_filters<D: TwaiDevice>(
 ) -> Result<Filtering, Error> {
     let next = FilterList::new(requested)?;
     let bit_rate = check_configuration(open_drain_transmit, configuration)?;
+    // An unchanged list needs no restart: restarting would drop an
+    // in-flight transmit frame and reset the error counters for nothing.
+    if next == *filters {
+        return Ok(filters.filtering());
+    }
     device.restart(bit_rate, configuration.mode, next.hardware_filter());
     received.clear();
     *filters = next;
@@ -186,6 +191,7 @@ impl RemoteHeader {
     }
 }
 
+#[derive(PartialEq, Eq)]
 pub(super) struct FilterList {
     entries: [AcceptanceFilter; FILTER_LIMIT],
     length: usize,

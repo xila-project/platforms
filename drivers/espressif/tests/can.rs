@@ -189,6 +189,67 @@ fn configuration_and_filter_changes_restart_from_bus_off_and_drain_queues() {
 }
 
 #[test]
+fn unchanged_filters_do_not_restart_the_controller() {
+    let standard = AcceptanceFilter::Standard {
+        identifier: StandardId::new(0x125).unwrap(),
+        mask: StandardId::MAX,
+    };
+    let mut filters = FilterList::new(&[standard]).unwrap();
+    let buffer = ReceiveBuffer::new();
+    let pending = ClassicFrame::new(StandardId::new(0x125).unwrap(), &[1]).unwrap();
+    assert_eq!(buffer.probe(|| Ok(pending)), Ok(()));
+    let mut device = FakeTwai {
+        bus_off: false,
+        tx_error_count: 42,
+        rx_error_count: 7,
+        fifo_frames: 2,
+        restarts: 0,
+        bit_rate: BitRate::Kilobits500,
+        mode: Mode::Normal,
+        filter: Some(standard),
+    };
+
+    // The same list again: no restart, so the error counters, the FIFO and
+    // the buffered frame all survive.
+    assert_eq!(
+        apply_filters(
+            &mut device,
+            &buffer,
+            CONFIGURATION,
+            &mut filters,
+            &[standard],
+            false
+        ),
+        Ok(Filtering::Hardware)
+    );
+    assert_eq!(device.restarts, 0);
+    assert_eq!(device.tx_error_count, 42);
+    assert_eq!(device.rx_error_count, 7);
+    assert_eq!(device.fifo_frames, 2);
+    assert_eq!(device.filter, Some(standard));
+    assert_eq!(
+        buffer.read(&filters, 0, || panic!("slot was cleared")),
+        Ok(pending)
+    );
+
+    // A different list still restarts.
+    assert_eq!(
+        apply_filters(
+            &mut device,
+            &buffer,
+            CONFIGURATION,
+            &mut filters,
+            &[],
+            false
+        ),
+        Ok(Filtering::Unfiltered)
+    );
+    assert_eq!(device.restarts, 1);
+    assert_eq!(device.fifo_frames, 0);
+    assert_eq!(device.filter, None);
+}
+
+#[test]
 fn loopback_open_drain_startup_refuses_normal_mode_at_runtime() {
     let filters = FilterList::empty();
     let buffer = ReceiveBuffer::<ClassicFrame>::new();
