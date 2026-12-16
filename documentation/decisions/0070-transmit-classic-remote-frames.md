@@ -43,7 +43,8 @@ switching to `Mode::Normal` with `Error::Unsupported`.
   the original 13-byte esp-hal frame. The adapter allocates no heap memory.
 - CPU time: a remote request needs at most five register writes for the
   header and one for the command. Configuration changes stop and restart
-  TWAI only when `open` changes the bit rate or mode.
+  TWAI only when `open` changes the bit rate or mode, and filter changes
+  restart it only when the new list differs from the active one.
 - Security and stability: `open` validates the entire configuration before
   stopping the running controller, keeps the active hardware and software
   filters across restarts, drains stale receive entries from both the
@@ -69,9 +70,11 @@ switching to `Mode::Normal` with `Error::Unsupported`.
 ## Consequences
 
 The associated frame type of `EspCan` changes to `CanFrame`. The CAN
-device format stays the same. Restarting halts and drops any accepted
-in-flight transmit frame, discards buffered receive frames, and resets
-both error counters to 0 (with the listen-only errata setting REC to 128
+device format stays the same. Restarting is expected to halt and drop any
+accepted in-flight transmit frame
+([#535](https://github.com/xila-project/platforms/issues/535) verifies this
+on hardware), discards buffered receive frames, and resets both error
+counters to 0 (with the listen-only errata setting REC to 128
 on ESP32, ESP32-S2, ESP32-S3, and ESP32-C3). Keep the register writes
 local to the adapter. Check them against the blocking transmit path on
 each esp-hal update. A mode change to self-test from a normal-mode build

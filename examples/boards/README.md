@@ -960,10 +960,13 @@ Use `SET_CONFIGURATION` to select 125, 250, 500 or 1,000 kbit/s.
 Use `SET_MODE` to select normal, listen-only or loopback mode.
 Listen-only mode rejects writes. A rate, mode or filter change works
 even from bus-off, keeps the acceptance filters across configuration
-changes, halts and drops any in-flight frame already accepted for
-transmit, drains received frames from the hardware FIFO and software
+changes, drains received frames from the hardware FIFO and software
 buffer, and resets both error counters to 0 (the listen-only errata sets
 the receive counter to 128 on ESP32, ESP32-S2, ESP32-S3 and ESP32-C3).
+A restart is expected to halt and drop any in-flight frame already
+accepted for transmit;
+[platforms#535](https://github.com/xila-project/platforms/issues/535)
+verifies this on hardware.
 A rejected request leaves the previous settings and filters in use.
 
 Classic remote frames request 0 to 8 bytes and carry no data.
