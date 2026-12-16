@@ -1,12 +1,13 @@
 //! Classic CAN over esp-hal's TWAI0 driver.
 //!
-//! Changing the bit rate, mode or filter list restarts TWAI, even from
-//! bus-off (leaving reset mode and starting recovery). Restarting halts and
-//! drops any in-flight transmit frame already accepted by `try_transmit`,
-//! drains the hardware receive FIFO and software buffer, clears pending
-//! bus and overrun errors, and resets both error counters to 0 (the
-//! listen-only errata sets the receive counter to 128 on ESP32, ESP32-S2,
-//! ESP32-S3 and ESP32-C3).
+//! A changed bit rate, mode or filter list restarts TWAI, even from
+//! bus-off (leaving reset mode and starting recovery). A restart is
+//! expected to halt and drop any in-flight transmit frame already
+//! accepted by `try_transmit`; platforms#535 verifies this on hardware.
+//! The restart also drains the hardware receive FIFO and software buffer,
+//! clears pending bus and overrun errors, and resets both error counters
+//! to 0 (the listen-only errata sets the receive counter to 128 on ESP32,
+//! ESP32-S2, ESP32-S3 and ESP32-C3).
 //!
 //! A controller built in `Mode::Loopback` configures open-drain transmit and
 //! pull-ups for a bench jumper without a transceiver, and refuses
