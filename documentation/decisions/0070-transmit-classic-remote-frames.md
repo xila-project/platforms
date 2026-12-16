@@ -72,8 +72,8 @@ switching to `Mode::Normal` with `Error::Unsupported`.
 The associated frame type of `EspCan` changes to `CanFrame`. The CAN
 device format stays the same. Restarting is expected to halt and drop any
 accepted in-flight transmit frame
-([#535](https://github.com/xila-project/platforms/issues/535) verifies this
-on hardware), discards buffered receive frames, and resets both error
+([#535](https://github.com/xila-project/platforms/issues/535) tracks the
+hardware check), discards buffered receive frames, and resets both error
 counters to 0 (with the listen-only errata setting REC to 128
 on ESP32, ESP32-S2, ESP32-S3, and ESP32-C3). Keep the register writes
 local to the adapter. Check them against the blocking transmit path on
