@@ -85,12 +85,13 @@ The board crate chooses the size of the ring, a power of two:
 | Board | Ring size |
 |---|---|
 | WT32-SC01 Plus, ESP32-S3 QEMU, ESP32-P4, STM32F746G-DISCO, Raspberry Pi Pico 2 W | 4 KiB |
-| WT32-SC01, ESP32-C3-DevKitM-1, ESP32-C3 QEMU, ESP32-C6 QEMU, Arduino Nano 33 BLE | 2 KiB |
+| WT32-SC01, ESP32-C3-DevKitM-1, ESP32-C3 QEMU, ESP32-C6 QEMU | 2 KiB |
+| Arduino Nano 33 BLE | 1 KiB |
 
 The native host targets keep 256 KiB and the browser keeps 64 KiB.
 
 On the WT32-SC01, the feature costs 14,520 bytes of flash and 2,088 bytes of
-static RAM. On the Arduino Nano 33 BLE, it costs 9,808 bytes of flash and 2,084
+static RAM. On the Arduino Nano 33 BLE, it costs 9,808 bytes of flash and 1,060
 bytes of static RAM (Rust 1.100.0, `release-embedded`).
 
 On the serial console of an Espressif board, the limiter of an interactive

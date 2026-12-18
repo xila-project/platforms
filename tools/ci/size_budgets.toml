@@ -29,7 +29,7 @@ ram_source = "The 256 KiB of RAM of the nRF52840, as the RAM region of examples/
 flash_budget_bytes = 458752
 flash_reason = "The firmware partition of layout.toml (448 KiB) is the limit. Measured 426,052 bytes on 2026-12-06 (Platforms 34cc93f, 92.9%), which leaves 32,700 bytes. Decision 0015 and platforms#252 record overflows of this region."
 static_ram_budget_bytes = 4096
-static_ram_reason = "Measured 2,164 bytes on 2026-12-06 (Platforms 34cc93f). Each static byte takes a byte from the heap of a 256 KiB device, so the budget leaves 1,932 bytes of growth: decision 0015."
+static_ram_reason = "Measured 3,200 bytes on 2026-12-18 with the 1 KiB log ring (2,140 bytes without `log-ring`). Each static byte takes a byte from the heap of a 256 KiB device, so the budget leaves 896 bytes of growth: decision 0015."
 
 [board."stm32f746g-discovery"]
 name = "STM32F746G-DISCO"

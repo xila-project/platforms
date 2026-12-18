@@ -127,7 +127,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     .expect("USB console already taken");
     #[cfg(feature = "log-ring")]
     {
-        static LOG_RING: drivers_shared::log_ring::RingBuffer<2048> =
+        static LOG_RING: drivers_shared::log_ring::RingBuffer<1024> =
             drivers_shared::log_ring::RingBuffer::new();
         drivers_shared::log_ring::install(&LOG_RING);
     }
