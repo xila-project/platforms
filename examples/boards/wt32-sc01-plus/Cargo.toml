@@ -36,6 +36,8 @@ xila = { workspace = true, default-features = false, features = [
 ] }
 
 [features]
+# Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
+log-ring = ["firmware/log-ring"]
 # Retain crash reports in RTC slow memory across a reset and import them at
 # boot. Off by default: the feature costs 43,952 bytes of flash on this board
 # (xila-project/core#900).
@@ -60,6 +62,7 @@ one_wire = ["firmware/one_wire", "dep:static_cell"]
 # feature. The `time_zone` shell command is off because Settings covers it.
 # See examples/boards/README.md for the flash cost of each.
 default = [
+  "log-ring",
   "latin-glyphs",
   "neural-network-language-model",
   "package-installer",

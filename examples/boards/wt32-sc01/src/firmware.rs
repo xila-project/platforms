@@ -160,6 +160,13 @@ fn main() -> ! {
         .expect("Failed to configure the 1-Wire bus")
     };
 
+    #[cfg(feature = "log-ring")]
+    {
+        static LOG_RING: firmware::log_ring::RingBuffer<2048> =
+            firmware::log_ring::RingBuffer::new();
+        firmware::log_ring::install(&LOG_RING);
+    }
+
     let board = Board {
         #[cfg(feature = "crash")]
         pending_crash,

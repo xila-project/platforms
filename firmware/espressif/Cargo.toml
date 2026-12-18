@@ -79,6 +79,9 @@ shell = ["shell-completion", "shell-history", "shell-line-editing"]
 shell-completion = ["shell-line-editing", "command_line_shell/completion"]
 shell-history = ["shell-line-editing", "command_line_shell/history"]
 shell-line-editing = ["command_line_shell/line-editing"]
+# Recent log lines in a RAM ring, `/devices/log` and the `log` shell command.
+# The board crate owns the ring and chooses its size.
+log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
 crash = [
   "xila/crash",
   "stackful?/crash",

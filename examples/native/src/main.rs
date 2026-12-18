@@ -102,6 +102,8 @@ async fn main(task_manager: &'static xila::task::Manager) {
     });
 
     // - Initialize the system
+    #[cfg(feature = "log-ring")]
+    startup::install_log_ring();
     log::initialize(&drivers_std::log::Logger).unwrap();
 
     let (users_manager, time_manager) = startup::initialize_users_and_time().unwrap();
@@ -306,6 +308,10 @@ async fn main(task_manager: &'static xila::task::Manager) {
         }
     };
 
+    #[cfg(feature = "log-ring")]
+    drivers_shared::log_ring::mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the log device");
     // System power device: the lifecycle supervisor's final step.
     drivers_peripherals::mount_peripheral(
         virtual_file_system,

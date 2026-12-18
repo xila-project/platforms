@@ -32,11 +32,13 @@ xila = { workspace = true, default-features = false, features = [
 ] }
 
 [features]
+# Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
+log-ring = ["firmware/log-ring"]
 # Retain crash reports in RTC slow memory across a reset and import them at
 # boot. Off by default; the crash smoke test turns it on.
 crash = ["firmware/crash"]
 crash-smoke-test = ["crash"]
-default = ["watchdog", "wasm-engine-wamr"]
+default = ["log-ring", "watchdog", "wasm-engine-wamr"]
 watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.

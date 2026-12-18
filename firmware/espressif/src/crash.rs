@@ -178,7 +178,7 @@ fn write_record(
         stack_length,
         // SAFETY: The writer clamps the length and never reads above bounds.end.
         |output| unsafe { retention::copy_stack(registers.stack_pointer, output) },
-        |output| Some(log::snapshot_tail(output)),
+        log::snapshot_tail,
     );
 }
 
@@ -215,7 +215,7 @@ fn write_record_raw(
         |output, length| {
             // SAFETY: The window is into the retained slot and is valid for
             // `length` bytes; no reference to it is created.
-            Some(unsafe { log::snapshot_tail_raw(output, length) })
+            unsafe { log::snapshot_tail_raw(output, length) }
         },
     );
 }
