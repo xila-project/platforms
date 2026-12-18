@@ -51,6 +51,7 @@ one_wire = ["firmware/one_wire"]
 # only: no zone names and no `time_zone` shell command. See
 # examples/boards/README.md for the flash cost of each.
 default = [
+  "first-boot-assistant",
   "wasm-engine-wamr",
   "neural-network",
   "time-zone-offset-form",
@@ -63,6 +64,8 @@ default = [
 # input, which does not reach the application (core#1095, platforms#358).
 # The timeouts are in the Settings appearance section.
 screen-idle = ["firmware/screen-idle"]
+# Ask for Wi-Fi and the time zone after the first account is created.
+first-boot-assistant = ["firmware/first-boot-assistant"]
 # Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # The default engine: WAMR classic with default features disabled

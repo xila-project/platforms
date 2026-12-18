@@ -70,7 +70,14 @@ name = "wasm_example"
 path = "src/main.rs"
 
 [features]
-default = ["neural-network", "transport_layer_security", "virtual-gpio"]
+default = [
+  "first-boot-assistant",
+  "neural-network",
+  "transport_layer_security",
+  "virtual-gpio",
+]
+# Ask for Wi-Fi and the time zone after the first account is created.
+first-boot-assistant = ["graphical_shell/first-boot-assistant"]
 transport_layer_security = []
 neural-network = ["drivers_shared/neural-network"]
 # Virtual GPIO lines at /devices/gpio, wired in pairs (drivers_shared::devices::virtual_gpio).

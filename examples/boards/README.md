@@ -190,8 +190,9 @@ read-only to a user that is not root. The boards with Settings leave the
 `time_zone` shell command out, because Settings was meant to cover it. The
 boards without Settings use the command, with `sudo`.
 
-On the WT32-SC01 and WT32-SC01 Plus, a user therefore cannot change the time
-zone yet. It stays as the image seeds it, UTC by default. The planned fix is the
+On the WT32-SC01 and WT32-SC01 Plus, a user therefore can change the time
+zone only once, in the [first boot assistant](#first-boot-assistant). After
+that, or if the user skips the step, it stays as it is, UTC by default. The planned fix is the
 graphical elevation prompt of
 [xila-project/applications#302](https://github.com/xila-project/applications/issues/302),
 which lets Settings change it on every board. Enabling `time-zone-command` on
@@ -819,6 +820,20 @@ application image grows by 5,632 bytes on the WT32-SC01 and drops by 752
 bytes on the WT32-SC01 Plus, and static RAM grows by 16 bytes on both boards.
 With the feature off, both boards build to the same sizes as `main` (the
 image within 96 bytes), so it adds no code when disabled.
+
+## First boot assistant
+
+Both WT32-SC01 boards enable the `first-boot-assistant` board feature by
+default. After the login screen creates the first account, a skippable
+assistant offers to join a Wi-Fi network and to set the time zone
+([applications#529](https://github.com/xila-project/applications/issues/529)).
+The classic WT32-SC01 does not enable `wifi` by default, so its assistant
+shows only the time zone step. The assistant runs once. A factory reset makes it run again. Measured on
+2026-12-18 on the WT32-SC01 Plus with the pinned Espressif Rust 1.100.0.0
+toolchain, against the same build without the feature: the application image
+grows by 12,512 bytes and static RAM grows by 16 bytes. The classic WT32-SC01
+was not measured. To leave the assistant out, build with
+`--no-default-features` and the other default features.
 
 ## Language models
 
