@@ -1,6 +1,6 @@
 # 0023. One shared Espressif firmware crate and one crate per board
 
-- Status: Accepted
+- Status: Accepted (WT32-SC01 Plus layout superseded by 0073)
 - Date: 2026-11-22
 - Source: Recorded (https://github.com/xila-project/platforms/pull/175)
 - Crates: `xila-firmware-espressif, xila-board-esp32-s3-qemu, xila-board-esp32-c3-qemu, xila-board-esp32-c3-devkitm-1, xila-board-esp32-c6-qemu, xila-board-esp32-p4-function-ev-board, xila-board-wt32-sc01, xila-board-wt32-sc01-plus`
