@@ -22,6 +22,13 @@ pub fn install<const CAPACITY: usize>(ring: &'static RingBuffer<CAPACITY>) {
     log::ring::install(ring, time_since_boot);
 }
 
+/// The ring calls this clock for each line, also from interrupt handlers, so it
+/// must be safe to call there. The time drivers of today are:
+///
+/// - The nRF, STM32 and Raspberry Pi drivers only read a counter.
+/// - The Espressif driver reads its counter in a critical section, so a handler
+///   cannot interrupt that read.
+/// - The host and the browser have no interrupt handlers.
 fn time_since_boot() -> Duration {
     Duration::from_micros(embassy_time::Instant::now().as_micros())
 }
