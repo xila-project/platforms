@@ -162,6 +162,13 @@ usb-human-interface = [
 executable-memory = ["dep:native_loader"]
 executor = ["dep:embassy-executor", "dep:static_cell", "dep:task"]
 power = ["dep:peripherals", "peripherals/power"]
+power-management = [
+  "console",
+  "executor",
+  "power",
+  "time",
+  "task/power_management",
+]
 # Internal real-time clock over esp-hal's `rtc_cntl::Rtc` (wall-clock UTC across
 # resets, lost on power-off).
 real-time-clock = [
