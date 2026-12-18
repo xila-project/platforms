@@ -10,12 +10,17 @@ application-devices = [{ vendor = 0x303a, product = 0x1001 }]
 [[board.image]]
 partition = "bootloader"
 path = "bootloader.bin"
-sha256 = "c8f834525d9a70daa37c990c662371cb3457ef1de55037d38d7be7061ba2dfe2"
+sha256 = "feaa377087d8882ef3f98302756f5f0b0a3ee0e293def46e965b7cfb8ef5b504"
 
 [[board.image]]
-partition = "firmware"
+partition = "firmware-a"
 path = "../../../target/espressif-emulator/wt32-sc01-plus-application.bin"
 
 [[board.image]]
 partition = "storage"
 path = "../../../target/seed/wt32-sc01-plus/storage.img"
+
+# A host installation starts firmware-a: erase the boot selection and the
+# state of a trial boot (decision 0073).
+[[board.erase]]
+partition = "update-state"

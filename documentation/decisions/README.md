@@ -43,7 +43,7 @@ draft waits for platforms#246.
 | 0020 |  Espressif QEMU fork as the CI emulator | Accepted | 2026-11-19 |
 | 0021 |  portable-atomic on chips without compare-and-swap | Accepted | 2026-11-19 |
 | 0022 |  Pointer drivers queue events so short taps are not lost | Accepted | 2026-11-20 |
-| 0023 |  One shared Espressif firmware crate and one crate per board | Accepted | 2026-11-22 |
+| 0023 |  One shared Espressif firmware crate and one crate per board | Accepted (WT32-SC01 Plus layout superseded by 0073) | 2026-11-22 |
 | 0024 |  Browser draw buffer: one bounded row tile | Accepted | 2026-11-22 |
 | 0025 |  Executable memory for native executables per target | Accepted | 2026-11-22 |
 | 0026 |  Host file system entry operations act on pinned directory handles | Accepted | 2026-11-22 |
@@ -58,7 +58,7 @@ draft waits for platforms#246.
 | 0036 |  Board crates declare the exposed and withheld GPIO pins                         | Accepted | 2026-11-24 |
 | 0037 |  Share the startup steps of the two native binaries                              | Accepted | 2026-11-29 |
 | 0038 | Make the Nano 33 BLE crash report optional | Accepted | 2026-11-29 |
-| 0039 | nanoflash owns board layouts and flashing | Accepted | 2026-11-30 |
+| 0039 | nanoflash owns board layouts and flashing | Accepted (WT32-SC01 Plus bootloader superseded by 0073) | 2026-11-30 |
 | 0040 | Task and executor activity metrics in native and embedded examples | Accepted | 2026-12-02 |
 | 0041 | CI reports and limits the flash and static RAM use of board images | Accepted | 2026-12-06 |
 | [0042](0042-watchdogs-on-embedded-boards.md) | Use a hardware watchdog on each embedded board | Accepted | 2026-12-07 |
@@ -86,3 +86,4 @@ draft waits for platforms#246.
 | [0065](0065-fuse-language-model-attention.md) | Fuse language model attention | Accepted | 2026-12-15 |
 | [0067](0067-esp32-p4-entropy.md) | Reserve ADC1 for ESP32-P4 entropy by default | Accepted | 2026-12-18 |
 | [0069](0069-probe-filtered-twai-frames.md) | Keep one accepted CAN frame across readiness probes | Accepted | 2026-12-15 |
+| [0073](0073-wt32-sc01-plus-two-firmware-slots.md) | Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus | Accepted (supersedes parts of 0023 and 0039) | 2026-12-19 |

@@ -1,6 +1,6 @@
 # 0039. nanoflash owns board layouts and flashing
 
-- Status: Accepted
+- Status: Accepted (WT32-SC01 Plus bootloader superseded by 0073)
 - Date: 2026-11-30
 - Owners: Platforms
 - Review trigger: nanoflash stops receiving maintenance, or a supported board needs a protocol that nanoflash does not provide
