@@ -3,10 +3,14 @@
 //! The bit rate and mode are fixed when the driver takes the peripheral and
 //! pins. Filters can change while the device is mounted. A filter change
 //! restarts TWAI and can discard queued frames.
+//!
+//! To report read readiness after exact filtering, `readiness` probes the
+//! hardware receive FIFO and buffers at most one accepted frame or receive
+//! error until the next `try_receive` call.
 
 mod logic;
 
-use core::cell::Cell;
+use core::cell::{Cell, RefCell};
 
 use critical_section::Mutex;
 use esp_hal::{
@@ -21,10 +25,12 @@ use esp_hal::{
 };
 use peripherals::can::{
     AcceptanceFilter, BusConfiguration, BusState, BusStatus, CanController, Capabilities, Error,
-    ErrorKind, Filtering, Frame, Mode, Readiness,
+    ErrorKind, Filtering, Mode, Readiness,
 };
 
-use logic::{BitRate, FilterList, capabilities, check_configuration, map_transfer_error};
+use logic::{
+    BitRate, FilterList, ReceiveBuffer, capabilities, check_configuration, map_transfer_error,
+};
 
 type ReadinessCallback = fn();
 
@@ -32,8 +38,12 @@ static CALLBACK: Mutex<Cell<Option<ReadinessCallback>>> = Mutex::new(Cell::new(N
 static BUS_ERROR: Mutex<Cell<bool>> = Mutex::new(Cell::new(false));
 
 /// Owns the chip's first TWAI controller.
+///
+/// `readiness` drains rejected frames from the hardware FIFO and buffers at
+/// most one accepted frame or receive error until `try_receive`.
 pub struct EspCan {
-    twai: Option<Twai<'static, Blocking>>,
+    twai: RefCell<Option<Twai<'static, Blocking>>>,
+    received: ReceiveBuffer<EspTwaiFrame>,
     configuration: BusConfiguration,
     filters: FilterList,
 }
@@ -74,12 +84,13 @@ impl EspCan {
             ),
         };
 
-        // Install the handler before enabling any sources. A receive interrupt
-        // stays asserted until the receive buffer is empty.
+        // Install the handler before enabling any sources. The handler masks
+        // Receive until the task drains the FIFO.
         driver.set_interrupt_handler(interrupt_handler);
 
         Ok(Self {
-            twai: Some(driver.start()),
+            twai: RefCell::new(Some(driver.start())),
+            received: ReceiveBuffer::new(),
             configuration,
             filters: FilterList::empty(),
         })
@@ -90,29 +101,34 @@ impl EspCan {
         self.configuration
     }
 
-    fn twai(&self) -> &Twai<'static, Blocking> {
-        self.twai.as_ref().expect("TWAI is running")
-    }
-
     fn twai_mut(&mut self) -> &mut Twai<'static, Blocking> {
-        self.twai.as_mut().expect("TWAI is running")
+        self.twai.get_mut().as_mut().expect("TWAI is running")
     }
 
-    fn receive_frame(&mut self) -> nb::Result<EspTwaiFrame, Error> {
-        // Inspect at most the frames that were pending at entry. Incoming
-        // traffic must not extend a non-blocking read indefinitely.
-        let pending = self.twai().num_available_messages().max(1);
-        for _ in 0..pending {
-            let frame = self.twai_mut().receive().map_err(map_error)?;
-            if self.filters.accepts(frame.id()) {
-                return if frame.is_remote_frame() && frame.dlc() > 8 {
-                    Err(Error::Bus(ErrorKind::Other).into())
-                } else {
-                    Ok(frame)
-                };
+    fn available_messages(&self) -> u8 {
+        self.twai
+            .borrow()
+            .as_ref()
+            .expect("TWAI is running")
+            .num_available_messages()
+    }
+
+    fn receive_frame(&self) -> nb::Result<EspTwaiFrame, Error> {
+        let mut driver = self.twai.borrow_mut();
+        let twai = driver.as_mut().expect("TWAI is running");
+        self.received
+            .read(&self.filters, twai.num_available_messages(), || {
+                twai.receive().map_err(map_error)
+            })
+    }
+
+    fn receive_until_empty(&self) -> nb::Result<EspTwaiFrame, Error> {
+        loop {
+            match self.receive_frame() {
+                Err(nb::Error::WouldBlock) if self.available_messages() > 0 => continue,
+                other => return other,
             }
         }
-        Err(nb::Error::WouldBlock)
     }
 }
 
@@ -149,37 +165,75 @@ impl CanController for EspCan {
         }
 
         let result = if has_overrun() {
-            clear_overrun(status.miss_st().bit_is_set());
-            Err(Error::Bus(ErrorKind::Overrun).into())
+            // The original ESP32 has no per-entry miss flag. esp-hal
+            // releases each lost entry and clears the flag at the end, but
+            // returns WouldBlock when the FIFO is already empty.
+            #[cfg(feature = "esp32")]
+            {
+                if self.available_messages() == 0 {
+                    TWAI0::regs()
+                        .cmd()
+                        .write(|command| command.clr_overrun().set_bit());
+                    Err(Error::Bus(ErrorKind::Overrun).into())
+                } else {
+                    self.receive_frame()
+                }
+            }
+            #[cfg(not(feature = "esp32"))]
+            {
+                clear_overrun(status.miss_st().bit_is_set());
+                Err(Error::Bus(ErrorKind::Overrun).into())
+            }
         } else if critical_section::with(|section| BUS_ERROR.borrow(section).replace(false)) {
             Err(Error::Bus(ErrorKind::Other).into())
         } else {
-            let result = self.receive_frame();
-            if matches!(
-                result,
-                Err(nb::Error::Other(Error::Bus(ErrorKind::Overrun)))
-            ) {
-                clear_overrun(true);
-            }
-            result
+            // esp-hal 1.3 releases an overrun entry itself.
+            self.receive_until_empty()
         };
-
-        critical_section::with(|section| {
-            if CALLBACK.borrow(section).get().is_some() {
-                rearm_receive();
-            }
-        });
+        rearm_after_receive();
+        if matches!(result, Err(nb::Error::WouldBlock)) && self.available_messages() > 0 {
+            notify();
+        }
         result
     }
 
     fn readiness(&self) -> Readiness {
         let status = TWAI0::regs().status().read();
-        let bus_off = status.bus_off_st().bit_is_set();
-        let error =
+        let mut bus_off = status.bus_off_st().bit_is_set();
+        let mut error =
             has_overrun() || critical_section::with(|section| BUS_ERROR.borrow(section).get());
+        let mut read = error;
+        if !bus_off && !error {
+            loop {
+                match self.received.probe(|| self.receive_until_empty()) {
+                    Ok(()) => {
+                        read = true;
+                        break;
+                    }
+                    // The interrupt handler masks Receive until the FIFO is
+                    // drained. Check again after enabling Receive so a frame
+                    // that arrives right before re-arm is not missed even if
+                    // Receive is edge-triggered.
+                    Err(nb::Error::WouldBlock) => {
+                        rearm_after_receive();
+                        if self.available_messages() == 0 {
+                            break;
+                        }
+                    }
+                    Err(nb::Error::Other(Error::BusOff)) => {
+                        bus_off = true;
+                        break;
+                    }
+                    Err(nb::Error::Other(_)) => {
+                        read = true;
+                        error = true;
+                        break;
+                    }
+                }
+            }
+        }
         Readiness {
-            // The FIFO can contain a frame that the format check rejects.
-            read: !bus_off && (status.rx_buf_st().bit_is_set() || error),
+            read: !bus_off && read,
             write: !bus_off
                 && status.tx_buf_st().bit_is_set()
                 && self.configuration.mode != Mode::ListenOnly,
@@ -200,10 +254,10 @@ impl CanController for EspCan {
     fn set_filters(&mut self, filters: &[AcceptanceFilter]) -> Result<Filtering, Error> {
         let filters = FilterList::new(filters)?;
         critical_section::with(|section| {
-            if self.twai().is_bus_off() {
+            if self.twai_mut().is_bus_off() {
                 return Err(Error::BusOff);
             }
-            let mut driver = self.twai.take().expect("TWAI is running").stop();
+            let mut driver = self.twai.get_mut().take().expect("TWAI is running").stop();
             match filters.hardware_filter() {
                 Some(AcceptanceFilter::Standard { identifier, mask }) => {
                     driver.set_filter(SingleStandardFilter::new_from_code_mask(
@@ -229,7 +283,8 @@ impl CanController for EspCan {
                     [b"xxxxxxxx", b"xxxxxxxx"],
                 )),
             }
-            self.twai = Some(driver.start());
+            *self.twai.get_mut() = Some(driver.start());
+            self.received.clear();
             self.filters = filters;
             BUS_ERROR.borrow(section).set(false);
             if CALLBACK.borrow(section).get().is_some() {
@@ -242,7 +297,8 @@ impl CanController for EspCan {
     }
 
     fn bus_status(&self) -> Result<BusStatus, Error> {
-        let twai = self.twai();
+        let driver = self.twai.borrow();
+        let twai = driver.as_ref().expect("TWAI is running");
         let transmit_error_count = u16::from(twai.transmit_error_count());
         let receive_error_count = u16::from(twai.receive_error_count());
         let state = if twai.is_bus_off() {
@@ -330,9 +386,10 @@ fn has_overrun() -> bool {
     status.overrun_st().bit_is_set()
 }
 
+#[cfg(not(feature = "esp32"))]
 fn clear_overrun(discard_head: bool) {
-    // HAL receive leaves an invalid frame in the FIFO. Release it and clear
-    // the overrun flag so the next call can receive the remaining frames.
+    // This path detects an overrun before HAL receive. Release only a
+    // missing entry. A complete frame can precede the overrun.
     TWAI0::regs().cmd().write(|command| {
         if discard_head {
             command.release_buf().set_bit();
@@ -343,6 +400,14 @@ fn clear_overrun(discard_head: bool) {
 
         #[cfg(not(any(feature = "esp32c6", feature = "esp32h2")))]
         command.clr_overrun().set_bit()
+    });
+}
+
+fn rearm_after_receive() {
+    critical_section::with(|section| {
+        if CALLBACK.borrow(section).get().is_some() {
+            rearm_receive();
+        }
     });
 }
 
