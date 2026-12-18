@@ -281,6 +281,8 @@ async fn start(task_manager: &'static task::Manager) {
         sd_card,
         #[cfg(feature = "speaker")]
         speaker,
+        #[cfg(feature = "i2s")]
+        i2s,
         display,
         gpio,
         #[cfg(feature = "can")]
@@ -586,6 +588,27 @@ async fn start(task_manager: &'static task::Manager) {
         drivers_peripherals::adc::mount_adc(virtual_file_system, task, "main", adc)
             .await
             .expect("Failed to mount the ADC device");
+    }
+    #[cfg(feature = "i2s")]
+    if let Some(node) = i2s {
+        let name = node.name;
+        let mounted = match drivers_espressif::peripherals::i2s::EspI2s::new(
+            node,
+            task_manager,
+            task,
+        )
+        .await
+        {
+            Ok(controller) => {
+                drivers_peripherals::i2s::mount_i2s(virtual_file_system, task, name, controller)
+                    .await
+            }
+            Err(error) => Err(error),
+        };
+        match mounted {
+            Ok(()) => log::information!("Xila: I2S mounted at /devices/i2s/{name}"),
+            Err(error) => log::error!("Xila: I2S setup failed: {error:?}"),
+        }
     }
     #[cfg(feature = "pwm")]
     if let Some(pwm) = pwm {

@@ -25,7 +25,8 @@
 //! - GPIO: free pins of the Extended IO connector, mounted at
 //!   `/devices/gpio/pin<number>`, in [`gpio`].
 //! - Speaker: the NS4168 amplifier on I2S (GPIO 35 to 37), mounted at
-//!   `/devices/audio/playback` with the default `speaker` feature.
+//!   `/devices/audio/playback` with the default `speaker` feature, or as a raw
+//!   I2S node at `/devices/i2s/amplifier` with the `i2s` feature.
 //! - PWM: GPIO 11 of the Extended IO connector, mounted at `/devices/pwm/main`.
 //! - WebAssembly runtime: mounted at `/applications/executables/wasm` with
 //!   the WAMR classic interpreter by default (applications decision 0047);
@@ -40,13 +41,19 @@ use core::panic::PanicInfo;
 #[cfg(not(feature = "crash"))]
 use core::fmt::Write;
 
+#[cfg(feature = "i2s")]
+use drivers_espressif::peripherals::i2s;
 use drivers_espressif::peripherals::pwm::{self, EspPwm};
 #[cfg(feature = "speaker")]
 use drivers_espressif::speaker;
 use drivers_espressif::{random::RandomDevice, sd_card::SdCard};
 use drivers_shared::devices::SectorBlockDevice;
-#[cfg(feature = "speaker")]
+#[cfg(any(feature = "speaker", feature = "i2s"))]
 use esp_hal::i2s::master::I2s;
+
+// The amplifier has one I2S controller.
+#[cfg(all(feature = "speaker", feature = "i2s"))]
+compile_error!("the `speaker` and `i2s` features use the same I2S controller: enable one");
 #[cfg(any(not(feature = "usb-human-interface"), not(feature = "crash")))]
 use esp_hal::usb::usb_serial_jtag::{Config as UsbSerialJtagConfig, UsbSerialJtag};
 use esp_hal::{
@@ -239,6 +246,30 @@ fn main() -> ! {
                 .build()
         })
     });
+    #[cfg(feature = "i2s")]
+    let i2s = {
+        let configuration = i2s::Configuration::default();
+        let hardware = i2s::hardware_configuration(&configuration)
+            .expect("The default I2S configuration is supported");
+        i2s::Node {
+            name: "amplifier",
+            transmitter: I2s::new(peripherals.I2S0, peripherals.DMA_CH1, hardware).map(
+                |controller| {
+                    controller
+                        .i2s_tx
+                        .with_bclk(peripherals.GPIO36)
+                        .with_ws(peripherals.GPIO35)
+                        .with_dout(peripherals.GPIO37)
+                        .build()
+                },
+            ),
+            port: i2s::Port::I2s0,
+            configuration,
+            // 21 ms of 48 kHz 16-bit stereo, in four 1,008-byte descriptors
+            // that hold whole frames of every size.
+            buffer_bytes: 4032,
+        }
+    };
 
     let board = Board {
         #[cfg(feature = "crash")]
@@ -299,6 +330,8 @@ fn main() -> ! {
         one_wire: Some(one_wire),
         #[cfg(feature = "speaker")]
         speaker,
+        #[cfg(feature = "i2s")]
+        i2s: Some(i2s),
         #[cfg(feature = "usb-human-interface")]
         human_interface: Some(usb_human_interface.controller),
         pwm: Some(Box::leak(Box::new(
