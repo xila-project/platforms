@@ -111,7 +111,7 @@ The hardware boards mount these endpoints on their expansion connectors.
 | ESP32-C3-DevKitM-1 | Reserved for entropy | Unavailable |
 | WT32-SC01 | Reserved for entropy | IO33 |
 | WT32-SC01 Plus | Reserved for entropy | J5 pin 4, GPIO 11 |
-| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | Unavailable |
+| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 with `analog-input` | Unavailable |
 
 The ESP32-P4X ADC node exposes one input as logical channel 0. The board
 sets 12-bit resolution and approximately 11 dB attenuation. The esp-hal basic
@@ -288,13 +288,10 @@ Check the chip revision and flash capacity on your board before flashing.
 The firmware adds detected external pseudo-static memory (PSRAM) to the
 internal heap and keeps LittleFS in the 12.8 MB `storage` partition of
 `esp32-p4-function-ev-board/partitions.csv`.
-Because [the firmware does not enable the onboard ESP32-P4 entropy source yet][entropy],
-nonempty reads of `/devices/random/source` return `DeviceUnavailable`.
-The firmware writes no seed marker to a fresh file system without an entropy
-source. A fresh board reaches the login prompt but has no account to sign in
-with. Existing accounts can still authenticate with their stored password
-salts. A future firmware with a secure entropy source will also need to handle
-initial account setup on boards that already booted this image.
+The default firmware reserves ADC1 as a continuous entropy source for
+`/devices/random/source`. On blank storage, the first login creates the first
+account. The optional [`analog-input` feature](esp32-p4-function-ev-board)
+assigns ADC1 to GPIO 20.
 
 The `watchdog` feature is off by default until the timer group watchdog
 passes a hardware test. Build with `--features watchdog` to test the
@@ -554,7 +551,6 @@ touch display get Core's system on-screen keyboard in this mode too, for the
 startup application's text fields.
 
 [board]: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4x-function-ev-board/user_guide.html
-[entropy]: https://github.com/xila-project/platforms/issues/410
 
 ## Build and flash the WT32-SC01 firmware
 

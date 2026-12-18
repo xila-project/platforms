@@ -307,7 +307,6 @@ fn main() -> ! {
         speaker,
         #[cfg(feature = "usb-human-interface")]
         human_interface: Some(usb_human_interface.controller),
-        adc: None,
         pwm: Some(Box::leak(Box::new(
             EspPwm::new(ledc, peripherals.GPIO11).expect("Failed to configure the PWM output"),
         ))),
