@@ -156,7 +156,11 @@ where
 
     fn disable(&self) -> Result<(), Error> {
         self.with_state(|state| {
-            // The esp-hal driver disables the output when it is dropped.
+            // The esp-hal driver disables the output when it is dropped. The pad
+            // stays in analog mode (set by `Dac::new`), so after `disable` it is
+            // high impedance: the DAC channel is powered down and no output
+            // driver remains on the pad. The next `set_value` re-enables the
+            // channel.
             drop(state.active.take());
             Ok(())
         })

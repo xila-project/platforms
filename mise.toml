@@ -591,6 +591,11 @@ description = "Check the WT32-SC01 Wi-Fi-only firmware without WebAssembly or th
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --no-default-features --features wifi"
 
+[tasks."check:wt32-sc01-dac"]
+description = "Check the WT32-SC01 firmware built with the DAC output feature (ELF only, no flash image)"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --features dac"
+
 [tasks."build:wt32-sc01-plus-application"]
 tools.node = "{{ vars.node_version }}"
 description = "Build the WT32-SC01 Plus application image with its flash settings"
