@@ -270,6 +270,17 @@ anchor prevents the connection. HTTPS requires a successful network time
 synchronization. The client rejects UTC before the firmware build date or
 before the latest time already observed by TLS.
 
+## MQTT client
+
+The MQTT client is off by default. To include it, pass `--features mqtt`. The
+firmware then mounts `/devices/network/mqtt_client`. The option adds 44,648
+bytes of flash memory and 72 bytes of static RAM to the default firmware.
+Connections over TLS need `--features mqtt,transport_layer_security`. With TLS,
+the option adds 47,336 bytes of flash memory. An idle session holds about
+7.2 KiB of heap. A TLS session also holds one of the two TLS slots, which the
+HTTPS client shares. See the
+[firmware feature list](../../../firmware/espressif/README.md#other-features).
+
 ## Time synchronization
 
 When Wi-Fi is enabled, the firmware sets the UTC clock from the network with
