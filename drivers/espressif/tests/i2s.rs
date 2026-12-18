@@ -4,7 +4,10 @@
 #[path = "../src/peripherals/i2s/logic.rs"]
 mod logic;
 
-use logic::{DESCRIPTORS, MAXIMUM_CHANNELS, Unsent, bit_clock_divider, can_start, recover, unsent};
+use logic::{
+    DESCRIPTORS, FRAME_ALIGNMENT, MAXIMUM_CHANNELS, Unsent, bit_clock_divider, can_start,
+    is_valid_buffer_size, recover, unsent,
+};
 
 #[test]
 fn accepted_frames_give_the_exact_bit_clock() {
@@ -91,7 +94,8 @@ fn unsent_samples_follow_the_write_position() {
     }
 }
 
-const DESCRIPTOR_BYTES: usize = 1024;
+/// The descriptor of the WT32-SC01 Plus ring (4,032 bytes).
+const DESCRIPTOR_BYTES: usize = 1008;
 const RING_BYTES: usize = DESCRIPTORS * DESCRIPTOR_BYTES;
 
 /// A model of the esp-hal 1.3 `DmaTxStreamBuf` and of the DMA. The DMA reads
@@ -180,7 +184,7 @@ fn stream(length: usize) -> Vec<u8> {
 
 #[test]
 fn descriptors_linked_after_the_dma_stopped_are_sent_after_the_restart() {
-    // 48 kHz 16-bit stereo, writes of 1,024 bytes (finding of platforms#534).
+    // 48 kHz 16-bit stereo, writes of one descriptor (finding of platforms#534).
     let input = stream(6 * DESCRIPTOR_BYTES);
     let mut samples = vec![0; RING_BYTES];
     samples[..DESCRIPTOR_BYTES].copy_from_slice(&input[..DESCRIPTOR_BYTES]);
@@ -228,7 +232,7 @@ fn descriptors_linked_after_the_dma_stopped_are_sent_after_the_restart() {
 #[test]
 fn a_partly_filled_descriptor_survives_an_underrun() {
     let input = stream(3 * DESCRIPTOR_BYTES);
-    let filled = 2 * DESCRIPTOR_BYTES + 100;
+    let filled = 2 * DESCRIPTOR_BYTES + 96;
     let mut samples = vec![0; RING_BYTES];
     samples[..filled].copy_from_slice(&input[..filled]);
     let mut ring = Ring::start(samples, filled);
@@ -236,9 +240,9 @@ fn a_partly_filled_descriptor_survives_an_underrun() {
     ring.send_descriptor(&mut sent);
     ring.send_descriptor(&mut sent);
 
-    // The DMA ran out. The 100 bytes of descriptor 2 wait for more samples.
+    // The DMA ran out. The 96 bytes of descriptor 2 wait for more samples.
     let (mut samples, unsent) = ring.recover(filled);
-    assert_eq!(unsent, 100);
+    assert_eq!(unsent, 96);
     assert!(!can_start(unsent, DESCRIPTOR_BYTES));
     let rest = input.len() - filled;
     samples[unsent..unsent + rest].copy_from_slice(&input[filled..]);
@@ -248,4 +252,74 @@ fn a_partly_filled_descriptor_survives_an_underrun() {
     }
     // The last descriptor is full, so every sample is sent.
     assert_eq!(sent, input);
+}
+
+/// Frame sizes in memory of every accepted configuration.
+fn frame_sizes() -> Vec<usize> {
+    let mut sizes = Vec::new();
+    for slot_bits in [8, 16, 32] {
+        for channels in 1..=MAXIMUM_CHANNELS {
+            if bit_clock_divider(slot_bits, channels).is_none() {
+                continue;
+            }
+            for sample_bits in [8, 16, 24, 32]
+                .into_iter()
+                .filter(|&bits| bits <= slot_bits)
+            {
+                sizes.push(usize::from(channels) * usize::from(sample_bits / 8));
+            }
+        }
+    }
+    sizes
+}
+
+#[test]
+fn each_descriptor_holds_whole_frames() {
+    let sizes = frame_sizes();
+    assert!(sizes.contains(&3) && sizes.contains(&6));
+    for size in &sizes {
+        assert!(FRAME_ALIGNMENT.is_multiple_of(*size));
+    }
+    assert!(is_valid_buffer_size(DESCRIPTORS * DESCRIPTOR_BYTES));
+    for refused in [0, 1000, 4096, 16_224] {
+        assert!(!is_valid_buffer_size(refused));
+    }
+    for buffer_bytes in (1..=16_128).filter(|&bytes| is_valid_buffer_size(bytes)) {
+        for size in &sizes {
+            assert!((buffer_bytes / DESCRIPTORS).is_multiple_of(*size));
+        }
+    }
+}
+
+#[test]
+fn six_byte_frames_restart_at_the_start_of_a_frame() {
+    // 24-bit stereo in 32-bit slots. 1,024-byte descriptors would restart
+    // at byte 2 of a frame after two descriptors.
+    const FRAME: usize = 6;
+    assert_ne!((2 * 1024) % FRAME, 0);
+    // Each byte holds its offset in the frame.
+    let input: Vec<u8> = (0..4 * DESCRIPTOR_BYTES)
+        .map(|index| (index % FRAME) as u8)
+        .collect();
+    let filled = 2 * DESCRIPTOR_BYTES + 10 * FRAME;
+    let mut samples = vec![0; RING_BYTES];
+    samples[..filled].copy_from_slice(&input[..filled]);
+    let mut ring = Ring::start(samples, filled);
+    let mut sent = Vec::new();
+    ring.send_descriptor(&mut sent);
+    ring.send_descriptor(&mut sent);
+
+    let (mut samples, unsent) = ring.recover(filled);
+    // The transmitter takes the first byte of the ring as the first byte of
+    // a frame.
+    assert_eq!((filled - unsent) % FRAME, 0);
+    assert_eq!(samples[0], 0);
+    let rest = input.len() - filled;
+    samples[unsent..unsent + rest].copy_from_slice(&input[filled..]);
+    let mut ring = Ring::start(samples, unsent + rest);
+    while ring.loaded.is_some() {
+        ring.send_descriptor(&mut sent);
+    }
+    assert_eq!(sent.len() % FRAME, 0);
+    assert_eq!(sent, input[..sent.len()]);
 }
