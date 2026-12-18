@@ -55,11 +55,13 @@ const MODULE_MEMORY: &[u8] = &[6, 7, 8, 9, 10, 11, 16, 17];
 
 /// PWM output on the expansion connector.
 const PWM: &[u8] = &[33];
+/// Pin reserved for the DAC1 output when the `dac` feature is on.
 const DAC_PINS: u64 = if cfg!(feature = "dac") {
     pins_mask(&[25])
 } else {
     0
 };
+/// Pins reserved for the CAN transceiver when the `can` feature is on.
 const CAN_PINS: u64 = if cfg!(feature = "can") {
     pins_mask(&[25, 26])
 } else {
