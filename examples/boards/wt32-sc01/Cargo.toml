@@ -51,7 +51,6 @@ one_wire = ["firmware/one_wire"]
 # only: no zone names and no `time_zone` shell command. See
 # examples/boards/README.md for the flash cost of each.
 default = [
-  "gpio-events",
   "wasm-engine-wamr",
   "neural-network",
   "time-zone-offset-form",
@@ -60,7 +59,9 @@ default = [
   "screen-idle",
   "watchdog",
 ]
-# Edge events on the GPIO nodes: a `read` or `poll` that waits for an edge.
+# Edge events on the GPIO nodes: a `read` or `poll` that waits for an edge. Off by
+# default: this board has the least RAM, and no application uses edges. See
+# examples/boards/README.md.
 gpio-events = ["drivers_espressif/gpio-events"]
 # Dim, then turn off the backlight after inactivity, and wake on the first
 # input, which does not reach the application (core#1095, platforms#358).

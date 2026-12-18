@@ -30,4 +30,4 @@ Lab runs unchanged.
   `gpio-events` contract. An input latches the edges that the other end of its
   wire drives. The native and browser examples enable it by default. The
   WT32-SC01 and WT32-SC01 Plus boards have a feature with the same name for
-  their physical lines.
+  their physical lines, on by default only on the Plus.
