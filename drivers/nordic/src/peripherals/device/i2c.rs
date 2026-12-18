@@ -133,8 +133,17 @@ impl I2c<SevenBitAddress> for NordicI2cBus<'_> {
         address: SevenBitAddress,
         operations: &mut [Operation<'_>],
     ) -> Result<(), Error> {
-        let (receive, transmit) = i2c_buffer_lengths(address, operations)?;
         let controller = &mut *self.controller;
+        if matches!(operations, [Operation::Write(bytes)] if bytes.is_empty()) {
+            if !(0x08..=0x77).contains(&address) {
+                return Err(Error::Unsupported);
+            }
+            controller.finish_stop()?;
+            controller.clear_bus()?;
+            return controller.probe(address);
+        }
+
+        let (receive, transmit) = i2c_buffer_lengths(address, operations)?;
         if receive + transmit > controller.buffer.len() {
             return Err(Error::Unsupported);
         }
@@ -223,6 +232,10 @@ impl Controller {
             line_delay();
         }
         // Generate a STOP even if the target releases SDA on the last clock.
+        self.stop_lines()
+    }
+
+    fn stop_lines(&mut self) -> Result<(), Error> {
         self.clock.set_low();
         self.data.set_low();
         line_delay();
@@ -234,6 +247,54 @@ impl Controller {
         result?;
         if self.data.is_low() {
             return Err(Error::Bus);
+        }
+        Ok(())
+    }
+
+    fn probe(&mut self, address: u8) -> Result<(), Error> {
+        // TWIM does not generate LASTTX for an empty write. Send the address
+        // through open-drain GPIO, where the ninth clock gives the ACK directly.
+        self.enable(false);
+        let result = self.send_probe_address(address);
+        let stopped = if result == Err(Error::ArbitrationLoss) {
+            // Both lines are released. Leave the bus to the other controller.
+            Ok(())
+        } else {
+            self.stop_lines()
+        };
+        self.enable(true);
+        result.and(stopped)
+    }
+
+    fn send_probe_address(&mut self, address: u8) -> Result<(), Error> {
+        self.data.set_low();
+        line_delay();
+        let address_byte = address << 1;
+        for bit in (0..8).rev() {
+            self.clock.set_low();
+            let released = address_byte & (1 << bit) != 0;
+            if released {
+                self.data.set_high();
+            } else {
+                self.data.set_low();
+            }
+            line_delay();
+            self.clock.set_high();
+            self.wait_for_clock()?;
+            if released && self.data.is_low() {
+                return Err(Error::ArbitrationLoss);
+            }
+            line_delay();
+        }
+
+        self.clock.set_low();
+        self.data.set_high();
+        line_delay();
+        self.clock.set_high();
+        self.wait_for_clock()?;
+        line_delay();
+        if self.data.is_high() {
+            return Err(Error::NoAcknowledge(NoAcknowledge::Address));
         }
         Ok(())
     }
