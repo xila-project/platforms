@@ -114,7 +114,7 @@ pub(super) async fn open_standard_streams(
 /// Keeps the recent log lines. The host has the memory for a large ring.
 #[cfg(feature = "log-ring")]
 pub fn install_log_ring() {
-    static LOG_RING: drivers_shared::log_ring::RingBuffer<{ 256 * 1024 }> =
+    static LOG_RING: drivers_shared::log_ring::RingBuffer<{ 64 * 1024 }> =
         drivers_shared::log_ring::RingBuffer::new();
     drivers_shared::log_ring::install(&LOG_RING);
 }

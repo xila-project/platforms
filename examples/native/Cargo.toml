@@ -53,7 +53,7 @@ getargs = { version = "0.5" }
 getargs-derive = { workspace = true }
 
 [features]
-# Recent log lines in RAM (256 KiB), `/devices/log` and the `log` command.
+# Recent log lines in RAM (64 KiB), `/devices/log` and the `log` command.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
 # Retain crash reports on the host: panic hook, pending host file and import
 # into LittleFS at the next start, plus the shell crash command.
