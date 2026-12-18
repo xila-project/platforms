@@ -2,8 +2,8 @@
 //!
 //! One boxed future waits for each watched line. It owns the pin and is armed
 //! again in the same allocation after each detection, so a detection allocates
-//! nothing. esp-hal latches a finished wait until the next poll, so an edge
-//! between two reads is not lost.
+//! nothing. esp-hal latches a finished wait until the next poll, so the first
+//! edge between two reads is kept, and the later ones merge into it.
 
 use alloc::boxed::Box;
 use core::{
@@ -79,7 +79,8 @@ fn watch(pin: Pin, event: Event) -> Wait {
         }
         true
     };
-    // The first poll arms the pin.
+    // The first poll arms the pin. No waker is necessary: each `read` and
+    // `poll` checks for an edge with its own waker before it waits.
     wait_again(&mut Context::from_waker(Waker::noop()));
     Box::new(wait_again)
 }

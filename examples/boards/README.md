@@ -944,6 +944,24 @@ against the same build without the feature:
 To leave the assistant out, build with `--no-default-features` and the other
 default features.
 
+## GPIO edge events
+
+The `gpio-events` board feature adds edge events to the GPIO nodes: an
+application waits for a rising or falling edge with `read` or `poll`
+([core#384](https://github.com/xila-project/core/issues/384)). The WT32-SC01 Plus
+enables it by default. The classic WT32-SC01 does not, because it has the least
+RAM and no application uses edges. To enable it there:
+
+```sh
+mise run build:wt32-sc01 -- --features gpio-events
+```
+
+Measured on 2026-12-18 on the WT32-SC01 Plus with the pinned Espressif Rust
+1.100.0.0 toolchain: the feature adds about 5 to 6 KB of flash memory and 1.9 KB
+of static RAM. The RAM is the GPIO interrupt handler of esp-hal in instruction
+RAM ([platforms#562](https://github.com/xila-project/platforms/issues/562)).
+Each watched line also uses 24 bytes of heap.
+
 ## Language models
 
 The WT32-SC01 Plus enables the `neural-network-language-model` board feature
