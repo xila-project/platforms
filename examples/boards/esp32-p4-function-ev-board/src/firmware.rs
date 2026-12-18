@@ -1,13 +1,11 @@
 //! Espressif's ESP32-P4X-Function-EV-Board: chip revision v3.0 or later,
 //! 16 MB of flash, 32 MB of PSRAM and the console on UART0.
-//!
-//! The firmware does not enable the ESP32-P4 entropy source yet
-//! (<https://github.com/xila-project/platforms/issues/410>), so the board has none.
 extern crate alloc;
 
 use core::panic::PanicInfo;
 
 use alloc::boxed::Box;
+#[cfg(feature = "analog-input")]
 use drivers_espressif::peripherals::adc::EspAdc;
 use drivers_espressif::random::RandomDevice;
 use esp_hal::{
@@ -56,10 +54,13 @@ fn main() -> ! {
         console: serial.into(),
         flash_storage: FlashStorage::new(peripherals.FLASH),
         storage: STORAGE,
+        #[cfg(not(feature = "analog-input"))]
+        random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
+        #[cfg(feature = "analog-input")]
         random_device: RandomDevice::from_entropy_source(|_| {
             Err(xila::io_error::Kind::DeviceUnavailable)
         }),
-        has_entropy_source: false,
+        has_entropy_source: !cfg!(feature = "analog-input"),
         check_random_device: false,
         memory: MemoryReport {
             internal_sram_size: 768 * 1024,
@@ -94,6 +95,7 @@ fn main() -> ! {
         display: None,
         sd_card: None,
         gpio: None,
+        #[cfg(feature = "analog-input")]
         adc: Some(
             EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110)
                 .expect("Failed to configure the ADC input"),

@@ -3704,9 +3704,9 @@ dependencies = [
 
 [[package]]
 name = "nanoglia"
-version = "0.4.0"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfec07ee0db8e8bf4b4733725d01fb0f4267f12096c9ef220fdad3a86897fe59"
+checksum = "765d49545c871743ad2083268ee8c1895be30d3c705a7b5ed1cee53b3a115b88"
 dependencies = [
  "nanoglia-cmsis-nn",
  "nanoglia-core",
@@ -3717,9 +3717,9 @@ dependencies = [
 
 [[package]]
 name = "nanoglia-cmsis-nn"
-version = "0.3.0"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d84c84737c219c516936557756b9d5350c8c20a2c17b5389b27bb120bc2f89a3"
+checksum = "d87350a2f8dd8fd86056f27ac05443e9a040d340ec071c21dcaeacfd8a932fab"
 dependencies = [
  "nanoglia-cmsis-nn-sys",
  "nanoglia-core",
@@ -3736,18 +3736,18 @@ dependencies = [
 
 [[package]]
 name = "nanoglia-core"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4d8612c5abcc6e5c5becd85e205ed5cb221c8decb379513902ef741af7eee1ba"
+checksum = "746410408a3ba304d381392dd92a057363a76c65f037a33a1835b75abb0a0a4c"
 dependencies = [
  "allocator-api2 0.4.0",
 ]
 
 [[package]]
 name = "nanoglia-esp-nn"
-version = "0.3.0"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34f6bc43138fb38624bc38803acfb2116a2792f95586cfaa514bd2cc12a66634"
+checksum = "2d10981b6fd39875475c02583c4155557c64aee1cd0bcb752950b6a8c551ddbd"
 dependencies = [
  "nanoglia-cmsis-nn",
  "nanoglia-core",
@@ -3765,9 +3765,9 @@ dependencies = [
 
 [[package]]
 name = "nanoglia-kernels"
-version = "0.3.0"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24f7134de437bc14e389117f53ca4348f8836254261b65c10be8e489bf5cfbb7"
+checksum = "9d2e38b3598d4a9738133a530e65826e10b8e1f91cc15c6cdd725e1a87c955df"
 dependencies = [
  "libm",
  "nanoglia-core",
@@ -3775,9 +3775,9 @@ dependencies = [
 
 [[package]]
 name = "nanoglia-tflite"
-version = "0.1.5"
+version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b7c5f4b6b1473712418fd665394d7360db1af73f972e3f54e0bb54bf373c0d9"
+checksum = "c2cbf72d0cc08cf6a33be11a4593048c74c3ad83379128a92b2f48a8081aba08"
 dependencies = [
  "nanoglia-core",
 ]

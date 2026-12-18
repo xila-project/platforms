@@ -83,4 +83,6 @@ draft waits for platforms#246.
 | [0062](0062-run-language-models-with-states.md) | Run language models with states | Accepted | 2026-12-14 |
 | [0063](0063-verify-hybrid-signatures-on-wt32-boards.md) | Verify hybrid package signatures on the WT32 boards | Accepted | 2026-12-14 |
 | [0064](0064-seed-story-writer-in-browser-and-native-images.md) | Seed Story Writer in the browser and native images | Accepted | 2026-12-15 |
+| [0065](0065-fuse-language-model-attention.md) | Fuse language model attention | Accepted | 2026-12-15 |
+| [0067](0067-esp32-p4-entropy.md) | Reserve ADC1 for ESP32-P4 entropy by default | Accepted | 2026-12-18 |
 | [0068](0068-nordic-i2c-dma-storage.md) | Keep Nordic I2C DMA buffers owned by the controller | Proposed | 2026-12-15 |
