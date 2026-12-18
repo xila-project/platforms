@@ -60,6 +60,7 @@ one_wire = ["firmware/one_wire", "dep:static_cell"]
 # feature. The `time_zone` shell command is off because Settings covers it.
 # See examples/boards/README.md for the flash cost of each.
 default = [
+  "first-boot-assistant",
   "latin-glyphs",
   "neural-network-language-model",
   "package-installer",
@@ -75,6 +76,8 @@ default = [
 # input, which does not reach the application (core#1095, platforms#358).
 # The timeouts are in the Settings appearance section.
 screen-idle = ["firmware/screen-idle"]
+# Ask for Wi-Fi and the time zone after the first account is created.
+first-boot-assistant = ["firmware/first-boot-assistant"]
 # Font glyphs for French, German, Spanish, Italian, Portuguese and Polish text,
 # such as file and network names. A build of one locale has its alphabet
 # without this feature.

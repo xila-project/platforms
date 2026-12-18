@@ -57,11 +57,14 @@ getargs-derive = { workspace = true }
 # into LittleFS at the next start, plus the shell crash command.
 crash = ["drivers_std/crash", "command_line_shell/crash-command"]
 neural-network = ["drivers_shared/neural-network"]
+# Ask for Wi-Fi and the time zone after the first account is created.
+first-boot-assistant = ["graphical_shell/first-boot-assistant"]
 # Virtual GPIO lines at /devices/gpio, wired in pairs (drivers_shared::devices::virtual_gpio).
 virtual-gpio = ["drivers_shared/virtual-gpio"]
 # Host audio and the portable NN demo are available in the default runtime.
 default = [
   "audio",
+  "first-boot-assistant",
   "neural-network",
   "human-interface",
   "transport_layer_security",
