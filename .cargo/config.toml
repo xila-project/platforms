@@ -76,6 +76,12 @@ CC_thumbv8m_main_none_eabihf = "clang"
 DEP_LV_CONFIG_PATH = { value = "config/lvgl", relative = true }
 EMBEDDED_I18N_LOCALE = "en"
 XILA_LV_FONT_CONV_DIR = { value = "node_modules/lv_font_conv", relative = true }
+# No Xila code uses the Wi-Fi access point mode of esp-radio, so build the
+# radio driver without it and save about 30 KB of flash per Wi-Fi image
+# (xila-project/core#1288). Cargo's `[env]` does not override a variable that
+# the caller already set, so a build that needs the access point can still
+# export `ESP_RADIO_CONFIG_WIFI_SOFTAP_SUPPORT=true`.
+ESP_RADIO_CONFIG_WIFI_SOFTAP_SUPPORT = "false"
 
 [registry]
 # Dependency cooldown (xila-project/workspace#61): Cargo does not select a
