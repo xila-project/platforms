@@ -68,6 +68,7 @@ default = [
   "neural-network-language-model",
   "package-installer",
   "package-slh-dsa-sha2-128s",
+  "power-management",
   "screen-idle",
   "speaker",
   "storage-format",
@@ -79,6 +80,7 @@ default = [
 # input, which does not reach the application (core#1095, platforms#358).
 # The timeouts are in the Settings appearance section.
 screen-idle = ["firmware/screen-idle"]
+power-management = ["firmware/power-management"]
 # Font glyphs for French, German, Spanish, Italian, Portuguese and Polish text,
 # such as file and network names. A build of one locale has its alphabet
 # without this feature.

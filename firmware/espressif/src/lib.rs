@@ -49,6 +49,9 @@ pub mod psram_self_test;
 mod sd_card;
 pub mod session;
 
+#[cfg(feature = "power-management")]
+mod power_configuration;
+
 use alloc::boxed::Box;
 use core::{cell::RefCell, mem::MaybeUninit, ptr::addr_of_mut, time::Duration};
 
@@ -720,6 +723,9 @@ async fn start(task_manager: &'static task::Manager) {
     if display.is_some() {
         log::warning!("Xila: the board has a screen, but the firmware has no graphics");
     }
+    #[cfg(feature = "power-management")]
+    power_configuration::apply(virtual_file_system, task).await;
+
     #[cfg(feature = "wifi")]
     let network_manager = {
         let peripherals = critical_section::with(|section| WIFI.borrow(section).take());

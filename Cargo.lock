@@ -7993,6 +7993,8 @@ dependencies = [
  "esp-hal",
  "esp-storage",
  "mipidsi",
+ "serde",
+ "serde_json",
  "xila",
  "xila-activity",
  "xila-c-demo",
