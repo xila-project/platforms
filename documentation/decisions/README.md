@@ -86,3 +86,4 @@ draft waits for platforms#246.
 | [0065](0065-fuse-language-model-attention.md) | Fuse language model attention | Accepted | 2026-12-15 |
 | [0067](0067-esp32-p4-entropy.md) | Reserve ADC1 for ESP32-P4 entropy by default | Accepted | 2026-12-18 |
 | [0069](0069-probe-filtered-twai-frames.md) | Keep one accepted CAN frame across readiness probes | Accepted | 2026-12-15 |
+| [0071](0071-answer-multicast-dns-on-network-boards.md) | Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host | Accepted | 2026-12-18 |
