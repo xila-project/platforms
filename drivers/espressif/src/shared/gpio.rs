@@ -14,6 +14,30 @@ use virtual_file_system::VirtualFileSystem;
 
 use super::{Error, Result};
 
+#[cfg(feature = "gpio-events")]
+mod events;
+#[cfg(feature = "gpio-events")]
+use events::InputLine;
+
+/// The pin of an input line.
+#[cfg(not(feature = "gpio-events"))]
+struct InputLine(Flex<'static>);
+
+#[cfg(not(feature = "gpio-events"))]
+impl InputLine {
+    fn new(pin: Flex<'static>) -> Self {
+        Self(pin)
+    }
+
+    fn is_high(&self) -> bool {
+        self.0.is_high()
+    }
+
+    fn detach(&mut self) {
+        detach(&mut self.0);
+    }
+}
+
 /// Limitations of a GPIO line, from esp-hal's chip metadata.
 ///
 /// A flagged line works as a GPIO, but something else may need it. The board
@@ -289,7 +313,7 @@ impl GpioController for Gpio {
         Ok(GpioInput {
             gpio: self,
             number: info.number,
-            pin,
+            line: InputLine::new(pin),
         })
     }
 
@@ -332,12 +356,13 @@ impl GpioController for Gpio {
 pub struct GpioInput<'a> {
     gpio: &'a Gpio,
     number: u8,
-    pin: Flex<'static>,
+    line: InputLine,
 }
 
 impl Drop for GpioInput<'_> {
     fn drop(&mut self) {
-        detach(&mut self.pin);
+        // Detach before the release, so that no new request sees the old setup.
+        self.line.detach();
         self.gpio.release(self.number);
     }
 }
@@ -348,11 +373,11 @@ impl embedded_hal::digital::ErrorType for GpioInput<'_> {
 
 impl embedded_hal::digital::InputPin for GpioInput<'_> {
     fn is_high(&mut self) -> Result<bool> {
-        Ok(self.pin.is_high())
+        Ok(self.line.is_high())
     }
 
     fn is_low(&mut self) -> Result<bool> {
-        Ok(!self.pin.is_high())
+        Ok(!self.line.is_high())
     }
 }
 

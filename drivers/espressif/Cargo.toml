@@ -108,6 +108,12 @@ gpio = [
   "drivers_peripherals/gpio",
   "peripherals/gpio",
 ]
+# Edge events on the GPIO nodes: a `read` or `poll` that waits for an edge.
+gpio-events = [
+  "gpio",
+  "drivers_peripherals/gpio-events",
+  "peripherals/gpio-events",
+]
 i2c = ["dep:embedded-hal", "dep:peripherals", "peripherals/i2c"]
 spi = ["dep:embedded-hal", "dep:peripherals", "peripherals/spi"]
 pwm = ["dep:embedded-hal", "dep:peripherals", "peripherals/pwm"]
