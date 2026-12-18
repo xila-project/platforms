@@ -10,12 +10,22 @@
 //! The driver reserves it at start and frees it at stop. A write copies the
 //! samples of the caller straight into the ring. The DMA takes the ring one
 //! descriptor at a time, so samples of a partly filled descriptor wait for the
-//! next write. When the DMA has sent every filled descriptor, the transmitter
-//! stops and the driver counts one underrun. The next write starts it again.
+//! next write. The DMA starts when two descriptors are full, as esp-hal
+//! requires. When the transmitter stops because the DMA has no more linked
+//! descriptors, the driver counts one underrun. It keeps the samples that the
+//! DMA did not send, also those of descriptors that the CPU linked too late,
+//! and the DMA starts again when two descriptors are full.
+//!
+//! The configuration must give an exact bit clock: the frame (slot bits times
+//! slots, with two slots for one channel) must divide 256 bits and be at most
+//! 64 bits. Other configurations return `Unsupported`. 24-bit samples need
+//! 32-bit slots.
 //!
 //! The driver uses no DMA interrupt, so the transmitter stays in blocking mode
 //! and runs on any executor. While a writer waits for space, a task checks the
-//! ring once for each descriptor period and signals readiness.
+//! ring once for each descriptor period and signals readiness. The task also
+//! finds a stopped transmitter. This depends on the `TX_IDLE` status bit, which
+//! the transmitter sets when its FIFO runs empty (`TX_STOP_EN`).
 
 use alloc::boxed::Box;
 use core::{alloc::Layout, cell::RefCell, mem, ptr::NonNull};
@@ -24,10 +34,10 @@ use embassy_sync::{
     blocking_mutex::{Mutex, raw::CriticalSectionRawMutex},
     signal::Signal,
 };
-use embassy_time::{Duration, Timer};
+use embassy_time::{Duration, Instant, Timer};
 use esp_hal::{
     Blocking,
-    dma::{DmaDescriptor, DmaTxStreamBuf, aligned::DmaAlignedMut},
+    dma::{DmaDescriptor, DmaTxStreamBuf, Owner, aligned::DmaAlignedMut},
     i2s::master::{
         Channels, ConfigError, DataFormat, I2sTx, I2sTxDmaTransfer, TdmConfig, UnitConfig,
     },
@@ -39,8 +49,10 @@ pub use peripherals::i2s::Configuration;
 use peripherals::i2s::{Capabilities, Directions, Error, I2sController, Role, Standard, Status};
 use task::{Manager, TaskIdentifier};
 
-/// esp-hal needs at least four descriptors for a stream buffer.
-const DESCRIPTORS: usize = 4;
+mod logic;
+
+use logic::{DESCRIPTORS, MAXIMUM_CHANNELS, bit_clock_divider, can_start, recover};
+
 /// The largest descriptor that keeps every descriptor the same size.
 const MAXIMUM_DESCRIPTOR_BYTES: usize = 4032;
 
@@ -142,8 +154,8 @@ impl Drop for Storage {
 
 enum Transmit {
     Stopped(I2sTx<'static, Blocking>),
-    /// Started, with the DMA idle until the next write. The second field
-    /// counts the samples already in the buffer.
+    /// Started, with the DMA idle until two descriptors are full. The third
+    /// field counts the samples in the buffer, from its start.
     Ready(I2sTx<'static, Blocking>, DmaTxStreamBuf, usize),
     Running(Transfer),
     /// Left only by a failed transition.
@@ -160,6 +172,10 @@ struct State {
     underruns: u32,
     /// The time the DMA takes to send one descriptor.
     period: Duration,
+    /// When the DMA last started.
+    started: Instant,
+    /// The write position of the CPU in the ring, in bytes.
+    position: usize,
     callback: Option<fn()>,
 }
 
@@ -168,49 +184,75 @@ impl State {
         self.buffer_bytes / DESCRIPTORS
     }
 
-    /// The CPU space above which the DMA holds no filled descriptor: the
-    /// space then covers the whole ring but a partly filled descriptor.
-    fn stopped_dma_space(&self) -> usize {
-        self.buffer_bytes - self.descriptor_bytes()
+    /// Starts the DMA when the ring holds two full descriptors.
+    fn start_transfer(&mut self) -> Result<(), Error> {
+        let Transmit::Ready(_, _, filled) = &self.transmit else {
+            return Ok(());
+        };
+        if !can_start(*filled, self.descriptor_bytes()) {
+            return Ok(());
+        }
+        let Transmit::Ready(transmitter, buffer, filled) =
+            mem::replace(&mut self.transmit, Transmit::Failed)
+        else {
+            return Ok(());
+        };
+        self.port.update_transmitter();
+        match transmitter.write(buffer) {
+            Ok(transfer) => {
+                self.transmit = Transmit::Running(transfer);
+                self.started = Instant::now();
+                self.position = filled % self.buffer_bytes;
+                Ok(())
+            }
+            Err((_, transmitter, buffer)) => {
+                self.transmit = Transmit::Ready(transmitter, buffer, filled);
+                Err(Error::Other)
+            }
+        }
     }
 
-    /// Counts an underrun and prepares a new transfer when the DMA has sent
-    /// every filled descriptor and the transmitter is idle. The samples of a
-    /// partly filled descriptor are lost.
+    /// Counts an underrun when the transmitter has stopped, and prepares a
+    /// new transfer with the samples that the DMA did not send.
+    ///
+    /// The DMA stops at the last linked descriptor. It also stops there when
+    /// the CPU links a new descriptor after the DMA read the null `next`
+    /// pointer. That descriptor then stays owned by the DMA, so the free space
+    /// does not show the stop: only the idle transmitter does.
     fn check_underrun(&mut self) {
-        let limit = self.stopped_dma_space();
-        let Transmit::Running(transfer) = &mut self.transmit else {
+        let Transmit::Running(transfer) = &self.transmit else {
             return;
         };
-        if transfer.available_bytes() <= limit || !transfer.is_done() {
+        // The transmitter can read as idle just after the start, before its
+        // FIFO fills. Two full descriptors were queued then, so it cannot run
+        // out before one descriptor period.
+        if Instant::now() < self.started + self.period || !transfer.is_done() {
             return;
         }
         let Transmit::Running(transfer) = mem::replace(&mut self.transmit, Transmit::Failed) else {
             return;
         };
         let (transmitter, buffer) = transfer.stop();
-        let (descriptors, samples) = buffer.split();
+        let (descriptors, mut samples) = buffer.split();
+        let dma_owned = core::array::from_fn(|index| descriptors[index].owner() == Owner::Dma);
+        let unsent = recover(&mut samples, dma_owned, self.position);
         self.underruns = self.underruns.saturating_add(1);
-        if let Ok(buffer) = DmaTxStreamBuf::new(descriptors, samples) {
-            self.transmit = Transmit::Ready(transmitter, buffer, 0);
-        } else {
+        let Ok(mut buffer) = DmaTxStreamBuf::new(descriptors, samples) else {
             self.transmit = Transmit::Stopped(transmitter);
             self.storage = None;
-        }
+            return;
+        };
+        buffer.push_with(|_| unsent);
+        self.transmit = Transmit::Ready(transmitter, buffer, unsent);
+        // A failed start keeps the samples. The next write tries again.
+        let _ = self.start_transfer();
     }
 
     fn writable(&mut self) -> usize {
         self.check_underrun();
-        let buffer_bytes = self.buffer_bytes;
-        let limit = self.stopped_dma_space();
         match &mut self.transmit {
-            Transmit::Ready(_, _, filled) => buffer_bytes - *filled,
-            // Samples written after the DMA stopped would wait for ever: wait
-            // for the transmitter to become idle.
-            Transmit::Running(transfer) => {
-                let available = transfer.available_bytes();
-                if available > limit { 0 } else { available }
-            }
+            Transmit::Ready(_, _, filled) => self.buffer_bytes - *filled,
+            Transmit::Running(transfer) => transfer.available_bytes(),
             Transmit::Stopped(_) | Transmit::Failed => 0,
         }
     }
@@ -227,27 +269,18 @@ impl State {
                 Err(Error::NotStarted)
             };
         }
-        match mem::replace(&mut self.transmit, Transmit::Failed) {
-            Transmit::Ready(transmitter, mut buffer, filled) => {
+        let buffer_bytes = self.buffer_bytes;
+        match &mut self.transmit {
+            Transmit::Ready(_, buffer, filled) => {
                 let written = buffer.push_with(|region| {
                     let offered = region.len();
                     fill(region).min(offered)
                 });
-                if written == 0 {
-                    self.transmit = Transmit::Ready(transmitter, buffer, filled);
-                    return Ok(0);
-                }
-                self.port.update_transmitter();
-                match transmitter.write(buffer) {
-                    Ok(transfer) => self.transmit = Transmit::Running(transfer),
-                    Err((_, transmitter, buffer)) => {
-                        self.transmit = Transmit::Ready(transmitter, buffer, filled + written);
-                        return Err(Error::Other);
-                    }
-                }
+                *filled += written;
+                self.start_transfer()?;
                 Ok(written)
             }
-            Transmit::Running(mut transfer) => {
+            Transmit::Running(transfer) => {
                 let mut total = 0;
                 loop {
                     let mut offered = 0;
@@ -260,21 +293,19 @@ impl State {
                         break;
                     }
                 }
-                self.transmit = Transmit::Running(transfer);
+                self.position = (self.position + total) % buffer_bytes;
                 Ok(total)
             }
-            other => {
-                self.transmit = other;
-                Err(Error::NotStarted)
-            }
+            Transmit::Stopped(_) | Transmit::Failed => Err(Error::NotStarted),
         }
     }
 
-    fn start(&mut self) -> Result<(), Error> {
+    /// Starts the stream with `storage`, which the caller reserved outside
+    /// the critical section.
+    fn start(&mut self, mut storage: Storage) -> Result<(), Error> {
         let Transmit::Stopped(_) = self.transmit else {
             return Err(Error::Busy);
         };
-        let mut storage = Storage::new(self.buffer_bytes)?;
         // SAFETY: `stop` and `check_underrun` drop the buffer before the storage.
         let buffer = unsafe { storage.buffer() }?;
         let Transmit::Stopped(transmitter) = mem::replace(&mut self.transmit, Transmit::Failed)
@@ -284,6 +315,7 @@ impl State {
         self.storage = Some(storage);
         self.transmit = Transmit::Ready(transmitter, buffer, 0);
         self.underruns = 0;
+        self.position = 0;
         let bytes_per_second =
             u64::from(self.configuration.sample_rate) * self.configuration.frame_bytes() as u64;
         self.period = Duration::from_micros(
@@ -323,7 +355,12 @@ impl Shared {
 }
 
 /// Converts a configuration to the esp-hal transmitter configuration.
+/// Returns `Unsupported` when the transmitter cannot produce the exact
+/// sample rate (see `logic::bit_clock_divider`).
 fn unit_configuration(configuration: &Configuration) -> Result<UnitConfig, Error> {
+    if bit_clock_divider(configuration.slot_bits, configuration.channels).is_none() {
+        return Err(Error::Unsupported);
+    }
     let data_format = match (configuration.slot_bits, configuration.sample_bits) {
         (32, 32) => DataFormat::Data32Channel32,
         (32, 24) => DataFormat::Data32Channel24,
@@ -337,7 +374,8 @@ fn unit_configuration(configuration: &Configuration) -> Result<UnitConfig, Error
     let channels = match configuration.channels {
         1 => Channels::MONO,
         2 => Channels::STEREO,
-        count => Channels::new(count, ((1u32 << count) - 1) as u16, None),
+        // `bit_clock_divider` limits `count` to `MAXIMUM_CHANNELS`.
+        count => Channels::new(count, (1u16 << count) - 1, None),
     };
     let unit = match configuration.standard {
         Standard::Philips => UnitConfig::new_tdm_philips(),
@@ -372,7 +410,7 @@ impl I2sController for EspI2s {
             minimum_sample_rate: 8_000,
             maximum_sample_rate: 192_000,
             sample_bits: 0b1111,
-            maximum_channels: 16,
+            maximum_channels: MAXIMUM_CHANNELS,
             directions: Directions::TRANSMIT,
             transmit_buffer_bytes: self.shared.with(|state| state.buffer_bytes) as u32,
             receive_buffer_bytes: 0,
@@ -400,7 +438,9 @@ impl I2sController for EspI2s {
     }
 
     fn start(&mut self) -> Result<(), Error> {
-        self.shared.with(State::start)
+        // Allocate outside the critical section, which masks interrupts.
+        let storage = Storage::new(self.shared.with(|state| state.buffer_bytes))?;
+        self.shared.with(|state| state.start(storage))
     }
 
     fn stop(&mut self) -> Result<(), Error> {
@@ -517,6 +557,8 @@ impl EspI2s {
                 storage: None,
                 underruns: 0,
                 period: Duration::from_millis(1),
+                started: Instant::now(),
+                position: 0,
                 callback: None,
             })),
             waiting: Signal::new(),

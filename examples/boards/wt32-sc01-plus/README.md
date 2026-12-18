@@ -106,16 +106,24 @@ mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,p
 
 The node supports transmit only, in the controller role, with the Philips,
 left-justified, PCM short and PCM long standards. The sample rate goes from
-8 kHz to 192 kHz, with 8, 16, 24 or 32-bit samples and up to 16 channels.
-The default configuration is 48 kHz, 16-bit stereo, Philips. The NS4168
-reads the left slot when R9 pulls CTRL high.
+8 kHz to 192 kHz, with 8, 16, 24 or 32-bit samples and up to 8 channels.
+The frame on the wire (slot bits times slots, with two slots for one
+channel) must divide 256 bits and be at most 64 bits, so that the bit clock
+is exact: for example 8-bit slots with up to 8 channels, 16-bit slots with
+1, 2 or 4 channels, and 32-bit slots with 1 or 2 channels.
+`SET_CONFIGURATION` returns `Unsupported` for other frames. 24-bit samples
+need 32-bit slots (`slot_bits` 32). The default configuration is 48 kHz,
+16-bit stereo, Philips. The NS4168 reads the left slot when R9 pulls CTRL
+high.
 
-`START` reserves a 4,096-byte DMA buffer with four descriptors in internal
-SRAM. `STOP` and close free it. A write before `START` fails with
-`InvalidState`. The first write after `START` starts the output. When the
-application does not refill the buffer in time, the output stops and the
-underrun counter of `GET_STATUS` increases. The next write starts the output
-again. Receive is not supported
+`START` reserves a 4,096-byte DMA buffer with four 1,024-byte descriptors in
+internal SRAM. `STOP` and close free it. A write before `START` fails with
+`InvalidState`. The output starts when the writes have filled two
+descriptors. When the application does not refill the buffer in time, the
+output stops and the underrun counter of `GET_STATUS` increases. The node
+keeps the samples that it did not send, and the output starts again when
+two descriptors are full. To play the last samples, write 4,096 bytes of
+silence after them. Receive is not supported
 ([platforms#521](https://github.com/xila-project/platforms/issues/521)).
 
 ## USB console and human interface emulation
