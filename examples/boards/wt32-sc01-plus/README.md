@@ -555,7 +555,10 @@ Design decisions that concern this crate:
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
 - [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
 - [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
+- [0073. Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)
 
 ## Flashing with nanoflash
 
-The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01-plus`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-plus-erase-storage`.
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01-plus`. The default task writes the bootloader, partition table and firmware into `firmware-a`, erases `update-state` and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-plus-erase-storage`.
+
+The layout is revision 2 (decision 0073): two firmware slots of 6 MiB for over-the-air updates, and 4,063,232 bytes of storage at `0xC20000`. The bootloader in `bootloader.bin` is built from ESP-IDF v6.1.1 with the configuration in `bootloader/sdkconfig.defaults`. It has the trial boot and the rollback of the ESP-IDF bootloader. To build it again and compare it with the committed file, run `mise run check:wt32-sc01-plus-bootloader`. The task downloads ESP-IDF, its Xtensa GCC and its Python packages into `target/espressif-bootloader`.
