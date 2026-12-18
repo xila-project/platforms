@@ -140,6 +140,11 @@ fn main() -> ! {
 
     let system_timer = SystemTimer::new(peripherals.SYSTIMER);
     drivers_espressif::time::initialize(system_timer.alarm0);
+    #[cfg(feature = "power-management")]
+    drivers_espressif::executor::initialize_light_sleep(
+        peripherals.LPWR,
+        !cfg!(feature = "usb-human-interface"),
+    );
 
     // The console: the USB Serial/JTAG controller by default, or, with the
     // `usb-human-interface` feature, the CDC-ACM interface of the composite USB
