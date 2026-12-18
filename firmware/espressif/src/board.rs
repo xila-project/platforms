@@ -2,11 +2,11 @@
 
 #[cfg(feature = "speaker")]
 use alloc::boxed::Box;
+#[cfg(feature = "analog-input")]
+use drivers_espressif::peripherals::adc::EspAdc;
 #[cfg(feature = "pwm")]
 use drivers_espressif::peripherals::pwm::EspPwm;
-use drivers_espressif::{
-    console::ConsolePort, peripherals::adc::EspAdc, random::RandomDevice, shared::Gpio,
-};
+use drivers_espressif::{console::ConsolePort, random::RandomDevice, shared::Gpio};
 use esp_storage::FlashStorage;
 use peripherals::real_time_clock::RealTimeClockController;
 use xila::file_system::DirectCharacterDevice;
@@ -62,6 +62,7 @@ pub struct Board {
     #[cfg(feature = "can")]
     pub can: Option<drivers_espressif::peripherals::can::EspCan>,
     /// Optional SAR ADC endpoint, mounted at `/devices/adc/main`.
+    #[cfg(feature = "analog-input")]
     pub adc: Option<EspAdc>,
     #[cfg(feature = "pwm")]
     /// Optional LEDC endpoint, mounted at `/devices/pwm/main`.

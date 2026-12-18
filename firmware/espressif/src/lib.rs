@@ -285,6 +285,7 @@ async fn start(task_manager: &'static task::Manager) {
         gpio,
         #[cfg(feature = "can")]
         can,
+        #[cfg(feature = "analog-input")]
         adc,
         #[cfg(feature = "pwm")]
         pwm,
@@ -580,6 +581,7 @@ async fn start(task_manager: &'static task::Manager) {
         .expect("Failed to mount the CAN device");
     }
 
+    #[cfg(feature = "analog-input")]
     if let Some(adc) = adc {
         drivers_peripherals::adc::mount_adc(virtual_file_system, task, "main", adc)
             .await

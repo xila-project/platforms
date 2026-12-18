@@ -2,6 +2,10 @@
 
 The board crates select the Cargo features for this shared firmware.
 
+A board enables `analog-input` to mount the ADC controller it supplies at
+`/devices/adc/main`. See [decision 0067](../../documentation/decisions/0067-esp32-p4-entropy.md)
+for the ESP32-P4 feature selection.
+
 ## Shell and graphics features
 
 The serial console always has a command-line shell. The default `shell` group

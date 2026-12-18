@@ -200,7 +200,6 @@ fn main() -> ! {
             peripherals.GPIO25,
             cfg!(feature = "can-loopback"),
         )),
-        adc: None,
         pwm: Some(Box::leak(Box::new(
             EspPwm::new(ledc, peripherals.GPIO33).expect("Failed to configure the PWM output"),
         ))),
