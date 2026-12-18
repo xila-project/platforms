@@ -8,7 +8,9 @@ rust-version.workspace = true
 workspace = true
 
 [features]
-default = ["sdram"]
+# Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
+log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
+default = ["log-ring", "sdram"]
 # The 8 MiB external SDRAM as a second heap region.
 sdram = [
   "drivers_stmicroelectronics/sdram",

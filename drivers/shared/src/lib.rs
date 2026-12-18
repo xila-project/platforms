@@ -9,6 +9,8 @@ pub mod devices;
 pub mod executor;
 #[cfg(feature = "cortex-m-heap")]
 pub mod heap;
+#[cfg(feature = "log-ring")]
+pub mod log_ring;
 pub mod ring_buffer;
 #[cfg(feature = "root-file-system")]
 pub mod root_file_system;

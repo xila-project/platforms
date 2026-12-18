@@ -125,6 +125,12 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
         },
     )
     .expect("USB console already taken");
+    #[cfg(feature = "log-ring")]
+    {
+        static LOG_RING: drivers_shared::log_ring::RingBuffer<1024> =
+            drivers_shared::log_ring::RingBuffer::new();
+        drivers_shared::log_ring::install(&LOG_RING);
+    }
     log::initialize(&usb_console::LOGGER).expect("logger already set");
     let runner = console.runner;
     task_manager
@@ -305,6 +311,10 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     )
     .await
     .expect("Failed to mount the devices");
+    #[cfg(feature = "log-ring")]
+    drivers_shared::log_ring::mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the log device");
     drivers_peripherals::mount_peripheral(
         virtual_file_system,
         task,
