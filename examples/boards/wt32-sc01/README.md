@@ -72,7 +72,8 @@ uses GPIO25 and GPIO26.
 
 Write a little-endian `u16` raw code to set the output. The code range is
 0 through 255. Use the `GET_INFO` control command to read the resolution and
-the `DISABLE` command to turn off the output.
+the `DISABLE` command to turn off the output. After `DISABLE`, the pad is high
+impedance. The next write turns the output on again.
 
 The chip samples the strapping pins at reset. At reset, the firmware does not
 run and the pins have their internal pull resistors only, so only an external
