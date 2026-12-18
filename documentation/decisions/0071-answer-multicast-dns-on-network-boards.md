@@ -49,8 +49,11 @@ application image.
   decision 0349), from the PSRAM heap on both boards.
 - Flash memory: 22,016 bytes on the WT32-SC01 Plus and 24,192 bytes on the
   classic Wi-Fi build. The classic Wi-Fi build has no link-time optimization,
-  which makes the feature costlier there. Both images stay inside their
-  budgets (`tools/ci/size_budgets.toml`).
+  which makes the feature costlier there. Both application images stay inside
+  their flash budgets (`tools/ci/size_budgets.toml`). The budgets cover the
+  default images only: the static RAM of the classic Wi-Fi build (131,920
+  bytes) is above the 114,688-byte static RAM budget of its default build, and
+  CI reports no budget for the Wi-Fi-only build.
 - CPU time: the service task sleeps between UDP socket events and the probe,
   announcement and interface check deadlines.
 - Security and stability: the configuration file is read only when root owns
