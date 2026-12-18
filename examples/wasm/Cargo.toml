@@ -79,6 +79,7 @@ log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
 default = [
   "first-boot-assistant",
   "application-upload",
+  "gpio-events",
   "log-ring",
   "neural-network",
   "transport_layer_security",
@@ -95,3 +96,5 @@ transport_layer_security = []
 neural-network = ["drivers_shared/neural-network"]
 # Virtual GPIO lines at /devices/gpio, wired in pairs (drivers_shared::devices::virtual_gpio).
 virtual-gpio = ["drivers_shared/virtual-gpio"]
+# Edge events on the virtual GPIO lines.
+gpio-events = ["virtual-gpio", "drivers_shared/gpio-events"]
