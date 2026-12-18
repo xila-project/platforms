@@ -800,6 +800,21 @@ async fn start(task_manager: &'static task::Manager) {
         {
             log::warning!("Xila: cannot start the SNTP service ({error:?})");
         }
+
+        // Answer multicast DNS queries once Wi-Fi is up, so the board is
+        // reachable as `<host name>.local` (platforms#382, Core decision 0349).
+        #[cfg(feature = "multicast-dns")]
+        if let Err(error) = xila::network::multicast_dns::Service::new(
+            task_manager,
+            manager,
+            time_manager,
+            virtual_file_system,
+        )
+        .start(task)
+        .await
+        {
+            log::warning!("Xila: cannot start the multicast DNS service ({error:?})");
+        }
     }
 
     // - Executables.

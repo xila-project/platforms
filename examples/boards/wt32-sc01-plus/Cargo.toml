@@ -54,6 +54,9 @@ can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
 can-loopback = ["can"]
 one_wire = ["firmware/one_wire", "dep:static_cell"]
+# Answer multicast DNS queries for `<host name>.local` over Wi-Fi
+# (platforms#382). On by default: the factory partition has room for it.
+multicast-dns = ["firmware/multicast-dns"]
 # Time zone features of Settings and the shell, passed to the firmware. The
 # default is all zone names: the board ships the whole IANA table and the raw
 # TZ string editor, so the UTC offset form stays opt-in through its own
@@ -61,6 +64,7 @@ one_wire = ["firmware/one_wire", "dep:static_cell"]
 # See examples/boards/README.md for the flash cost of each.
 default = [
   "latin-glyphs",
+  "multicast-dns",
   "neural-network-language-model",
   "package-installer",
   "package-slh-dsa-sha2-128s",
