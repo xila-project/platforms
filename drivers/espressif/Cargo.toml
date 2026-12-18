@@ -75,11 +75,8 @@ network = { workspace = true }
 # host-tested in tests/human_interface.rs, which also builds the composite device
 # on a fake OTG instance to check the endpoint allocation, and pins the
 # write-versus-bus-event race pattern with `select`.
-peripherals = { workspace = true, features = [
-  "can",
-  "human-interface",
-  "usb-device",
-] }
+# The mock feature supplies ClassicFrame for receive queue tests.
+peripherals = { workspace = true, features = ["mock", "usb-device"] }
 nb = "1"
 embedded-can = "0.4"
 critical-section = { workspace = true, features = ["std"] }

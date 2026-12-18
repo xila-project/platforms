@@ -8425,12 +8425,14 @@ version = "0.1.0"
 source = "git+https://github.com/xila-project/core?branch=main#efcba1d796f879ceea2204b6767a4b88dccb52de"
 dependencies = [
  "critical-section",
+ "embassy-sync 0.8.0",
  "embassy-usb 0.7.0",
  "embedded-can",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
  "embedded-io 0.7.1",
  "embedded-io-async 0.7.0",
+ "heapless",
  "nb 1.1.0",
  "one-wire-bus",
  "portable-atomic",
