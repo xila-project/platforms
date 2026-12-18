@@ -1,5 +1,8 @@
+use core::cell::Cell;
+
 use peripherals::can::{
-    AcceptanceFilter, BusConfiguration, Capabilities, Error, Filtering, Id, Mode, StandardId,
+    AcceptanceFilter, BusConfiguration, Capabilities, Error, ErrorKind, Filtering, Frame, Id, Mode,
+    StandardId,
 };
 
 const FILTER_LIMIT: usize = 16;
@@ -98,6 +101,65 @@ impl FilterList {
             || self.entries[..self.length]
                 .iter()
                 .any(|filter| filter.matches(identifier))
+    }
+}
+
+/// Keep the first accepted frame or error until the caller reads it. Only
+/// the task probes the FIFO. The interrupt handler never borrows the driver.
+pub(super) struct ReceiveBuffer<F>(Cell<Option<Result<F, Error>>>);
+
+impl<F: Frame + Copy> ReceiveBuffer<F> {
+    pub(super) const fn new() -> Self {
+        Self(Cell::new(None))
+    }
+
+    pub(super) fn clear(&self) {
+        self.0.set(None);
+    }
+
+    pub(super) fn read(
+        &self,
+        filters: &FilterList,
+        pending: u8,
+        mut receive: impl FnMut() -> nb::Result<F, Error>,
+    ) -> nb::Result<F, Error> {
+        if let Some(result) = self.0.take() {
+            return result.map_err(nb::Error::Other);
+        }
+
+        // New arrivals must not extend a probe or a non-blocking read.
+        for _ in 0..pending.max(1) {
+            let frame = receive()?;
+            if filters.accepts(frame.id()) {
+                if frame.is_remote_frame() && frame.dlc() > 8 {
+                    return Err(Error::Bus(ErrorKind::Other).into());
+                }
+                return Ok(frame);
+            }
+        }
+        Err(nb::Error::WouldBlock)
+    }
+
+    pub(super) fn probe(
+        &self,
+        read: impl FnOnce() -> nb::Result<F, Error>,
+    ) -> nb::Result<(), Error> {
+        let result = match self.0.get() {
+            Some(result) => result,
+            None => {
+                let result = match read() {
+                    Ok(frame) => Ok(frame),
+                    // Bus-off is a live controller state. Recovery can clear it.
+                    Err(error @ (nb::Error::WouldBlock | nb::Error::Other(Error::BusOff))) => {
+                        return Err(error);
+                    }
+                    Err(nb::Error::Other(error)) => Err(error),
+                };
+                self.0.set(Some(result));
+                result
+            }
+        };
+        result.map(|_| ()).map_err(nb::Error::Other)
     }
 }
 
