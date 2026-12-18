@@ -177,7 +177,7 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,822,176 bytes (4 MiB, 32.7 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,822,176 bytes (6 MiB slot, 55.1 % free) |
 | `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,125,600 bytes (3.125 MiB, 35.1 % free) |
 | `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
 | `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 623,232 bytes (2 MiB, 70.3 % free) |
@@ -422,17 +422,24 @@ export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:wt32-sc01-plus
 ```
 
-The task writes the espflash 4.7.0 DIO bootloader at 80 MHz and the QIO
-application at 80 MHz. The bootloader switches the flash chip to quad I/O.
+The task writes the ESP-IDF v6.1.1 DIO bootloader at 80 MHz, the partition
+table at `0x10000` and the QIO application at 80 MHz into `firmware-a`. It
+erases `update-state`, so the bootloader starts `firmware-a`. The bootloader
+switches the flash chip to quad I/O. It has the trial boot and the rollback of
+over-the-air updates (decision 0073).
+`mise run check:wt32-sc01-plus-bootloader` builds the bootloader again from the
+pinned ESP-IDF release and compares it with the committed `bootloader.bin`.
 
 To write only the application, leave the installed bootloader, partition table
 and storage untouched. The board partition table must already match
-[layout.toml](wt32-sc01-plus/layout.toml):
+[layout.toml](wt32-sc01-plus/layout.toml), and the board must start
+`firmware-a`: after an over-the-air update to `firmware-b`, the bootloader
+ignores the new `firmware-a`. Use the full task in that case:
 
 ```sh
 mise run build:wt32-sc01-plus-application
 mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
-  0x10000 target/espressif-emulator/wt32-sc01-plus-application.bin
+  0x20000 target/espressif-emulator/wt32-sc01-plus-application.bin
 ```
 
 An application-only update keeps the flash mode of the bootloader that is
@@ -478,7 +485,7 @@ macOS. Flashing the default firmware back the same way restores the USB
 Serial/JTAG console (`303a:1001`) and espflash's auto-reset.
 
 The first boot on a blank partition formats it (see
-[Storage at boot](#storage-at-boot)). The LittleFS partition has 3056 blocks of
+[Storage at boot](#storage-at-boot)). The LittleFS partition has 992 blocks of
 4096 bytes. Look for the PSRAM size, `Xila: PSRAM self-test passed`,
 `Xila: LittleFS mounted`, the graphics and touch controller lines, the heap
 report and the `User name:` prompt.
@@ -523,17 +530,18 @@ digits of its Wi-Fi MAC address. Build with `--no-default-features` and the
 other features that you need to leave the responder out. The native example
 answers on its TAP interface the same way.
 
-**Migration from the 3 MiB factory layout.** Back up your storage data before
-upgrading. Reflash the partition table with the firmware command above, then
-write the storage image at the new offset below, or erase the new partition so
-that the firmware formats it on first boot (see
-[Storage at boot](#storage-at-boot)). This migration erases the existing storage
-data.
+**Migration from layout revision 1.** Revision 1 had one 4 MiB factory
+partition at `0x10000` and 12,517,376 bytes of storage at `0x410000`. Revision 2
+has two 6 MiB firmware slots and 4,063,232 bytes of storage at `0xC20000`
+(decision 0073). Back up your storage data before upgrading. Run
+`mise run flash:wt32-sc01-plus-erase-storage`, or the firmware task above and
+then write the storage image at the new offset below. The migration erases the
+existing storage data: the files are at another offset in the new layout.
 
 ```sh
 XILA_BUNDLES_DIR=/path/to/bundles mise run image:wt32-sc01-plus
 mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
-  --flash-size 16mb --flash-mode dio 0x410000 target/seed/wt32-sc01-plus/storage.img
+  --flash-size 16mb --flash-mode dio 0xC20000 target/seed/wt32-sc01-plus/storage.img
 ```
 
 The seeded image carries the seed marker. On first boot the firmware creates
@@ -553,7 +561,7 @@ in or use `sudo`. The image contains one WebAssembly application:
 ```sh
 XILA_IMAGE_PROFILE=wt32-sc01-plus-clock XILA_BUNDLES_DIR=/path/to/bundles mise run image:wt32-sc01-plus
 mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
-  --flash-size 16mb --flash-mode dio 0x410000 target/seed/wt32-sc01-plus-clock/storage.img
+  --flash-size 16mb --flash-mode dio 0xC20000 target/seed/wt32-sc01-plus-clock/storage.img
 ```
 
 The Clock then fills the screen with no login or status bar, and starts
@@ -855,8 +863,8 @@ See `drivers/shared/NEURAL_NETWORK.md` and decision 0062. The model needs
 about 850 KB of RAM while it is open, so it runs only from PSRAM.
 
 The WT32-SC01 Plus storage image seeds Story Writer. Measured on 2026-12-14,
-the seeded image uses 498 of its 3,056 blocks of 4096 bytes, and 344 without
-Story Writer.
+the seeded image used 498 of the 3,056 blocks of 4096 bytes of layout
+revision 1, and 344 without Story Writer. Layout revision 2 has 992 blocks.
 
 Measured on 2026-12-14 with the pinned Espressif Rust 1.100.0.0 toolchain and
 nanoglia 0.4.0, as the sum of the `.text`, `.rodata` and `.data` sections of
