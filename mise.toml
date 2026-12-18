@@ -610,6 +610,11 @@ description = "Check the WT32-SC01 Plus firmware built with the usb-human-interf
 tools.node = "{{ vars.node_version }}"
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features usb-human-interface"
 
+[tasks."check:wt32-sc01-plus-i2s"]
+description = "Check the WT32-SC01 Plus firmware built with the i2s feature instead of speaker (ELF only, no flash image)"
+tools.node = "{{ vars.node_version }}"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --no-default-features --features latin-glyphs,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,screen-idle,storage-format,time-zone-names-all,watchdog,wasm-engine-wamr,i2s"
+
 [tasks."check:wt32-sc01-plus-improv"]
 description = "Build the WT32-SC01 Plus firmware with Improv on the USB console"
 tools.node = "{{ vars.node_version }}"
