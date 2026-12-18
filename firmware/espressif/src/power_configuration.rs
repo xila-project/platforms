@@ -1,4 +1,3 @@
-use serde::Deserialize;
 use xila::{
     file_system::{AccessFlags, Kind, Permission},
     io_error, log,
@@ -13,8 +12,7 @@ use xila::{
 const PATH: &str = "/configuration/system/power.json";
 const MAXIMUM_SIZE: usize = 128;
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(miniserde::Deserialize)]
 struct Configuration {
     policy: u8,
 }
@@ -46,8 +44,10 @@ async fn load(file_system: &VirtualFileSystem, task: TaskIdentifier) -> io_error
         while length < contents.len() {
             let count = file.read(&mut contents[length..]).await?;
             if count == 0 {
-                let configuration: Configuration = serde_json::from_slice(&contents[..length])
+                let text = core::str::from_utf8(&contents[..length])
                     .map_err(|_| io_error::Kind::InvalidData)?;
+                let configuration: Configuration =
+                    miniserde::json::from_str(text).map_err(|_| io_error::Kind::InvalidData)?;
                 return match configuration.policy {
                     0 => Ok(Policy::Disabled),
                     1 => Ok(Policy::LightSleep),
