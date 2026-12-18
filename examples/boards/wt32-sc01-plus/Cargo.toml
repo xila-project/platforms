@@ -60,6 +60,7 @@ one_wire = ["firmware/one_wire", "dep:static_cell"]
 # feature. The `time_zone` shell command is off because Settings covers it.
 # See examples/boards/README.md for the flash cost of each.
 default = [
+  "gpio-events",
   "latin-glyphs",
   "neural-network-language-model",
   "package-installer",
@@ -71,6 +72,8 @@ default = [
   "watchdog",
   "wasm-engine-wamr",
 ]
+# Edge events on the GPIO nodes: a `read` or `poll` that waits for an edge.
+gpio-events = ["drivers_espressif/gpio-events"]
 # Dim, then turn off the backlight after inactivity, and wake on the first
 # input, which does not reach the application (core#1095, platforms#358).
 # The timeouts are in the Settings appearance section.

@@ -59,6 +59,8 @@ crash = ["drivers_std/crash", "command_line_shell/crash-command"]
 neural-network = ["drivers_shared/neural-network"]
 # Virtual GPIO lines at /devices/gpio, wired in pairs (drivers_shared::devices::virtual_gpio).
 virtual-gpio = ["drivers_shared/virtual-gpio"]
+# Edge events on the virtual GPIO lines.
+gpio-events = ["virtual-gpio", "drivers_shared/gpio-events"]
 # Host audio and the portable NN demo are available in the default runtime.
 default = [
   "audio",
@@ -66,6 +68,7 @@ default = [
   "human-interface",
   "transport_layer_security",
   "virtual-gpio",
+  "gpio-events",
 ]
 transport_layer_security = ["drivers_shared/transport_layer_security"]
 # Opt-in WAMR classic engine for comparison builds (applications#403). The
