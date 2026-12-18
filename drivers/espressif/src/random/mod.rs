@@ -25,9 +25,8 @@ impl RandomDevice {
     ///
     /// The callback must fill the entire buffer with cryptographically secure
     /// random bytes or return an error. It must be safe to call concurrently.
-    /// Boards using the ESP32-C5, ESP32-C61 or ESP32-S31 need this
-    /// constructor because this driver does not enable hardware entropy there
-    /// (xila-project/platforms#410).
+    /// Boards using the ESP32-C5, ESP32-C61 or ESP32-S31 supply their own
+    /// entropy until this driver adds hardware support (xila-project/platforms#546).
     pub const fn from_entropy_source(fill: fn(&mut [u8]) -> Result<()>) -> Self {
         Self { fill }
     }
