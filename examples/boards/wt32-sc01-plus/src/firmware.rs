@@ -265,8 +265,9 @@ fn main() -> ! {
             ),
             port: i2s::Port::I2s0,
             configuration,
-            // 21 ms of 48 kHz 16-bit stereo.
-            buffer_bytes: 4096,
+            // 21 ms of 48 kHz 16-bit stereo, in four 1,008-byte descriptors
+            // that hold whole frames of every size.
+            buffer_bytes: 4032,
         }
     };
 

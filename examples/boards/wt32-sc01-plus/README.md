@@ -116,14 +116,15 @@ need 32-bit slots (`slot_bits` 32). The default configuration is 48 kHz,
 16-bit stereo, Philips. The NS4168 reads the left slot when R9 pulls CTRL
 high.
 
-`START` reserves a 4,096-byte DMA buffer with four 1,024-byte descriptors in
-internal SRAM. `STOP` and close free it. A write before `START` fails with
+`START` reserves a 4,032-byte DMA buffer with four 1,008-byte descriptors in
+internal SRAM. 1,008 bytes hold whole frames of every supported size, so the
+output restarts at the start of a frame after an underrun. `STOP` and close free it. A write before `START` fails with
 `InvalidState`. The output starts when the writes have filled two
 descriptors. When the application does not refill the buffer in time, the
 output stops and the underrun counter of `GET_STATUS` increases. The node
 keeps the samples that it did not send, and the output starts again when
-two descriptors are full. To play the last samples, write 4,096 bytes of
-silence after them. Receive is not supported
+two descriptors are full. To play the last samples, write at least 4,032
+bytes of silence after them, in whole frames. Receive is not supported
 ([platforms#521](https://github.com/xila-project/platforms/issues/521)).
 
 ## USB console and human interface emulation

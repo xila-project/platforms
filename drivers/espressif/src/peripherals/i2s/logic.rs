@@ -24,6 +24,14 @@ const MINIMUM_BIT_CLOCK_DIVIDER: u32 = 4;
 /// frame.
 pub(super) const MAXIMUM_CHANNELS: u8 = 8;
 
+/// The least common multiple of the supported frame sizes in memory: 1, 2,
+/// 3, 4, 6 and 8 bytes. 3 and 6 bytes are 24-bit samples in 32-bit slots.
+pub(super) const FRAME_ALIGNMENT: usize = 24;
+
+/// The largest descriptor that is a multiple of `FRAME_ALIGNMENT` and fits
+/// the 12-bit size field of a DMA descriptor.
+const MAXIMUM_DESCRIPTOR_BYTES: usize = 4032;
+
 /// Returns the divider from the master clock to the bit clock, or `None`
 /// when the transmitter cannot produce the frame with the exact sample rate.
 ///
@@ -39,6 +47,18 @@ pub(super) fn bit_clock_divider(slot_bits: u8, channels: u8) -> Option<u32> {
     }
     let divider = MASTER_CLOCK_MULTIPLE / frame_bits;
     (divider >= MINIMUM_BIT_CLOCK_DIVIDER).then_some(divider)
+}
+
+/// True when the ring can have `buffer_bytes` bytes.
+///
+/// After an underrun, the DMA starts again at a descriptor boundary, and the
+/// transmitter takes that byte as the first byte of a frame. So each
+/// descriptor must hold whole frames of every supported size: `buffer_bytes`
+/// is a multiple of `DESCRIPTORS * FRAME_ALIGNMENT` (96).
+pub(super) fn is_valid_buffer_size(buffer_bytes: usize) -> bool {
+    buffer_bytes != 0
+        && buffer_bytes <= DESCRIPTORS * MAXIMUM_DESCRIPTOR_BYTES
+        && buffer_bytes.is_multiple_of(DESCRIPTORS * FRAME_ALIGNMENT)
 }
 
 /// True when the ring holds enough samples to start the DMA.

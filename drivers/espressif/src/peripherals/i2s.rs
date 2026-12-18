@@ -51,10 +51,9 @@ use task::{Manager, TaskIdentifier};
 
 mod logic;
 
-use logic::{DESCRIPTORS, MAXIMUM_CHANNELS, bit_clock_divider, can_start, recover};
-
-/// The largest descriptor that keeps every descriptor the same size.
-const MAXIMUM_DESCRIPTOR_BYTES: usize = 4032;
+use logic::{
+    DESCRIPTORS, MAXIMUM_CHANNELS, bit_clock_divider, can_start, is_valid_buffer_size, recover,
+};
 
 /// The board transmitter or the error returned when configuring it.
 pub type Transmitter = core::result::Result<I2sTx<'static, Blocking>, ConfigError>;
@@ -262,6 +261,9 @@ impl State {
     }
 
     fn write_with(&mut self, fill: &mut dyn FnMut(&mut [u8]) -> usize) -> Result<usize, Error> {
+        // Retry a start that failed after an underrun, also with a full ring.
+        self.check_underrun();
+        self.start_transfer()?;
         if self.writable() == 0 {
             return if self.running() {
                 Ok(0)
@@ -438,8 +440,17 @@ impl I2sController for EspI2s {
     }
 
     fn start(&mut self) -> Result<(), Error> {
+        let (stopped, buffer_bytes) = self.shared.with(|state| {
+            (
+                matches!(state.transmit, Transmit::Stopped(_)),
+                state.buffer_bytes,
+            )
+        });
+        if !stopped {
+            return Err(Error::Busy);
+        }
         // Allocate outside the critical section, which masks interrupts.
-        let storage = Storage::new(self.shared.with(|state| state.buffer_bytes))?;
+        let storage = Storage::new(buffer_bytes)?;
         self.shared.with(|state| state.start(storage))
     }
 
@@ -526,7 +537,8 @@ pub struct Node {
     pub port: Port,
     /// The configuration that the transmitter was built with.
     pub configuration: Configuration,
-    /// The transmit ring: a multiple of 64 bytes from 256 to 16,128.
+    /// The transmit ring: a multiple of 96 bytes up to 16,128, so that
+    /// each of the four descriptors holds whole frames of every size.
     pub buffer_bytes: usize,
 }
 
@@ -539,9 +551,7 @@ impl EspI2s {
         task: TaskIdentifier,
     ) -> io_error::Result<Self> {
         let buffer_bytes = node.buffer_bytes;
-        if !buffer_bytes.is_multiple_of(64)
-            || !(256..=DESCRIPTORS * MAXIMUM_DESCRIPTOR_BYTES).contains(&buffer_bytes)
-        {
+        if !is_valid_buffer_size(buffer_bytes) {
             return Err(io_error::Kind::InvalidArgument);
         }
         let transmitter = node.transmitter.map_err(|error| {

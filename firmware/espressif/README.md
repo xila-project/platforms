@@ -62,8 +62,9 @@ has audio left to play. An open stream that plays nothing holds no DMA memory.
 `/devices/i2s/<name>` (Core record 0376). It needs an ESP32-S3. A board
 passes the I2S controller to `speaker` or to `i2s`, not to both. The node
 reserves its DMA buffer and four descriptors in internal memory at `START`
-and frees them at `STOP` and at close. The WT32-SC01 Plus uses a 4,096-byte
-buffer.
+and frees them at `STOP` and at close. The buffer size must be a multiple of
+96 bytes, so that each descriptor holds whole frames of every supported size.
+The WT32-SC01 Plus uses a 4,032-byte buffer.
 
 `package-slh-dsa-sha2-128s` lets the package installer verify packages signed
 with the Ed25519 plus SLH-DSA-SHA2-128s hybrid suite. It enables
