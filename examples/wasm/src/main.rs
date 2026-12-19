@@ -56,6 +56,8 @@ extern "C" {
 
 #[cfg(all(target_arch = "wasm32", feature = "application-upload"))]
 mod application_upload;
+#[cfg(any(all(target_arch = "wasm32", feature = "application-upload"), test))]
+mod application_upload_select;
 #[cfg(target_arch = "wasm32")]
 mod power;
 #[cfg(target_arch = "wasm32")]

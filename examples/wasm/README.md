@@ -86,7 +86,8 @@ or drop a single `.wasm` or `.xpk` file in the drop area. The file limit is
 
 - For a `.wasm` file, select **Run in developer mode** for this upload. Xila
   cannot verify the file. The application runs with the signed-in user's
-  permissions.
+  permissions. Other files the application needs must already be on the
+  selected disk before launching.
 - For a `.xpk` file, sign in with a Xila administrator account. Select
   **Verify and install**. The browser runs the normal package installer,
   which requires the exact archive published by a configured registry and

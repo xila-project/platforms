@@ -1,6 +1,9 @@
 export const MAXIMUM_UPLOAD_BYTES = 4 * 1024 * 1024;
 
-export function checkApplicationFile(files) {
+const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d]; // "\\0asm"
+const WASM_VERSION = [0x01, 0x00, 0x00, 0x00]; // version 1
+
+export async function checkApplicationFile(files) {
   if (files.length !== 1) {
     throw new Error("Choose one application file.");
   }
@@ -13,7 +16,20 @@ export function checkApplicationFile(files) {
     throw new Error("The application file is empty.");
   }
   if (file.size > MAXIMUM_UPLOAD_BYTES) {
-    throw new Error("The application file exceeds the 4 MiB limit.");
+    const limit = MAXIMUM_UPLOAD_BYTES / (1024 * 1024);
+    throw new Error(`The application file exceeds the ${limit} MiB limit.`);
+  }
+  if (extension === "wasm") {
+    const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    const valid =
+      header.length >= 8 &&
+      WASM_MAGIC.every((byte, index) => header[index] === byte) &&
+      WASM_VERSION.every((byte, index) => header[4 + index] === byte);
+    if (!valid) {
+      throw new Error(
+        "The file is not a Wasm module (bad magic number or version).",
+      );
+    }
   }
   return extension;
 }
@@ -39,7 +55,7 @@ export function connectApplicationUpload(run) {
     if (button.disabled) return;
     button.disabled = true;
     try {
-      const extension = checkApplicationFile(files);
+      const extension = await checkApplicationFile(files);
       const [file] = files;
       warning.textContent =
         extension === "wasm"

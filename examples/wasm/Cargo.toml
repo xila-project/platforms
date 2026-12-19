@@ -63,6 +63,8 @@ drivers_shared = { workspace = true }
 
 [dev-dependencies]
 wasm-bindgen-test = "0.3.34"
+xila-package-manifest = { git = "https://github.com/xila-project/package_manager", branch = "main" }
+startup_application = { package = "xila-startup-application", path = "../../firmware/startup_application" }
 
 # [profile.release]
 # Tell `rustc` to optimize for small code size.
