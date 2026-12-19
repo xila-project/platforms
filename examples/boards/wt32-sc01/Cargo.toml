@@ -83,7 +83,11 @@ neural-network = ["firmware/neural-network"]
 # adds about 73 KB of flash, and the 832 KiB storage partition cannot hold the
 # 565 KB Story Writer package beside the other packages (decision 0062).
 neural-network-language-model = ["firmware/neural-network-language-model"]
-wifi = ["firmware/wifi", "firmware/network-settings"]
+# Wi-Fi is an opt-in build feature because it does not link with the default
+# features on this chip. It also answers multicast DNS queries for
+# `<host name>.local` (platforms#382): the Wi-Fi build leaves 889,008 bytes
+# free in the firmware partition with the responder on.
+wifi = ["firmware/wifi", "firmware/network-settings", "firmware/multicast-dns"]
 time-zone-command = ["firmware/time-zone-command"]
 time-zone-offset-form = ["firmware/time-zone-offset-form"]
 time-zone-names-africa = ["firmware/time-zone-names-africa"]

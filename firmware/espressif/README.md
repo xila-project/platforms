@@ -49,6 +49,16 @@ entries that refer to it from the board's seed profile.
 Enable it on boards that provide network interfaces. The WT32-SC01 Plus
 enables it. The classic WT32-SC01 leaves it off.
 
+`multicast-dns` starts the Core multicast DNS responder, so the board answers
+queries for `<host name>.local` on its Wi-Fi interface
+([platforms#382](https://github.com/xila-project/platforms/issues/382), Core
+decision 0349). It needs `wifi` and adds no code when it is off. The host name
+comes from `/configuration/system/multicast_dns.json`; without the file, the
+board answers as `xila-` followed by six hexadecimal digits of its Wi-Fi MAC
+address. The WT32-SC01 Plus enables the feature by default, and the classic
+WT32-SC01 enables it with its `wifi` feature: its Wi-Fi build still leaves
+889,008 bytes free in the firmware partition with the responder on.
+
 `screen-idle` dims and turns off the display after inactivity. If `settings`
 is also enabled, it adds the timeout controls to the Appearance section.
 
@@ -139,6 +149,7 @@ entry when the report says that no frame matches it.
 - [0056. Limit the stack frame of each WT32 firmware function](../../documentation/decisions/0056-boot-stack-frame-limit.md)
 - [0060. Run the speaker DMA only while a stream has queued audio](../../documentation/decisions/0060-speaker-dma-while-audio-is-queued.md)
 - [0063. Verify hybrid package signatures on the WT32 boards](../../documentation/decisions/0063-verify-hybrid-signatures-on-wt32-boards.md)
+- [0071. Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host](../../documentation/decisions/0071-answer-multicast-dns-on-network-boards.md)
 
 ## Serial Wi-Fi provisioning
 

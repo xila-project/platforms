@@ -149,6 +149,14 @@ signed files in `/system/trust/anchors` as root. See the
 [Core trust store format](https://github.com/xila-project/core/tree/main/subsystems/network#trust-store)
 for the file layout and permissions.
 
+When networking is enabled, the example also answers multicast DNS queries on
+its TAP interface, so the host is reachable as `<host name>.local`
+([platforms#382](https://github.com/xila-project/platforms/issues/382), Core
+decision 0349). The host name comes from
+`/configuration/system/multicast_dns.json`, written by root only; without the
+file, the host answers as `xila-` followed by six hexadecimal digits of the
+interface hardware address.
+
 ## Selecting controls and waiting for state
 
 Inspect `capabilities` first to discover the protocol version, operations and limits.
@@ -432,6 +440,7 @@ signals on registered executor threads.
 Design decisions that concern this crate:
 
 - [0002.  Native networking: smoltcp over a TUN/TAP interface, opt-in](../../documentation/decisions/0002-native-tuntap-networking.md)
+- [0071. Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host](../../documentation/decisions/0071-answer-multicast-dns-on-network-boards.md)
 - [0004.  Profiling is opt-in tooling; ordinary builds carry no instrumentation](../../documentation/decisions/0004-profiling-opt-in.md)
 - [0005.  Board portfolio: a small, deeply qualified reference set](../../documentation/decisions/0005-board-portfolio.md)
 - [0006.  Repository layout: one driver crate per backend family](../../documentation/decisions/0006-repository-layout.md)

@@ -8,7 +8,7 @@ pub use adc::NordicAdc;
 pub use i2c::NordicI2c;
 pub use pwm::NordicPwm;
 pub use spi::NordicSpi;
-pub use uart::NordicUart;
+pub use uart::{NordicUart, NordicUartWakers};
 
 use core::{
     cell::RefCell,

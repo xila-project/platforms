@@ -19,30 +19,68 @@ pub(super) fn i2c_frequency(frequency_hz: u32) -> Result<I2cFrequency, i2c::Erro
     }
 }
 
-/// Validate before starting DMA. Use the single-operation and two-operation
-/// paths that TWIM can execute through a single STOP.
-///
-/// Transactions without data (an empty list, an empty read or an empty write)
-/// are not supported. The embassy-nrf TWIM driver skips the address phase for
-/// them, or compares the result with a DMA count left by the previous
-/// transfer. An address probe would then report a device that is not present,
-/// or a bus error that did not occur.
-pub(super) fn validate_i2c(address: u8, operations: &[I2cOperation<'_>]) -> Result<(), i2c::Error> {
-    if address > 0x7f {
+/// One hardware sequence. A read may use a shortcut to start a write.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct I2cPhase {
+    pub receive_count: usize,
+    pub receive_length: usize,
+    pub transmit_count: usize,
+    pub transmit_length: usize,
+}
+
+impl I2cPhase {
+    pub fn next(operations: &[I2cOperation<'_>]) -> Self {
+        let mut phase = Self::default();
+        for operation in operations {
+            match operation {
+                I2cOperation::Read(buffer) if phase.transmit_count == 0 => {
+                    phase.receive_count += 1;
+                    phase.receive_length = phase.receive_length.saturating_add(buffer.len());
+                }
+                I2cOperation::Read(_) => break,
+                I2cOperation::Write(buffer) => {
+                    phase.transmit_count += 1;
+                    phase.transmit_length = phase.transmit_length.saturating_add(buffer.len());
+                }
+            }
+        }
+        phase
+    }
+
+    pub fn operation_count(&self) -> usize {
+        self.receive_count + self.transmit_count
+    }
+}
+
+/// Validate the complete request before using the bus. Return the largest
+/// receive and transmit buffer sizes needed for any phase.
+pub(super) fn i2c_buffer_lengths(
+    address: u8,
+    mut operations: &[I2cOperation<'_>],
+) -> Result<(usize, usize), i2c::Error> {
+    if address > 0x7f || operations.is_empty() {
         return Err(i2c::Error::Unsupported);
     }
 
-    match operations {
-        [I2cOperation::Read(read)] if !read.is_empty() => Ok(()),
-        [I2cOperation::Write(write)] if !write.is_empty() => Ok(()),
-        [I2cOperation::Write(write), I2cOperation::Read(read)]
-        | [I2cOperation::Read(read), I2cOperation::Write(write)]
-            if !write.is_empty() && !read.is_empty() =>
+    let mut receive = 0;
+    let mut transmit = 0;
+    while !operations.is_empty() {
+        let phase = I2cPhase::next(operations);
+        let (current, rest) = operations.split_at(phase.operation_count());
+        if phase.receive_length > usize::from(u16::MAX)
+            || phase.transmit_length > usize::from(u16::MAX)
+            || current.iter().any(|operation| match operation {
+                I2cOperation::Read(buffer) => buffer.is_empty(),
+                I2cOperation::Write(buffer) => buffer.is_empty(),
+            })
         {
-            Ok(())
+            return Err(i2c::Error::Unsupported);
         }
-        _ => Err(i2c::Error::Unsupported),
+        receive = receive.max(phase.receive_length);
+        transmit = transmit.max(phase.transmit_length);
+        operations = rest;
     }
+    Ok((receive, transmit))
 }
 
 pub(super) const SPI_FREQUENCIES_HZ: [u32; 7] = [
@@ -169,46 +207,70 @@ mod tests {
     }
 
     #[test]
-    fn i2c_checks_transaction_before_hardware_access() {
-        let mut read = [0];
-        let mut other = [0];
+    fn i2c_groups_adjacent_operations_and_checks_the_whole_transaction() {
+        let mut first = [0; 2];
+        let mut second = [0; 3];
+        let mut third = [0; 4];
+        let operations = [
+            I2cOperation::Write(&[1]),
+            I2cOperation::Write(&[2; 3]),
+            I2cOperation::Read(&mut first),
+            I2cOperation::Read(&mut second),
+            I2cOperation::Write(&[3; 2]),
+            I2cOperation::Read(&mut third),
+        ];
+        assert_eq!(i2c_buffer_lengths(0x7f, &operations), Ok((5, 4)));
         assert_eq!(
-            validate_i2c(
-                0x7f,
-                &[I2cOperation::Write(&[1]), I2cOperation::Read(&mut read)]
-            ),
-            Ok(())
+            I2cPhase::next(&operations),
+            I2cPhase {
+                transmit_count: 2,
+                transmit_length: 4,
+                ..I2cPhase::default()
+            }
         );
         assert_eq!(
-            validate_i2c(
+            I2cPhase::next(&operations[2..]),
+            I2cPhase {
+                receive_count: 2,
+                receive_length: 5,
+                transmit_count: 1,
+                transmit_length: 2
+            }
+        );
+        assert_eq!(
+            I2cPhase::next(&operations[5..]),
+            I2cPhase {
+                receive_count: 1,
+                receive_length: 4,
+                ..I2cPhase::default()
+            }
+        );
+
+        assert_eq!(
+            i2c_buffer_lengths(0x80, &operations),
+            Err(i2c::Error::Unsupported)
+        );
+        assert_eq!(i2c_buffer_lengths(0x7f, &[]), Err(i2c::Error::Unsupported));
+        assert_eq!(
+            i2c_buffer_lengths(
                 0x7f,
-                &[I2cOperation::Read(&mut read), I2cOperation::Write(&[])]
+                &[I2cOperation::Write(&[1]), I2cOperation::Read(&mut [])]
             ),
             Err(i2c::Error::Unsupported)
         );
         assert_eq!(
-            validate_i2c(
+            i2c_buffer_lengths(0x7f, &[I2cOperation::Write(&[])]),
+            Err(i2c::Error::Unsupported)
+        );
+        static MAXIMUM_WRITE: [u8; u16::MAX as usize] = [0; u16::MAX as usize];
+        assert_eq!(
+            i2c_buffer_lengths(
                 0x7f,
                 &[
-                    I2cOperation::Read(&mut read),
-                    I2cOperation::Read(&mut other)
+                    I2cOperation::Write(&MAXIMUM_WRITE),
+                    I2cOperation::Write(&[0])
                 ]
             ),
-            Err(i2c::Error::Unsupported)
-        );
-        assert_eq!(validate_i2c(0x80, &[]), Err(i2c::Error::Unsupported));
-        assert_eq!(validate_i2c(0x7f, &[I2cOperation::Write(&[1])]), Ok(()));
-        assert_eq!(
-            validate_i2c(0x7f, &[I2cOperation::Read(&mut other)]),
-            Ok(())
-        );
-        assert_eq!(validate_i2c(0x7f, &[]), Err(i2c::Error::Unsupported));
-        assert_eq!(
-            validate_i2c(0x7f, &[I2cOperation::Write(&[])]),
-            Err(i2c::Error::Unsupported)
-        );
-        assert_eq!(
-            validate_i2c(0x7f, &[I2cOperation::Read(&mut [])]),
             Err(i2c::Error::Unsupported)
         );
     }
