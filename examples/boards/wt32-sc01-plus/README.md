@@ -308,9 +308,10 @@ starts disabled. To enable light sleep at boot, put this JSON object in
 {"policy":1}
 ```
 
-Set `policy` to `0` to keep the policy disabled. The file must belong to root,
-be writable by root only, and contain at most 128 bytes. A missing or invalid
-file leaves the policy disabled and logs a warning.
+Set `policy` to `0` to keep the policy disabled. The file must belong to root
+and contain at most 128 bytes. Write permission for its group is allowed only
+when the file belongs to the root group. Others must have no write permission.
+A missing or invalid file leaves the policy disabled and logs a warning.
 
 With the light sleep policy and no saved Wi-Fi profile, Wi-Fi starts off.
 With a saved profile, Wi-Fi starts and joins the saved network.

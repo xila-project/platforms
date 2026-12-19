@@ -1,11 +1,10 @@
 use xila::{
-    file_system::{AccessFlags, Kind, Permission},
+    file_system::{AccessFlags, Kind},
     io_error, log,
     task::{
         TaskIdentifier,
         power::{self, Policy},
     },
-    users::UserIdentifier,
     virtual_file_system::{File, VirtualFileSystem},
 };
 
@@ -31,11 +30,7 @@ async fn load(file_system: &VirtualFileSystem, task: TaskIdentifier) -> io_error
         if statistics.kind != Kind::File {
             return Err(io_error::Kind::InvalidData);
         }
-        let permissions = statistics.permissions;
-        if statistics.user != UserIdentifier::ROOT
-            || permissions.get_group().contains(Permission::Write)
-            || permissions.get_others().contains(Permission::Write)
-        {
+        if !statistics.is_written_by_root_only() {
             return Err(io_error::Kind::PermissionDenied);
         }
 
