@@ -8,6 +8,9 @@
 //! the CDC-ACM interface of the composite USB device on the USB OTG controller,
 //! which shares the chip's single USB PHY with the Serial/JTAG controller.
 //!
+//! The UART receives in its interrupt handler, not in the console task. USB has
+//! flow control, so the other transports receive in the console task.
+//!
 //! The logger shares the console with the interactive session. Call
 //! [`set_interactive`] once a session can read the console: from then on,
 //! informational messages are left out and warnings and errors are rate limited
@@ -16,6 +19,7 @@
 
 #[cfg(feature = "improv")]
 pub(crate) mod improv;
+mod interrupt_task;
 mod main_stack;
 
 use core::{
@@ -29,10 +33,7 @@ use core::{
 use critical_section::Mutex;
 use drivers_shared::devices::terminal::{RingBuffer, TerminalInputDevice, TerminalOutputDevice};
 use drivers_shared::serial_console::output::{LineOutput, LogMessage, OutputQueue};
-use embassy_futures::{
-    join::join,
-    select::{Either, select},
-};
+use embassy_futures::select::{Either, select};
 use embassy_sync::waitqueue::MultiWakerRegistration;
 use esp_hal::{
     Async, Blocking,
@@ -470,7 +471,7 @@ impl ConsoleRunner {
     pub async fn run(self) -> ! {
         #[cfg(feature = "improv")]
         {
-            let (never, _) = join(self.run_transport(), improv::run()).await;
+            let (never, _) = embassy_futures::join::join(self.run_transport(), improv::run()).await;
             never
         }
         #[cfg(not(feature = "improv"))]
@@ -481,8 +482,8 @@ impl ConsoleRunner {
         match self.0 {
             Transport::Uart(serial) => {
                 let (receive, transmit) = serial.split();
-                let (never, _) = join(receive_bytes(receive), transmit_bytes(transmit)).await;
-                never
+                interrupt_task::start(async move { receive_bytes(receive).await });
+                transmit_bytes(transmit).await
             }
             #[cfg(any(
                 feature = "esp32c3",
@@ -496,7 +497,7 @@ impl ConsoleRunner {
             ))]
             Transport::UsbSerialJtag(controller) => {
                 let (receive, transmit) = controller.split();
-                let (never, _) = join(
+                let (never, _) = embassy_futures::join::join(
                     usb_serial_jtag::receive_bytes(receive),
                     usb_serial_jtag::transmit_bytes(transmit),
                 )

@@ -74,6 +74,7 @@
 
 #[cfg(any(
     feature = "adc",
+    feature = "console",
     feature = "pwm",
     feature = "sd-card",
     feature = "speaker",
