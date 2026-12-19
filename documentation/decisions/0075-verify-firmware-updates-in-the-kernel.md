@@ -107,27 +107,40 @@ one 32-byte write, in this order:
 ## Impact on the design priorities
 
 Measured on 2026-12-19 on the WT32-SC01 Plus application image, with Rust
-1.100.0, on this change. The default features include `package-installer`,
-which already links `TrustedRoot` and its JSON parser. The builds without
-`package-installer` also leave out `package-slh-dsa-sha2-128s`. All values
-are bytes.
+1.100.0, at the top of this pull request stack rebased on `main` (`29dd2a70`,
+Core `68d6d0f3`), with package_manager#152 and #153 at `fd4d2657` and
+`6a2d60ef`. The image with the feature has a test root key in
+`XILA_FIRMWARE_ROOT_PUBLIC_KEY`. `mise run build:wt32-sc01-plus-application`,
+then `mise -E ci run ci:size-report wt32-sc01-plus`. All values are bytes.
 
-| Features | Flash | Static RAM | Main stack | Code in RAM |
-|---|---:|---:|---:|---:|
-| Default, without `firmware-update` | 2,824,432 | 236,508 | 56,768 | 17,152 |
-| Default, with `firmware-update` | 2,841,312 | 236,692 | 56,032 | 17,712 |
-| Without `package-installer` and `firmware-update` | 2,583,840 | 235,592 | 57,696 | 17,152 |
-| Without `package-installer`, with `firmware-update` | 2,601,712 | 235,776 | 56,944 | 17,712 |
+| Features | Image | Static RAM |
+|---|---:|---:|
+| Default, with `firmware-update` | 2,842,096 | 236,584 |
+| Default without `firmware-update` | 2,813,360 | 236,424 |
 
-The feature costs 16,880 bytes of flash with the package installer and 17,872
-bytes without it. The JSON parsing and the root verification are included in
-both numbers: the package installer shares only about 1,000 bytes of that
-code. The feature costs 184 bytes of static RAM and 560 bytes of code in RAM,
-so the main stack is 736 to 752 bytes smaller.
+The feature costs 28,736 bytes of flash and 160 bytes of static RAM. The
+default features include `package-installer`, which already links
+`TrustedRoot` and its JSON parser. The first measurement of 2026-12-19, before
+the `esp_idf` module, the update floors and the partition discovery, gave
+16,880 bytes of flash and 184 bytes of static RAM.
 
 During an update, the backend allocates on the heap `root.json` (at most
-64 KiB), its signature and the 192-byte manifest, and the objects of the JSON
-parser. The heap peak is not measured on the board.
+64 KiB), its signature, the 192-byte manifest and the objects of the JSON
+parser, and frees them after the header check. The heap peak of the backend
+and of `firmware_update::Update`, measured on `i686-unknown-linux-gnu` (the
+same 32-bit pointers as Xtensa) with a counting allocator over one complete
+stream and `ACTIVATE`:
+
+| `root.json` | Heap peak |
+|---|---:|
+| 535 bytes, one key in each role | 1,673 |
+| 1,375 bytes, four keys in each role | 3,119 |
+
+`firmware install` adds its own buffers: `root.json` and its signature, read
+in 256-byte steps into vectors that can reserve up to twice their length, and
+a 4,096-byte buffer for the update file. With the 535-byte `root.json`, the
+total is about 7 KiB. The peak on the board, with the allocator of the
+firmware, is not measured.
 
 ## Limitations
 
@@ -140,6 +153,18 @@ parser. The heap peak is not measured on the board.
 - The order of the flash writes assumes that a 32-byte flash write programs
   its bytes in order, so that the CRC-32 is the last part of an entry to
   change.
+- When both copies of the floor record are damaged, the device reads no stored
+  floor: the stored floors are 0, the build security version still applies,
+  and nothing is logged. A power loss alone cannot damage both copies.
+  platforms#586 tracks a fallback to build floors with an error log.
+- An interrupted erase of the sector of an `Aborted` entry can change its state
+  word and keep its sequence number and CRC-32. The bootloader then starts the
+  new, verified image without a trial boot. ESP-IDF has the same exposure.
+  platforms#587 tracks a fix.
+- A device accepts an update signed by a revoked firmware key until it
+  installs an update that carries the newer `root.json`, because only a
+  confirmed update raises the root version floor. platforms#585 tracks a
+  faster path.
 - The floors are in a flash partition that the running firmware can write. A
   person with physical access can erase them with a flash tool. Secure Boot and
   flash encryption are out of scope here.
