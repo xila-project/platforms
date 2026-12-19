@@ -43,6 +43,7 @@ embedded-storage = "0.3"
 esp-bootloader-esp-idf = { version = "0.7", default-features = false }
 esp-hal = { version = "=1.3.0", features = ["unstable"] }
 esp-storage = { version = "0.11", features = ["embedded-storage"] }
+miniserde = { workspace = true, default-features = false, optional = true }
 startup_application = { package = "xila-startup-application", path = "../startup_application" }
 xila = { workspace = true, default-features = false, features = [
   "task_metrics",
@@ -122,9 +123,14 @@ settings = ["graphical-runtime", "dep:settings"]
 terminal = ["graphical-runtime", "dep:terminal"]
 wasm-graphics = ["graphical-runtime", "wasm?/graphics"]
 screen-idle = ["xila/screen_idle", "settings?/screen_idle"]
-# The graphical shell asks for Wi-Fi and the time zone after it creates the
-# first account (applications#529).
+# The graphical shell asks a sudo account for Wi-Fi and the time zone until the
+# assistant closes once (applications#529).
 first-boot-assistant = ["graphical_shell?/first-boot-assistant"]
+power-management = [
+  "dep:miniserde",
+  "drivers_espressif/power-management",
+  "xila/power_management",
+]
 # WebAssembly runtime mounted at `/applications/executables/wasm`. Combined
 # with `wasm-graphics`, guests also receive the LVGL graphics host import. At each
 # launch, the runtime checks the size and SHA-256 of the executable against the
