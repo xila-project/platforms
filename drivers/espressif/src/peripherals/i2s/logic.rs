@@ -29,8 +29,13 @@ pub(super) const MAXIMUM_CHANNELS: u8 = 8;
 pub(super) const FRAME_ALIGNMENT: usize = 24;
 
 /// The largest descriptor that is a multiple of `FRAME_ALIGNMENT` and fits
-/// the 12-bit size field of a DMA descriptor.
-const MAXIMUM_DESCRIPTOR_BYTES: usize = 4032;
+/// the 12-bit size field of a DMA descriptor (at most 4,095 bytes).
+const MAXIMUM_DESCRIPTOR_BYTES: usize = 4080;
+
+/// The smallest ring: 96 bytes in each descriptor. The driver checks the
+/// ring once per descriptor period, so smaller descriptors make it wake too
+/// often. 96 bytes are 0.5 ms of 48 kHz 16-bit stereo.
+const MINIMUM_BUFFER_BYTES: usize = 384;
 
 /// Returns the divider from the master clock to the bit clock, or `None`
 /// when the transmitter cannot produce the frame with the exact sample rate.
@@ -54,10 +59,10 @@ pub(super) fn bit_clock_divider(slot_bits: u8, channels: u8) -> Option<u32> {
 /// After an underrun, the DMA starts again at a descriptor boundary, and the
 /// transmitter takes that byte as the first byte of a frame. So each
 /// descriptor must hold whole frames of every supported size: `buffer_bytes`
-/// is a multiple of `DESCRIPTORS * FRAME_ALIGNMENT` (96).
+/// is a multiple of `DESCRIPTORS * FRAME_ALIGNMENT` (96), from 384 to
+/// 16,320.
 pub(super) fn is_valid_buffer_size(buffer_bytes: usize) -> bool {
-    buffer_bytes != 0
-        && buffer_bytes <= DESCRIPTORS * MAXIMUM_DESCRIPTOR_BYTES
+    (MINIMUM_BUFFER_BYTES..=DESCRIPTORS * MAXIMUM_DESCRIPTOR_BYTES).contains(&buffer_bytes)
         && buffer_bytes.is_multiple_of(DESCRIPTORS * FRAME_ALIGNMENT)
 }
 

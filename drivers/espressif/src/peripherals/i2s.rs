@@ -242,13 +242,17 @@ impl State {
             return;
         };
         buffer.push_with(|_| unsent);
+        // The caller starts the DMA again with `start_transfer`. A failed
+        // start keeps the samples, and the next call tries again.
         self.transmit = Transmit::Ready(transmitter, buffer, unsent);
-        // A failed start keeps the samples. The next write tries again.
-        let _ = self.start_transfer();
     }
 
+    /// The free bytes of the ring. A writer that waits for readiness calls
+    /// only this function, so it also tries again a start that failed after
+    /// an underrun. Otherwise a full ring would stay stopped until `STOP`.
     fn writable(&mut self) -> usize {
         self.check_underrun();
+        let _ = self.start_transfer();
         match &mut self.transmit {
             Transmit::Ready(_, _, filled) => self.buffer_bytes - *filled,
             Transmit::Running(transfer) => transfer.available_bytes(),
@@ -537,7 +541,7 @@ pub struct Node {
     pub port: Port,
     /// The configuration that the transmitter was built with.
     pub configuration: Configuration,
-    /// The transmit ring: a multiple of 96 bytes up to 16,128, so that
+    /// The transmit ring: a multiple of 96 bytes from 384 to 16,320, so that
     /// each of the four descriptors holds whole frames of every size.
     pub buffer_bytes: usize,
 }
