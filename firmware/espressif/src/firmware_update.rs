@@ -31,7 +31,9 @@ use xila::{
     executable::{ExecutableTrait, MainFuture, Standard},
     file_system::{AccessFlags, Permissions},
     log, task,
-    virtual_file_system::{File, ItemStatic, VirtualFileSystem},
+    virtual_file_system::{
+        File, ItemStatic, VirtualFileSystem, hierarchy::ignore_already_exists_error,
+    },
 };
 
 use crate::flash::{self, SharedFlash};
@@ -209,6 +211,14 @@ pub(crate) async fn mount(
             security_version,
         },
     );
+    if let Err(error) = ignore_already_exists_error(
+        virtual_file_system
+            .create_directory(task, &"/devices/system")
+            .await,
+    ) {
+        log::error!("Firmware update: cannot create /devices/system ({error})");
+        return;
+    }
     let device = Box::leak(Box::new(FirmwareDevice::new(backend)));
     match virtual_file_system
         .mount_static_with_permissions(
