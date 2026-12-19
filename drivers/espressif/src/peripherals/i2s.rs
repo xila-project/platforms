@@ -59,6 +59,11 @@ use logic::{
 pub type Transmitter = core::result::Result<I2sTx<'static, Blocking>, ConfigError>;
 type Transfer = I2sTxDmaTransfer<'static, Blocking, DmaTxStreamBuf>;
 
+/// The most reads of `TX_UPDATE` before a start gives up: about 1 ms at
+/// 240 MHz. The copy takes a few cycles of the I2S module clock, which runs
+/// at 2 MHz or more.
+const UPDATE_READS: u32 = 10_000;
+
 /// The I2S peripheral that drives the transmitter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Port {
@@ -73,14 +78,24 @@ impl Port {
     /// configuration applied later does not reach the transmitter. ESP-IDF
     /// sets it before each start, as the ESP32-S3 technical reference manual
     /// requires (platforms#522).
-    fn update_transmitter(self) {
+    ///
+    /// Like ESP-IDF, it first resets the transmitter and its FIFO, so that a
+    /// stop in the middle of a frame does not hold the update. The hardware
+    /// clears `TX_UPDATE` when the copy is done. The caller holds the state
+    /// lock, which masks interrupts, so the wait is bounded: it returns false
+    /// when the bit is still set after `UPDATE_READS` reads.
+    fn update_transmitter(self) -> bool {
         macro_rules! update {
             ($registers:expr) => {{
                 let registers = $registers;
+                registers.tx_conf().modify(|_, writer| {
+                    writer.tx_reset().set_bit();
+                    writer.tx_fifo_reset().set_bit()
+                });
                 registers
                     .tx_conf()
                     .modify(|_, writer| writer.tx_update().set_bit());
-                while registers.tx_conf().read().tx_update().bit_is_set() {}
+                (0..UPDATE_READS).any(|_| registers.tx_conf().read().tx_update().bit_is_clear())
             }};
         }
         match self {
@@ -191,12 +206,15 @@ impl State {
         if !can_start(*filled, self.descriptor_bytes()) {
             return Ok(());
         }
+        // The samples stay in the ring. The next write tries again.
+        if !self.port.update_transmitter() {
+            return Err(Error::Other);
+        }
         let Transmit::Ready(transmitter, buffer, filled) =
             mem::replace(&mut self.transmit, Transmit::Failed)
         else {
             return Ok(());
         };
-        self.port.update_transmitter();
         match transmitter.write(buffer) {
             Ok(transfer) => {
                 self.transmit = Transmit::Running(transfer);
@@ -437,7 +455,8 @@ impl I2sController for EspI2s {
             transmitter
                 .apply_config(&unit)
                 .map_err(|_| Error::Unsupported)?;
-            state.port.update_transmitter();
+            // Each start updates again and fails when the update fails.
+            let _ = state.port.update_transmitter();
             state.configuration = configuration;
             Ok(())
         })
