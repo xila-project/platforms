@@ -191,8 +191,9 @@ read-only to a user that is not root. The boards with Settings leave the
 boards without Settings use the command, with `sudo`.
 
 On the WT32-SC01 and WT32-SC01 Plus, a user therefore can change the time
-zone only once, in the [first boot assistant](#first-boot-assistant). After
-that, or if the user skips the step, it stays as it is, UTC by default. The planned fix is the
+zone only in the [first boot assistant](#first-boot-assistant). After the
+assistant closes, also when the user skips the step, the time zone stays as it
+is, UTC by default, until a factory reset. The planned fix is the
 graphical elevation prompt of
 [xila-project/applications#302](https://github.com/xila-project/applications/issues/302),
 which lets Settings change it on every board. Enabling `time-zone-command` on
@@ -828,12 +829,21 @@ default. After the login screen creates the first account, a skippable
 assistant offers to join a Wi-Fi network and to set the time zone
 ([applications#529](https://github.com/xila-project/applications/issues/529)).
 The classic WT32-SC01 does not enable `wifi` by default, so its assistant
-shows only the time zone step. The assistant runs once. A factory reset makes it run again. Measured on
-2026-12-18 on the WT32-SC01 Plus with the pinned Espressif Rust 1.100.0.0
-toolchain, against the same build without the feature: the application image
-grows by 12,512 bytes and static RAM grows by 16 bytes. The classic WT32-SC01
-was not measured. To leave the assistant out, build with
-`--no-default-features` and the other default features.
+shows only the time zone step. The assistant runs until it closes once. After a
+power loss, it opens again at the next login of an account in the `sudo` group.
+A factory reset makes it run again.
+
+Measured on 2026-12-18 with the pinned Espressif Rust 1.100.0.0 toolchain,
+against the same build without the feature:
+
+- WT32-SC01 Plus: the application image grows by 12,656 bytes and static RAM
+  grows by 16 bytes.
+- WT32-SC01: code and read-only data (`.text` and `.rodata` sections of the
+  ELF) grow by 10,272 bytes. `.data` does not change. This figure does not
+  include the `sudo` group check, which adds 144 bytes on the Plus.
+
+To leave the assistant out, build with `--no-default-features` and the other
+default features.
 
 ## Language models
 

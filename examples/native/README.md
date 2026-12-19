@@ -175,6 +175,10 @@ The example assumes an existing account named `administrator`, so it clicks the
 fresh image there is no account yet: the button is `Create account`, with
 `New password` and `Confirm the new password` fields.
 
+The first login of an account in the `sudo` group opens the first boot
+assistant. Before the desktop shows, click `Skip` once, or twice with a Wi-Fi
+interface such as `--mock-wifi`.
+
 `find` requires exactly one matching visible element and a complete tree.
 `click` resolves a unique control under the graphics lock, hit-tests its current
 clipped center, and atomically queues its pointer click. It rejects ambiguous,
