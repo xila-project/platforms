@@ -65,7 +65,7 @@ reserves its DMA buffer and eight descriptors in internal memory at `START`
 and frees them at `STOP` and at close. The buffer size must be a multiple of
 192 bytes from 768 to 32,640, so that each descriptor holds whole frames of
 every supported size.
-The WT32-SC01 Plus uses a 4,032-byte buffer.
+The WT32-SC01 Plus uses an 8,064-byte buffer.
 
 `package-slh-dsa-sha2-128s` lets the package installer verify packages signed
 with the Ed25519 plus SLH-DSA-SHA2-128s hybrid suite. It enables

@@ -265,9 +265,12 @@ fn main() -> ! {
             ),
             port: i2s::Port::I2s0,
             configuration,
-            // 21 ms of 48 kHz 16-bit stereo, in four 1,008-byte descriptors
-            // that hold whole frames of every size.
-            buffer_bytes: 4032,
+            // Eight 1,008-byte descriptors that hold whole frames of every
+            // size: 42 ms of 48 kHz 16-bit stereo, 21 ms of 8-byte frames. A
+            // writer has six descriptor periods (15.75 ms for 8-byte frames)
+            // to fill a descriptor again. With 4,032 bytes (7.9 ms), one wait
+            // of 8.2 ms for readiness stopped the DMA on the board.
+            buffer_bytes: 8064,
         }
     };
 
