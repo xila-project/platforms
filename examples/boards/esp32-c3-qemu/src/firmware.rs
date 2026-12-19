@@ -61,7 +61,6 @@ fn main() -> ! {
         display: None,
         sd_card: None,
         gpio: None,
-        adc: None,
         real_time_clock: Some(real_time_clock),
         #[cfg(feature = "watchdog")]
         watchdog: (

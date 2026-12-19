@@ -302,6 +302,8 @@ async fn transmit_session(
     state: &'static State,
     last_underrun_log: &mut Option<Instant>,
 ) -> core::result::Result<I2sTx<'static, Async>, &'static str> {
+    #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+    let _sleep_lock = task::power::SleepLock::acquire(task::power::LockClass::Audio);
     // SAFETY: transfer drops before allocation, including on error and
     // cancellation. The normal stop path releases the buffer explicitly.
     let buffer = unsafe { allocation.buffer() }.map_err(|_| "could not prepare transmit DMA")?;

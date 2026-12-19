@@ -83,3 +83,10 @@ draft waits for platforms#246.
 | [0062](0062-run-language-models-with-states.md) | Run language models with states | Accepted | 2026-12-14 |
 | [0063](0063-verify-hybrid-signatures-on-wt32-boards.md) | Verify hybrid package signatures on the WT32 boards | Accepted | 2026-12-14 |
 | [0064](0064-seed-story-writer-in-browser-and-native-images.md) | Seed Story Writer in the browser and native images | Accepted | 2026-12-15 |
+| [0065](0065-fuse-language-model-attention.md) | Fuse language model attention | Accepted | 2026-12-15 |
+| [0067](0067-esp32-p4-entropy.md) | Reserve ADC1 for ESP32-P4 entropy by default | Accepted | 2026-12-18 |
+| [0068](0068-nordic-i2c-dma-storage.md) | Keep Nordic I2C DMA buffers owned by the controller | Proposed | 2026-12-15 |
+| [0069](0069-probe-filtered-twai-frames.md) | Keep one accepted CAN frame across readiness probes | Accepted | 2026-12-15 |
+| [0070](0070-transmit-classic-remote-frames.md) | Keep the requested length of a classic CAN remote frame | Accepted | 2026-12-15 |
+| [0071](0071-answer-multicast-dns-on-network-boards.md) | Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host | Accepted | 2026-12-18 |
+| [0072](0072-build-esp-radio-without-wifi-softap.md) | Build esp-radio without Wi-Fi access point support | Accepted | 2026-12-18 |

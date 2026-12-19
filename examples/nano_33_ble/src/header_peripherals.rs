@@ -3,25 +3,27 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
-use drivers_nordic::peripherals::{NordicAdc, NordicI2c, NordicPwm, NordicSpi, NordicUart};
+use drivers_nordic::peripherals::{
+    NordicAdc, NordicI2c, NordicPwm, NordicSpi, NordicUart, NordicUartWakers,
+};
 use embassy_nrf::{
     Peri, bind_interrupts, buffered_uarte,
     gpio::{Level, Output, OutputDrive},
-    peripherals as hardware, saadc, spim, twim, uarte,
+    peripherals as hardware, saadc, spim, uarte,
 };
 use peripherals::{i2c::BusConfig, pwm::ChannelId, spi::DeviceConfig};
 use xila::{io_error, task, virtual_file_system::VirtualFileSystem};
 
 bind_interrupts!(struct Interrupts {
-    TWISPI0 => twim::InterruptHandler<hardware::TWISPI0>;
     SPI2 => spim::InterruptHandler<hardware::SPI2>;
     UARTE1 => buffered_uarte::InterruptHandler<hardware::UARTE1>;
     SAADC => saadc::InterruptHandler;
 });
 
-const I2C_COPY_LENGTH: usize = 64;
+const I2C_BUFFER_LENGTH: usize = 128;
 const UART_RECEIVE_LENGTH: usize = 128;
 const UART_TRANSMIT_LENGTH: usize = 64;
+static UART_WAKERS: NordicUartWakers = NordicUartWakers::new();
 
 pub struct HeaderPeripherals {
     pub i2c: Peri<'static, hardware::TWISPI0>,
@@ -52,19 +54,17 @@ impl HeaderPeripherals {
         task: task::TaskIdentifier,
     ) -> io_error::Result<()> {
         // TWIM0 and SPIM0 share a hardware instance. SPIM2 is independent.
-        let i2c = twim::Twim::new(
+        let i2c = NordicI2c::new(
             self.i2c,
-            Interrupts,
             self.i2c_data,
             self.i2c_clock,
-            twim::Config::default(),
-            Box::leak(Box::new([0; I2C_COPY_LENGTH])),
+            Box::leak(Box::new([0; I2C_BUFFER_LENGTH])),
         );
         drivers_peripherals::i2c::mount_i2c_device(
             file_system,
             task,
             "i2c0",
-            NordicI2c::new(i2c),
+            i2c,
             BusConfig::new(100_000),
         )
         .await?;
@@ -107,7 +107,7 @@ impl HeaderPeripherals {
             file_system,
             task,
             "uart1",
-            NordicUart::new(uart, UART_RECEIVE_LENGTH),
+            NordicUart::new(uart, UART_RECEIVE_LENGTH, &UART_WAKERS),
         )
         .await?;
 

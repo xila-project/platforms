@@ -111,7 +111,7 @@ The hardware boards mount these endpoints on their expansion connectors.
 | ESP32-C3-DevKitM-1 | Reserved for entropy | Unavailable |
 | WT32-SC01 | Reserved for entropy | IO33 |
 | WT32-SC01 Plus | Reserved for entropy | J5 pin 4, GPIO 11 |
-| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 | Unavailable |
+| ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 with `analog-input` | Unavailable |
 
 The ESP32-P4X ADC node exposes one input as logical channel 0. The board
 sets 12-bit resolution and approximately 11 dB attenuation. The esp-hal basic
@@ -288,13 +288,10 @@ Check the chip revision and flash capacity on your board before flashing.
 The firmware adds detected external pseudo-static memory (PSRAM) to the
 internal heap and keeps LittleFS in the 12.8 MB `storage` partition of
 `esp32-p4-function-ev-board/partitions.csv`.
-Because [the firmware does not enable the onboard ESP32-P4 entropy source yet][entropy],
-nonempty reads of `/devices/random/source` return `DeviceUnavailable`.
-The firmware writes no seed marker to a fresh file system without an entropy
-source. A fresh board reaches the login prompt but has no account to sign in
-with. Existing accounts can still authenticate with their stored password
-salts. A future firmware with a secure entropy source will also need to handle
-initial account setup on boards that already booted this image.
+The default firmware reserves ADC1 as a continuous entropy source for
+`/devices/random/source`. On blank storage, the first login creates the first
+account. The optional [`analog-input` feature](esp32-p4-function-ev-board)
+assigns ADC1 to GPIO 20.
 
 The `watchdog` feature is off by default until the timer group watchdog
 passes a hardware test. Build with `--features watchdog` to test the
@@ -513,6 +510,19 @@ budget roughly 300 KiB steady and 400-450 KiB during loading. These are estimate
 from the allocation sizes. The loader caps the staging buffer at 256 KiB.
 Weather requires a Wi-Fi connection.
 
+**Multicast DNS.** The default `multicast-dns` feature starts the Core
+responder, so the board answers multicast DNS queries and is reachable as
+`<host name>.local` from the network
+([platforms#382](https://github.com/xila-project/platforms/issues/382), Core
+decision 0349). On 2026-12-18 it cost 22,016 bytes of flash (application image
+2,823,392 to 2,845,408 bytes of the 4,194,304-byte firmware partition) and 24
+bytes of static RAM (236,668 to 236,692 bytes) on this board. The host name
+comes from `/configuration/system/multicast_dns.json`, written by root only;
+without the file, the board answers as `xila-` followed by six hexadecimal
+digits of its Wi-Fi MAC address. Build with `--no-default-features` and the
+other features that you need to leave the responder out. The native example
+answers on its TAP interface the same way.
+
 **Migration from the 3 MiB factory layout.** Back up your storage data before
 upgrading. Reflash the partition table with the firmware command above, then
 write the storage image at the new offset below, or erase the new partition so
@@ -554,7 +564,6 @@ touch display get Core's system on-screen keyboard in this mode too, for the
 startup application's text fields.
 
 [board]: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4x-function-ev-board/user_guide.html
-[entropy]: https://github.com/xila-project/platforms/issues/410
 
 ## Build and flash the WT32-SC01 firmware
 
@@ -734,7 +743,11 @@ Wi-Fi-only firmware. It disables all default features, including WebAssembly,
 the neural-network loader, the UTC offset form of Settings and the installer. Calculator and
 Digits cannot start on it. Its application image uses 2,684,400 bytes and its
 main stack has 50,688 bytes. No release file contains it, and it has not run on
-a board.
+a board. The `wifi` feature also answers multicast DNS queries, so the board is
+reachable as `<host name>.local` ([platforms#382](https://github.com/xila-project/platforms/issues/382));
+on 2026-12-18 the responder cost 24,192 bytes of flash (application image
+2,363,600 to 2,387,792 bytes of the 3,276,800-byte firmware partition, 889,008
+bytes left free) and no static RAM on this build.
 
 On the earlier PSRAM heap build (#203), the board reported a 4,390,912-byte
 global heap and a main stack high-water mark of 23,632 bytes out of 79,348
@@ -926,23 +939,47 @@ The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the m
 
 ## CAN
 
-Enable `can` on a WT32-SC01 or WT32-SC01 Plus to mount
-`/devices/can/can0`. The board uses classic CAN at 500 kbit/s and reserves
-the two pins in this table. It removes their GPIO device nodes.
+Enable `can` on a WT32-SC01, WT32-SC01 Plus or ESP32-P4X-Function-EV-Board to
+mount `/devices/can/can0`. The board starts classic CAN at 500 kbit/s and
+reserves the two pins in this table. Where the board mounts GPIO device nodes,
+it removes those pins from `/devices/gpio`.
 
 | Board | Transmit | Receive |
 |---|---|---|
 | WT32-SC01 | IO25 (GPIO 25) | IO26 (GPIO 26) |
 | WT32-SC01 Plus | J5 pin 7 (GPIO 14) | J5 pin 8 (GPIO 21) |
+| ESP32-P4X-Function-EV-Board | J1 pin 11 (GPIO 21) | J1 pin 12 (GPIO 22) |
 
-For a CAN bus, connect the pins to a transceiver with 3.3 V logic. For
-single-board self-test, build with `can-loopback` and connect transmit to
-receive with a jumper. Send a classic data frame and poll for a readable
-frame with the same identifier and data.
+The ESP32-P4X-Function-EV-Board has no on-board transceiver, so connect J1
+pins 11 and 12 (next to the ADC input on J1 pin 13) to an external 3.3 V
+transceiver; pulse-width modulation uses J1 pin 7 (GPIO 23) and avoids pin 11.
 
-The bit rate and mode are fixed when the board initializes TWAI. Applications
-can change the acceptance filters at runtime. See
-[the CAN device ABI](https://github.com/xila-project/core/blob/dace53c9fe7f97313815331827278829f9fe32b5/devices/src/can.rs)
+For a CAN bus, connect the pins to a transceiver with 3.3 V logic.
+For a single-board bench self-test without a transceiver, build with
+`can-loopback` and connect transmit to receive with a jumper. This build
+selects open-drain transmit and pull-ups at startup, leaves the pin drive
+mode unchanged across rate changes, and rejects normal mode at runtime
+with `Unsupported`. Without `can-loopback`, transmit stays push-pull and
+self-test can still drive a connected transceiver.
+
+Use `SET_CONFIGURATION` to select 125, 250, 500 or 1,000 kbit/s.
+Use `SET_MODE` to select normal, listen-only or loopback mode.
+Listen-only mode rejects writes. A rate, mode or filter change works
+even from bus-off, keeps the acceptance filters across configuration
+changes, drains received frames from the hardware FIFO and software
+buffer, and resets both error counters to 0 (the listen-only errata sets
+the receive counter to 128 on ESP32, ESP32-S2, ESP32-S3 and ESP32-C3).
+A restart is expected to halt and drop any in-flight frame already
+accepted for transmit;
+[platforms#535](https://github.com/xila-project/platforms/issues/535)
+tracks the hardware check.
+A rejected request leaves the previous settings and filters in use.
+
+Classic remote frames request 0 to 8 bytes and carry no data.
+For a loopback test, send a data frame and then a remote frame.
+Read both frames. Check the identifier format, identifier, data and
+requested length against the transmitted values. See
+[the CAN device interface](https://github.com/xila-project/core/blob/04a17ecae8a874ad6b6b8ab6cfe6c7ecef97312f/devices/src/can.rs)
 for the frame format and control commands.
 
 ## WebAssembly launch limits

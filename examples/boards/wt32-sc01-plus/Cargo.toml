@@ -54,6 +54,9 @@ can = ["firmware/can"]
 # Use the same pins with a TX-to-RX jumper and no transceiver.
 can-loopback = ["can"]
 one_wire = ["firmware/one_wire", "dep:static_cell"]
+# Answer multicast DNS queries for `<host name>.local` over Wi-Fi
+# (platforms#382). On by default: the factory partition has room for it.
+multicast-dns = ["firmware/multicast-dns"]
 # Time zone features of Settings and the shell, passed to the firmware. The
 # default is all zone names: the board ships the whole IANA table and the raw
 # TZ string editor, so the UTC offset form stays opt-in through its own
@@ -61,9 +64,11 @@ one_wire = ["firmware/one_wire", "dep:static_cell"]
 # See examples/boards/README.md for the flash cost of each.
 default = [
   "latin-glyphs",
+  "multicast-dns",
   "neural-network-language-model",
   "package-installer",
   "package-slh-dsa-sha2-128s",
+  "power-management",
   "screen-idle",
   "speaker",
   "storage-format",
@@ -75,6 +80,7 @@ default = [
 # input, which does not reach the application (core#1095, platforms#358).
 # The timeouts are in the Settings appearance section.
 screen-idle = ["firmware/screen-idle"]
+power-management = ["firmware/power-management"]
 # Font glyphs for French, German, Spanish, Italian, Portuguese and Polish text,
 # such as file and network names. A build of one locale has its alphabet
 # without this feature.

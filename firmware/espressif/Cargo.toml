@@ -24,7 +24,6 @@ command_line_shell = { workspace = true, default-features = false, features = [
 critical-section = { workspace = true }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_espressif = { package = "xila-drivers-espressif", path = "../../drivers/espressif", default-features = false, features = [
-  "adc",
   "console",
   "executor",
   "gpio",
@@ -33,10 +32,7 @@ drivers_espressif = { package = "xila-drivers-espressif", path = "../../drivers/
   "real-time-clock",
   "time",
 ] }
-drivers_peripherals = { workspace = true, features = [
-  "adc",
-  "real-time-clock",
-] }
+drivers_peripherals = { workspace = true, features = ["real-time-clock"] }
 drivers_shared = { workspace = true, default-features = false, features = [
   "root-file-system",
 ] }
@@ -47,6 +43,7 @@ embedded-storage = "0.3"
 esp-bootloader-esp-idf = { version = "0.7", default-features = false }
 esp-hal = { version = "=1.3.0", features = ["unstable"] }
 esp-storage = { version = "0.11", features = ["embedded-storage"] }
+miniserde = { workspace = true, default-features = false, optional = true }
 startup_application = { package = "xila-startup-application", path = "../startup_application" }
 xila = { workspace = true, default-features = false, features = [
   "task_metrics",
@@ -89,6 +86,7 @@ crash = [
   "drivers_espressif/crash",
   "command_line_shell/crash-command",
 ]
+analog-input = ["drivers_espressif/adc", "drivers_peripherals/adc"]
 can = ["drivers_espressif/can", "drivers_peripherals/can"]
 # LEDC output on chips supported by esp-hal.
 pwm = ["drivers_espressif/pwm", "drivers_peripherals/pwm"]
@@ -125,6 +123,11 @@ settings = ["graphical-runtime", "dep:settings"]
 terminal = ["graphical-runtime", "dep:terminal"]
 wasm-graphics = ["graphical-runtime", "wasm?/graphics"]
 screen-idle = ["xila/screen_idle", "settings?/screen_idle"]
+power-management = [
+  "dep:miniserde",
+  "drivers_espressif/power-management",
+  "xila/power_management",
+]
 # WebAssembly runtime mounted at `/applications/executables/wasm`. Combined
 # with `wasm-graphics`, guests also receive the LVGL graphics host import. At each
 # launch, the runtime checks the size and SHA-256 of the executable against the
@@ -161,6 +164,9 @@ wifi = [
   "drivers_shared/network",
   "xila/network",
 ]
+# Answer multicast DNS queries for `<host name>.local` on the Wi-Fi interface
+# (xila-project/platforms#382, Core decision 0349). Off by default.
+multicast-dns = ["wifi", "xila/multicast_dns"]
 improv = ["wifi", "drivers_espressif/improv"]
 wifi-command = ["wifi", "command_line_shell/wifi-command"]
 transport_layer_security = ["wifi", "drivers_shared/transport_layer_security"]
