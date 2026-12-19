@@ -26,15 +26,10 @@ const RUNNER: &str = "/applications/executables/wasm";
 const TOP_LEVEL_SHORTCUT: &str = "shortcuts/main.json";
 const MAXIMUM_UPLOAD_BYTES: usize = wasm::DEFAULT_SOURCE_LIMIT;
 
-#[wasm_bindgen(inline_js = r#"
-export async function registerXilaApplicationUpload(run) {
-    const { connectApplicationUpload } = await import(new URL('./application_upload.mjs', document.baseURI));
-    return connectApplicationUpload(run);
-}
-"#)]
+#[wasm_bindgen(module = "/application_upload.mjs")]
 extern "C" {
-    #[wasm_bindgen(catch, js_name = registerXilaApplicationUpload)]
-    async fn register(run: &Function) -> Result<Function, JsValue>;
+    #[wasm_bindgen(catch, js_name = connectApplicationUpload)]
+    fn register(run: &Function) -> Result<Function, JsValue>;
 }
 
 pub struct BrowserShell;
@@ -58,7 +53,7 @@ impl ExecutableTrait for BrowserShell {
                     })
                 },
             );
-            let disconnect = register(callback.as_ref().unchecked_ref()).await;
+            let disconnect = register(callback.as_ref().unchecked_ref());
             if disconnect.is_err() {
                 xila::log::warning!("Could not load browser application upload controls");
             }
