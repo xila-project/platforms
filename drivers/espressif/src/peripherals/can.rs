@@ -466,10 +466,10 @@ fn enable_interrupts(enabled: bool) {
 
 fn has_overrun() -> bool {
     let status = TWAI0::regs().status().read();
-    #[cfg(any(feature = "esp32c6", feature = "esp32h2"))]
+    #[cfg(any(feature = "esp32c6", feature = "esp32h2", feature = "esp32p4"))]
     return status.overrun().bit_is_set();
 
-    #[cfg(not(any(feature = "esp32c6", feature = "esp32h2")))]
+    #[cfg(not(any(feature = "esp32c6", feature = "esp32h2", feature = "esp32p4")))]
     status.overrun_st().bit_is_set()
 }
 
@@ -481,10 +481,10 @@ fn clear_overrun(discard_head: bool) {
             command.release_buf().set_bit();
         }
 
-        #[cfg(any(feature = "esp32c6", feature = "esp32h2"))]
+        #[cfg(any(feature = "esp32c6", feature = "esp32h2", feature = "esp32p4"))]
         return command.clear_data_overrun().set_bit();
 
-        #[cfg(not(any(feature = "esp32c6", feature = "esp32h2")))]
+        #[cfg(not(any(feature = "esp32c6", feature = "esp32h2", feature = "esp32p4")))]
         command.clr_overrun().set_bit()
     });
 }

@@ -939,14 +939,20 @@ The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the m
 
 ## CAN
 
-Enable `can` on a WT32-SC01 or WT32-SC01 Plus to mount
-`/devices/can/can0`. The board starts classic CAN at 500 kbit/s and reserves
-the two pins in this table. It removes their GPIO device nodes.
+Enable `can` on a WT32-SC01, WT32-SC01 Plus or ESP32-P4X-Function-EV-Board to
+mount `/devices/can/can0`. The board starts classic CAN at 500 kbit/s and
+reserves the two pins in this table. Where the board mounts GPIO device nodes,
+it removes those pins from `/devices/gpio`.
 
 | Board | Transmit | Receive |
 |---|---|---|
 | WT32-SC01 | IO25 (GPIO 25) | IO26 (GPIO 26) |
 | WT32-SC01 Plus | J5 pin 7 (GPIO 14) | J5 pin 8 (GPIO 21) |
+| ESP32-P4X-Function-EV-Board | J1 pin 11 (GPIO 21) | J1 pin 12 (GPIO 22) |
+
+The ESP32-P4X-Function-EV-Board has no on-board transceiver, so connect J1
+pins 11 and 12 (next to the ADC input on J1 pin 13) to an external 3.3 V
+transceiver; pulse-width modulation uses J1 pin 7 (GPIO 23) and avoids pin 11.
 
 For a CAN bus, connect the pins to a transceiver with 3.3 V logic.
 For a single-board bench self-test without a transceiver, build with
