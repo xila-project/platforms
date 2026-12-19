@@ -172,21 +172,40 @@ impl RequestHandler for HidRequestHandler {
 /// forces VBUSVALID, so an unplugged cable shows up as a suspend, not as a power
 /// removal, and embassy-usb does not disable the endpoints on suspend, so the
 /// connection state has to be tracked here.
-struct BusEventHandler;
+struct BusEventHandler {
+    #[cfg(feature = "power-management")]
+    sleep_lock: Option<task::power::SleepLock>,
+}
+
+impl BusEventHandler {
+    fn apply(&mut self, event: BusEvent) {
+        #[cfg(feature = "power-management")]
+        match event {
+            BusEvent::Reset | BusEvent::Configured | BusEvent::Resumed => {
+                self.sleep_lock.get_or_insert_with(|| {
+                    task::power::SleepLock::acquire(task::power::LockClass::Console)
+                });
+            }
+            BusEvent::Suspended | BusEvent::PowerRemoved => self.sleep_lock = None,
+            BusEvent::Unconfigured => {}
+        }
+        apply_bus_event(event);
+    }
+}
 
 impl Handler for BusEventHandler {
     fn enabled(&mut self, enabled: bool) {
         if !enabled {
-            apply_bus_event(BusEvent::PowerRemoved);
+            self.apply(BusEvent::PowerRemoved);
         }
     }
 
     fn reset(&mut self) {
-        apply_bus_event(BusEvent::Reset);
+        self.apply(BusEvent::Reset);
     }
 
     fn configured(&mut self, configured: bool) {
-        apply_bus_event(if configured {
+        self.apply(if configured {
             BusEvent::Configured
         } else {
             BusEvent::Unconfigured
@@ -194,7 +213,7 @@ impl Handler for BusEventHandler {
     }
 
     fn suspended(&mut self, suspended: bool) {
-        apply_bus_event(if suspended {
+        self.apply(if suspended {
             BusEvent::Suspended
         } else {
             BusEvent::Resumed
@@ -223,7 +242,10 @@ static mut USB_BUFFERS: UsbBuffers = UsbBuffers {
     cdc_state: CdcAcmState::new(),
     hid_state: HidState::new(),
     hid_request_handler: HidRequestHandler,
-    bus_event_handler: BusEventHandler,
+    bus_event_handler: BusEventHandler {
+        #[cfg(feature = "power-management")]
+        sleep_lock: None,
+    },
 };
 
 /// The runner of the composite device, stored by [`UsbHumanInterface::new`] and

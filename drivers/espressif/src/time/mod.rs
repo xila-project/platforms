@@ -17,12 +17,14 @@ use esp_hal::timer::systimer::{Alarm as SystemTimerAlarm, SystemTimer, Unit};
 use esp_hal::{time::Instant, timer::timg::Timer};
 
 // Split long Embassy deadlines into delays that fit either hardware timer.
-const MAXIMUM_ALARM_MICROSECONDS: u64 = 60_000_000;
+pub(crate) const MAXIMUM_ALARM_MICROSECONDS: u64 = 60_000_000;
 const _: () = assert!(embassy_time_driver::TICK_HZ == 1_000_000);
 
 struct Alarm {
     timer: OneShotTimer<'static, Blocking>,
     counter: Counter,
+    #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+    expiration: u64,
 }
 
 impl Alarm {
@@ -34,6 +36,10 @@ impl Alarm {
         loop {
             let now = self.now();
             let expiration = queue.next_expiration(now);
+            #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+            {
+                self.expiration = expiration;
+            }
             if expiration == u64::MAX {
                 self.timer.unlisten();
                 self.timer.stop();
@@ -95,6 +101,29 @@ impl Driver for TimeDriver {
 
 embassy_time_driver::time_driver_impl!(static DRIVER: TimeDriver = TimeDriver::new());
 
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+pub(crate) fn microseconds_until_next_timer() -> u64 {
+    DRIVER.with_state(|state| {
+        let Some(alarm) = &mut state.alarm else {
+            return u64::MAX;
+        };
+        match alarm.expiration {
+            u64::MAX => u64::MAX,
+            expiration => expiration.saturating_sub(alarm.now()),
+        }
+    })
+}
+
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+pub(crate) fn resume_after_light_sleep() {
+    DRIVER.with_state(|state| {
+        if let Some(alarm) = &mut state.alarm {
+            alarm.timer.clear_interrupt();
+            alarm.schedule(&mut state.queue);
+        }
+    });
+}
+
 #[esp_hal::handler]
 fn alarm_handler() {
     DRIVER.with_state(|state| {
@@ -148,6 +177,8 @@ fn initialize_alarm(mut timer: OneShotTimer<'static, Blocking>, mask: u64, frequ
         let mut alarm = Alarm {
             timer,
             counter: Counter::new(counter_value(), mask, frequency),
+            #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+            expiration: u64::MAX,
         };
         alarm.schedule(&mut state.queue);
         state.alarm = Some(alarm);

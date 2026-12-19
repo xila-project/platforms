@@ -303,6 +303,13 @@ pub(super) async fn run(
             false
         }
     };
+    // With light sleep selected, leave an unconfigured radio off at boot.
+    // A configured station still joins its saved network.
+    #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+    if preferred.is_none() && task::power::policy() == task::power::Policy::LightSleep {
+        start_now = false;
+    }
+
     let timer_group = TimerGroup::new(peripherals.scheduler_timer);
     let mut scheduler = Some(timer_group.timer0);
     let mut watchdog = timer_group.wdt;
@@ -344,9 +351,18 @@ pub(super) async fn run(
             set_radio_failure();
             continue;
         }
+        #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+        let network_sleep_lock = task::power::SleepLock::acquire(task::power::LockClass::Network);
         arm_watchdog(&mut watchdog);
         if let Some(timer) = scheduler.take() {
             let _ = INTERNAL_HEAP.init(heap);
+            // The scheduler also arms deadlines outside the executor timer
+            // queue. Keep their clock running after the radio is turned off (platforms#564).
+            #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+            core::mem::forget(task::power::SleepLock::acquire(
+                task::power::LockClass::Other,
+            ));
+
             // The existing executor remains on the scheduler's main thread.
             allocation::internal(|| {
                 esp_rtos::start(timer);
@@ -412,6 +428,8 @@ pub(super) async fn run(
         .await;
         // Deinitializing the controller shuts down Wi-Fi and the modem clocks.
         allocation::internal(|| drop(radio));
+        #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+        drop(network_sleep_lock);
         update_state(|state| {
             state.radio = WifiRadioState::OFF;
             state.busy = false;
@@ -773,6 +791,13 @@ async fn associate(
             return Err(WifiConnectionErrorKind::TIMEOUT);
         }
     };
+
+    #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+    if allocation::internal(|| radio.set_power_saving(esp_radio::wifi::PowerSaveMode::Minimum))
+        .is_err()
+    {
+        log::warning!("Wi-Fi: could not enable modem sleep");
+    }
 
     Ok(WifiConnectionInfo {
         ssid: station.ssid,
