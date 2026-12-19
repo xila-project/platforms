@@ -63,6 +63,10 @@ xila = { git = "https://github.com/xila-project/core", branch = "main" }
 local_time = { package = "xila-local-time", git = "https://github.com/xila-project/core", branch = "main" }
 xila_http = { git = "https://github.com/xila-project/core", branch = "main", default-features = false }
 verification = { package = "xila-package-verification", git = "https://github.com/xila-project/package_manager", branch = "main", default-features = false }
+# Firmware update manifest and the firmware keys of `root.json`.
+firmware_manifest = { package = "xila-firmware-manifest", git = "https://github.com/xila-project/package_manager", branch = "main" }
+package_manager = { package = "xila-package-manager", git = "https://github.com/xila-project/package_manager", branch = "main", default-features = false }
+package_manifest = { package = "xila-package-manifest", git = "https://github.com/xila-project/package_manager", branch = "main" }
 # Host file-backed block device driver of the `xila` developer tools, used by the std drivers.
 host_block_device = { package = "xila-tools-host-block-device", git = "https://github.com/xila-project/tools", branch = "main" }
 # Image engine of the `xila` developer tools (`xila image build`).
@@ -178,6 +182,7 @@ members = [
   "examples/wasm",
   "firmware/espressif",
   "firmware/startup_application",
+  "firmware/update",
   "tools/fs_image",
   "tools/firmware_sim",
   "tools/artifacts",

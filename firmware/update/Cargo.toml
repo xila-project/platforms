@@ -1,0 +1,27 @@
+[package]
+name = "xila-firmware-update-backend"
+version.workspace = true
+edition = "2024"
+rust-version.workspace = true
+license = "Apache-2.0"
+description = "Authenticated two-slot firmware update backend, independent of the chip"
+
+[lints]
+workspace = true
+
+[lib]
+name = "firmware_update_backend"
+
+[features]
+# Accept root.json signatures with SLH-DSA-SHA2-128s, for hybrid root keys.
+slh-dsa-sha2-128s = ["package_manager/slh-dsa-sha2-128s"]
+
+[dependencies]
+firmware_update = { workspace = true }
+firmware_manifest = { workspace = true }
+package_manager = { workspace = true, features = ["firmware-update"] }
+verification = { workspace = true, features = ["sha256", "ed25519"] }
+
+[dev-dependencies]
+ed25519-dalek = { version = "3.0", default-features = false }
+package_manifest = { workspace = true }
