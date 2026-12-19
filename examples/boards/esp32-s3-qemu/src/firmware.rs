@@ -75,6 +75,8 @@ fn main() -> ! {
         #[cfg(feature = "crash")]
         pending_crash,
         name: "ESP32-S3 (Espressif QEMU)",
+        #[cfg(feature = "firmware-update")]
+        identifier: "esp32-s3-qemu",
         console: serial.into(),
         flash: peripherals.FLASH,
         storage: STORAGE,

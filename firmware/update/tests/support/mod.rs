@@ -1,4 +1,4 @@
-//! Keys, `root.json` and update files for the tests.
+//! Keys, `root.json` and update files for the tests and the emulator example.
 //!
 //! The keys come from fixed seeds. They are test keys only.
 

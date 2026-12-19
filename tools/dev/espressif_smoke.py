@@ -19,6 +19,19 @@ two native SDK images installed: it logs in, runs the `riscv32imac` example
 from the shell and checks that the loader refuses the image that needs an
 absent extension.
 The crash test checks and keeps the report imported after the software reset.
+
+With --update-files, the S3 runs test the firmware update instead. The
+directory holds the files of the `emulator_files` example of
+`firmware/update`. Each run adds one update file to the image of the previous
+run, logs in and runs `sudo firmware install`. The refused files (bad
+signature, other board, other partition table) must leave both firmware slots,
+the update state and the update floors unchanged. The valid file must fill the
+second slot and mark it `New`. In the same session, a second stream must be
+refused before it writes flash. The next boot must start the second slot, the
+firmware must confirm itself (`Valid`) and raise the floors to the versions of
+the update. A file with the signed manifest of the valid file and one other
+image byte is then refused by its hash, and the next boot still starts the
+second slot.
 """
 
 import argparse
@@ -455,7 +468,8 @@ def check_native_images(emulator, uart, deadline, position):
 
 
 def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, battery=False,
-        first_login=False, crash_elf=None, native_images=False, expect_existing_storage=False):
+        first_login=False, crash_elf=None, native_images=False, expect_existing_storage=False,
+        commands=(), expect_boot=()):
     # Espressif QEMU exposes the virtual RGB panel on the S3 machine.
     check_display = chip == "esp32s3"
     runs.mkdir(parents=True, exist_ok=True)
@@ -505,6 +519,9 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                 before_login, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline)
                 log = before_login + LOGIN_MARKER
                 check_markers(log, chip)
+                for text in expect_boot:
+                    if text not in log:
+                        raise SmokeError(f"the boot log has no {text!r}")
             if expect_existing_storage and "formatting storage" in log:
                 raise SmokeError("LittleFS formatted storage instead of mounting the existing file system")
             if expect_wifi_profile:
@@ -522,7 +539,9 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                 # loaded host.
                 shell_deadline = time.monotonic() + SHELL_TIMEOUT
                 position = login(emulator, uart, shell_deadline, position, first_login)
-                if battery:
+                if commands:
+                    run_with_sudo(emulator, uart, position, commands)
+                elif battery:
                     check_linked_stack(emulator, uart, shell_deadline, position, stack_limit)
                 elif not expect_wifi_profile:
                     check_hexdump(emulator, uart, shell_deadline, position)
@@ -547,6 +566,167 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
     if crash_elf is not None:
         check_crash_report(flash, crash_elf)
     return flash
+
+
+# A firmware update reads and writes several MiB of emulated flash.
+UPDATE_TIMEOUT = 600
+SUDO_PROMPT = re.compile(r"\[sudo\] Password for administrator: ")
+
+
+def run_with_sudo(emulator, uart, position, commands):
+    """Run each (command, expected output) pair with sudo, then wait for the prompt.
+
+    sudo can remember the password for the session, so its prompt is optional."""
+    for command, expected in commands:
+        deadline = time.monotonic() + UPDATE_TIMEOUT
+        send_line(emulator, f"sudo {command}".encode())
+        either = re.compile(f"{SUDO_PROMPT.pattern}|{expected}")
+        _, end = wait_for_uart(emulator, uart, either, deadline, position)
+        log = ANSI_ESCAPE.sub("", uart.read_text(errors="replace"))
+        if SUDO_PROMPT.search(log[position:end]):
+            send_line(emulator, FIRST_PASSWORD)
+            _, end = wait_for_uart(emulator, uart, re.compile(expected), deadline, end)
+        position = end
+        _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
+        print(f"Passed: {command}: {expected}", flush=True)
+
+
+# Layout revision 2 of the WT32-SC01 Plus, which the S3 emulator board uses.
+UPDATE_STATE = (0x11000, 0x2000)
+UPDATE_FLOORS = (0x13000, 0x2000)
+FIRST_SLOT = (0x20000, 0x600000)
+SECOND_SLOT = (0x620000, 0x600000)
+# Manifest body and Ed25519 signature before the image in an update file.
+UPDATE_HEADER = 192
+UPDATE_COMMAND = "firmware install /root.json /root.json.sig /update.xfu"
+# Core reports a failed signature, board, partition table or security version
+# check as "Permission denied", and a malformed stream or a stream in the wrong
+# state as "Invalid parameter".
+UPDATE_REFUSED = r"firmware: the device refused the update \(Permission denied\)"
+STREAM_AFTER_ACTIVATE_REFUSED = r"firmware: the device refused the update \(Invalid parameter\)"
+IMAGE_REFUSED = r"firmware: the device refused the image \(Permission denied\)"
+UPDATE_ACTIVATED = r"firmware: update activated"
+# Versions of root.json and of the manifests of the emulator_files example.
+UPDATE_VERSIONS = (3, 2)
+LOADED_SECOND_SLOT = f"Loaded app from partition at offset {SECOND_SLOT[0]:#x}"
+# esp_ota_img_states_t of ESP-IDF.
+OTA_NEW, OTA_VALID = 0, 2
+
+
+def region(data, area):
+    return bytes(data[area[0]:area[0] + area[1]])
+
+
+def update_state(data):
+    """The sequence and the state of the selected `esp_ota_select_entry_t`: the
+    valid entry with the highest sequence. Sequence n selects slot (n - 1) % 2."""
+    entries = []
+    for index in range(2):
+        offset = UPDATE_STATE[0] + index * 0x1000
+        sequence, _, state, crc = struct.unpack("<I20sII", data[offset:offset + 32])
+        if sequence != 0xFFFFFFFF and crc == zlib.crc32(struct.pack("<I", sequence), 0xFFFFFFFF):
+            entries.append((sequence, state))
+    return max(entries, default=(0, None))
+
+
+def update_floors(data):
+    """The floors (security version, root.json version) and the recorded update
+    (slot, security version, root.json version) of the current floor record:
+    the valid copy with the highest sequence, as `esp_idf` of firmware/update
+    writes it."""
+    records = []
+    for index in range(2):
+        offset = UPDATE_FLOORS[0] + index * 0x1000
+        record = data[offset:offset + 44]
+        magic, sequence, security, candidate_security, root, candidate_root, slot, crc = (
+            struct.unpack("<4sIIIQQI4xI", record))
+        if magic == b"XUFL" and crc == zlib.crc32(record[:40], 0xFFFFFFFF):
+            candidate = None if slot == 0xFFFFFFFF else (slot, candidate_security, candidate_root)
+            records.append((sequence, (security, root), candidate))
+    return max(records, default=(0, (0, 0), None))[1:]
+
+
+def add_update_file(image, destination, files, name):
+    """Put root.json, its signature and FILES/NAME as /update.xfu into the image."""
+    from littlefs import LittleFS, UserContext
+
+    data = bytearray(image.read_bytes())
+    offset = ESP32_S3_STORAGE_OFFSET
+    if len(data) != offset + ESP32_S3_STORAGE_LENGTH:
+        raise SmokeError("ESP32-S3 emulator flash does not match the test partition layout")
+    storage = UserContext(buffer=data[offset:])
+    filesystem = LittleFS(
+        context=storage, block_size=4096, block_count=ESP32_S3_STORAGE_LENGTH // 4096,
+        read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
+    )
+    for inode, (path, source) in enumerate(
+        (("/root.json", "root.json"), ("/root.json.sig", "root.json.sig"), ("/update.xfu", name)),
+        start=0x100010,
+    ):
+        with suppress(FileNotFoundError):
+            filesystem.remove(path)
+        with filesystem.open(path, "wb") as file:
+            file.write((files / source).read_bytes())
+        filesystem.setattr(path, 1, littlefs_attribute(inode, 0, 0, 0o600, 1))
+    filesystem.unmount()
+    data[offset:] = storage.buffer
+    destination.write_bytes(data)
+    return destination
+
+
+def check_update(qemu, image, runs, files):
+    """Refused updates leave the flash unchanged; the valid one boots and confirms itself."""
+    flash = run("esp32s3", qemu, image, runs, first_login=True)
+    for name in ("bad-signature.xfu", "other-board.xfu", "other-layout.xfu"):
+        staged = add_update_file(flash, flash.with_name(f"flash-with-{name}.bin"), files, name)
+        before = staged.read_bytes()
+        flash = run("esp32s3", qemu, staged, runs, commands=[(UPDATE_COMMAND, UPDATE_REFUSED)])
+        after = flash.read_bytes()
+        for area in (UPDATE_STATE, UPDATE_FLOORS, FIRST_SLOT, SECOND_SLOT):
+            if region(before, area) != region(after, area):
+                raise SmokeError(f"{name}: the refused update changed flash at {area[0]:#x}")
+        if region(after, SECOND_SLOT) != b"\xff" * SECOND_SLOT[1]:
+            raise SmokeError(f"{name}: the refused update wrote the second slot")
+        print(f"Passed: {name} is refused and changes no slot, no update state and no floor",
+              flush=True)
+
+    staged = add_update_file(flash, flash.with_name("flash-with-valid.xfu.bin"), files, "valid.xfu")
+    running = region(staged.read_bytes(), FIRST_SLOT)
+    flash = run("esp32s3", qemu, staged, runs, commands=[
+        (UPDATE_COMMAND, UPDATE_ACTIVATED),
+        # The storage has room for one update file only. The device refuses
+        # any stream after ACTIVATE at BEGIN, so the same file serves.
+        (UPDATE_COMMAND, STREAM_AFTER_ACTIVATE_REFUSED),
+    ])
+    after = flash.read_bytes()
+    update = (files / "valid.xfu").read_bytes()[UPDATE_HEADER:]
+    if region(after, FIRST_SLOT) != running:
+        raise SmokeError("the update changed the running slot")
+    if region(after, SECOND_SLOT)[:len(update)] != update:
+        raise SmokeError("the second slot does not hold the update image")
+    if update_state(after) != (2, OTA_NEW):
+        raise SmokeError(f"the update state is {update_state(after)}, not sequence 2 (second slot) New")
+    if update_floors(after) != ((0, 0), (1, *UPDATE_VERSIONS)):
+        raise SmokeError(f"the floor record is {update_floors(after)} after the activation")
+    print("Passed: the valid update fills the second slot and marks it New; a second stream "
+          "in the same session is refused and changes nothing", flush=True)
+
+    staged = add_update_file(flash, flash.with_name("flash-with-changed-image.xfu.bin"), files,
+                             "changed-image.xfu")
+    flash = run("esp32s3", qemu, staged, runs,
+                expect_boot=(LOADED_SECOND_SLOT, "Firmware update: running firmware confirmed"),
+                commands=[(UPDATE_COMMAND, IMAGE_REFUSED)])
+    after = flash.read_bytes()
+    sequence, state = update_state(after)
+    if (sequence, state) != (2, OTA_VALID):
+        raise SmokeError(f"the second slot is not confirmed (sequence {sequence}, state {state})")
+    if update_floors(after) != (UPDATE_VERSIONS, None):
+        raise SmokeError(f"the floor record is {update_floors(after)} after the confirmation")
+    print("Passed: the bootloader starts the second slot, the firmware confirms it and raises "
+          "the floors, and a changed image is refused", flush=True)
+
+    flash = run("esp32s3", qemu, flash, runs, expect_boot=(LOADED_SECOND_SLOT,))
+    print("Passed: the refused image never starts", flush=True)
 
 
 WIFI_TEST_NAME = b"QEMU smoke fixture"
@@ -695,6 +875,8 @@ if __name__ == "__main__":
                         help="the riscv32imac SDK example image the C6 run loads and runs")
     parser.add_argument("--refused-image", type=Path,
                         help="the SDK image needing an absent extension that the C6 loader refuses")
+    parser.add_argument("--update-files", type=Path,
+                        help="the files of the firmware update test (S3 only)")
     parser.add_argument("qemu", type=Path)
     parser.add_argument("image", type=Path)
     parser.add_argument("runs", type=Path)
@@ -712,6 +894,11 @@ if __name__ == "__main__":
         crash_elf = args.crash_elf.resolve() if args.crash_elf is not None else None
         if crash_elf is not None and args.chip != "esp32s3":
             parser.error("--crash-elf requires the esp32s3 board")
+        if args.update_files is not None:
+            if args.chip != "esp32s3":
+                parser.error("--update-files requires the esp32s3 board")
+            check_update(qemu, args.image.resolve(), runs, args.update_files.resolve())
+            sys.exit(0)
         flash = run(args.chip, qemu, args.image.resolve(), runs,
                     stack_limit=stack_limit, first_login=True, crash_elf=crash_elf)
         if args.chip == "esp32s3" and crash_elf is None:

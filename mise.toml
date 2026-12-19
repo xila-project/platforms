@@ -843,6 +843,25 @@ nanoflash layout check examples/boards/wt32-sc01-plus/layout.toml --json > targe
 python3 -I tools/dev/espressif_rollback.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/wt32-sc01-plus-flash.bin target/espressif-emulator/wt32-sc01-plus-layout.json target/espressif-emulator/runs
 """
 
+[tasks."test:esp32-s3-qemu-update"]
+description = "Update the ESP32-S3 QEMU firmware through /devices/system/firmware: refused update files change no flash, a valid one starts from the second slot, confirms itself and raises the floors, and a second stream never starts"
+depends = ["setup:espressif-emulator"]
+tools.node = "{{ vars.node_version }}"
+tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
+tools.uv = "{{ vars.uv_version }}"
+run = """
+set -eu
+files() { cargo run --locked -q -p xila-firmware-update-backend --example emulator_files -- "$@"; }
+# A test root key from a fixed seed. The firmware pins it at build time.
+XILA_FIRMWARE_ROOT_PUBLIC_KEY=$(files key)
+export XILA_FIRMWARE_ROOT_PUBLIC_KEY
+for output in image application; do
+  bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-s3-qemu "$output" --features firmware-update
+done
+files files target/espressif-emulator/esp32-s3-qemu-application.bin target/espressif-emulator/esp32-s3-qemu-partition-table.bin esp32-s3-qemu target/espressif-emulator/update-files
+uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py --update-files target/espressif-emulator/update-files target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs
+"""
+
 [tasks."test:esp32-s3-qemu-crash"]
 description = "Panic and reboot the ESP32-S3 emulator, then decode the report from LittleFS"
 depends = ["setup:espressif-emulator"]

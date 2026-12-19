@@ -42,6 +42,10 @@ watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
 development_transfer = ["firmware/development_transfer"]
+# Over-the-air firmware update through /devices/system/firmware. Off by
+# default. The update emulator test builds it with a test root key in
+# XILA_FIRMWARE_ROOT_PUBLIC_KEY.
+firmware-update = ["firmware/firmware-update"]
 # Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # The default engine: WAMR classic with default features disabled
