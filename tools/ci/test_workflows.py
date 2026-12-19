@@ -63,7 +63,10 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                     bootloader = images['bootloader']
                     data = (manifest.parent / bootloader['path']).read_bytes()
                     self.assertEqual(bootloader['sha256'], sha256(data).hexdigest())
-                    self.assertNotIn('sha256', images['firmware'])
+                    # The application image is the one that is not the bootloader or the
+                    # storage seed: `firmware` on most boards, `firmware-a` with two slots.
+                    firmware = next(name for name in images if name not in ('bootloader', 'storage'))
+                    self.assertNotIn('sha256', images[firmware])
 
     def test_littlefs_configuration_is_owned_by_core(self):
         self.assertFalse((ROOT / 'config/littlefs/little_fs_config.h').exists())
