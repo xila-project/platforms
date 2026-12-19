@@ -510,6 +510,19 @@ budget roughly 300 KiB steady and 400-450 KiB during loading. These are estimate
 from the allocation sizes. The loader caps the staging buffer at 256 KiB.
 Weather requires a Wi-Fi connection.
 
+**Multicast DNS.** The default `multicast-dns` feature starts the Core
+responder, so the board answers multicast DNS queries and is reachable as
+`<host name>.local` from the network
+([platforms#382](https://github.com/xila-project/platforms/issues/382), Core
+decision 0349). On 2026-12-18 it cost 22,016 bytes of flash (application image
+2,823,392 to 2,845,408 bytes of the 4,194,304-byte firmware partition) and 24
+bytes of static RAM (236,668 to 236,692 bytes) on this board. The host name
+comes from `/configuration/system/multicast_dns.json`, written by root only;
+without the file, the board answers as `xila-` followed by six hexadecimal
+digits of its Wi-Fi MAC address. Build with `--no-default-features` and the
+other features that you need to leave the responder out. The native example
+answers on its TAP interface the same way.
+
 **Migration from the 3 MiB factory layout.** Back up your storage data before
 upgrading. Reflash the partition table with the firmware command above, then
 write the storage image at the new offset below, or erase the new partition so
@@ -730,7 +743,11 @@ Wi-Fi-only firmware. It disables all default features, including WebAssembly,
 the neural-network loader, the UTC offset form of Settings and the installer. Calculator and
 Digits cannot start on it. Its application image uses 2,684,400 bytes and its
 main stack has 50,688 bytes. No release file contains it, and it has not run on
-a board.
+a board. The `wifi` feature also answers multicast DNS queries, so the board is
+reachable as `<host name>.local` ([platforms#382](https://github.com/xila-project/platforms/issues/382));
+on 2026-12-18 the responder cost 24,192 bytes of flash (application image
+2,363,600 to 2,387,792 bytes of the 3,276,800-byte firmware partition, 889,008
+bytes left free) and no static RAM on this build.
 
 On the earlier PSRAM heap build (#203), the board reported a 4,390,912-byte
 global heap and a main stack high-water mark of 23,632 bytes out of 79,348
