@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import os
 import subprocess
+import sys
 import tempfile
 import textwrap
 import tomllib
@@ -29,17 +30,37 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             arguments = directory / 'arguments'
             executable.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$NANOFLASH_ARGUMENTS"\n')
             executable.chmod(0o755)
+            # The layout check reads the board with espflash: record its
+            # arguments instead, and run every other script.
+            check = directory / 'check'
+            python = directory / 'python3'
+            python.write_text(
+                '#!/bin/sh\n'
+                'if [ "$1" = tools/dev/espressif_layout_check.py ]; then\n'
+                '  printf \'%s\\n\' "$@" > "$LAYOUT_CHECK_ARGUMENTS"; exit 0\n'
+                'fi\n'
+                f'exec {sys.executable} "$@"\n'
+            )
+            python.chmod(0o755)
             environment = os.environ | {
                 'PATH': f'{directory}:{os.environ["PATH"]}',
                 'FLASH_PORT': '/dev/test-port',
                 'NANOFLASH_ARGUMENTS': str(arguments),
+                'LAYOUT_CHECK_ARGUMENTS': str(check),
             }
             for name in sorted(name for name in tasks if name.startswith('flash:')):
                 arguments.unlink(missing_ok=True)
+                check.unlink(missing_ok=True)
                 subprocess.run(['sh', '-eu', '-c', tasks[name]['run']], check=True,
                                cwd=ROOT, env=environment)
                 values = arguments.read_text().splitlines()
                 self.assertEqual(values[-2:], ['--port', '/dev/test-port'], name)
+                # A WT32-SC01 Plus task that keeps the storage checks the
+                # partition table on the board first (decision 0073).
+                if name.startswith('flash:wt32-sc01-plus') and 'erase-storage' not in name:
+                    values = check.read_text().splitlines()
+                    self.assertIn('/dev/test-port', values, name)
+                    self.assertIn('examples/boards/wt32-sc01-plus/layout.toml', values, name)
 
         for board in ('wt32-sc01', 'wt32-sc01-plus'):
             normal = tomllib.loads(read(f'examples/boards/{board}/manifest.toml'))

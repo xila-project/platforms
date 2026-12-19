@@ -128,7 +128,8 @@ RESET, then release BOOT.
 Set `FLASH_PORT` to the port that appears in download mode. The task builds
 the USB human interface application image. It writes the bootloader, the
 partition table and the application image. It preserves the `storage`
-partition.
+partition, and it stops as the default task does when the board has another
+partition table.
 
 ```sh
 export FLASH_PORT=/dev/ttyACM0
@@ -587,6 +588,6 @@ Design decisions that concern this crate:
 
 ## Flashing with nanoflash
 
-The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01-plus`. The default task writes the bootloader, partition table and firmware into `firmware-a`, erases `update-state` and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-plus-erase-storage`.
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01-plus`. The default task writes the bootloader, partition table and firmware into `firmware-a`, erases `update-state` and preserves storage. It first reads the partition table on the board and stops if the table differs from the layout, because the firmware would then format the storage partition. See the migration from layout revision 1 in [the board guide](../README.md). To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-plus-erase-storage`.
 
 The layout is revision 2 (decision 0073): two firmware slots of 6 MiB for over-the-air updates, and 4,063,232 bytes of storage at `0xC20000`. The bootloader in `bootloader.bin` is built from ESP-IDF v6.1.1 with the configuration in `bootloader/sdkconfig.defaults`. It has the trial boot and the rollback of the ESP-IDF bootloader. To build it again and compare it with the committed file, run `mise run check:wt32-sc01-plus-bootloader`. The task downloads ESP-IDF, its Xtensa GCC and its Python packages into `target/espressif-bootloader`.

@@ -60,7 +60,12 @@ also writes the bootloader and generates the partition table from the layout.
 The Arduino installation uses the board's existing bootloader.
 
 A firmware update preserves the storage partition. The WT32 update assumes
-that the device already uses the published layout. The release uses the
+that the device already uses the published layout: nanoflash writes the
+firmware at the offset of that layout and cannot read the partition table on
+the board. A release that changes the layout of a board needs a full
+installation on that board, and the update file of that release makes a board
+with the old layout unable to start. Layout revision 2 of the WT32-SC01 Plus
+is such a change (decision 0073). The release uses the
 default configuration of each board. HTTPS is disabled on the WT32-SC01 Plus
 because the image with TLS exceeds the 4 MiB firmware partition.
 

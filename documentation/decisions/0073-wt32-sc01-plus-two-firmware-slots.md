@@ -46,11 +46,15 @@ of every device again. The application reads the table at the same offset:
 The second-stage bootloader comes from ESP-IDF v6.1.1 (commit `051e4c4e`) with
 the committed configuration in
 [`bootloader/sdkconfig.defaults`](../../examples/boards/wt32-sc01-plus/bootloader/sdkconfig.defaults):
-`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`, the partition table at `0x10000`, a
-16 MiB DIO header at 80 MHz, and `CONFIG_APP_REPRODUCIBLE_BUILD`. Hardware
-anti-rollback stays off, because it writes eFuses. The committed
-`bootloader.bin` is 20,672 bytes. Its SHA-256 is
-`feaa377087d8882ef3f98302756f5f0b0a3ee0e293def46e965b7cfb8ef5b504`, and the
+`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`, the partition table at `0x10000`,
+16 MiB of flash at 80 MHz in QIO mode, and `CONFIG_APP_REPRODUCIBLE_BUILD`.
+With QIO, the header of `bootloader.bin` stays DIO for the ROM, and the
+bootloader switches the flash chip to quad I/O before it loads the application
+(it prints `qio_mode: Enabling QIO for flash chip`). Without this setting, the
+firmware runs from flash in dual I/O (decision 0028). Hardware anti-rollback
+stays off, because it writes eFuses. The committed `bootloader.bin` is 22,112
+bytes. Its SHA-256 is
+`7f53695a4ffc24ded8e38f80e0a203d9d886f7686e93cfbcc2f56f98a7fc7c15`, and the
 manifests pin it as before (0039). `mise run check:wt32-sc01-plus-bootloader`
 builds it again with `tools/dev/build_espressif_bootloader.sh` and compares the
 bytes. Two builds from two directories on 2026-12-19 gave the same file.
@@ -93,6 +97,15 @@ digest changes with every offset or size without a number to maintain.
 
 - The move from revision 1 to revision 2 erases the storage partition. No
   compatibility layer exists before the first release.
+- A release update file writes only the firmware and keeps the partition table
+  on the board. The revision 2 update file makes a revision 1 board unable to
+  start, and an older update file makes a revision 2 board unable to start.
+  nanoflash cannot read the partition table of the board, so the release
+  update files cannot check it. A board that changes revision needs the full
+  installation.
+- `flash:wt32-sc01-plus` keeps the storage partition. It reads the partition
+  table on the board with espflash first and stops if the table differs from
+  the layout, because the firmware would format the new storage partition.
 - A host installation of the application alone works only while the board
   starts `firmware-a`.
 - A new ESP-IDF release or a configuration change gives a new `bootloader.bin`

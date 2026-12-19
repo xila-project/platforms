@@ -201,8 +201,17 @@ run = 'nanoflash flash --board examples/boards/wt32-sc01/manifest-erase-storage.
 
 [tasks."flash:wt32-sc01-plus"]
 description = "Build and flash the WT32-SC01 Plus firmware with nanoflash"
-depends = ["build:wt32-sc01-plus-application"]
-run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+depends = ["build:wt32-sc01-plus-application", "setup:espflash"]
+run = """
+set -eu
+port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
+# The task keeps the storage partition: stop if the board has another
+# partition table, where the firmware would format the storage (decision 0073).
+python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
+  --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
+  --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
+nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port "$port"
+"""
 
 [tasks."flash:wt32-sc01-plus-erase-storage"]
 description = "Erase WT32-SC01 Plus storage and delete all files"
@@ -211,8 +220,20 @@ run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-erase-sto
 
 [tasks."flash:wt32-sc01-plus-usb-human-interface"]
 description = "Flash the WT32-SC01 Plus firmware with the USB human interface feature"
-depends = ["build:wt32-sc01-plus-usb-human-interface-application"]
-run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-human-interface.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+depends = [
+  "build:wt32-sc01-plus-usb-human-interface-application",
+  "setup:espflash",
+]
+run = """
+set -eu
+port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
+# The task keeps the storage partition: stop if the board has another
+# partition table, where the firmware would format the storage (decision 0073).
+python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
+  --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
+  --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
+nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-human-interface.toml --port "$port"
+"""
 
 [tasks."build:raspberry-pi-pico-2-w"]
 description = "Build the Raspberry Pi Pico 2 W firmware"
