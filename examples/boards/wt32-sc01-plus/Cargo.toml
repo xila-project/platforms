@@ -64,6 +64,7 @@ multicast-dns = ["firmware/multicast-dns"]
 # feature. The `time_zone` shell command is off because Settings covers it.
 # See examples/boards/README.md for the flash cost of each.
 default = [
+  "firmware-update",
   "first-boot-assistant",
   "log-ring",
   "latin-glyphs",
@@ -112,6 +113,12 @@ i2s = ["firmware/i2s"]
 # Story Writer application (applications#512).
 neural-network-language-model = ["firmware/neural-network-language-model"]
 storage-format = ["firmware/storage-format"]
+# Over-the-air firmware update through `/devices/system/firmware` and the
+# `firmware` command, with the two firmware slots of layout revision 2
+# (decision 0073). Set `XILA_FIRMWARE_ROOT_PUBLIC_KEY` at build time to mount
+# the device. With the feature off, an update on trial is not confirmed and
+# the bootloader starts the previous slot at the next reset.
+firmware-update = ["firmware/firmware-update"]
 # Verified HTTPS through `/devices/network/https_client` (decision 0079). The
 # firmware contains the client only when `XILA_TLS_ANCHOR_PUBLIC_KEY` sets the
 # trust store publisher key at build time (platforms#186). Without the key,

@@ -293,6 +293,8 @@ fn main() -> ! {
         #[cfg(feature = "crash")]
         pending_crash,
         name: "WT32-SC01 Plus",
+        #[cfg(feature = "firmware-update")]
+        identifier: "wt32-sc01-plus",
         console,
         flash: peripherals.FLASH,
         storage: STORAGE,

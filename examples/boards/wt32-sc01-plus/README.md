@@ -375,6 +375,31 @@ code: on 2026-12-20 its `.text` was 15,242 bytes smaller than in the released
 build. A check of the released build itself, with debug information, passed
 on the same day (decision 0079).
 
+## Firmware update
+
+The default firmware includes the `firmware-update` feature. Build it with
+`XILA_FIRMWARE_ROOT_PUBLIC_KEY` set to the text form of the repository
+`root.pub`. Then, as root on the board:
+
+```sh
+firmware install /root.json /root.json.sig /update.xfu
+```
+
+The command sends the three files to `/devices/system/firmware`. The kernel
+verifies `root.json` with the pinned root key, the manifest with a firmware
+key of `root.json`, and the board, the partition table, the security version
+and the image hash. It then writes the slot that does not run, reads it back
+and marks it as the next boot slot. The new firmware runs on trial. It
+confirms itself when it mounts the device. If it stops before that, the
+bootloader starts the previous slot at the next boot.
+
+Make the files with `xila-package firmware create` and `xila-package firmware
+sign`. See
+[decision 0075](../../../documentation/decisions/0075-verify-firmware-updates-in-the-kernel.md).
+Without `XILA_FIRMWARE_ROOT_PUBLIC_KEY`, the firmware does not mount the
+device. Without the feature, the firmware does not confirm itself, so an
+update on trial rolls back.
+
 ## Time synchronization
 
 When Wi-Fi is enabled, the firmware sets the UTC clock from the network with
@@ -695,6 +720,7 @@ Design decisions that concern this crate:
 - [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
 - [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
 - [0073. Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)
+- [0075. Verify firmware updates in the kernel against a pinned root key](../../../documentation/decisions/0075-verify-firmware-updates-in-the-kernel.md)
 - [0079. Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set](../../../documentation/decisions/0079-wt32-sc01-plus-verified-https.md)
 - [0081. Build verified HTTPS into the WT32-SC01 Plus development releases](../../../documentation/decisions/0081-verified-https-in-wt32-sc01-plus-development-releases.md)
 
