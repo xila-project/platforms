@@ -38,11 +38,12 @@
 //! The caller supplies no trust key and no slot (Core decision 0332): the
 //! stream only carries documents that the pinned root key signs.
 //!
-//! [`Slot`] gives the flash of the inactive slot and the boot state. The
-//! Espressif firmware implements it with the update state partition of the
-//! ESP-IDF bootloader.
+//! [`Slot`] gives the flash of the inactive slot, the boot state and the
+//! floors. [`esp_idf::EspIdfSlot`] implements it for the ESP-IDF bootloader.
 
 extern crate alloc;
+
+pub mod esp_idf;
 
 use alloc::vec::Vec;
 use firmware_manifest::{MANIFEST_LENGTH, Manifest, Requirements};
