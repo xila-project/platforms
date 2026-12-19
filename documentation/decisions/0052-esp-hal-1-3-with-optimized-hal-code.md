@@ -1,6 +1,6 @@
 # 0052. Move the Espressif boards to esp-hal 1.3 and build esp-hal at opt-level 2 where it needs it
 
-- Status: Accepted
+- Status: Accepted (the `esp-storage` pin is superseded by 0074)
 - Date: 2026-12-12
 - Source: Recorded (https://github.com/xila-project/platforms/issues/398, https://github.com/xila-project/platforms/pull/413)
 - Crates: `xila-drivers-espressif`, `xila-firmware-espressif`, `xila-board-wt32-sc01`, `xila-board-wt32-sc01-plus`, `xila-board-esp32-s3-qemu`, `xila-board-esp32-c3-qemu`, `xila-board-esp32-c3-devkitm-1`, `xila-board-esp32-c6-qemu`, `xila-board-esp32-p4-function-ev-board`

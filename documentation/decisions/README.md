@@ -70,7 +70,7 @@ draft waits for platforms#246.
 | [0049](0049-xtensa-runtime-from-the-esp-hal-release-tag.md) | Take xtensa-lx-rt from the esp-hal 1.2.3 release tag | Superseded by 0052 | 2026-12-10 |
 | [0050](0050-stable-source-path-remapping.md) | Remap source paths with stable compiler flags | Accepted | 2026-12-10 |
 | [0051](0051-speaker-dma-on-demand.md) | Allocate speaker DMA on demand | Superseded by 0060 | 2026-12-08 |
-| [0052](0052-esp-hal-1-3-with-optimized-hal-code.md) | Move the Espressif boards to esp-hal 1.3 and build esp-hal at opt-level 2 where it needs it | Accepted | 2026-12-12 |
+| [0052](0052-esp-hal-1-3-with-optimized-hal-code.md) | Move the Espressif boards to esp-hal 1.3 and build esp-hal at opt-level 2 where it needs it | Accepted (the `esp-storage` pin is superseded by 0074) | 2026-12-12 |
 | [0053](0053-reclaim-bootloader-ram.md) | Use reclaimed bootloader SRAM for the Espressif heap | Accepted | 2026-12-08 |
 | [0054](0054-stm32f746g-discovery.md) | STM32F746G-DISCO: storage, memory and emulator | Accepted | 2026-12-13 |
 | [0055](0055-format-only-blank-storage.md) | Format only blank storage at boot | Accepted | 2026-12-13 |
@@ -91,5 +91,6 @@ draft waits for platforms#246.
 | [0071](0071-answer-multicast-dns-on-network-boards.md) | Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host | Accepted | 2026-12-18 |
 | [0072](0072-build-esp-radio-without-wifi-softap.md) | Build esp-radio without Wi-Fi access point support | Accepted | 2026-12-18 |
 | [0073](0073-wt32-sc01-plus-two-firmware-slots.md) | Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus | Accepted (supersedes parts of 0023 and 0039) | 2026-12-19 |
+| [0074](0074-espressif-flash-access-through-esp-hal.md) | Access the Espressif flash through `esp_hal::flash` | Accepted (supersedes the `esp-storage` pin of 0052) | 2026-12-19 |
 | [0077](0077-stage-browser-application-uploads.md) | Stage browser application uploads on the selected disk | Accepted | 2026-12-19 |
 | [0078](0078-receive-espressif-uart-console-input-in-the-interrupt.md) | Receive Espressif UART console input in the interrupt handler | Accepted | 2026-12-20 |
