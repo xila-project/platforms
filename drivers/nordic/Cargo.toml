@@ -12,7 +12,7 @@ default = ["nrf52840", "usb-console"]
 nrf52840 = ["embassy-nrf/nrf52840"]
 watchdog = ["peripherals/watchdog", "task/watchdog"]
 usb-console = ["drivers_shared/usb-console"]
-one_wire = ["embassy-nrf/unstable-pac", "peripherals/one_wire"]
+one_wire = ["peripherals/one_wire"]
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 embassy-sync = { workspace = true }
@@ -48,6 +48,7 @@ embassy-time = { workspace = true }
 embassy-futures = { workspace = true }
 embassy-nrf = { version = "0.11", default-features = false, features = [
   "time-driver-rtc1",
+  "unstable-pac",
 ] }
 
 [dev-dependencies]

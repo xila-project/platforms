@@ -156,6 +156,9 @@ wifi = [
   "drivers_shared/network",
   "xila/network",
 ]
+# Answer multicast DNS queries for `<host name>.local` on the Wi-Fi interface
+# (xila-project/platforms#382, Core decision 0349). Off by default.
+multicast-dns = ["wifi", "xila/multicast_dns"]
 improv = ["wifi", "drivers_espressif/improv"]
 wifi-command = ["wifi", "command_line_shell/wifi-command"]
 transport_layer_security = ["wifi", "drivers_shared/transport_layer_security"]

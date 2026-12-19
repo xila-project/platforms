@@ -119,11 +119,22 @@ channels for continuous reception.
 
 - **I2C:** Use external pull-ups on A4 and A5. The bus uses seven-bit addresses
   and starts at 100 kHz. It supports 100, 250, and 390 kHz. The 390 kHz setting
-  uses the timing specified by Nordic anomaly 219. Select one of these
-  frequencies before you transfer data. The frequency control can store
-  other values below the maximum, but transfers reject them. The controller
-  supports a single read or write, or one write and one read with a repeated
-  START. A write from flash can contain at most 64 bytes.
+  uses the timing specified by Nordic anomaly 219. The controller rejects
+  other frequencies. A transaction can contain several read and write
+  segments. Adjacent segments in the same direction share an address phase.
+  A change in direction sends a repeated START. The longest read run and
+  the longest write run must fit together in the 128-byte DMA buffer.
+  The same limit applies to writes from flash and RAM. A `TRANSACTION` with
+  one empty write probes the selected address through GPIO at Standard-mode
+  speed. It sends no data bytes. An address that does not respond returns
+  `NotFound`. The driver returns `Unsupported` for any other zero-length
+  read or write.
+
+  A transfer that stalls returns a timeout. If the controller still waits
+  for STOP, requests return a timeout until the target releases the clock.
+  Before the next transfer, the driver can clear a stuck data line with up
+  to nine clock pulses. See [#526](https://github.com/xila-project/platforms/issues/526)
+  for recovery when the peripheral never reports STOPPED.
 - **SPI:** The controller uses 8-bit words and starts at 1 MHz. It rounds
   requested frequencies from 125 kHz to 8 MHz down to a supported clock.
   D13 also drives the yellow onboard LED, which follows the SPI clock.
