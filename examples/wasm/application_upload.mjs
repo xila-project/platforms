@@ -1,6 +1,6 @@
 export const MAXIMUM_UPLOAD_BYTES = 4 * 1024 * 1024;
 
-const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d]; // "\\0asm"
+const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d]; // "\0asm"
 const WASM_VERSION = [0x01, 0x00, 0x00, 0x00]; // version 1
 
 export async function checkApplicationFile(files) {

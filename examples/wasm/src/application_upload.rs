@@ -11,7 +11,7 @@ use wasm_bindgen::{JsCast, JsValue, closure::Closure, prelude::wasm_bindgen};
 use wasm_bindgen_futures::future_to_promise;
 use xila::{
     executable::{self, ExecutableContext, ExecutableTrait, Standard},
-    file_system::Permissions,
+    file_system::{AccessFlags, CreateFlags, Flags, Permissions, Position},
     task::{Manager, TaskIdentifier},
     users::{UserIdentifier, names::SUDO_GROUP_IDENTIFIER},
     virtual_file_system::File,
@@ -130,7 +130,9 @@ async fn upload(
     } else {
         ARCHIVE_PATH
     };
-    let permissions = Permissions::USER_FULL;
+    // Only the boot task can list or change this directory. The guest runs as
+    // the shell user, so other users need permission to enter it.
+    let permissions = Permissions::from_octal(0o711).unwrap();
     filesystem
         .create_directory_with_permissions(task, &UPLOAD_DIRECTORY, permissions)
         .await
@@ -150,14 +152,6 @@ async fn upload(
                 .set_permissions(task, path, Permissions::from_octal(0o644).unwrap())
                 .await
                 .map_err(|error| error.to_string())?;
-            filesystem
-                .set_permissions(
-                    task,
-                    UPLOAD_DIRECTORY,
-                    Permissions::from_octal(0o755).unwrap(),
-                )
-                .await
-                .map_err(|error| error.to_string())?;
             vec!["--developer-mode".into(), GUEST_PATH.into()]
         } else {
             let manifest = read_archive_manifest(&bytes)?;
@@ -167,9 +161,11 @@ async fn upload(
         };
 
         let _ = starting.call0(&JsValue::UNDEFINED);
-        // The guest runs as the shell user. Create the error capture file as
-        // the boot task and let the shell user write to it.
-        create_error_capture(context, task, Permissions::from_octal(0o666).unwrap()).await?;
+        let user = context
+            .task_manager
+            .get_user(shell)
+            .map_err(|error| format!("Could not identify the signed-in user: {error}"))?;
+        create_error_capture(context, task, user).await?;
         let (guest, _) = context
             .task_manager
             .spawn(shell, "Uploaded application", None, async move |task| {
@@ -177,32 +173,26 @@ async fn upload(
                 let guest = executable::execute(context, RUNNER, arguments, standard, None)
                     .await
                     .map_err(|error| format!("Could not start the application: {error}"))?;
-                match guest.join().await {
-                    0 => Ok(()),
-                    status => {
-                        let detail = read_error_tail(context, task).await;
-                        let detail = detail.trim();
-                        Err(if detail.is_empty() {
-                            format!(
-                                "The application failed to start or run (exit status {}).",
-                                status.unsigned_abs()
-                            )
-                        } else {
-                            format!(
-                                "The application failed to start or run (exit status {}): {detail}",
-                                status.unsigned_abs()
-                            )
-                        })
-                    }
-                }
+                Ok::<_, String>(guest.join().await)
             })
             .await
             .map_err(|error| format!("Could not start the application: {error}"))?;
-        guest.join().await
+        match guest.join().await? {
+            0 => Ok(()),
+            status => Err(failure(
+                format!(
+                    "The application failed to start or run (exit status {})",
+                    status.unsigned_abs()
+                ),
+                &read_error_tail(context, task).await,
+            )),
+        }
     }
     .await;
 
     let _ = filesystem.remove(task, &path).await;
+    // The capture file does not exist when the operation failed early.
+    let _ = filesystem.remove(task, &STANDARD_ERROR_PATH).await;
     let cleanup = filesystem.remove(task, &UPLOAD_DIRECTORY).await;
     outcome.and(cleanup.map_err(|error| format!("Could not clear the uploaded file: {error}")))
 }
@@ -227,38 +217,64 @@ async fn open_standard(
     .map_err(|error| format!("Could not open application input and output: {error}"))
 }
 
-/// Create an empty error capture file. `permissions` lets the child user
-/// write to it.
+/// Create an empty error capture file that only `owner` and the boot task can
+/// access. The owner can write to it, and only the boot task can read it.
 async fn create_error_capture(
     context: &'static ExecutableContext,
     task: TaskIdentifier,
-    permissions: Permissions,
+    owner: UserIdentifier,
 ) -> Result<(), String> {
     let filesystem = context.virtual_file_system;
-    File::write_to_path(filesystem, task, STANDARD_ERROR_PATH, &[])
-        .await
-        .map_err(|error| format!("Could not create the error capture file: {error}"))?;
+    let error = |error| format!("Could not create the error capture file: {error}");
+    // Restrict the file from its creation on.
+    File::open_with_permissions(
+        filesystem,
+        task,
+        STANDARD_ERROR_PATH,
+        Flags::new(AccessFlags::Write, Some(CreateFlags::CREATE_TRUNCATE), None),
+        Permissions::from_octal(0o200).unwrap(),
+    )
+    .await
+    .map_err(error)?
+    .close(filesystem)
+    .await
+    .map_err(error)?;
     filesystem
-        .set_permissions(task, STANDARD_ERROR_PATH, permissions)
+        .set_ownership(task, STANDARD_ERROR_PATH, Some(owner), None)
         .await
-        .map_err(|error| format!("Could not set the error capture permissions: {error}"))
+        .map_err(error)
 }
 
-/// Read the last bytes of the error capture file for a failure message.
+/// Read the last bytes of the error capture file for a failure message. The
+/// memory use does not depend on the size of the file.
 async fn read_error_tail(context: &'static ExecutableContext, task: TaskIdentifier) -> String {
-    let mut bytes = Vec::new();
-    let _ =
-        File::read_from_path(context.virtual_file_system, task, STANDARD_ERROR_PATH, &mut bytes)
-            .await;
-    let start = bytes.len().saturating_sub(STANDARD_ERROR_TAIL_BYTES);
-    String::from_utf8_lossy(&bytes[start..]).into_owned()
+    let filesystem = context.virtual_file_system;
+    let mut tail = [0; STANDARD_ERROR_TAIL_BYTES];
+    let mut length = 0;
+    let flags = Flags::new(AccessFlags::Read, None, None);
+    if let Ok(mut file) = File::open(filesystem, task, STANDARD_ERROR_PATH, flags).await {
+        // A seek to the end gives the size of the capture.
+        if let Ok(size) = file.set_position(&Position::End(0)).await {
+            let start = size.saturating_sub(STANDARD_ERROR_TAIL_BYTES as u64);
+            if file.set_position(&Position::Start(start)).await.is_ok() {
+                while length < tail.len() {
+                    match file.read(&mut tail[length..]).await {
+                        Ok(0) | Err(_) => break,
+                        Ok(count) => length += count,
+                    }
+                }
+            }
+        }
+        let _ = file.close(filesystem).await;
+    }
+    String::from_utf8_lossy(&tail[..length]).into_owned()
 }
 
 async fn install_package(
     context: &'static ExecutableContext,
     task: TaskIdentifier,
 ) -> Result<(), String> {
-    create_error_capture(context, task, Permissions::USER_FULL).await?;
+    create_error_capture(context, task, UserIdentifier::ROOT).await?;
     let standard = open_standard(context, task).await?;
     let installer = executable::execute(
         context,
@@ -271,14 +287,21 @@ async fn install_package(
     .map_err(|error| format!("Could not start the package installer: {error}"))?;
     if installer.join().await != 0 {
         let detail = read_error_tail(context, task).await;
-        let detail = detail.trim();
-        return Err(if detail.is_empty() {
+        return Err(if detail.trim().is_empty() {
             "Package installation failed. Use an installable archive published by a configured registry.".into()
         } else {
-            format!("Package installation failed: {detail}")
+            failure("Package installation failed".into(), &detail)
         });
     }
     Ok(())
+}
+
+/// Add the captured standard error, if any, to a failure message.
+fn failure(summary: String, detail: &str) -> String {
+    match detail.trim() {
+        "" => format!("{summary}."),
+        detail => format!("{summary}: {detail}"),
+    }
 }
 
 fn read_archive_manifest(bytes: &[u8]) -> Result<Manifest, String> {
@@ -325,7 +348,11 @@ async fn package_arguments(
             shortcut_text = Some(text.to_string());
         }
     }
-    let file_paths: Vec<&str> = manifest.files.iter().map(|file| file.path.as_str()).collect();
+    let file_paths: Vec<&str> = manifest
+        .files
+        .iter()
+        .map(|file| file.path.as_str())
+        .collect();
     crate::application_upload_select::select_executable(
         &file_paths,
         shortcut_text.as_deref(),

@@ -17,6 +17,12 @@ The Help panel copies one file at a time to temporary storage on the selected
 Xila disk. A raw Wasm file needs a developer mode confirmation for each launch.
 The Wasm runner starts the guest as the signed-in desktop user.
 
+Only the boot task can list or change the upload directory (mode 0o711). The
+standard error of the installer and of the guest goes to a capture file in it.
+The guest user owns the file of a guest and has write access only (mode 0o200).
+The boot task reads at most the last 256 bytes for the status line. The file
+size has no limit (https://github.com/xila-project/platforms/issues/584).
+
 For an archive, the browser delegates installation to the package executable
 after confirmation from the desktop administrator. The installer uses the
 configured registries and its normal signature checks. Launch uses the
