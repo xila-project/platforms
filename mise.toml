@@ -577,7 +577,7 @@ tools.uv = "{{ vars.uv_version }}"
 run = "python3 tools/dev/build_native_sdk.py '{{ vars.rust_version }}'"
 
 [tasks."build:esp32-s3-qemu"]
-description = "Build the ESP32-S3 QEMU board (examples/boards/esp32-s3-qemu) and merge it into a 4 MiB flash image"
+description = "Build the ESP32-S3 QEMU board (examples/boards/esp32-s3-qemu) and merge it into a 16 MiB flash image"
 depends = ["setup:espressif-emulator"]
 tools.node = "{{ vars.node_version }}"
 # The smoke test reads the linked stack high-water mark from the debug log, so
