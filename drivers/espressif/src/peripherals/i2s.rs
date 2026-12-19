@@ -467,6 +467,8 @@ impl I2sController for EspI2s {
     fn status(&self) -> Status {
         self.shared.with(|state| {
             state.check_underrun();
+            // A failed restart keeps the samples. Try it again.
+            let _ = state.start_transfer();
             Status {
                 running: if state.running() {
                     Directions::TRANSMIT
