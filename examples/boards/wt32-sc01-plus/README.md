@@ -118,14 +118,16 @@ high.
 
 `START` reserves an 8,064-byte DMA buffer with eight 1,008-byte descriptors
 in internal SRAM: 42 ms of 48 kHz 16-bit stereo, 21 ms of 8-byte frames.
-1,008 bytes hold whole frames of every supported size, so the
-output restarts at the start of a frame after an underrun. `STOP` and close free it. A write before `START` fails with
-`InvalidState`. The output starts when the writes have filled four
-descriptors. When the application does not refill the buffer in time, the
-output stops and the underrun counter of `GET_STATUS` increases. The node
-keeps the samples that it did not send, and the output starts again when
-four descriptors are full. To play the last samples, write at least 8,064
-bytes of silence after them, in whole frames. Receive is not supported
+1,008 bytes hold whole frames of every supported size, so the output
+restarts at the start of a frame after an underrun. `STOP` and close free
+it. A write before `START` fails with `InvalidState`. The output starts when
+the writes have filled four descriptors. When the application does not
+refill the buffer in time, the output stops and the underrun counter of
+`GET_STATUS` increases. The node keeps the samples that it did not send. If
+full descriptors wait when the output stops, they start again without
+another call; otherwise the output starts again when four descriptors are
+full. To play the last samples, write at least 8,064 bytes of silence after
+them, in whole frames. Receive is not supported
 ([platforms#521](https://github.com/xila-project/platforms/issues/521)).
 
 ## USB console and human interface emulation
