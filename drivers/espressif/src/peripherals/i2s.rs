@@ -6,15 +6,15 @@
 //! esp-hal 1.3 has no I2S target driver, and receive is follow-up work
 //! (platforms#521).
 //!
-//! The transmit buffer is a ring of four DMA descriptors in internal memory.
-//! The driver reserves it at start and frees it at stop. A write copies the
-//! samples of the caller straight into the ring. The DMA takes the ring one
-//! descriptor at a time, so samples of a partly filled descriptor wait for the
-//! next write. The DMA starts when two descriptors are full, as esp-hal
-//! requires. When the transmitter stops because the DMA has no more linked
-//! descriptors, the driver counts one underrun. It keeps the samples that the
-//! DMA did not send, also those of descriptors that the CPU linked too late,
-//! and the DMA starts again when two descriptors are full.
+//! The transmit buffer is a circular ring of eight DMA descriptors in
+//! internal memory (`ring.rs`). The driver reserves it at start and frees it
+//! at stop. A write copies the samples of the caller straight into the ring.
+//! The DMA takes the ring one descriptor at a time, so samples of a partly
+//! filled descriptor wait for the next write. The DMA starts when half the
+//! ring is full. It stops at the first descriptor that the CPU has not filled
+//! again, and the driver counts one underrun. The samples that the DMA did not
+//! send stay in place, and the DMA starts again at the oldest of them when
+//! half the ring is full.
 //!
 //! The configuration must give an exact bit clock: the frame (slot bits times
 //! slots, with two slots for one channel) must divide 256 bits and be at most
@@ -28,7 +28,7 @@
 //! the transmitter sets when its FIFO runs empty (`TX_STOP_EN`).
 
 use alloc::boxed::Box;
-use core::{alloc::Layout, cell::RefCell, mem, ptr::NonNull};
+use core::{cell::RefCell, mem};
 
 use embassy_sync::{
     blocking_mutex::{Mutex, raw::CriticalSectionRawMutex},
@@ -37,27 +37,28 @@ use embassy_sync::{
 use embassy_time::{Duration, Instant, Timer};
 use esp_hal::{
     Blocking,
-    dma::{DmaDescriptor, DmaTxStreamBuf, Owner, aligned::DmaAlignedMut},
     i2s::master::{
         Channels, ConfigError, DataFormat, I2sTx, I2sTxDmaTransfer, TdmConfig, UnitConfig,
     },
     peripherals::{I2S0, I2S1},
     time::Rate,
 };
-use memory::{CapabilityFlags, global_manager};
 pub use peripherals::i2s::Configuration;
 use peripherals::i2s::{Capabilities, Directions, Error, I2sController, Role, Standard, Status};
 use task::{Manager, TaskIdentifier};
 
 mod logic;
+mod ring;
 
 use logic::{
-    DESCRIPTORS, MAXIMUM_CHANNELS, bit_clock_divider, can_start, is_valid_buffer_size, recover,
+    DESCRIPTORS, MAXIMUM_CHANNELS, bit_clock_divider, can_start, free_bytes, is_valid_buffer_size,
+    queue,
 };
+use ring::{Ring, RingStart};
 
 /// The board transmitter or the error returned when configuring it.
 pub type Transmitter = core::result::Result<I2sTx<'static, Blocking>, ConfigError>;
-type Transfer = I2sTxDmaTransfer<'static, Blocking, DmaTxStreamBuf>;
+type Transfer = I2sTxDmaTransfer<'static, Blocking, RingStart>;
 
 /// The most reads of `TX_UPDATE` before a start gives up: about 1 ms at
 /// 240 MHz. The copy takes a few cycles of the I2S module clock, which runs
@@ -105,72 +106,11 @@ impl Port {
     }
 }
 
-/// The samples and the descriptors of the ring, in one allocation of
-/// DMA-capable internal memory.
-struct Storage {
-    pointer: NonNull<u8>,
-    layout: Layout,
-}
-
-// SAFETY: only the driver state, behind its mutex, accesses the storage.
-unsafe impl Send for Storage {}
-
-impl Storage {
-    fn new(buffer_bytes: usize) -> Result<Self, Error> {
-        let layout = Layout::from_size_align(
-            DESCRIPTORS * size_of::<DmaDescriptor>() + buffer_bytes,
-            align_of::<DmaDescriptor>().max(4),
-        )
-        .map_err(|_| Error::InvalidArgument)?;
-        let capabilities = CapabilityFlags::DirectMemoryAccess | CapabilityFlags::AlwaysAccessible;
-        // SAFETY: the layout has a nonzero size.
-        let pointer = unsafe { global_manager().allocate(capabilities, layout) };
-        Ok(Self {
-            pointer: NonNull::new(pointer).ok_or(Error::OutOfMemory)?,
-            layout,
-        })
-    }
-
-    /// Builds the stream buffer over the storage, filled with silence.
-    ///
-    /// # Safety
-    ///
-    /// The caller must drop the buffer, and stop any transfer that uses it,
-    /// before it drops the storage, and must not build two buffers at once.
-    unsafe fn buffer(&mut self) -> Result<DmaTxStreamBuf, Error> {
-        let samples = self.layout.size() - DESCRIPTORS * size_of::<DmaDescriptor>();
-        // SAFETY: the allocation holds the descriptors, then the samples. Both
-        // are 4-byte aligned and initialized here before use.
-        let (descriptors, samples) = unsafe {
-            let descriptors = self.pointer.as_ptr().cast::<DmaDescriptor>();
-            for index in 0..DESCRIPTORS {
-                descriptors.add(index).write(DmaDescriptor::EMPTY);
-            }
-            let samples_pointer = descriptors.add(DESCRIPTORS).cast::<u8>();
-            samples_pointer.write_bytes(0, samples);
-            (
-                core::slice::from_raw_parts_mut(descriptors, DESCRIPTORS),
-                core::slice::from_raw_parts_mut(samples_pointer, samples),
-            )
-        };
-        let descriptors = DmaAlignedMut::new(descriptors).map_err(|_| Error::Other)?;
-        let samples = DmaAlignedMut::new(samples).map_err(|_| Error::Other)?;
-        DmaTxStreamBuf::new(descriptors, samples).map_err(|_| Error::Other)
-    }
-}
-
-impl Drop for Storage {
-    fn drop(&mut self) {
-        // SAFETY: the owner stops the DMA and drops the buffer first.
-        unsafe { global_manager().deallocate(self.pointer.as_ptr(), self.layout) };
-    }
-}
-
 enum Transmit {
     Stopped(I2sTx<'static, Blocking>),
-    /// Started, with the DMA idle until two descriptors are full. The third
-    /// field counts the samples in the buffer, from its start.
-    Ready(I2sTx<'static, Blocking>, DmaTxStreamBuf, usize),
+    /// Started, with the DMA idle until `START_DESCRIPTORS` descriptors are
+    /// full.
+    Idle(I2sTx<'static, Blocking>),
     Running(Transfer),
     /// Left only by a failed transition.
     Failed,
@@ -181,8 +121,8 @@ struct State {
     buffer_bytes: usize,
     configuration: Configuration,
     transmit: Transmit,
-    /// Declared after `transmit`: the buffer references the storage.
-    storage: Option<Storage>,
+    /// Declared after `transmit`: a transfer uses the ring.
+    ring: Option<Ring>,
     underruns: u32,
     /// The time the DMA takes to send one descriptor.
     period: Duration,
@@ -198,71 +138,57 @@ impl State {
         self.buffer_bytes / DESCRIPTORS
     }
 
-    /// Starts the DMA when the ring holds two full descriptors.
+    /// Starts the DMA at the oldest full descriptor when the ring holds
+    /// `START_DESCRIPTORS` of them.
     fn start_transfer(&mut self) -> Result<(), Error> {
-        let Transmit::Ready(_, _, filled) = &self.transmit else {
+        let (Transmit::Idle(_), Some(ring)) = (&self.transmit, &self.ring) else {
             return Ok(());
         };
-        if !can_start(*filled, self.descriptor_bytes()) {
+        let queue = queue(ring.dma_owned(), self.position, self.descriptor_bytes());
+        if !can_start(queue) {
             return Ok(());
         }
         // The samples stay in the ring. The next write tries again.
         if !self.port.update_transmitter() {
             return Err(Error::Other);
         }
-        let Transmit::Ready(transmitter, buffer, filled) =
-            mem::replace(&mut self.transmit, Transmit::Failed)
-        else {
+        let buffer = ring.transfer_from(queue.first);
+        let Transmit::Idle(transmitter) = mem::replace(&mut self.transmit, Transmit::Failed) else {
             return Ok(());
         };
         match transmitter.write(buffer) {
             Ok(transfer) => {
                 self.transmit = Transmit::Running(transfer);
                 self.started = Instant::now();
-                self.position = filled % self.buffer_bytes;
                 Ok(())
             }
-            Err((_, transmitter, buffer)) => {
-                self.transmit = Transmit::Ready(transmitter, buffer, filled);
+            Err((_, transmitter, _)) => {
+                self.transmit = Transmit::Idle(transmitter);
                 Err(Error::Other)
             }
         }
     }
 
-    /// Counts an underrun when the transmitter has stopped, and prepares a
-    /// new transfer with the samples that the DMA did not send.
+    /// Counts an underrun when the transmitter has stopped.
     ///
-    /// The DMA stops at the last linked descriptor. It also stops there when
-    /// the CPU links a new descriptor after the DMA read the null `next`
-    /// pointer. That descriptor then stays owned by the DMA, so the free space
-    /// does not show the stop: only the idle transmitter does.
+    /// The DMA stops at a descriptor that the CPU had not filled when the DMA
+    /// read it. The descriptors that the CPU filled stay owned by the DMA,
+    /// and `start_transfer` starts again at the oldest one.
     fn check_underrun(&mut self) {
         let Transmit::Running(transfer) = &self.transmit else {
             return;
         };
         // The transmitter can read as idle just after the start, before its
-        // FIFO fills. Two full descriptors were queued then, so it cannot run
-        // out before one descriptor period.
+        // FIFO fills. Several full descriptors were queued then, so it cannot
+        // run out before one descriptor period.
         if Instant::now() < self.started + self.period || !transfer.is_done() {
             return;
         }
         let Transmit::Running(transfer) = mem::replace(&mut self.transmit, Transmit::Failed) else {
             return;
         };
-        let (transmitter, buffer) = transfer.stop();
-        let (descriptors, mut samples) = buffer.split();
-        let dma_owned = core::array::from_fn(|index| descriptors[index].owner() == Owner::Dma);
-        let unsent = recover(&mut samples, dma_owned, self.position);
+        self.transmit = Transmit::Idle(transfer.stop().0);
         self.underruns = self.underruns.saturating_add(1);
-        let Ok(mut buffer) = DmaTxStreamBuf::new(descriptors, samples) else {
-            self.transmit = Transmit::Stopped(transmitter);
-            self.storage = None;
-            return;
-        };
-        buffer.push_with(|_| unsent);
-        // The caller starts the DMA again with `start_transfer`. A failed
-        // start keeps the samples, and the next call tries again.
-        self.transmit = Transmit::Ready(transmitter, buffer, unsent);
     }
 
     /// The free bytes of the ring. A writer that waits for readiness calls
@@ -271,73 +197,59 @@ impl State {
     fn writable(&mut self) -> usize {
         self.check_underrun();
         let _ = self.start_transfer();
-        match &mut self.transmit {
-            Transmit::Ready(_, _, filled) => self.buffer_bytes - *filled,
-            Transmit::Running(transfer) => transfer.available_bytes(),
-            Transmit::Stopped(_) | Transmit::Failed => 0,
+        match (&self.transmit, &self.ring) {
+            (Transmit::Idle(_) | Transmit::Running(_), Some(ring)) => {
+                free_bytes(ring.dma_owned(), self.position, self.descriptor_bytes())
+            }
+            _ => 0,
         }
     }
 
     fn running(&self) -> bool {
-        matches!(self.transmit, Transmit::Ready(..) | Transmit::Running(_))
+        matches!(self.transmit, Transmit::Idle(_) | Transmit::Running(_))
     }
 
+    /// Copies samples into the free descriptors in ring order, and gives
+    /// each full descriptor to the DMA.
     fn write_with(&mut self, fill: &mut dyn FnMut(&mut [u8]) -> usize) -> Result<usize, Error> {
         // Retry a start that failed after an underrun, also with a full ring.
         self.check_underrun();
         self.start_transfer()?;
-        if self.writable() == 0 {
-            return if self.running() {
-                Ok(0)
-            } else {
-                Err(Error::NotStarted)
-            };
-        }
+        let descriptor_bytes = self.descriptor_bytes();
         let buffer_bytes = self.buffer_bytes;
-        match &mut self.transmit {
-            Transmit::Ready(_, buffer, filled) => {
-                let written = buffer.push_with(|region| {
-                    let offered = region.len();
-                    fill(region).min(offered)
-                });
-                *filled += written;
-                self.start_transfer()?;
-                Ok(written)
+        let (true, Some(ring)) = (self.running(), &mut self.ring) else {
+            return Err(Error::NotStarted);
+        };
+        let mut total = 0;
+        loop {
+            let index = self.position / descriptor_bytes;
+            if ring.owned_by_dma(index) {
+                break;
             }
-            Transmit::Running(transfer) => {
-                let mut total = 0;
-                loop {
-                    let mut offered = 0;
-                    let written = transfer.push_with(|region| {
-                        offered = region.len();
-                        fill(region).min(offered)
-                    });
-                    total += written;
-                    if offered == 0 || written < offered {
-                        break;
-                    }
-                }
-                self.position = (self.position + total) % buffer_bytes;
-                Ok(total)
+            let region = ring.region(index, self.position % descriptor_bytes);
+            let offered = region.len();
+            let written = fill(region).min(offered);
+            total += written;
+            self.position += written;
+            if written < offered {
+                break;
             }
-            Transmit::Stopped(_) | Transmit::Failed => Err(Error::NotStarted),
+            ring.queue(index);
+            self.position %= buffer_bytes;
         }
+        self.start_transfer()?;
+        Ok(total)
     }
 
-    /// Starts the stream with `storage`, which the caller reserved outside
-    /// the critical section.
-    fn start(&mut self, mut storage: Storage) -> Result<(), Error> {
-        let Transmit::Stopped(_) = self.transmit else {
-            return Err(Error::Busy);
-        };
-        // SAFETY: `stop` and `check_underrun` drop the buffer before the storage.
-        let buffer = unsafe { storage.buffer() }?;
+    /// Starts the stream with `ring`, which the caller reserved outside the
+    /// critical section.
+    fn start(&mut self, ring: Ring) -> Result<(), Error> {
         let Transmit::Stopped(transmitter) = mem::replace(&mut self.transmit, Transmit::Failed)
         else {
             return Err(Error::Busy);
         };
-        self.storage = Some(storage);
-        self.transmit = Transmit::Ready(transmitter, buffer, 0);
+        self.ring = Some(ring);
+        self.transmit = Transmit::Idle(transmitter);
         self.underruns = 0;
         self.position = 0;
         let bytes_per_second =
@@ -351,12 +263,12 @@ impl State {
     fn stop(&mut self) {
         self.transmit = match mem::replace(&mut self.transmit, Transmit::Failed) {
             Transmit::Running(transfer) => Transmit::Stopped(transfer.stop().0),
-            Transmit::Ready(transmitter, ..) | Transmit::Stopped(transmitter) => {
+            Transmit::Idle(transmitter) | Transmit::Stopped(transmitter) => {
                 Transmit::Stopped(transmitter)
             }
             Transmit::Failed => Transmit::Failed,
         };
-        self.storage = None;
+        self.ring = None;
     }
 }
 
@@ -473,8 +385,8 @@ impl I2sController for EspI2s {
             return Err(Error::Busy);
         }
         // Allocate outside the critical section, which masks interrupts.
-        let storage = Storage::new(buffer_bytes)?;
-        self.shared.with(|state| state.start(storage))
+        let ring = Ring::new(buffer_bytes)?;
+        self.shared.with(|state| state.start(ring))
     }
 
     fn stop(&mut self) -> Result<(), Error> {
@@ -562,8 +474,8 @@ pub struct Node {
     pub port: Port,
     /// The configuration that the transmitter was built with.
     pub configuration: Configuration,
-    /// The transmit ring: a multiple of 96 bytes from 384 to 16,320, so that
-    /// each of the four descriptors holds whole frames of every size.
+    /// The transmit ring: a multiple of 192 bytes from 768 to 32,640, so that
+    /// each of the eight descriptors holds whole frames of every size.
     pub buffer_bytes: usize,
 }
 
@@ -589,7 +501,7 @@ impl EspI2s {
                 buffer_bytes,
                 configuration: node.configuration,
                 transmit: Transmit::Stopped(transmitter),
-                storage: None,
+                ring: None,
                 underruns: 0,
                 period: Duration::from_millis(1),
                 started: Instant::now(),

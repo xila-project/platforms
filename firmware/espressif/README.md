@@ -61,9 +61,9 @@ has audio left to play. An open stream that plays nothing holds no DMA memory.
 `i2s` mounts an I2S transmitter of the board as a raw I2S node at
 `/devices/i2s/<name>` (Core record 0376). It needs an ESP32-S3. A board
 passes the I2S controller to `speaker` or to `i2s`, not to both. The node
-reserves its DMA buffer and four descriptors in internal memory at `START`
+reserves its DMA buffer and eight descriptors in internal memory at `START`
 and frees them at `STOP` and at close. The buffer size must be a multiple of
-96 bytes from 384 to 16,320, so that each descriptor holds whole frames of
+192 bytes from 768 to 32,640, so that each descriptor holds whole frames of
 every supported size.
 The WT32-SC01 Plus uses a 4,032-byte buffer.
 

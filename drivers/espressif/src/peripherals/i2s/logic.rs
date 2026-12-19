@@ -2,14 +2,15 @@
 //! bit clock divider and the state of the DMA ring. The host tests include
 //! this file.
 
-/// Descriptors in the transmit ring. esp-hal needs at least four for a
-/// stream buffer.
-pub(super) const DESCRIPTORS: usize = 4;
+/// Descriptors in the transmit ring. The DMA reads each descriptor while
+/// it sends the one before, so the CPU must give a descriptor back to the
+/// DMA at most `DESCRIPTORS - 2` descriptor periods after the DMA sent it.
+/// Eight descriptors leave three quarters of the ring for that.
+pub(super) const DESCRIPTORS: usize = 8;
 
-/// Full descriptors that the ring holds before the DMA starts. esp-hal
-/// requires the first two descriptors to be full (`DmaTxStreamBuf::push`):
-/// the DMA then has one descriptor to send while the CPU links the next one.
-pub(super) const START_DESCRIPTORS: usize = 2;
+/// Full descriptors that the ring holds before the DMA starts: half the
+/// ring, so that the writer has time to fill the next descriptors.
+pub(super) const START_DESCRIPTORS: usize = DESCRIPTORS / 2;
 
 /// esp-hal 1.3 sets the master clock to 256 times the sample rate and
 /// divides it by `256 / frame bits` with integer division.
@@ -35,7 +36,7 @@ const MAXIMUM_DESCRIPTOR_BYTES: usize = 4080;
 /// The smallest ring: 96 bytes in each descriptor. The driver checks the
 /// ring once per descriptor period, so smaller descriptors make it wake too
 /// often. 96 bytes are 0.5 ms of 48 kHz 16-bit stereo.
-const MINIMUM_BUFFER_BYTES: usize = 384;
+const MINIMUM_BUFFER_BYTES: usize = DESCRIPTORS * 96;
 
 /// Returns the divider from the master clock to the bit clock, or `None`
 /// when the transmitter cannot produce the frame with the exact sample rate.
@@ -59,68 +60,65 @@ pub(super) fn bit_clock_divider(slot_bits: u8, channels: u8) -> Option<u32> {
 /// After an underrun, the DMA starts again at a descriptor boundary, and the
 /// transmitter takes that byte as the first byte of a frame. So each
 /// descriptor must hold whole frames of every supported size: `buffer_bytes`
-/// is a multiple of `DESCRIPTORS * FRAME_ALIGNMENT` (96), from 384 to
-/// 16,320.
+/// is a multiple of `DESCRIPTORS * FRAME_ALIGNMENT` (192), from 768 to
+/// 32,640.
 pub(super) fn is_valid_buffer_size(buffer_bytes: usize) -> bool {
     (MINIMUM_BUFFER_BYTES..=DESCRIPTORS * MAXIMUM_DESCRIPTOR_BYTES).contains(&buffer_bytes)
         && buffer_bytes.is_multiple_of(DESCRIPTORS * FRAME_ALIGNMENT)
 }
 
-/// True when the ring holds enough samples to start the DMA.
-pub(super) const fn can_start(filled: usize, descriptor_bytes: usize) -> bool {
-    filled >= START_DESCRIPTORS * descriptor_bytes
-}
-
-/// The samples of the ring that the DMA did not send when it stopped.
+/// The full descriptors that wait for the DMA, before the write position
+/// of the CPU.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Unsent {
-    /// The descriptor that holds the oldest unsent sample.
+pub(super) struct Queue {
+    /// The oldest descriptor: the DMA starts there.
     pub(super) first: usize,
-    /// The unsent bytes, from the start of `first` in ring order.
-    pub(super) bytes: usize,
+    pub(super) descriptors: usize,
 }
 
-/// Finds the samples that a stopped DMA did not send.
+/// Finds the full descriptors that the DMA did not send yet.
 ///
-/// The DMA gives each descriptor back to the CPU when it has sent it. When
-/// the CPU links a descriptor after the DMA read a null `next` pointer, the
-/// DMA stops before that descriptor, which stays owned by the DMA. So after
-/// the stop, the descriptors before the write position that the DMA still
-/// owns hold unsent samples, as do the `position % descriptor_bytes` bytes
-/// of the partly filled descriptor.
+/// The CPU gives each descriptor to the DMA when it is full, and the DMA
+/// gives it back when it has sent it. So the descriptors before the write
+/// position that the DMA owns wait for the DMA, in ring order.
 ///
 /// `dma_owned[index]` tells whether the DMA owns descriptor `index`.
 /// `position` is the write position of the CPU in the ring, below
 /// `DESCRIPTORS * descriptor_bytes`.
-pub(super) fn unsent(
+pub(super) fn queue(
     dma_owned: [bool; DESCRIPTORS],
     position: usize,
     descriptor_bytes: usize,
-) -> Unsent {
+) -> Queue {
     let current = position / descriptor_bytes;
-    let partial = position % descriptor_bytes;
     // A partly filled descriptor belongs to the CPU, so it ends the search.
-    let limit = DESCRIPTORS - usize::from(partial != 0);
-    let mut full = 0;
-    while full < limit && dma_owned[(current + DESCRIPTORS - 1 - full) % DESCRIPTORS] {
-        full += 1;
+    let limit = DESCRIPTORS - usize::from(!position.is_multiple_of(descriptor_bytes));
+    let mut descriptors = 0;
+    while descriptors < limit && dma_owned[(current + DESCRIPTORS - 1 - descriptors) % DESCRIPTORS]
+    {
+        descriptors += 1;
     }
-    Unsent {
-        first: (current + DESCRIPTORS - full) % DESCRIPTORS,
-        bytes: full * descriptor_bytes + partial,
+    Queue {
+        first: (current + DESCRIPTORS - descriptors) % DESCRIPTORS,
+        descriptors,
     }
 }
 
-/// Moves the samples that a stopped DMA did not send to the start of
-/// `samples`, in stream order, and returns their length. `samples` is the
-/// whole ring, split evenly between the descriptors.
-pub(super) fn recover(
-    samples: &mut [u8],
+/// True when the ring holds enough full descriptors to start the DMA.
+pub(super) const fn can_start(queue: Queue) -> bool {
+    queue.descriptors >= START_DESCRIPTORS
+}
+
+/// The bytes that the CPU can write from `position`: the rest of the
+/// current descriptor and the free descriptors after it.
+pub(super) fn free_bytes(
     dma_owned: [bool; DESCRIPTORS],
     position: usize,
+    descriptor_bytes: usize,
 ) -> usize {
-    let descriptor_bytes = samples.len() / DESCRIPTORS;
-    let unsent = unsent(dma_owned, position, descriptor_bytes);
-    samples.rotate_left(unsent.first * descriptor_bytes);
-    unsent.bytes
+    let current = position / descriptor_bytes;
+    let free = (0..DESCRIPTORS)
+        .take_while(|step| !dma_owned[(current + step) % DESCRIPTORS])
+        .count();
+    (free * descriptor_bytes).saturating_sub(position % descriptor_bytes)
 }
