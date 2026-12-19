@@ -33,5 +33,3 @@ Ed25519 plus SLH-DSA-SHA2-128s hybrid suite.
 Run the host tests with `cargo test -p xila-firmware-update-backend`. They use
 a slot in memory that rejects writes to flash that is not erased and writes to
 a slot that the boot state selects.
-
-See [decision 0075](../../documentation/decisions/0075-verify-firmware-updates-in-the-kernel.md).
