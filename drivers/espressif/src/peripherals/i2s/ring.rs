@@ -9,10 +9,7 @@
 //! did not fill again, instead of sending old samples.
 //!
 //! esp-hal 1.3 has no circular transmit buffer. Its `DmaTxStreamBuf` links
-//! each full descriptor at the end of the list, but the DMA reads the link
-//! of a descriptor before it sends it. On the WT32-SC01 Plus, the DMA then
-//! stopped after about nine descriptors with three full descriptors linked
-//! (platforms#534).
+//! descriptors while the DMA runs, which the DMA misses (platforms#534).
 
 use core::{
     alloc::Layout,
@@ -97,10 +94,14 @@ impl Ring {
         core::array::from_fn(|index| self.owned_by_dma(index))
     }
 
-    /// The samples of descriptor `index` from `offset` to its end. The CPU
-    /// must own the descriptor: the DMA does not read it then.
-    pub(super) fn region(&mut self, index: usize, offset: usize) -> &mut [u8] {
-        debug_assert!(!self.owned_by_dma(index) && offset < self.descriptor_bytes);
+    /// The samples of descriptor `index` from `offset` to its end.
+    ///
+    /// # Safety
+    ///
+    /// The CPU must own the descriptor, so that the DMA does not read it.
+    pub(super) unsafe fn region(&mut self, index: usize, offset: usize) -> &mut [u8] {
+        assert!(index < DESCRIPTORS && offset < self.descriptor_bytes);
+        debug_assert!(!self.owned_by_dma(index));
         // SAFETY: the region is in the samples of the descriptor, which only
         // the CPU accesses until `queue`.
         unsafe {

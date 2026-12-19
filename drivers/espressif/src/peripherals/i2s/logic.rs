@@ -104,9 +104,12 @@ pub(super) fn queue(
     }
 }
 
-/// True when the ring holds enough full descriptors to start the DMA.
-pub(super) const fn can_start(queue: Queue) -> bool {
-    queue.descriptors >= START_DESCRIPTORS
+/// True when the DMA can start: the ring holds `START_DESCRIPTORS` full
+/// descriptors, or `resume` is set and it holds one. `resume` is set after
+/// the DMA stopped before descriptors that the CPU had filled: they belong
+/// to the stream that was playing, so they need no new start delay.
+pub(super) const fn can_start(queue: Queue, resume: bool) -> bool {
+    queue.descriptors >= START_DESCRIPTORS || (resume && queue.descriptors > 0)
 }
 
 /// The bytes that the CPU can write from `position`: the rest of the

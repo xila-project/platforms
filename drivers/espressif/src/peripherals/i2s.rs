@@ -13,8 +13,9 @@
 //! filled descriptor wait for the next write. The DMA starts when half the
 //! ring is full. It stops at the first descriptor that the CPU has not filled
 //! again, and the driver counts one underrun. The samples that the DMA did not
-//! send stay in place, and the DMA starts again at the oldest of them when
-//! half the ring is full.
+//! send stay in place, and the DMA starts again at the oldest of them: at once
+//! when the CPU had filled them before the stop, otherwise when half the ring
+//! is full.
 //!
 //! The configuration must give an exact bit clock: the frame (slot bits times
 //! slots, with two slots for one channel) must divide 256 bits and be at most
@@ -22,13 +23,18 @@
 //! 32-bit slots.
 //!
 //! The driver uses no DMA interrupt, so the transmitter stays in blocking mode
-//! and runs on any executor. While a writer waits for space, a task checks the
-//! ring once for each descriptor period and signals readiness. The task also
-//! finds a stopped transmitter. This depends on the `TX_IDLE` status bit, which
+//! and runs on any executor. While the DMA runs or a writer waits for space, a
+//! task checks the ring once for each descriptor period and signals readiness.
+//! The task also finds a stopped transmitter and starts the DMA again, so that
+//! samples queued by the last write are sent without another call. This depends on the `TX_IDLE` status bit, which
 //! the transmitter sets when its FIFO runs empty (`TX_STOP_EN`).
 
 use alloc::boxed::Box;
-use core::{cell::RefCell, mem};
+use core::{
+    cell::RefCell,
+    mem,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use embassy_sync::{
     blocking_mutex::{Mutex, raw::CriticalSectionRawMutex},
@@ -130,6 +136,8 @@ struct State {
     started: Instant,
     /// The write position of the CPU in the ring, in bytes.
     position: usize,
+    /// Set when the DMA stopped before full descriptors (`can_start`).
+    resume: bool,
     callback: Option<fn()>,
 }
 
@@ -145,7 +153,7 @@ impl State {
             return Ok(());
         };
         let queue = queue(ring.dma_owned(), self.position, self.descriptor_bytes());
-        if !can_start(queue) {
+        if !can_start(queue, self.resume) {
             return Ok(());
         }
         // The samples stay in the ring. The next write tries again.
@@ -158,6 +166,7 @@ impl State {
         };
         match transmitter.write(buffer) {
             Ok(transfer) => {
+                self.resume = false;
                 self.transmit = Transmit::Running(transfer);
                 self.started = Instant::now();
                 Ok(())
@@ -169,18 +178,14 @@ impl State {
         }
     }
 
-    /// Counts an underrun when the transmitter has stopped.
-    ///
-    /// The DMA stops at a descriptor that the CPU had not filled when the DMA
-    /// read it. The descriptors that the CPU filled stay owned by the DMA,
-    /// and `start_transfer` starts again at the oldest one.
+    /// Counts an underrun when the transmitter has stopped. The descriptors
+    /// that the CPU filled stay owned by the DMA for `start_transfer`.
     fn check_underrun(&mut self) {
         let Transmit::Running(transfer) = &self.transmit else {
             return;
         };
         // The transmitter can read as idle just after the start, before its
-        // FIFO fills. Several full descriptors were queued then, so it cannot
-        // run out before one descriptor period.
+        // FIFO fills, but cannot run out within one descriptor period.
         if Instant::now() < self.started + self.period || !transfer.is_done() {
             return;
         }
@@ -189,6 +194,10 @@ impl State {
         };
         self.transmit = Transmit::Idle(transfer.stop().0);
         self.underruns = self.underruns.saturating_add(1);
+        if let Some(ring) = &self.ring {
+            self.resume =
+                queue(ring.dma_owned(), self.position, self.descriptor_bytes()).descriptors > 0;
+        }
     }
 
     /// The free bytes of the ring. A writer that waits for readiness calls
@@ -226,7 +235,8 @@ impl State {
             if ring.owned_by_dma(index) {
                 break;
             }
-            let region = ring.region(index, self.position % descriptor_bytes);
+            // SAFETY: the CPU owns the descriptor, checked above.
+            let region = unsafe { ring.region(index, self.position % descriptor_bytes) };
             let offered = region.len();
             let written = fill(region).min(offered);
             total += written;
@@ -237,21 +247,31 @@ impl State {
             ring.queue(index);
             self.position %= buffer_bytes;
         }
-        self.start_transfer()?;
+        if total == 0 {
+            self.start_transfer()?;
+        } else {
+            // The samples are accepted. The next call tries a failed start
+            // again.
+            let _ = self.start_transfer();
+        }
         Ok(total)
     }
 
     /// Starts the stream with `ring`, which the caller reserved outside the
     /// critical section.
     fn start(&mut self, ring: Ring) -> Result<(), Error> {
-        let Transmit::Stopped(transmitter) = mem::replace(&mut self.transmit, Transmit::Failed)
-        else {
-            return Err(Error::Busy);
+        let transmitter = match mem::replace(&mut self.transmit, Transmit::Failed) {
+            Transmit::Stopped(transmitter) => transmitter,
+            other => {
+                self.transmit = other;
+                return Err(Error::Busy);
+            }
         };
         self.ring = Some(ring);
         self.transmit = Transmit::Idle(transmitter);
         self.underruns = 0;
         self.position = 0;
+        self.resume = false;
         let bytes_per_second =
             u64::from(self.configuration.sample_rate) * self.configuration.frame_bytes() as u64;
         self.period = Duration::from_micros(
@@ -274,8 +294,11 @@ impl State {
 
 struct Shared {
     state: Mutex<CriticalSectionRawMutex, RefCell<State>>,
-    /// Set when a writer finds no space.
+    /// Wakes the task that checks the ring after a write.
     waiting: Signal<CriticalSectionRawMutex, ()>,
+    /// Set when a writer finds no space. The task clears it when it notifies
+    /// the writer.
+    writer: AtomicBool,
 }
 
 impl Shared {
@@ -421,6 +444,7 @@ impl I2sController for EspI2s {
             )
         });
         if running && writable < frame {
+            self.shared.writer.store(true, Ordering::Release);
             self.shared.waiting.signal(());
         }
         writable
@@ -433,6 +457,9 @@ impl I2sController for EspI2s {
     fn write_with(&mut self, fill: &mut dyn FnMut(&mut [u8]) -> usize) -> Result<usize, Error> {
         let result = self.shared.with(|state| state.write_with(fill));
         if result == Ok(0) {
+            self.shared.writer.store(true, Ordering::Release);
+        }
+        if result.is_ok() {
             self.shared.waiting.signal(());
         }
         result
@@ -447,22 +474,27 @@ impl I2sController for EspI2s {
     }
 }
 
-/// Waits for a writer that found no space, then checks the ring once for
-/// each descriptor period until space is free or the stream stops.
+/// After a write, checks the ring once for each descriptor period while the
+/// DMA runs or a writer waits. Each check finds a stopped transmitter and
+/// starts the DMA again, and notifies a waiting writer when space is free.
 async fn signal_space(shared: &'static Shared) {
     loop {
         shared.waiting.wait().await;
         loop {
-            let (ready, period) = shared.with(|state| {
+            let (space, sending, period) = shared.with(|state| {
                 let frame = state.configuration.frame_bytes();
-                (!state.running() || state.writable() >= frame, state.period)
+                let space = !state.running() || state.writable() >= frame;
+                let sending = matches!(state.transmit, Transmit::Running(_));
+                (space, sending, state.period)
             });
-            if ready {
+            if space && shared.writer.swap(false, Ordering::AcqRel) {
+                shared.notify();
+            }
+            if !sending && !shared.writer.load(Ordering::Acquire) {
                 break;
             }
             Timer::after(period).await;
         }
-        shared.notify();
     }
 }
 
@@ -506,9 +538,11 @@ impl EspI2s {
                 period: Duration::from_millis(1),
                 started: Instant::now(),
                 position: 0,
+                resume: false,
                 callback: None,
             })),
             waiting: Signal::new(),
+            writer: AtomicBool::new(false),
         }));
         tasks
             .spawn(task, "I2S space", None, async move |_| {
