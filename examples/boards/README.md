@@ -190,11 +190,12 @@ read-only to a user that is not root. The boards with Settings leave the
 `time_zone` shell command out, because Settings was meant to cover it. The
 boards without Settings use the command, with `sudo`.
 
-On the WT32-SC01 and WT32-SC01 Plus, a user therefore can change the time
-zone only in the [first boot assistant](#first-boot-assistant). After the
-assistant closes, also when the user skips the step, the time zone stays as it
-is, UTC by default, until a factory reset. The planned fix is the
-graphical elevation prompt of
+On the WT32-SC01 and WT32-SC01 Plus, a user therefore can change the time zone
+only in the [first boot assistant](#first-boot-assistant). After the assistant
+closes, also when the user skips the step, the time zone stays as it is, UTC by
+default. A factory reset does not set the time zone. It removes the marker of
+the assistant, so the assistant opens again after the creation of the first
+account. The planned fix is the graphical elevation prompt of
 [xila-project/applications#302](https://github.com/xila-project/applications/issues/302),
 which lets Settings change it on every board. Enabling `time-zone-command` on
 these boards was rejected: it costs flash, and the classic WT32-SC01 has little
