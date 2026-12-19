@@ -76,6 +76,10 @@ hexdump = { workspace = true, optional = true }
 transfer_application = { workspace = true, optional = true }
 storage_format = { workspace = true, optional = true }
 
+[build-dependencies]
+# Checks XILA_FIRMWARE_ROOT_PUBLIC_KEY (`firmware-update` feature).
+package_manifest = { workspace = true, optional = true }
+
 [features]
 default = ["shell"]
 # The console shell remains available with any of these features off.

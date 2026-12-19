@@ -390,8 +390,11 @@ verifies `root.json` with the pinned root key, the manifest with a firmware
 key of `root.json`, and the board, the partition table, the security version
 and the image hash. It then writes the slot that does not run, reads it back
 and marks it as the next boot slot. The new firmware runs on trial. It
-confirms itself when it mounts the device. If it stops before that, the
-bootloader starts the previous slot at the next boot.
+confirms itself before it mounts the device. If it stops before that, the
+bootloader starts the previous slot at the next boot. After the confirmation,
+the `update-floors` partition keeps the security version and the `root.json`
+version of the update: the device refuses older ones. A cable flash does not
+erase this partition.
 
 Make the files with `xila-package firmware create` and `xila-package firmware
 sign`. See

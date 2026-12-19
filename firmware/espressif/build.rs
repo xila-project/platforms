@@ -21,6 +21,8 @@ fn main() {
     println!("cargo:rustc-env=XILA_BUILD_EPOCH={epoch}");
 
     https_client();
+    #[cfg(feature = "firmware-update")]
+    check_firmware_update();
 }
 
 /// Emit `xila_https_client` when the build has the `transport_layer_security`
@@ -65,4 +67,18 @@ fn https_client() {
         );
     }
     println!("cargo:rustc-cfg=xila_https_client");
+}
+
+/// Refuses a root key that is not the text form of a public key, so that no
+/// firmware without a usable key confirms itself. The firmware refuses an
+/// invalid `XILA_FIRMWARE_SECURITY_VERSION` when it is compiled.
+#[cfg(feature = "firmware-update")]
+fn check_firmware_update() {
+    println!("cargo:rerun-if-env-changed=XILA_FIRMWARE_ROOT_PUBLIC_KEY");
+    if let Ok(key) = env::var("XILA_FIRMWARE_ROOT_PUBLIC_KEY") {
+        assert!(
+            package_manifest::decode_public_key(key.trim()).is_some(),
+            "XILA_FIRMWARE_ROOT_PUBLIC_KEY is not the text form of a public key"
+        );
+    }
 }

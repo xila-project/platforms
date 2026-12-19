@@ -1,32 +1,30 @@
 //! Over-the-air firmware update (`firmware-update` feature).
 //!
 //! The board needs the ESP-IDF bootloader with application rollback, an
-//! `ota` data partition and two OTA application partitions (decision 0073).
-//! [`mount`] finds the partition that does not run, confirms the running
-//! firmware and mounts `/devices/system/firmware` for root only. The
-//! [`FirmwareExecutable`] (`firmware install`) streams an update to it.
+//! `ota` data partition, two OTA application partitions (decision 0073) and
+//! the `update-floors` partition (decision 0075). [`mount`] finds them,
+//! confirms the running firmware and then mounts `/devices/system/firmware`
+//! for root only. The [`FirmwareExecutable`] (`firmware install`) streams an
+//! update to it.
 //!
 //! The root key comes from `XILA_FIRMWARE_ROOT_PUBLIC_KEY` at build time, in
 //! the suite-tagged text form of `root.pub`. Without it the firmware does not
 //! mount the device. `XILA_FIRMWARE_SECURITY_VERSION` gives the security
 //! version of this firmware (0 when it is not set): the device refuses an
-//! update with a lower one.
+//! update with a lower one. The build script refuses invalid values of both.
 
 use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
 use core::num::NonZeroUsize;
-use esp_bootloader_esp_idf::{
-    ota::OtaImageState,
-    ota_updater::OtaUpdater,
-    partitions::{
-        AppPartitionSubType, PARTITION_TABLE_MAX_LEN, PartitionType, read_partition_table,
-    },
-};
+use esp_bootloader_esp_idf::partitions::{PARTITION_TABLE_MAX_LEN, read_partition_table};
 use firmware_update::{
     Error,
     device::{ACTIVATE, BEGIN, DEVICE_PATH, FINISH, FirmwareDevice, begin_request, header},
 };
-use firmware_update_backend::{Backend, Configuration, METADATA_LENGTH, SECTOR_SIZE, Slot};
-use verification::Sha256Verifier;
+use firmware_update_backend::{
+    Backend, Configuration, MAXIMUM_ROOT_LENGTH, METADATA_LENGTH, SECTOR_SIZE,
+    esp_idf::{EspIdfSlot, FLOORS_SUBTYPE, FLOORS_TYPE, Flash, Layout},
+};
+use verification::{MAX_SIGNATURE_BYTES, Sha256Verifier};
 use xila::{
     executable::{ExecutableTrait, MainFuture, Standard},
     file_system::{AccessFlags, Permissions},
@@ -38,96 +36,79 @@ use xila::{
 
 use crate::flash::{self, SharedFlash};
 
-/// The OTA application partition that does not run.
-pub(crate) struct EspressifSlot {
+/// Security version of this firmware.
+const SECURITY_VERSION: u32 = match option_env!("XILA_FIRMWARE_SECURITY_VERSION") {
+    None => 0,
+    Some(version) => match u32::from_str_radix(version, 10) {
+        Ok(version) => version,
+        Err(_) => panic!("XILA_FIRMWARE_SECURITY_VERSION must be a 32-bit unsigned integer"),
+    },
+};
+
+/// Partition types and subtypes of ESP-IDF.
+const APP: u8 = 0x00;
+const DATA: u8 = 0x01;
+const OTA_DATA: u8 = 0x00;
+/// Subtypes `ota_0` to `ota_15`.
+const OTA_APPLICATIONS: core::ops::Range<u8> = 0x10..0x20;
+
+/// Size of the `ota` data partition and of `update-floors`: two sectors.
+const STATE_LENGTH: u32 = 2 * SECTOR_SIZE;
+
+/// The shared flash, limited to the ranges that the update writes: the
+/// partition that does not run, the `ota` data partition and
+/// `update-floors`.
+struct UpdateFlash {
     flash: &'static SharedFlash,
-    offset: u32,
-    length: u32,
-    target: AppPartitionSubType,
+    /// Start and end of each range.
+    ranges: [(u32, u32); 3],
 }
 
-impl EspressifSlot {
-    /// Absolute address of `length` bytes at `offset` in the slot.
-    fn address(&self, offset: u32, length: usize) -> Result<u32, Error> {
-        u32::try_from(length)
+impl UpdateFlash {
+    fn check(&self, address: u32, length: usize) -> Result<(), Error> {
+        let end = u32::try_from(length)
             .ok()
-            .and_then(|length| offset.checked_add(length))
-            .filter(|end| *end <= self.length)
-            .map(|_| self.offset + offset)
+            .and_then(|length| address.checked_add(length))
+            .ok_or(Error::Geometry)?;
+        self.ranges
+            .iter()
+            .any(|(start, limit)| address >= *start && end <= *limit)
+            .then_some(())
             .ok_or(Error::Geometry)
     }
-
-    fn with_updater<T>(
-        &mut self,
-        operation: impl FnOnce(
-            &mut OtaUpdater<'_, 'static>,
-        ) -> Result<T, esp_bootloader_esp_idf::partitions::Error>,
-    ) -> Result<T, Error> {
-        let mut table = vec![0u8; PARTITION_TABLE_MAX_LEN];
-        self.flash.lock(|flash| {
-            let mut flash = flash.borrow_mut();
-            let buffer: &mut [u8; PARTITION_TABLE_MAX_LEN] = table
-                .as_mut_slice()
-                .try_into()
-                .map_err(|_| Error::Storage)?;
-            let mut updater = OtaUpdater::new(&mut flash, buffer).map_err(|_| Error::Storage)?;
-            operation(&mut updater).map_err(|_| Error::Storage)
-        })
-    }
 }
 
-impl Slot for EspressifSlot {
-    fn capacity(&self) -> u32 {
-        self.length
-    }
-
-    fn erase(&mut self, offset: u32, length: u32) -> Result<(), Error> {
-        let start = self.address(offset, length as usize)?;
-        // SAFETY: the range is inside the OTA partition that does not run, so
-        // the running firmware maps none of it.
+impl Flash for UpdateFlash {
+    fn erase(&mut self, address: u32, length: u32) -> Result<(), Error> {
+        self.check(address, length as usize)?;
+        // SAFETY: `check` keeps the range inside a partition that the running
+        // firmware does not map.
         self.flash
-            .lock(|flash| unsafe { flash.borrow_mut().erase(start, start + length) })
+            .lock(|flash| unsafe { flash.borrow_mut().erase(address, address + length) })
             .map_err(|_| Error::Storage)
     }
 
-    fn write(&mut self, offset: u32, bytes: &[u8]) -> Result<(), Error> {
-        let address = self.address(offset, bytes.len())?;
+    fn write(&mut self, address: u32, bytes: &[u8]) -> Result<(), Error> {
+        self.check(address, bytes.len())?;
         // SAFETY: as in `erase`.
         self.flash
             .lock(|flash| unsafe { flash::write(&mut flash.borrow_mut(), address, bytes) })
             .map_err(|_| Error::Storage)
     }
 
-    fn read(&mut self, offset: u32, bytes: &mut [u8]) -> Result<(), Error> {
-        let address = self.address(offset, bytes.len())?;
+    fn read(&mut self, address: u32, bytes: &mut [u8]) -> Result<(), Error> {
+        self.check(address, bytes.len())?;
         self.flash
             .lock(|flash| flash::read(&mut flash.borrow_mut(), address, bytes))
             .map_err(|_| Error::Storage)
     }
-
-    fn activate(&mut self) -> Result<(), Error> {
-        let target = self.target;
-        self.with_updater(|updater| {
-            updater.ota_data()?.set_current_app_partition(target)?;
-            updater.set_current_ota_state(OtaImageState::New)
-        })
-    }
-
-    fn confirm(&mut self) -> Result<(), Error> {
-        self.with_updater(|updater| {
-            if updater.current_ota_state()? == OtaImageState::PendingVerify {
-                updater.set_current_ota_state(OtaImageState::Valid)?;
-            }
-            Ok(())
-        })
-    }
 }
 
-/// Reads the partition table: the slot that does not run and the SHA-256 of
-/// the table bytes, which the update manifest names.
-fn find_slot(flash: &'static SharedFlash) -> Result<(EspressifSlot, [u8; 32]), &'static str> {
+/// Reads the partition table: the partitions of the update and the SHA-256
+/// of the table bytes, which the update manifest names.
+fn find_layout(flash: &'static SharedFlash) -> Result<(Layout, [u8; 32]), &'static str> {
     let mut table = vec![0u8; PARTITION_TABLE_MAX_LEN];
-    let (offset, length, target) = flash.lock(|driver| {
+    let layout = flash.lock(|driver| {
         let table = read_partition_table(&mut driver.borrow_mut(), &mut table)
             .map_err(|_| "cannot read the partition table")?;
         let booted = table
@@ -135,80 +116,110 @@ fn find_slot(flash: &'static SharedFlash) -> Result<(EspressifSlot, [u8; 32]), &
             .ok()
             .flatten()
             .ok_or("cannot find the running partition")?;
-        table
-            .iter()
-            .find_map(|entry| match entry.partition_type() {
-                PartitionType::App(
-                    subtype @ (AppPartitionSubType::Ota0 | AppPartitionSubType::Ota1),
-                ) if entry.offset() != booted.offset() => {
-                    Some((entry.offset(), entry.len(), subtype))
+        let (mut slots, mut slot, mut boot_state, mut floors) = (0, None, None, None);
+        for entry in table.iter() {
+            let range = (entry.offset(), entry.len());
+            match (entry.raw_type(), entry.raw_subtype()) {
+                (APP, subtype) if OTA_APPLICATIONS.contains(&subtype) => {
+                    slots += 1;
+                    if entry.offset() != booted.offset() {
+                        slot = Some((range, u32::from(subtype - OTA_APPLICATIONS.start)));
+                    }
                 }
-                _ => None,
-            })
-            .ok_or("no second OTA application partition")
+                (DATA, OTA_DATA) => boot_state = Some(range),
+                (FLOORS_TYPE, FLOORS_SUBTYPE) => floors = Some(range),
+                _ => {}
+            }
+        }
+        if slots != 2
+            || booted.raw_type() != APP
+            || !OTA_APPLICATIONS.contains(&booted.raw_subtype())
+        {
+            return Err("the firmware does not run from one of two OTA partitions");
+        }
+        let ((slot_offset, slot_length), slot_number) = slot.ok_or("no second OTA partition")?;
+        let boot_state = boot_state
+            .filter(|(_, length)| *length == STATE_LENGTH)
+            .ok_or("no ota data partition of two sectors")?;
+        let floors = floors
+            .filter(|(_, length)| *length == STATE_LENGTH)
+            .ok_or("no update-floors partition of two sectors")?;
+        if [slot_offset, slot_length, boot_state.0, floors.0]
+            .iter()
+            .any(|value| !value.is_multiple_of(SECTOR_SIZE))
+        {
+            return Err("an update partition is not sector aligned");
+        }
+        Ok(Layout {
+            slot_offset,
+            slot_length,
+            slot_number,
+            boot_state: boot_state.0,
+            floors: floors.0,
+        })
     })?;
-    if !offset.is_multiple_of(SECTOR_SIZE) || !length.is_multiple_of(SECTOR_SIZE) {
-        return Err("the OTA application partition is not sector aligned");
-    }
     let mut digest = Sha256Verifier::new();
     digest
         .update(&table)
         .map_err(|_| "cannot hash the partition table")?;
-    let layout = digest
+    let layout_sha256 = digest
         .finalize()
         .map_err(|_| "cannot hash the partition table")?;
-    Ok((
-        EspressifSlot {
-            flash,
-            offset,
-            length,
-            target,
-        },
-        layout,
-    ))
+    Ok((layout, layout_sha256))
 }
 
 /// Confirms the running firmware and mounts `/devices/system/firmware`.
 ///
 /// Call it once the boot succeeded: a firmware on trial that does not reach
-/// this point starts the previous slot at the next reset.
+/// this point starts the previous slot at the next reset. A firmware that
+/// cannot confirm itself does not mount the device, so that no update erases
+/// the slot that the bootloader would start again.
 pub(crate) async fn mount(
     flash: &'static SharedFlash,
     board: &'static str,
     virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,
 ) {
-    let (mut slot, layout_sha256) = match find_slot(flash) {
+    let (layout, layout_sha256) = match find_layout(flash) {
         Ok(found) => found,
         Err(error) => {
             log::warning!("Firmware update: {error}");
             return;
         }
     };
-    match slot.confirm() {
-        Ok(()) => log::information!("Firmware update: running firmware confirmed"),
-        Err(error) => {
-            log::warning!("Firmware update: cannot confirm the running firmware ({error:?})")
-        }
+    // The build script checked the key, so this fails only for a key of a
+    // suite that this firmware does not verify.
+    let root_key = option_env!("XILA_FIRMWARE_ROOT_PUBLIC_KEY")
+        .map(|key| package_manifest::decode_public_key(key.trim()).ok_or(key));
+    if let Some(Err(_)) = root_key {
+        log::error!("Firmware update: unknown root key suite, firmware not confirmed");
+        return;
     }
-    let Some(root_key) = option_env!("XILA_FIRMWARE_ROOT_PUBLIC_KEY") else {
+    let flash = UpdateFlash {
+        flash,
+        ranges: [
+            (layout.slot_offset, layout.slot_offset + layout.slot_length),
+            (layout.boot_state, layout.boot_state + STATE_LENGTH),
+            (layout.floors, layout.floors + STATE_LENGTH),
+        ],
+    };
+    let mut slot = EspIdfSlot::new(flash, layout);
+    if let Err(error) = firmware_update_backend::Slot::confirm(&mut slot) {
+        log::error!("Firmware update: cannot confirm the running firmware ({error:?})");
+        return;
+    }
+    log::information!("Firmware update: running firmware confirmed");
+    let Some(Ok(root_key)) = root_key else {
         log::information!("Firmware update: no root key in this build, device not mounted");
         return;
     };
-    let Some(root_key) = package_manifest::decode_public_key(root_key.trim()) else {
-        log::warning!("Firmware update: invalid XILA_FIRMWARE_ROOT_PUBLIC_KEY, device not mounted");
-        return;
-    };
-    let security_version = option_env!("XILA_FIRMWARE_SECURITY_VERSION")
-        .map_or(Some(0), |version| version.parse().ok())
-        .expect("XILA_FIRMWARE_SECURITY_VERSION must be a 32-bit unsigned integer");
     let backend = Backend::new(
         slot,
         Configuration {
             root_key,
             board,
             layout_sha256,
-            security_version,
+            security_version: SECURITY_VERSION,
         },
     );
     if let Err(error) = ignore_already_exists_error(
@@ -280,35 +291,60 @@ async fn install(
     let context = standard.context;
     let virtual_file_system = context.virtual_file_system;
     let task = context.task_manager.get_current_task_identifier().await;
-    let mut root_bytes = Vec::new();
-    let mut signature_bytes = Vec::new();
-    for (path, buffer) in [(root, &mut root_bytes), (signature, &mut signature_bytes)] {
-        File::read_from_path(virtual_file_system, task, path, buffer)
-            .await
-            .map_err(|error| format!("cannot read {path} ({error})"))?;
-    }
-    let mut update_file = File::open(virtual_file_system, task, update, AccessFlags::Read.into())
-        .await
-        .map_err(|error| format!("cannot open {update} ({error})"))?;
-    let mut device = match File::open(
+    // Open the device first: only root can, so other users read no file.
+    let mut device = File::open(
         virtual_file_system,
         task,
         DEVICE_PATH,
         AccessFlags::READ_WRITE.into(),
     )
     .await
-    {
-        Ok(device) => device,
-        Err(error) => {
-            let _ = update_file.close(virtual_file_system).await;
-            return Err(format!("cannot open {DEVICE_PATH} ({error})"));
-        }
-    };
-    let result = stream(&mut device, &mut update_file, &root_bytes, &signature_bytes).await;
-    let _ = update_file.close(virtual_file_system).await;
+    .map_err(|error| format!("cannot open {DEVICE_PATH} ({error})"))?;
+    let result = async {
+        let root = read(virtual_file_system, task, root, MAXIMUM_ROOT_LENGTH).await?;
+        let signature = read(virtual_file_system, task, signature, MAX_SIGNATURE_BYTES).await?;
+        let mut update_file =
+            File::open(virtual_file_system, task, update, AccessFlags::Read.into())
+                .await
+                .map_err(|error| format!("cannot open {update} ({error})"))?;
+        let result = stream(&mut device, &mut update_file, &root, &signature).await;
+        let _ = update_file.close(virtual_file_system).await;
+        result
+    }
+    .await;
     // Closing the device ends the stream. It never cancels an activation.
     let _ = device.close(virtual_file_system).await;
     result
+}
+
+/// Reads the file at `path`, at most `limit` bytes.
+async fn read(
+    virtual_file_system: &'static VirtualFileSystem,
+    task: task::TaskIdentifier,
+    path: &str,
+    limit: usize,
+) -> Result<Vec<u8>, String> {
+    let mut file = File::open(virtual_file_system, task, path, AccessFlags::Read.into())
+        .await
+        .map_err(|error| format!("cannot open {path} ({error})"))?;
+    let mut bytes = Vec::new();
+    let mut chunk = [0u8; 256];
+    let result = loop {
+        let count = match file.read(&mut chunk).await {
+            Ok(0) => break Ok(()),
+            Ok(count) => count,
+            Err(error) => break Err(format!("cannot read {path} ({error})")),
+        };
+        if bytes.len() + count > limit {
+            break Err(format!("{path} is larger than {limit} bytes"));
+        }
+        if bytes.try_reserve(count).is_err() {
+            break Err(format!("not enough memory to read {path}"));
+        }
+        bytes.extend_from_slice(&chunk[..count]);
+    };
+    let _ = file.close(virtual_file_system).await;
+    result.map(|()| bytes)
 }
 
 async fn stream(
