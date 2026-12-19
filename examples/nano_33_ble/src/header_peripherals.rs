@@ -3,7 +3,9 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
-use drivers_nordic::peripherals::{NordicAdc, NordicI2c, NordicPwm, NordicSpi, NordicUart};
+use drivers_nordic::peripherals::{
+    NordicAdc, NordicI2c, NordicPwm, NordicSpi, NordicUart, NordicUartWakers,
+};
 use embassy_nrf::{
     Peri, bind_interrupts, buffered_uarte,
     gpio::{Level, Output, OutputDrive},
@@ -21,6 +23,7 @@ bind_interrupts!(struct Interrupts {
 const I2C_BUFFER_LENGTH: usize = 128;
 const UART_RECEIVE_LENGTH: usize = 128;
 const UART_TRANSMIT_LENGTH: usize = 64;
+static UART_WAKERS: NordicUartWakers = NordicUartWakers::new();
 
 pub struct HeaderPeripherals {
     pub i2c: Peri<'static, hardware::TWISPI0>,
@@ -104,7 +107,7 @@ impl HeaderPeripherals {
             file_system,
             task,
             "uart1",
-            NordicUart::new(uart, UART_RECEIVE_LENGTH),
+            NordicUart::new(uart, UART_RECEIVE_LENGTH, &UART_WAKERS),
         )
         .await?;
 
