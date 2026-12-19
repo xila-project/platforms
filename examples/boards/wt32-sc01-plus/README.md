@@ -25,10 +25,10 @@ mise run build:wt32-sc01-plus -- --features native-linked
 
 The default `speaker` Cargo feature mounts `/devices/audio/playback`. To
 build without speaker playback, disable the default features and name the
-other ones:
+other defaults:
 
 ```sh
-mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,package-installer,storage-format,time-zone-names-all,wasm-engine-wamr
+mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,screen-idle,storage-format,time-zone-names-all,watchdog,wasm-engine-wamr
 ```
 
 The NS4168 mono amplifier drives the two-pin speaker connector. Connect a
@@ -97,11 +97,11 @@ The `i2s` Cargo feature mounts the amplifier pins as the I2S node
 `/devices/i2s/amplifier` (kind `b'I'`, Core record 0376). The node gives the
 I2S controller to one application, which configures the stream and writes
 whole frames. The `speaker` and `i2s` features use the same I2S controller,
-so they exclude each other. Disable the default features and name the other
-ones:
+so they exclude each other. Disable the default features, name the other
+defaults and add `i2s`:
 
 ```sh
-mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,package-installer,storage-format,time-zone-names-all,wasm-engine-wamr,i2s
+mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,screen-idle,storage-format,time-zone-names-all,watchdog,wasm-engine-wamr,i2s
 ```
 
 The node supports transmit only, in the controller role, with the Philips,
