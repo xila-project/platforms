@@ -13,7 +13,6 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use esp_storage::FlashStorage;
 use firmware::{Board, MemoryReport, StoragePartition, parse_decimal, session};
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -54,7 +53,7 @@ fn main() -> ! {
     firmware::run(Board {
         name: "ESP32-C6 (Espressif QEMU)",
         console: serial.into(),
-        flash_storage: FlashStorage::new(peripherals.FLASH),
+        flash: peripherals.FLASH,
         storage: STORAGE,
         random_device: RandomDevice::from_entropy_source(|_| {
             Err(xila::io_error::Kind::DeviceUnavailable)

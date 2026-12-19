@@ -19,7 +19,6 @@ esp-println = { version = "0.19", default-features = false, features = [
   "esp32p4",
   "uart",
 ] }
-esp-storage = { version = "0.11", features = ["esp32p4"] }
 # No Settings on this board: the `time_zone` shell command sets the time zone.
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "time-zone-command",

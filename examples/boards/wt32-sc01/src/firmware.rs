@@ -18,7 +18,6 @@ use esp_hal::{
     timer::timg::TimerGroup,
     uart::{Config as UartConfiguration, Uart},
 };
-use esp_storage::FlashStorage;
 use firmware::{Board, ExternalMemory, MemoryReport, StoragePartition, parse_decimal, session};
 use static_cell::StaticCell;
 
@@ -172,7 +171,7 @@ fn main() -> ! {
         pending_crash,
         name: "WT32-SC01",
         console: serial.into(),
-        flash_storage: FlashStorage::new(peripherals.FLASH),
+        flash: peripherals.FLASH,
         storage: STORAGE,
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1, peripherals.I2S0),
         has_entropy_source: true,

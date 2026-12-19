@@ -13,7 +13,6 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use esp_storage::FlashStorage;
 use firmware::{Board, ExternalMemory, MemoryReport, StoragePartition, parse_decimal, session};
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -59,7 +58,7 @@ fn main() -> ! {
     firmware::run(Board {
         name: "ESP32-P4X-Function-EV-Board",
         console: serial.into(),
-        flash_storage: FlashStorage::new(peripherals.FLASH),
+        flash: peripherals.FLASH,
         storage: STORAGE,
         #[cfg(not(feature = "analog-input"))]
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),

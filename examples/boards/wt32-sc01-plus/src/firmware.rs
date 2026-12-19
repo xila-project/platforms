@@ -61,7 +61,6 @@ use esp_hal::{
     psram::{FlashFreq, Psram, PsramConfig, PsramMode, SpiRamFreq},
     timer::systimer::SystemTimer,
 };
-use esp_storage::FlashStorage;
 use firmware::{
     Board, ExternalMemory, MemoryReport, OpenedSdCard, SdCardSlot, StoragePartition, parse_decimal,
     session,
@@ -294,7 +293,7 @@ fn main() -> ! {
         pending_crash,
         name: "WT32-SC01 Plus",
         console,
-        flash_storage: FlashStorage::new(peripherals.FLASH),
+        flash: peripherals.FLASH,
         storage: STORAGE,
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
         has_entropy_source: true,

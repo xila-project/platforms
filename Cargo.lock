@@ -2345,26 +2345,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "esp-storage"
-version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2799898c6cd8e92aa1ec2cc77337717d8c5535c8228b4aa48c998f608a12981"
-dependencies = [
- "document-features",
- "embedded-storage",
- "esp-hal",
- "esp-hal-procmacros",
- "esp-metadata-generated",
- "esp-rom-sys",
- "esp-sync",
- "esp32",
- "esp32c3",
- "esp32c6",
- "esp32p4",
- "esp32s3",
-]
-
-[[package]]
 name = "esp-sync"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7356,7 +7336,6 @@ dependencies = [
  "esp-bootloader-esp-idf",
  "esp-hal",
  "esp-println",
- "esp-storage",
  "nanoflash",
  "xila-drivers-espressif",
  "xila-firmware-espressif",
@@ -7369,7 +7348,6 @@ dependencies = [
  "esp-bootloader-esp-idf",
  "esp-hal",
  "esp-println",
- "esp-storage",
  "nanoflash",
  "xila",
  "xila-drivers-espressif",
@@ -7383,7 +7361,6 @@ dependencies = [
  "esp-bootloader-esp-idf",
  "esp-hal",
  "esp-println",
- "esp-storage",
  "nanoflash",
  "xila",
  "xila-drivers-espressif",
@@ -7397,7 +7374,6 @@ dependencies = [
  "esp-bootloader-esp-idf",
  "esp-hal",
  "esp-println",
- "esp-storage",
  "nanoflash",
  "xila",
  "xila-drivers-espressif",
@@ -7411,7 +7387,6 @@ dependencies = [
  "esp-bootloader-esp-idf",
  "esp-hal",
  "esp-println",
- "esp-storage",
  "nanoflash",
  "xila",
  "xila-drivers-espressif",
@@ -7466,7 +7441,6 @@ dependencies = [
  "esp-bootloader-esp-idf",
  "esp-hal",
  "esp-println",
- "esp-storage",
  "mipidsi",
  "nanoflash",
  "static_cell",
@@ -7482,7 +7456,6 @@ dependencies = [
  "critical-section",
  "esp-bootloader-esp-idf",
  "esp-hal",
- "esp-storage",
  "mipidsi",
  "nanoflash",
  "static_cell",
@@ -7992,10 +7965,8 @@ dependencies = [
  "critical-section",
  "embassy-sync 0.8.0",
  "embedded-hal 1.0.0",
- "embedded-storage",
  "esp-bootloader-esp-idf",
  "esp-hal",
- "esp-storage",
  "miniserde",
  "mipidsi",
  "xila",

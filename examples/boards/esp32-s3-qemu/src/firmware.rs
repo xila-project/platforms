@@ -11,7 +11,6 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use esp_storage::FlashStorage;
 use firmware::{Board, MemoryReport, StoragePartition, parse_decimal, session};
 
 mod display;
@@ -74,7 +73,7 @@ fn main() -> ! {
         pending_crash,
         name: "ESP32-S3 (Espressif QEMU)",
         console: serial.into(),
-        flash_storage: FlashStorage::new(peripherals.FLASH),
+        flash: peripherals.FLASH,
         storage: STORAGE,
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
         has_entropy_source: true,

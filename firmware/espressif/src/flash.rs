@@ -4,8 +4,7 @@ use core::{
 };
 
 use embassy_sync::blocking_mutex::{Mutex, raw::CriticalSectionRawMutex};
-use embedded_storage::nor_flash::{NorFlash, ReadNorFlash};
-use esp_storage::FlashStorage;
+use esp_hal::{Blocking, flash::Flash};
 use xila::io_error::{Kind, Result};
 use xila::{
     file_system::{
@@ -18,24 +17,31 @@ use xila::{
 
 use crate::StoragePartition;
 
-const BLOCK: u32 = FlashStorage::ERASE_SIZE as u32;
+const BLOCK: u32 = Flash::SECTOR_SIZE;
 
-// The ROM flash routines may suspend the cache, making PSRAM unavailable.
-// Keep the transfer buffer on the internal SRAM stack and copy outside the
-// ROM call, even when the caller's buffer is already word-aligned.
-const TRANSFER_SIZE: usize = super::CACHE_SIZE;
+/// The flash driver reads and writes `u32` words.
+const WORD: usize = size_of::<u32>();
 
-#[repr(align(4))]
-struct TransferBuffer([u8; TRANSFER_SIZE]);
+// The flash driver needs its buffer in internal SRAM: the ROM flash routines
+// suspend the cache, which makes PSRAM unavailable. Keep the transfer buffer on
+// the internal SRAM stack and copy outside the driver call.
+const TRANSFER_WORDS: usize = super::CACHE_SIZE / WORD;
+
+/// Views words as the bytes they hold in memory.
+fn bytes_of(words: &mut [u32]) -> &mut [u8] {
+    // SAFETY: `u8` has no alignment requirement and every bit pattern is a
+    // valid `u8` and `u32`. The slice covers exactly the memory of `words`.
+    unsafe { core::slice::from_raw_parts_mut(words.as_mut_ptr().cast(), size_of_val(words)) }
+}
 
 /// The board's storage partition as a block device.
 pub(super) struct LittleFsPartition {
-    flash: Mutex<CriticalSectionRawMutex, RefCell<FlashStorage<'static>>>,
+    flash: Mutex<CriticalSectionRawMutex, RefCell<Flash<'static, Blocking>>>,
     partition: StoragePartition,
 }
 
 impl LittleFsPartition {
-    pub(super) fn new(storage: FlashStorage<'static>, partition: StoragePartition) -> Self {
+    pub(super) fn new(storage: Flash<'static, Blocking>, partition: StoragePartition) -> Self {
         Self {
             flash: Mutex::new(RefCell::new(storage)),
             partition,
@@ -55,21 +61,17 @@ impl DirectBaseOperations for LittleFsPartition {
     fn read(&self, _: &mut Context<'_>, buffer: &mut [u8], position: Size) -> Poll<Result<usize>> {
         file_system::ready(|| {
             let address = self.address(position, buffer.len() as Size)?;
-            let alignment = <FlashStorage<'_> as ReadNorFlash>::READ_SIZE;
-            if !((address as usize).is_multiple_of(alignment)
-                && buffer.len().is_multiple_of(alignment))
-            {
+            if !((address as usize).is_multiple_of(WORD) && buffer.len().is_multiple_of(WORD)) {
                 return Err(Kind::InputOutput);
             }
             self.flash.lock(|flash| -> Result<()> {
                 let mut flash = flash.borrow_mut();
-                let mut transfer = TransferBuffer([0; TRANSFER_SIZE]);
-                for (index, chunk) in buffer.chunks_mut(TRANSFER_SIZE).enumerate() {
-                    let offset = address + (index * TRANSFER_SIZE) as u32;
-                    let scratch = &mut transfer.0[..chunk.len()];
-                    ReadNorFlash::read(&mut *flash, offset, scratch)
-                        .map_err(|_| Kind::InputOutput)?;
-                    chunk.copy_from_slice(scratch);
+                let mut transfer = [0u32; TRANSFER_WORDS];
+                for (index, chunk) in buffer.chunks_mut(TRANSFER_WORDS * WORD).enumerate() {
+                    let offset = address + (index * TRANSFER_WORDS * WORD) as u32;
+                    let words = &mut transfer[..chunk.len() / WORD];
+                    flash.read(offset, words).map_err(|_| Kind::InputOutput)?;
+                    chunk.copy_from_slice(bytes_of(words));
                 }
                 Ok(())
             })?;
@@ -80,20 +82,19 @@ impl DirectBaseOperations for LittleFsPartition {
     fn write(&self, _: &mut Context<'_>, buffer: &[u8], position: Size) -> Poll<Result<usize>> {
         file_system::ready(|| {
             let address = self.address(position, buffer.len() as Size)?;
-            let alignment = <FlashStorage<'_> as NorFlash>::WRITE_SIZE;
-            if !((address as usize).is_multiple_of(alignment)
-                && buffer.len().is_multiple_of(alignment))
-            {
+            if !((address as usize).is_multiple_of(WORD) && buffer.len().is_multiple_of(WORD)) {
                 return Err(Kind::InputOutput);
             }
             self.flash.lock(|flash| -> Result<()> {
                 let mut flash = flash.borrow_mut();
-                let mut transfer = TransferBuffer([0; TRANSFER_SIZE]);
-                for (index, chunk) in buffer.chunks(TRANSFER_SIZE).enumerate() {
-                    let offset = address + (index * TRANSFER_SIZE) as u32;
-                    let scratch = &mut transfer.0[..chunk.len()];
-                    scratch.copy_from_slice(chunk);
-                    NorFlash::write(&mut *flash, offset, scratch).map_err(|_| Kind::InputOutput)?;
+                let mut transfer = [0u32; TRANSFER_WORDS];
+                for (index, chunk) in buffer.chunks(TRANSFER_WORDS * WORD).enumerate() {
+                    let offset = address + (index * TRANSFER_WORDS * WORD) as u32;
+                    let words = &mut transfer[..chunk.len() / WORD];
+                    bytes_of(words).copy_from_slice(chunk);
+                    // SAFETY: `address` checked that the range is inside the
+                    // storage partition, which holds no mapped code or data.
+                    unsafe { flash.write(offset, words) }.map_err(|_| Kind::InputOutput)?;
                 }
                 Ok(())
             })?;
@@ -122,7 +123,9 @@ impl DirectBaseOperations for LittleFsPartition {
                 let start = self.address(range.position, range.size)?;
                 let end = start + range.size as u32;
                 self.flash
-                    .lock(|flash| NorFlash::erase(&mut *flash.borrow_mut(), start, end))
+                    // SAFETY: `address` checked that the range is inside the
+                    // storage partition, which holds no mapped code or data.
+                    .lock(|flash| unsafe { flash.borrow_mut().erase(start, end) })
                     .map_err(|_| Kind::InputOutput)
             }
             _ => Err(Kind::Unsupported),

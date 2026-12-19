@@ -26,8 +26,8 @@ random and power), backed by LittleFS in internal flash.
 
 Each board crate:
 
-- selects exactly one chip feature of esp-hal, `xila-drivers-espressif`,
-  esp-storage and the bootloader crate in its own `Cargo.toml`;
+- selects exactly one chip feature of esp-hal, `xila-drivers-espressif` and
+  the bootloader crate in its own `Cargo.toml`;
 - keeps its partition definition beside it. Emulator boards use a CSV file.
   The DevKitM-1 and WT32 boards use a nanoflash layout and board manifest.
   The shared `build_support.rs` passes the LittleFS partition to the firmware;
