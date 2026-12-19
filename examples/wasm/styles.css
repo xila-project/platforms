@@ -46,6 +46,11 @@ a:active {
 a:hover {
   color: #eee;
 }
+#sidebar-content {
+  height: 100%;
+  overflow-y: auto;
+  padding-right: 10px;
+}
 #sidebar.open {
   transform: translateX(0);
 }
@@ -169,6 +174,37 @@ a:hover {
   opacity: 0.48;
   cursor: default;
 }
+#application-drop {
+  border: 1px dashed #999;
+  border-radius: 4px;
+  padding: 8px;
+  text-align: center;
+}
+#application-drop[data-dragging] {
+  background: #245b87;
+}
+#application-drop p {
+  margin-bottom: 0;
+}
+#application-confirmation {
+  max-width: min(28rem, calc(100vw - 3rem));
+  overflow-wrap: anywhere;
+  color: #fff;
+  background: #222;
+  border: 1px solid #999;
+  border-radius: 4px;
+  padding: 18px;
+}
+#application-confirmation::backdrop {
+  background: #0008;
+}
+#application-status {
+  overflow-wrap: anywhere;
+}
+#application-status[data-error="true"] {
+  color: #ffb6a9;
+}
+#application-choose,
 #audio-enable {
   width: 100%;
   margin: 8px 0;
@@ -179,6 +215,7 @@ a:hover {
   color: #fff;
   cursor: pointer;
 }
+#application-choose:disabled,
 #audio-enable:disabled {
   opacity: 0.65;
   cursor: default;
