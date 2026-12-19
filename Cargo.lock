@@ -8726,6 +8726,7 @@ name = "xila-wasm-example"
 version = "0.1.0"
 dependencies = [
  "console_error_panic_hook",
+ "js-sys",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-bindgen-test",
@@ -8741,6 +8742,8 @@ dependencies = [
  "xila-file-manager",
  "xila-graphical-shell",
  "xila-package-application",
+ "xila-package-manifest",
+ "xila-package-reader",
  "xila-settings",
  "xila-startup-application",
  "xila-terminal",

@@ -6,6 +6,7 @@
     <link data-trunk rel="copy-dir" href="images/" />
     <link data-trunk rel="copy-dir" href="fonts/" />
     <link data-trunk rel="copy-dir" href="licenses/" />
+    <link data-trunk rel="copy-file" href="application_upload.mjs" />
     <link data-trunk rel="copy-file" href="disk_manager.mjs" />
     <link data-trunk rel="copy-file" href="disk_names.mjs" />
     <link data-trunk rel="copy-file" href="disk_preferences.mjs" />
@@ -17,59 +18,97 @@
   </head>
   <body>
     <div id="sidebar">
-      <h2>Xila Help</h2>
-      <label class="disk-persistence-setting">
-        <input
-          id="disk-persistence"
-          type="checkbox"
-          role="switch"
-          aria-controls="saved-disk-controls"
-          disabled
-        />
-        Keep my files between visits
-      </label>
-      <p id="memory-disk-notice">Changes are discarded on reload.</p>
-      <div id="saved-disk-controls" hidden>
-        <label for="disk-list">Available disks</label>
-        <select id="disk-list" size="5" aria-label="Available Xila disks"></select>
-        <div class="disk-actions">
-          <button id="disk-select" type="button" disabled>
-            Use selected disk
-          </button>
-          <button id="disk-create" type="button" disabled>New disk</button>
-          <button id="disk-remove" type="button" disabled>Remove</button>
-          <button id="disk-rebuild" type="button" hidden disabled>
-            Rebuild from the current version
-          </button>
+      <div id="sidebar-content">
+        <h2>Xila Help</h2>
+        <label class="disk-persistence-setting">
+          <input
+            id="disk-persistence"
+            type="checkbox"
+            role="switch"
+            aria-controls="saved-disk-controls"
+            disabled
+          />
+          Keep my files between visits
+        </label>
+        <p id="memory-disk-notice">Changes are discarded on reload.</p>
+        <div id="saved-disk-controls" hidden>
+          <label for="disk-list">Available disks</label>
+          <select
+            id="disk-list"
+            size="5"
+            aria-label="Available Xila disks"
+          ></select>
+          <div class="disk-actions">
+            <button id="disk-select" type="button" disabled>
+              Use selected disk
+            </button>
+            <button id="disk-create" type="button" disabled>New disk</button>
+            <button id="disk-remove" type="button" disabled>Remove</button>
+            <button id="disk-rebuild" type="button" hidden disabled>
+              Rebuild from the current version
+            </button>
+          </div>
         </div>
+        <p id="disk-status" role="status" aria-live="polite">Starting Xila…</p>
+        <button id="audio-enable" type="button" aria-live="polite">
+          Enable audio before launching Synth
+        </button>
+        <p id="audio-status" role="status" aria-live="polite" hidden></p>
+        <hr />
+        <section
+          id="application-upload"
+          aria-labelledby="application-upload-heading"
+          hidden
+        >
+          <h3 id="application-upload-heading">Run your application</h3>
+          <div id="application-drop">
+            <button type="button" id="application-choose">
+              Choose application file
+            </button>
+            <input
+              id="application-file"
+              type="file"
+              accept=".wasm,.xpk"
+              hidden
+            />
+            <p>Or drop a .wasm or .xpk file here. Limit: 4 MiB.</p>
+          </div>
+          <dialog
+            id="application-confirmation"
+            aria-labelledby="application-warning"
+          >
+            <form method="dialog">
+              <p id="application-warning"></p>
+              <button value="cancel" autofocus>Cancel</button>
+              <button id="application-confirm" value="run">
+                Run in developer mode
+              </button>
+            </form>
+          </dialog>
+          <p id="application-status" role="status"></p>
+          <hr />
+        </section>
+        <h3>First login</h3>
+        <p>
+          A fresh disk has no account. On the login screen, fill
+          <strong>User name</strong>, <strong>New password</strong> and
+          <strong>Confirm the new password</strong>. Then choose
+          <strong>Create account</strong>. The account gets membership in the
+          <code>sudo</code> group, and its primary group is its own. Its session
+          starts. On a disk with an existing account, enter its user name and
+          password and choose <strong>Login</strong>.
+        </p>
+        See <a href="https://www.xila.dev">xila.dev</a> for more information.
+        <p>
+          Some features are limited by browser security, including the network
+          stack.
+        </p>
+        <p class="notices">
+          <a href="licenses/THIRD_PARTY_NOTICES.txt"
+            >Third-party font notices</a
+          >
+        </p>
       </div>
-      <p id="disk-status" role="status" aria-live="polite">
-        Starting Xila…
-      </p>
-      <button id="audio-enable" type="button" aria-live="polite">
-        Enable audio before launching Synth
-      </button>
-      <p id="audio-status" role="status" aria-live="polite" hidden></p>
-      <hr />
-      <h3>First login</h3>
-      <p>
-        A fresh disk has no account. On the login screen, fill
-        <strong>User name</strong>, <strong>New password</strong> and
-        <strong>Confirm the new password</strong>. Then choose
-        <strong>Create account</strong>. The account gets membership in the
-        <code>sudo</code> group, and its primary group is its own. Its
-        session starts. On a disk with an
-        existing account, enter its user name and password and choose
-        <strong>Login</strong>.
-      </p>
-      See <a href="https://www.xila.dev">xila.dev</a> for more information.
-      <p>
-        Some features are limited by browser security, including the network
-        stack.
-      </p>
-      <p class="notices">
-        <a href="licenses/THIRD_PARTY_NOTICES.txt">Third-party font notices</a>
-      </p>
 
       <button
         id="sidebar-toggle"

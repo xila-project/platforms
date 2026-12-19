@@ -54,6 +54,8 @@ extern "C" {
     fn disk_manager_error(message: &str);
 }
 
+#[cfg(all(target_arch = "wasm32", feature = "application-upload"))]
+mod application_upload;
 #[cfg(target_arch = "wasm32")]
 mod power;
 #[cfg(target_arch = "wasm32")]
@@ -86,8 +88,12 @@ async fn main(task_manager: &'static xila::task::Manager) {
     use alloc::boxed::Box;
     use alloc::format;
     use alloc::vec::Vec;
+    #[cfg(feature = "application-upload")]
+    use application_upload::BrowserShell as GraphicalShell;
     use core::sync::atomic::{AtomicBool, Ordering};
     use drivers_wasm::devices::{DriveDevice, graphics::GraphicsDevices};
+    #[cfg(not(feature = "application-upload"))]
+    use graphical_shell::ShellExecutable as GraphicalShell;
     use wasm_bindgen::{JsCast, closure::Closure};
     use web_sys::{HtmlElement, MouseEvent};
     use xila::bootsplash::Bootsplash;
@@ -436,10 +442,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 &"/applications/executables/package",
                 package::PackageExecutable
             ),
-            (
-                &"/applications/executables/graphical_shell",
-                graphical_shell::ShellExecutable
-            ),
+            (&"/applications/executables/graphical_shell", GraphicalShell),
             (
                 &"/applications/executables/command_line_shell",
                 command_line_shell::ShellExecutable

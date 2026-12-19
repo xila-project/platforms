@@ -30,7 +30,7 @@ test('memory boots independently and the disk panel switches and rebuilds saved 
       }, legacyDisk);
 
       await page.goto(exampleAddress);
-      const status = page.getByRole('status');
+      const status = page.locator('#disk-status');
       await status.filter({ hasText: 'Using Memory.' }).waitFor();
       assert.deepEqual(await page.evaluate(() => [window.storageRequests, window.lockRequests]), [0, 0]);
       assert.deepEqual(await page.evaluate(async () => {
@@ -42,7 +42,7 @@ test('memory boots independently and the disk panel switches and rebuilds saved 
 
       const secondTab = await context.newPage();
       await secondTab.goto(exampleAddress);
-      await secondTab.getByRole('status').filter({ hasText: 'Using Memory.' }).waitFor();
+      await secondTab.locator('#disk-status').filter({ hasText: 'Using Memory.' }).waitFor();
       await secondTab.close();
 
       const helpPanel = page.getByRole('button', { name: 'Toggle Help Panel' });
