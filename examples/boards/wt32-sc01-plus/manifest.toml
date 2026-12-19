@@ -10,7 +10,7 @@ application-devices = [{ vendor = 0x303a, product = 0x1001 }]
 [[board.image]]
 partition = "bootloader"
 path = "bootloader.bin"
-sha256 = "feaa377087d8882ef3f98302756f5f0b0a3ee0e293def46e965b7cfb8ef5b504"
+sha256 = "7f53695a4ffc24ded8e38f80e0a203d9d886f7686e93cfbcc2f56f98a7fc7c15"
 
 [[board.image]]
 partition = "firmware-a"

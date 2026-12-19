@@ -1,11 +1,14 @@
 # Second-stage bootloader of the WT32-SC01 Plus, layout revision 2 (decision 0073).
 CONFIG_IDF_TARGET="esp32s3"
 
-# The flash header of bootloader.bin: 16 MiB, DIO, 80 MHz, as the bootloader of
-# espflash 4.7.0 that it replaces. The bootloader switches to the mode of the
-# application image.
+# 16 MiB of flash at 80 MHz. With QIO, ESP-IDF keeps the header of
+# bootloader.bin in DIO, as the ROM needs, and compiles
+# bootloader_enable_qio_mode(): the bootloader switches the flash chip to quad
+# I/O before it loads the application. Without it, the firmware runs from flash
+# in dual I/O, at about half the throughput (decision 0028). The bootloader of
+# espflash 4.7.0 that this one replaces did the same.
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
-CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
 CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 
 # The partition table follows the 64 KiB bootloader partition of layout.toml.

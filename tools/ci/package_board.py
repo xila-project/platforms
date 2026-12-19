@@ -18,6 +18,8 @@ BOARD_DIRECTORIES = {
     "wt32-sc01-plus": Path("examples/boards/wt32-sc01-plus"),
 }
 # Flash mode and flash size/frequency bytes from the board flash settings.
+# The ROM loads an ESP-IDF bootloader in DIO: a QIO bootloader keeps DIO in its
+# header and switches the flash chip to quad I/O itself.
 ESPRESSIF_HEADERS = {
     "wt32-sc01": {"bootloader": (0x02, 0x20), "firmware": (0x02, 0x20)},
     "wt32-sc01-plus": {"bootloader": (0x02, 0x4F), "firmware": (0x00, 0x4F)},

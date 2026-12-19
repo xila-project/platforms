@@ -23,7 +23,8 @@ selects slot 0 with sequence 1, so an update always starts from a selected slot.
 The WT32-SC01 Plus console uses the USB Serial/JTAG controller, so the UART log
 of QEMU shows the bootloader output only.
 
-The test does not run the Xila update backend: it checks the bootloader, the
+Each boot must also switch the flash chip to quad I/O. The test does not run
+the Xila update backend: it checks the bootloader, the
 partition table and the layout that the backend depends on (decision 0073).
 """
 
@@ -42,6 +43,10 @@ BOOT_TIMEOUT = 60
 # Time for the application to start after the bootloader loaded it.
 APPLICATION_TIME = 3
 LOADED = "Loaded app from partition at offset 0x"
+# The bootloader switches the flash chip to quad I/O before it loads the
+# application (`CONFIG_ESPTOOLPY_FLASHMODE_QIO`). Without the switch, the
+# firmware runs from flash in dual I/O.
+QUAD_IO = "qio_mode: Enabling"
 SECTOR = 0x1000
 UNSET = 0xFFFFFFFF
 # esp_ota_img_states_t of ESP-IDF.
@@ -118,6 +123,8 @@ def boot(qemu, flash, log):
     if position < 0:
         print(text[-4000:], file=sys.stderr)
         raise SystemExit(f"{log}: the bootloader did not load an application")
+    if QUAD_IO not in text:
+        raise SystemExit(f"{log}: the bootloader did not switch the flash to quad I/O")
     return int(text[position + len(LOADED):].split()[0], 16)
 
 
