@@ -30,7 +30,20 @@ offset = 0x11000
 size = "8 KiB"
 espressif = { type = "data", subtype = "ota" }
 
-# 0x13000 to 0x20000 stays erased for later boot data.
+# The floors of the firmware update: the lowest security version and the
+# lowest `root.json` version that an update must have, in two copies
+# (platforms#349). The `firmware-update` feature writes them. A host
+# installation keeps them. Type 0x40 is the first type that ESP-IDF leaves to
+# applications. The partition is in revision 2 from the start, so that the
+# partition table does not change when the feature arrives.
+[[partition]]
+name = "update-floors"
+role = "custom"
+offset = 0x13000
+size = "8 KiB"
+espressif = { type = 0x40, subtype = 0x00 }
+
+# 0x15000 to 0x20000 stays erased for later boot data.
 
 [[partition]]
 name = "firmware-a"

@@ -29,13 +29,20 @@ Layout revision 2 in [layout.toml](../../examples/boards/wt32-sc01-plus/layout.t
 | `bootloader` | | `0x0` | 64 KiB |
 | `partition-table` | | `0x10000` | 4 KiB |
 | `update-state` | `data`, `ota` | `0x11000` | 8 KiB |
-| Not allocated, erased | | `0x13000` | 52 KiB |
+| `update-floors` | `0x40`, `0x00` | `0x13000` | 8 KiB |
+| Not allocated, erased | | `0x15000` | 44 KiB |
 | `firmware-a` | `app`, `ota_0` | `0x20000` | 6 MiB |
 | `firmware-b` | `app`, `ota_1` | `0x620000` | 6 MiB |
 | `storage` | `data`, LittleFS | `0xC20000` | 4,063,232 bytes |
 
 The board has no factory partition: the ESP-IDF anti-rollback does not support
 one, and a host installation writes `firmware-a` and erases `update-state`.
+
+`update-floors` holds the anti-rollback floors of the firmware update in two
+copies: the lowest security version and the lowest `root.json` version. Type
+`0x40` is the first type that ESP-IDF leaves to applications. A host
+installation keeps it. It is in the table from the start, so that the table
+does not change when the `firmware-update` feature arrives (platforms#349).
 
 The partition table moves to `0x10000` now. Secure Boot v2 and flash
 encryption make the bootloader larger, and a later move would erase the storage
