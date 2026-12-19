@@ -314,6 +314,34 @@ placeholder only, because the NTP Pool asks vendors not to ship the standard
 `xila.pool.ntp.org` must be requested from the NTP Pool before release. An
 absent or invalid file falls back to the defaults with one warning in the log.
 
+## Light sleep
+
+The default firmware includes the `power-management` feature. The policy
+starts disabled. To enable light sleep at boot, put this JSON object in
+`/configuration/system/power.json` and restart the board.
+
+```json
+{"policy":1}
+```
+
+Set `policy` to `0` to keep the policy disabled. The file must belong to root
+and contain at most 128 bytes. Write permission for its group is allowed only
+when the file belongs to the root group. Others must have no write permission.
+A missing or invalid file leaves the policy disabled and logs a warning.
+
+With the light sleep policy and no saved Wi-Fi profile, Wi-Fi starts off.
+With a saved profile, Wi-Fi starts and joins the saved network.
+
+Light sleep requires the screen to be off, the Wi-Fi radio to have stayed
+off since boot, no active USB host or audio stream, and at least 20 ms until
+the next timer. The timer wakes the board. See
+[the board measurement plan](https://github.com/xila-project/platforms/issues/347)
+for the current, wake and clock checks. The power device commands for policy
+and statistics are tracked in [Core issue 1305](https://github.com/xila-project/core/issues/1305).
+The network stack still polls every 20 ms, even with Wi-Fi off. The poll
+timer prevents light sleep on the normal firmware until
+[Core issue 1307](https://github.com/xila-project/core/issues/1307) is fixed.
+
 ## Hardware smoke test
 
 1. Boot without a profile. Check for `Wi-Fi: wlan0 registered`,

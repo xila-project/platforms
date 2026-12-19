@@ -145,6 +145,8 @@ pub mod executor;
 pub mod human_interface;
 #[cfg(all(feature = "lcd-i8080", feature = "esp32s3"))]
 pub mod lcd;
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+mod light_sleep;
 pub mod memory;
 #[cfg(feature = "power")]
 pub mod power;

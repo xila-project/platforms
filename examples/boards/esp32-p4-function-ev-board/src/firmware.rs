@@ -95,6 +95,16 @@ fn main() -> ! {
         display: None,
         sd_card: None,
         gpio: None,
+        // J1 header pins used by this board: GPIO20 (pin 13, ADC1), GPIO21
+        // (pin 11, CAN transmit), GPIO22 (pin 12, CAN receive), and GPIO37 and
+        // GPIO38 (pins 8 and 10, UART0 console).
+        #[cfg(feature = "can")]
+        can: Some(firmware::can_controller(
+            peripherals.TWAI0,
+            peripherals.GPIO22,
+            peripherals.GPIO21,
+            cfg!(feature = "can-loopback"),
+        )),
         #[cfg(feature = "analog-input")]
         adc: Some(
             EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110)

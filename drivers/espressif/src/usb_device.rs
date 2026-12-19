@@ -88,25 +88,55 @@ impl Default for UsbDeviceConfig {
 ///
 /// esp-hal forces VBUSVALID, so an unplugged cable shows up as a suspend, not as
 /// a power removal.
-struct BusEvents(BusStateHandler<'static>);
+///
+/// With the `power-management` feature, it also holds a sleep lock while a host
+/// uses the bus: from a bus reset, configuration or resume until a suspend or a
+/// power removal.
+struct BusEvents {
+    status: BusStateHandler<'static>,
+    #[cfg(feature = "power-management")]
+    sleep_lock: Option<task::power::SleepLock>,
+}
+
+impl BusEvents {
+    /// Takes or releases the sleep lock. Without the `power-management`
+    /// feature, it does nothing.
+    #[cfg_attr(not(feature = "power-management"), allow(unused_variables))]
+    fn keep_awake(&mut self, awake: bool) {
+        #[cfg(feature = "power-management")]
+        if awake {
+            self.sleep_lock.get_or_insert_with(|| {
+                task::power::SleepLock::acquire(task::power::LockClass::Console)
+            });
+        } else {
+            self.sleep_lock = None;
+        }
+    }
+}
 
 impl Handler for BusEvents {
     fn enabled(&mut self, enabled: bool) {
-        self.0.enabled(enabled);
-        #[cfg(feature = "usb-human-interface")]
+        self.status.enabled(enabled);
         if !enabled {
+            self.keep_awake(false);
+            #[cfg(feature = "usb-human-interface")]
             crate::human_interface::apply_bus_event(crate::human_interface::BusEvent::PowerRemoved);
         }
     }
 
     fn reset(&mut self) {
-        self.0.reset();
+        self.status.reset();
+        self.keep_awake(true);
         #[cfg(feature = "usb-human-interface")]
         crate::human_interface::apply_bus_event(crate::human_interface::BusEvent::Reset);
     }
 
     fn configured(&mut self, configured: bool) {
-        self.0.configured(configured);
+        self.status.configured(configured);
+        // An unconfigured device stays on a bus that the host uses.
+        if configured {
+            self.keep_awake(true);
+        }
         #[cfg(feature = "usb-human-interface")]
         crate::human_interface::apply_bus_event(if configured {
             crate::human_interface::BusEvent::Configured
@@ -116,7 +146,8 @@ impl Handler for BusEvents {
     }
 
     fn suspended(&mut self, suspended: bool) {
-        self.0.suspended(suspended);
+        self.status.suspended(suspended);
+        self.keep_awake(!suspended);
         #[cfg(feature = "usb-human-interface")]
         crate::human_interface::apply_bus_event(if suspended {
             crate::human_interface::BusEvent::Suspended
@@ -152,7 +183,11 @@ static mut BUFFERS: Buffers = Buffers {
     control: [0; CONTROL_BUFFER_SIZE],
     endpoint_out: [0; OUT_BUFFER_SIZE],
     cdc_state: CdcAcmState::new(),
-    bus_events: BusEvents(BUS_STATE.handler()),
+    bus_events: BusEvents {
+        status: BUS_STATE.handler(),
+        #[cfg(feature = "power-management")]
+        sleep_lock: None,
+    },
 };
 
 static INITIALIZED: AtomicBool = AtomicBool::new(false);

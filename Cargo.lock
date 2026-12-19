@@ -7992,6 +7992,7 @@ dependencies = [
  "esp-bootloader-esp-idf",
  "esp-hal",
  "esp-storage",
+ "miniserde",
  "mipidsi",
  "xila",
  "xila-activity",

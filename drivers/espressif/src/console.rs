@@ -594,3 +594,48 @@ async fn transmit_bytes(mut transmit: UartTx<'static, Async>) -> ! {
         finish_transmission();
     }
 }
+
+/// Tracks USB Serial/JTAG host traffic without enabling a frame interrupt.
+/// The executor samples it between polls, including while sleep is disabled.
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+pub(crate) struct UsbSerialHost {
+    last_frame: esp_hal::time::Instant,
+    lock: Option<task::power::SleepLock>,
+}
+
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+impl UsbSerialHost {
+    pub(crate) fn new() -> Self {
+        Self {
+            last_frame: esp_hal::time::Instant::now(),
+            lock: Some(task::power::SleepLock::acquire(
+                task::power::LockClass::Console,
+            )),
+        }
+    }
+
+    pub(crate) fn frame_pending() -> bool {
+        esp_hal::peripherals::USB_DEVICE::regs()
+            .int_raw()
+            .read()
+            .sof()
+            .bit_is_set()
+    }
+
+    pub(crate) fn update(&mut self) {
+        use esp_hal::{peripherals::USB_DEVICE, time::Instant};
+        use task::power::{LockClass, SleepLock};
+
+        let registers = USB_DEVICE::regs();
+        if Self::frame_pending() {
+            registers
+                .int_clr()
+                .write(|writer| writer.sof().clear_bit_by_one());
+            self.last_frame = Instant::now();
+            self.lock
+                .get_or_insert_with(|| SleepLock::acquire(LockClass::Console));
+        } else if self.last_frame.elapsed().as_millis() >= 3 {
+            self.lock = None;
+        }
+    }
+}

@@ -139,6 +139,11 @@ fn main() -> ! {
 
     let system_timer = SystemTimer::new(peripherals.SYSTIMER);
     drivers_espressif::time::initialize(system_timer.alarm0);
+    #[cfg(feature = "power-management")]
+    drivers_espressif::executor::initialize_light_sleep(
+        peripherals.LPWR,
+        !cfg!(feature = "usb-serial"),
+    );
 
     // USB Serial/JTAG and USB OTG share the same USB PHY.
     #[cfg(not(feature = "usb-serial"))]
