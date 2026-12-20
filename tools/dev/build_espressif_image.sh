@@ -142,6 +142,28 @@ optimize_esp_hal() {
     build_args+=(--config 'profile.release-embedded.package.esp-hal.opt-level=2')
 }
 
+# Apply -s32c1i through the profile so xtensa-lx-rt can preserve SCOMPARE1 for
+# the precompiled radio code (platforms#208).
+disable_s32c1i_in_profile() {
+    build_args+=(
+        -Zprofile-rustflags
+        --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
+        --config 'profile.release-embedded.build-override.rustflags=[]'
+        --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
+    )
+}
+
+# The Wi-Fi build of the classic ESP32 boards. CARGO_ENCODED_RUSTFLAGS replaces
+# the target flags of .cargo/config.toml, so it carries the flags that stay on.
+# Link-time optimization is off, so that the runtime links as machine code and
+# the final compiler does not assemble it again with the disabled instruction
+# set.
+esp32_radio_build() {
+    export CARGO_ENCODED_RUSTFLAGS=$'-C\x1fllvm-args=-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw\x1f--cfg\x1fsha2_backend_soft="compact"'
+    build_args+=(--config 'profile.release-embedded.lto="off"')
+    disable_s32c1i_in_profile
+}
+
 build_xtensa() {
     local compiler esp_root gcc_bin target_environment source_path_flags
     optimize_esp_hal
@@ -312,18 +334,7 @@ case "$board" in
         # a cache error.
         export ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM=false
         if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
-            # Apply -s32c1i through the profile so xtensa-lx-rt can preserve
-            # SCOMPARE1 for the precompiled radio code (platforms#208). Link
-            # the runtime as machine code so the final compiler does not
-            # assemble it again with the board's disabled instruction set.
-            export CARGO_ENCODED_RUSTFLAGS=$'-C\x1fllvm-args=-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw\x1f--cfg\x1fsha2_backend_soft="compact"'
-            build_args+=(
-                -Zprofile-rustflags
-                --config 'profile.release-embedded.lto="off"'
-                --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
-                --config 'profile.release-embedded.build-override.rustflags=[]'
-                --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
-            )
+            esp32_radio_build
         fi
         # The same workaround for the C code (LittleFS, LVGL): it may be given
         # PSRAM memory, as the heap uses PSRAM for large allocations. Its
@@ -350,17 +361,7 @@ case "$board" in
         # below passes. This image does not use PSRAM.
         c_flags="-mdisable-hardware-atomics"
         if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
-            # The same Wi-Fi build as the WT32-SC01: apply -s32c1i through
-            # the profile so xtensa-lx-rt can preserve SCOMPARE1 for the
-            # precompiled radio code (platforms#208).
-            export CARGO_ENCODED_RUSTFLAGS=$'-C\x1fllvm-args=-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw\x1f--cfg\x1fsha2_backend_soft="compact"'
-            build_args+=(
-                -Zprofile-rustflags
-                --config 'profile.release-embedded.lto="off"'
-                --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
-                --config 'profile.release-embedded.build-override.rustflags=[]'
-                --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
-            )
+            esp32_radio_build
         fi
         flash_mode=dio
         flash_size=4mb

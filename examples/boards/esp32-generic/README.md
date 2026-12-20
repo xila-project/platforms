@@ -20,12 +20,14 @@ has not run the image yet. A person must check the first boot on a board.
 
 ## PSRAM
 
-The classic ESP32 can use its PSRAM only with the workarounds of the WT32-SC01
-(cache erratum CPU-3.9 in all code, and no compare-and-set instruction on
-PSRAM). esp-hal does not report at run time whether a module has PSRAM, and the
-workarounds cost flash on every module. The image therefore leaves the PSRAM
-of a WROVER module unused. A board crate with PSRAM stays possible, as the
-WT32-SC01 shows.
+The classic ESP32 can use its PSRAM only with two workarounds: a fix for the
+cache erratum CPU-3.9, and no compare-and-set instruction on PSRAM. The Rust
+code of every ESP32 build already gets both from `.cargo/config.toml`, so the
+Rust code is not affected. Only the C code (LittleFS, WAMR) is affected: this
+image builds it with `-mdisable-hardware-atomics`, but without the cache fix,
+which costs flash. esp-hal does not report at run time whether a module has
+PSRAM. The image therefore leaves the PSRAM of a WROVER module unused. A board
+crate with PSRAM stays possible, as the WT32-SC01 shows.
 
 ## Revisions
 
