@@ -48,12 +48,21 @@ transfers bytes.
    after the new firmware confirms itself. A firmware that the bootloader
    rolls back raises nothing. The floors never use eFuses.
 4. Only a verified header lets the backend write the inactive slot. Before the
-   first erase, the backend makes the boot state select the running slot if
-   it selects the inactive one. It then hashes the image while it writes,
-   reads the slot back and hashes it again. A stream that fails or closes
-   before a verified `FINISH` thus never starts. `ACTIVATE` selects the slot
-   with the trial state `New`. After `ACTIVATE`, the backend refuses every new
-   stream until the next start.
+   first erase, the backend makes the boot state select the running slot if it
+   selects the inactive one. It then hashes the image while it writes, reads
+   the slot back and hashes it again. The boot state thus never selects a
+   stream that fails or closes before a verified `FINISH`. The ESP-IDF
+   bootloader still tries the other slot when the selected image does not
+   load. So once a stream has erased part of the slot, a failed write, a
+   refused image or an abort before `ACTIVATE` makes the backend erase the
+   first sector of the slot (platforms#594). An abort before the first erase
+   keeps the previous firmware. An image that a power loss interrupts stays in
+   the slot until the next stream. If the erase fails, `ABORT` returns the
+   error, and the program that holds the device can send `ABORT` again. If
+   that program closes the device, each open fails until the next start. The
+   image then stays until a new stream writes the slot. `ACTIVATE` selects
+   the slot with the trial state `New`. After `ACTIVATE`, the backend refuses
+   every new stream until the next start.
 5. The firmware confirms itself after the kernel, the file systems and the
    drivers start, and before the startup application. Only then does it mount
    the device. A firmware that stops before that point is still on trial, and
@@ -97,9 +106,11 @@ one 32-byte write, in this order:
   ESP-IDF does. A power loss after the erase leaves only the previous entry,
   so the bootloader starts the previous firmware. Then the module raises the
   floors.
-- Before the first erase of a slot, the module writes a new entry for the
-  running slot in the state `Valid`, if the selected entry names the slot to
-  erase.
+- Before the first erase of a slot, the module first rewrites the floor
+  record without the recorded update, if that update names the slot to erase.
+  It then writes a new entry for the running slot in the state `Valid`, if the
+  selected entry does not name the running slot. This includes a boot state
+  with no selected entry.
 - The floor record has two copies, one in each sector of `update-floors`. Each
   copy has a sequence number and a CRC-32. A write goes to the sector of the
   older copy, so a power loss keeps the newer copy.
@@ -125,8 +136,9 @@ the `esp_idf` module, the update floors and the partition discovery, gave
 16,880 bytes of flash and 184 bytes of static RAM.
 
 During an update, the backend allocates on the heap `root.json` (at most
-64 KiB), its signature, the 192-byte manifest and the objects of the JSON
-parser, and frees them after the header check. The heap peak of the backend
+64 KiB), its signature (at most the signature size of the pinned root key, 65
+bytes for Ed25519, platforms#595), the 192-byte manifest and the objects of
+the JSON parser, and frees them after the header check. The heap peak of the backend
 and of `firmware_update::Update`, measured on `i686-unknown-linux-gnu` (the
 same 32-bit pointers as Xtensa) with a counting allocator over one complete
 stream and `ACTIVATE`:
@@ -165,6 +177,12 @@ firmware, is not measured.
   installs an update that carries the newer `root.json`, because only a
   confirmed update raises the root version floor. platforms#585 tracks a
   faster path.
+- When the erase of the first sector of an image that was not activated
+  fails, the boot state does not select the image (platforms#594). If the
+  erase fails, `ABORT` returns the error, and the program that holds the
+  device can send `ABORT` again. If that program closes the device, each open
+  fails until the next start. The image then stays until a new stream writes
+  the slot.
 - The floors are in a flash partition that the running firmware can write. A
   person with physical access can erase them with a flash tool. Secure Boot and
   flash encryption are out of scope here.
