@@ -431,3 +431,25 @@ fn an_erase_error_is_reported_and_retried() {
         .unwrap();
     assert!(first_sector_erased(backend.slot()));
 }
+
+#[test]
+fn a_refused_image_keeps_its_error_when_the_erase_fails() {
+    let mut slot = MemorySlot::new();
+    let mut stream = valid_stream(&image());
+    let last = stream.bytes.len() - 1;
+    stream.bytes[last] ^= 1;
+    let mut backend = Backend::new(&mut slot, configuration());
+    backend
+        .begin(stream.bytes.len() as u64, &stream.metadata)
+        .unwrap();
+    let mut offset = 0;
+    while offset < stream.bytes.len() {
+        offset += backend.write(&stream.bytes[offset..]).unwrap();
+    }
+    backend.slot().fail_erase = true;
+    assert_eq!(backend.finish().err(), Some(Error::Authentication));
+    assert!(!first_sector_erased(backend.slot()));
+    backend.slot().fail_erase = false;
+    backend.abort().unwrap();
+    assert!(first_sector_erased(backend.slot()));
+}
