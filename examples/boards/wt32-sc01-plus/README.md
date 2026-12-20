@@ -14,8 +14,9 @@ firmware `network-settings` feature to include the Settings Network tab.
 Build with `native-linked` to mount `c_demo` and `hexdump` under
 `/applications/executables`. Put the pinned Xtensa GCC tools on `PATH`
 before building the SDK. See the [SDK requirements](../README.md#linked-c-programs).
-The `native-linked` release build leaves 41,760 bytes free in the 4 MiB
-application partition (about 1%).
+On layout revision 1, the `native-linked` release build left 41,760 bytes free
+in the 4 MiB factory partition (about 1 %). Each firmware slot of layout
+revision 2 has 6 MiB, 2 MiB more.
 
 ```sh
 export XILA_SDK_DIRECTORY="$(mise run --quiet setup:native-sdk xtensa-esp32s3-elf)"
@@ -137,7 +138,8 @@ RESET, then release BOOT.
 
 Set `FLASH_PORT` to the port that appears in download mode. The task builds
 the application image of the feature. It writes the bootloader, the partition
-table and the application image. It preserves the `storage` partition.
+table and the application image. It preserves the `storage` partition, and it
+stops as the default task does when the board has another partition table.
 
 ```sh
 export FLASH_PORT=/dev/ttyACM0
@@ -599,7 +601,10 @@ Design decisions that concern this crate:
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
 - [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
 - [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
+- [0073. Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)
 
 ## Flashing with nanoflash
 
-The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01-plus`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-plus-erase-storage`.
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01-plus`. The default task writes the bootloader, partition table and firmware into `firmware-a`, erases `update-state` and preserves storage. It first reads the partition table on the board and stops if the table differs from the layout, because the firmware would then format the storage partition. See the migration from layout revision 1 in [the board guide](../README.md). To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-plus-erase-storage`.
+
+The layout is revision 2 (decision 0073): two firmware slots of 6 MiB for over-the-air updates, the boot state (`update-state`) and the update floors (`update-floors`, 8 KiB at `0x13000`) of the over-the-air update, and 4,063,232 bytes of storage at `0xC20000`. The bootloader in `bootloader.bin` is built from ESP-IDF v6.1.1 with the configuration in `bootloader/sdkconfig.defaults`. It has the trial boot and the rollback of the ESP-IDF bootloader. To build it again and compare it with the committed file, run `mise run check:wt32-sc01-plus-bootloader`. The task downloads ESP-IDF, its Xtensa GCC and its Python packages into `target/espressif-bootloader`.

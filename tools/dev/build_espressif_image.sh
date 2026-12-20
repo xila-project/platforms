@@ -53,8 +53,22 @@ fi
 binary=${board//-/_}
 root="$PWD/target/espressif-emulator"
 partition_table="$directory/partitions.csv"
+partition_table_offset=0x8000
 if [[ -f "$directory/layout.toml" ]]; then
     partition_table="$root/$board-partition-table.bin"
+    # The offset of the `partition-table` partition of the layout. The
+    # application reads the table at the same offset (esp-bootloader-esp-idf).
+    partition_table_offset=$(nanoflash layout check "$directory/layout.toml" --json | python3 -c '
+import json, sys
+partitions = json.load(sys.stdin)["report"]["partitions"]
+print(next(hex(p["offset"]) for p in partitions if p["role"] == "partition-table"))')
+    export ESP_BOOTLOADER_ESP_IDF_CONFIG_PARTITION_TABLE_OFFSET=$((partition_table_offset))
+fi
+# A board with an ESP-IDF bootloader project (tools/dev/build_espressif_bootloader.sh)
+# boots with its committed bootloader. The other boards use the bootloader of espflash.
+bootloader_arguments=()
+if [[ -f "$directory/bootloader/sdkconfig.defaults" ]]; then
+    bootloader_arguments=(--bootloader "$directory/bootloader.bin")
 fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 
@@ -415,8 +429,8 @@ report="$root/$board-save-image.log"
 if ! "$root/tools/espflash-$espflash_version/espflash" save-image --skip-update-check \
     --chip "$chip" --flash-size "$flash_size" --flash-mode "$flash_mode" \
     "${flash_frequency_arguments[@]}" \
-    --partition-table "$partition_table" --partition-table-offset 0x8000 \
-    --merge "$root/$board.elf" "$root/$board-flash.bin" \
+    --partition-table "$partition_table" --partition-table-offset "$partition_table_offset" \
+    "${bootloader_arguments[@]}" --merge "$root/$board.elf" "$root/$board-flash.bin" \
     > "$report" 2>&1; then
     cat "$report" >&2
     echo "Could not build the $board flash image with $partition_table." >&2
@@ -429,7 +443,7 @@ sizes=$(sed -n 's/^App\/part\. size: *\([0-9,]*\)\/\([0-9,]*\) bytes.*/\1 \2/p' 
 test -n "$sizes" || { echo "Could not read the firmware size from espflash." >&2; exit 1; }
 read -r used capacity <<< "${sizes//,/}"
 if (( used > capacity )); then
-    echo "The $board firmware ($used bytes) does not fit in the factory partition of $partition_table ($capacity bytes)." >&2
+    echo "The $board firmware ($used bytes) does not fit in the application partition of $partition_table ($capacity bytes)." >&2
     exit 1
 fi
 if (( used * 3 > capacity * 2 )); then

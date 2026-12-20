@@ -1,0 +1,26 @@
+# Second-stage bootloader of the WT32-SC01 Plus, layout revision 2 (decision 0073).
+CONFIG_IDF_TARGET="esp32s3"
+
+# 16 MiB of flash at 80 MHz. With QIO, ESP-IDF keeps the header of
+# bootloader.bin in DIO, as the ROM needs, and compiles
+# bootloader_enable_qio_mode(): the bootloader switches the flash chip to quad
+# I/O before it loads the application. Without it, the firmware runs from flash
+# in dual I/O, at about half the throughput (decision 0028). The bootloader of
+# espflash 4.7.0 that this one replaces did the same.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+# The partition table follows the 64 KiB bootloader partition of layout.toml.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0x10000
+
+# Trial boot and rollback: New becomes PendingVerify at the first boot, and
+# PendingVerify becomes Aborted at the next boot without a confirmation.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# Hardware anti-rollback writes eFuses. It stays off (specification section 8).
+# CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK is not set
+
+# No date, time or build path in the binary, so the build can be repeated.
+CONFIG_APP_REPRODUCIBLE_BUILD=y

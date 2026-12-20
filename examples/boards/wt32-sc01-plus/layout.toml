@@ -1,30 +1,71 @@
+# Layout revision 2 (decision 0073): two 6 MiB firmware slots for over-the-air
+# updates with a trial boot and a rollback in the ESP-IDF bootloader. The
+# firmware update manifest names this layout by the SHA-256 of the generated
+# partition table, so a change of any offset or size here makes the devices
+# refuse update files for the previous layout.
+
 [flash]
 size = "16 MiB"
 alignment = "4 KiB"
 base-address = 0x0
 
+# Room for a Secure Boot v2 bootloader of up to 64 KiB with its signature sector.
 [[partition]]
 name = "bootloader"
 role = "bootloader"
 offset = 0x0
-size = "32 KiB"
+size = "64 KiB"
 
 [[partition]]
 name = "partition-table"
 role = "partition-table"
-offset = 0x8000
+offset = 0x10000
 size = "4 KiB"
 
+# The ESP-IDF `otadata` partition: the boot slot and the state of the trial boot.
 [[partition]]
-name = "firmware"
-role = "firmware"
-offset = 0x10000
-size = "4 MiB"
+name = "update-state"
+role = "custom"
+offset = 0x11000
+size = "8 KiB"
+espressif = { type = "data", subtype = "ota" }
+
+# The floors of the firmware update: the lowest security version and the
+# lowest `root.json` version that an update must have, in two copies
+# (platforms#349). The `firmware-update` feature writes them. A host
+# installation keeps them. Type 0x40 is the first type that ESP-IDF leaves to
+# applications. The partition is in revision 2 from the start, so that the
+# partition table does not change when the feature arrives.
+[[partition]]
+name = "update-floors"
+role = "custom"
+offset = 0x13000
+size = "8 KiB"
+espressif = { type = 0x40, subtype = 0x00 }
+
+# 0x15000 to 0x20000 is not allocated. It is reserved for later boot data.
+# On a board installed with layout revision 1 it still holds old
+# application bytes.
+
+[[partition]]
+name = "firmware-a"
+role = "update"
+slot = 0
+offset = 0x20000
+size = "6 MiB"
+alignment = "64 KiB"
+
+[[partition]]
+name = "firmware-b"
+role = "update"
+slot = 1
+offset = 0x620000
+size = "6 MiB"
 alignment = "64 KiB"
 
 [[partition]]
 name = "storage"
 role = "storage"
-offset = 0x410000
-size = "0xBF0000"
+offset = 0xC20000
+size = "0x3E0000"
 filesystem = "littlefs"

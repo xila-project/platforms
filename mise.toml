@@ -5,6 +5,10 @@ esp_gcc_version = "16.1.0_20260609"
 littlefs_python_version = "0.19.0"
 esp_qemu_version = "9.2.2_20261109"
 espflash_version = "4.7.0"
+# ESP-IDF release of the second-stage bootloaders that Platforms builds
+# (tools/dev/build_espressif_bootloader.sh, decision 0073), and its commit.
+esp_idf_version = "v6.1.1"
+esp_idf_commit = "051e4c4eb20346e043cdd47bc388fde75ff8af63"
 nanoflash_version = "0.1.2"
 node_version = "24.22.0"
 wasm_bindgen_version = "0.2.129"
@@ -197,8 +201,17 @@ run = 'nanoflash flash --board examples/boards/wt32-sc01/manifest-erase-storage.
 
 [tasks."flash:wt32-sc01-plus"]
 description = "Build and flash the WT32-SC01 Plus firmware with nanoflash"
-depends = ["build:wt32-sc01-plus-application"]
-run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+depends = ["build:wt32-sc01-plus-application", "setup:espflash"]
+run = """
+set -eu
+port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
+# The task keeps the storage partition: stop if the board has another
+# partition table, where the firmware would format the storage (decision 0073).
+python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
+  --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
+  --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
+nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port "$port"
+"""
 
 [tasks."flash:wt32-sc01-plus-erase-storage"]
 description = "Erase WT32-SC01 Plus storage and delete all files"
@@ -207,13 +220,34 @@ run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-erase-sto
 
 [tasks."flash:wt32-sc01-plus-usb-serial"]
 description = "Flash the WT32-SC01 Plus firmware with the usb-serial feature; hold BOOT during reset first"
-depends = ["build:wt32-sc01-plus-usb-serial-application"]
-run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-serial.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+depends = ["build:wt32-sc01-plus-usb-serial-application", "setup:espflash"]
+run = """
+set -eu
+port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
+# The task keeps the storage partition: stop if the board has another
+# partition table, where the firmware would format the storage (decision 0073).
+python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
+  --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
+  --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
+nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-serial.toml --port "$port"
+"""
 
 [tasks."flash:wt32-sc01-plus-usb-human-interface"]
 description = "Flash the WT32-SC01 Plus firmware with the USB human interface feature"
-depends = ["build:wt32-sc01-plus-usb-human-interface-application"]
-run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-human-interface.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+depends = [
+  "build:wt32-sc01-plus-usb-human-interface-application",
+  "setup:espflash",
+]
+run = """
+set -eu
+port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
+# The task keeps the storage partition: stop if the board has another
+# partition table, where the firmware would format the storage (decision 0073).
+python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
+  --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
+  --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
+nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-human-interface.toml --port "$port"
+"""
 
 [tasks."build:raspberry-pi-pico-2-w"]
 description = "Build the Raspberry Pi Pico 2 W firmware"
@@ -460,6 +494,14 @@ run = "bash tools/dev/install_espressif_emulator.sh '{{ vars.esp_qemu_version }}
 description = "Install the pinned RISC-V Espressif QEMU and espflash, verified by SHA-256"
 run = "bash tools/dev/install_espressif_emulator.sh '{{ vars.esp_qemu_version }}' '{{ vars.espflash_version }}' riscv32"
 
+[tasks."check:wt32-sc01-plus-bootloader"]
+description = "Build the WT32-SC01 Plus bootloader from the pinned ESP-IDF release and compare it with the committed bootloader.bin"
+run = "bash tools/dev/build_espressif_bootloader.sh '{{ vars.esp_idf_version }}' '{{ vars.esp_idf_commit }}' wt32-sc01-plus check"
+
+[tasks."update:wt32-sc01-plus-bootloader"]
+description = "Build the WT32-SC01 Plus bootloader from the pinned ESP-IDF release and replace the committed bootloader.bin"
+run = "bash tools/dev/build_espressif_bootloader.sh '{{ vars.esp_idf_version }}' '{{ vars.esp_idf_commit }}' wt32-sc01-plus update"
+
 [tasks."setup:espflash"]
 description = "Install the pinned espflash binary, verified by SHA-256"
 run = "bash tools/dev/install_espressif_emulator.sh --espflash-only '{{ vars.espflash_version }}'"
@@ -649,6 +691,15 @@ depends = ["build:esp32-s3-qemu"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 tools.uv = "{{ vars.uv_version }}"
 run = "uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs"
+
+[tasks."test:wt32-sc01-plus-rollback"]
+description = "Boot the WT32-SC01 Plus flash image in QEMU and check the trial boot and the rollback of its bootloader on layout revision 2"
+depends = ["build:wt32-sc01-plus", "setup:espressif-emulator"]
+run = """
+set -eu
+nanoflash layout check examples/boards/wt32-sc01-plus/layout.toml --json > target/espressif-emulator/wt32-sc01-plus-layout.json
+python3 -I tools/dev/espressif_rollback.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/wt32-sc01-plus-flash.bin target/espressif-emulator/wt32-sc01-plus-layout.json target/espressif-emulator/runs
+"""
 
 [tasks."test:esp32-s3-qemu-crash"]
 description = "Panic and reboot the ESP32-S3 emulator, then decode the report from LittleFS"

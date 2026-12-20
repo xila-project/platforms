@@ -18,6 +18,8 @@ BOARD_DIRECTORIES = {
     "wt32-sc01-plus": Path("examples/boards/wt32-sc01-plus"),
 }
 # Flash mode and flash size/frequency bytes from the board flash settings.
+# The ROM loads an ESP-IDF bootloader in DIO: a QIO bootloader keeps DIO in its
+# header and switches the flash chip to quad I/O itself.
 ESPRESSIF_HEADERS = {
     "wt32-sc01": {"bootloader": (0x02, 0x20), "firmware": (0x02, 0x20)},
     "wt32-sc01-plus": {"bootloader": (0x02, 0x4F), "firmware": (0x00, 0x4F)},
@@ -44,6 +46,11 @@ def package_board(board_name):
     directory = BOARD_DIRECTORIES[board_name]
     source_board = tomllib.loads((directory / "manifest.toml").read_text())["board"][0]
     source_images = {image["partition"]: image for image in source_board.pop("image")}
+    # The application partition: `firmware`, or the first slot of a board with
+    # two firmware slots (`firmware-a`, decision 0073).
+    firmware_partition = next(
+        name for name in source_images if name not in ("bootloader", "storage")
+    )
     layout = directory / source_board["layout"]
     report = json.loads(subprocess.check_output(
         ["nanoflash", "layout", "check", str(layout), "--json"],
@@ -64,7 +71,7 @@ def package_board(board_name):
         layout_asset = files / f"{board_name}-layout.toml"
         shutil.copyfile(layout, layout_asset)
         headers = ESPRESSIF_HEADERS.get(board_name, {})
-        firmware_source = directory / source_images["firmware"]["path"]
+        firmware_source = directory / source_images[firmware_partition]["path"]
         if firmware_source.stat().st_size == 0:
             raise ValueError(f"{firmware_source}: firmware image is empty")
         firmware = stage_image(
@@ -85,20 +92,29 @@ def package_board(board_name):
         write_manifest(full, source_board | {
             "layout": layout_asset.name,
             "image": images + [
-                {"partition": "firmware", **firmware},
+                {"partition": firmware_partition, **firmware},
                 {"partition": "storage", **storage_image},
             ],
         })
 
         # A layout makes nanoflash generate an Espressif partition table.
-        # An update writes at the existing firmware offset and keeps that table.
+        # An update writes at the existing firmware offset and keeps that table,
+        # so the erased partitions become offsets too.
         update = files / f"{board_name}-update.json"
         if source_board["protocol"] == "espressif":
             source_board.pop("layout")
-            placement = {"offset": partitions["firmware"]["offset"]}
+            placement = {"offset": partitions[firmware_partition]["offset"]}
+            source_board["erase"] = [
+                {"offset": partitions[entry["partition"]]["offset"],
+                 "size": partitions[entry["partition"]]["size"]}
+                if "partition" in entry else entry
+                for entry in source_board.get("erase", [])
+            ]
+            if not source_board["erase"]:
+                source_board.pop("erase")
         else:
             source_board["layout"] = layout_asset.name
-            placement = {"partition": "firmware"}
+            placement = {"partition": firmware_partition}
         write_manifest(update, source_board | {"image": [placement | firmware]})
 
         # nanoflash checks the image sizes against the full layout and checks
