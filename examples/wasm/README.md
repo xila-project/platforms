@@ -305,8 +305,13 @@ browser regressions:
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 XILA_BROWSER_EXAMPLE_ADDRESS=http://localhost:8080 \
-node --test examples/wasm/tests/browser_disk_modes.test.mjs
+node --test examples/wasm/tests/{browser_disk_modes,browser_application_upload}.test.mjs
 ```
+
+To include the signed package path, set `XILA_BROWSER_PACKAGE_FILE` to an
+uninstalled graphical guest archive listed by the configured registry. This
+part of the test needs network access to the registry. It installs and starts
+the package, closes its window and uploads the archive again.
 
 See [Synth](../../executables/synth/README.md) for controls, silent mode,
 existing-disk behavior and the audio smoke-test procedure.

@@ -4,9 +4,8 @@
 //!
 //! The console runs over a UART or, on chips that have one, over the built-in
 //! USB Serial/JTAG controller, for boards whose USB port has no USB to UART
-//! bridge. On the ESP32-S3 with the `usb-human-interface` feature, it runs over
-//! the CDC-ACM interface of the composite USB device on the USB OTG controller,
-//! which shares the chip's single USB PHY with the Serial/JTAG controller.
+//! bridge. On the ESP32-S3, `usb-serial` runs the console over CDC-ACM on the
+//! USB OTG controller. Both controllers share the chip's USB PHY.
 //!
 //! The UART receives in its interrupt handler, not in the console task. USB has
 //! flow control, so the other transports receive in the console task.
@@ -267,6 +266,7 @@ pub(crate) fn accept_input(bytes: &mut [u8]) -> bool {
 fn queue_terminal_input(bytes: &[u8]) -> bool {
     with_input(|input| {
         // Preserve bytes already queued and drop any new bytes that do not fit.
+        // The USB consoles could wait for room instead: xila-project/platforms#543.
         let accepted = input.queue.push_slice(bytes);
         if accepted != 0 {
             input.readers.wake();
@@ -369,10 +369,8 @@ enum Transport {
         feature = "esp32s31",
     ))]
     UsbSerialJtag(esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Async>),
-    /// The CDC-ACM interface of the composite USB device that also carries the
-    /// human interface emulation (`usb-human-interface`, ESP32-S3).
-    #[cfg(all(feature = "usb-human-interface", feature = "esp32s3"))]
-    UsbComposite(alloc::boxed::Box<crate::human_interface::UsbCompositeRunner>),
+    #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
+    UsbComposite(alloc::boxed::Box<crate::usb_device::UsbDeviceRunner>),
 }
 
 /// A configured console port, before the console task takes it. Unlike the
@@ -393,13 +391,9 @@ pub enum ConsolePort {
         feature = "esp32s31",
     ))]
     UsbSerialJtag(esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Blocking>),
-    /// The CDC-ACM interface of the composite USB device that also carries the
-    /// human interface emulation (`usb-human-interface`, ESP32-S3). The ESP32-S3
-    /// has one USB PHY, shared by the USB Serial/JTAG and USB OTG controllers, so
-    /// with the human interface emulation on USB OTG, the console runs over
-    /// CDC-ACM on the same cable. The device runner itself stays in
-    /// [`crate::human_interface`], because its embassy-usb types are not `Send`.
-    #[cfg(all(feature = "usb-human-interface", feature = "esp32s3"))]
+    /// CDC-ACM on the ESP32-S3 USB OTG controller. The device runner stays in
+    /// [`crate::usb_device`] until the console task takes it.
+    #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
     UsbComposite,
 }
 
@@ -459,10 +453,9 @@ impl ConsoleRunner {
             ConsolePort::UsbSerialJtag(controller) => {
                 Transport::UsbSerialJtag(controller.into_async())
             }
-            #[cfg(all(feature = "usb-human-interface", feature = "esp32s3"))]
+            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
             ConsolePort::UsbComposite => Transport::UsbComposite(alloc::boxed::Box::new(
-                crate::human_interface::take_runner()
-                    .expect("the USB composite runner was already taken"),
+                crate::usb_device::take_runner().expect("the USB device runner was already taken"),
             )),
         })
     }
@@ -504,7 +497,7 @@ impl ConsoleRunner {
                 .await;
                 never
             }
-            #[cfg(all(feature = "usb-human-interface", feature = "esp32s3"))]
+            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
             Transport::UsbComposite(runner) => (*runner).run().await,
         }
     }
