@@ -1,5 +1,11 @@
 mod signal;
 
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+use crate::light_sleep::{self, EspressifSleep};
+
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+pub use crate::light_sleep::initialize as initialize_light_sleep;
+
 use embassy_executor::{Spawner, raw};
 use signal::WorkSignal;
 use static_cell::StaticCell;
@@ -7,6 +13,11 @@ use task::metrics::ExecutorActivity;
 use task::watchdog::ExecutorHeartbeat;
 
 static WORK: WorkSignal = WorkSignal::new();
+
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+pub(crate) fn work_is_pending() -> bool {
+    WORK.is_pending()
+}
 static EXECUTOR: StaticCell<Executor> = StaticCell::new();
 
 #[unsafe(export_name = "__pender")]
@@ -17,6 +28,8 @@ fn pend_executor(_context: *mut ()) {
 /// Single-core Embassy executor for Espressif targets.
 pub struct Executor {
     inner: raw::Executor,
+    #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+    light_sleep: Option<EspressifSleep>,
 }
 
 impl Executor {
@@ -24,6 +37,8 @@ impl Executor {
     pub fn take() -> &'static mut Self {
         EXECUTOR.init(Self {
             inner: raw::Executor::new(core::ptr::null_mut()),
+            #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+            light_sleep: light_sleep::take(),
         })
     }
 
@@ -42,6 +57,12 @@ impl Executor {
             WORK.begin_poll();
             // SAFETY: this loop owns the executor and never polls it reentrantly.
             heartbeat.poll(|| unsafe { self.inner.poll() });
+            #[cfg(all(feature = "power-management", feature = "esp32s3"))]
+            if let Some(controller) = &mut self.light_sleep
+                && light_sleep::try_sleep(controller, &activity)
+            {
+                continue;
+            }
             sleep_unless_pending(&WORK, &activity);
         }
     }

@@ -4,9 +4,8 @@
 //!
 //! The console runs over a UART or, on chips that have one, over the built-in
 //! USB Serial/JTAG controller, for boards whose USB port has no USB to UART
-//! bridge. On the ESP32-S3 with the `usb-human-interface` feature, it runs over
-//! the CDC-ACM interface of the composite USB device on the USB OTG controller,
-//! which shares the chip's single USB PHY with the Serial/JTAG controller.
+//! bridge. On the ESP32-S3, `usb-serial` runs the console over CDC-ACM on the
+//! USB OTG controller. Both controllers share the chip's USB PHY.
 //!
 //! The logger shares the console with the interactive session. Call
 //! [`set_interactive`] once a session can read the console: from then on,
@@ -266,6 +265,7 @@ pub(crate) fn accept_input(bytes: &mut [u8]) -> bool {
 fn queue_terminal_input(bytes: &[u8]) -> bool {
     with_input(|input| {
         // Preserve bytes already queued and drop any new bytes that do not fit.
+        // The USB consoles could wait for room instead: xila-project/platforms#543.
         let accepted = input.queue.push_slice(bytes);
         if accepted != 0 {
             input.readers.wake();
@@ -368,10 +368,8 @@ enum Transport {
         feature = "esp32s31",
     ))]
     UsbSerialJtag(esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Async>),
-    /// The CDC-ACM interface of the composite USB device that also carries the
-    /// human interface emulation (`usb-human-interface`, ESP32-S3).
-    #[cfg(all(feature = "usb-human-interface", feature = "esp32s3"))]
-    UsbComposite(alloc::boxed::Box<crate::human_interface::UsbCompositeRunner>),
+    #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
+    UsbComposite(alloc::boxed::Box<crate::usb_device::UsbDeviceRunner>),
 }
 
 /// A configured console port, before the console task takes it. Unlike the
@@ -392,13 +390,9 @@ pub enum ConsolePort {
         feature = "esp32s31",
     ))]
     UsbSerialJtag(esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Blocking>),
-    /// The CDC-ACM interface of the composite USB device that also carries the
-    /// human interface emulation (`usb-human-interface`, ESP32-S3). The ESP32-S3
-    /// has one USB PHY, shared by the USB Serial/JTAG and USB OTG controllers, so
-    /// with the human interface emulation on USB OTG, the console runs over
-    /// CDC-ACM on the same cable. The device runner itself stays in
-    /// [`crate::human_interface`], because its embassy-usb types are not `Send`.
-    #[cfg(all(feature = "usb-human-interface", feature = "esp32s3"))]
+    /// CDC-ACM on the ESP32-S3 USB OTG controller. The device runner stays in
+    /// [`crate::usb_device`] until the console task takes it.
+    #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
     UsbComposite,
 }
 
@@ -458,10 +452,9 @@ impl ConsoleRunner {
             ConsolePort::UsbSerialJtag(controller) => {
                 Transport::UsbSerialJtag(controller.into_async())
             }
-            #[cfg(all(feature = "usb-human-interface", feature = "esp32s3"))]
+            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
             ConsolePort::UsbComposite => Transport::UsbComposite(alloc::boxed::Box::new(
-                crate::human_interface::take_runner()
-                    .expect("the USB composite runner was already taken"),
+                crate::usb_device::take_runner().expect("the USB device runner was already taken"),
             )),
         })
     }
@@ -503,7 +496,7 @@ impl ConsoleRunner {
                 .await;
                 never
             }
-            #[cfg(all(feature = "usb-human-interface", feature = "esp32s3"))]
+            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
             Transport::UsbComposite(runner) => (*runner).run().await,
         }
     }
@@ -599,5 +592,50 @@ async fn transmit_bytes(mut transmit: UartTx<'static, Async>) -> ! {
         transmit.flush_async().await.expect("serial flush failed");
 
         finish_transmission();
+    }
+}
+
+/// Tracks USB Serial/JTAG host traffic without enabling a frame interrupt.
+/// The executor samples it between polls, including while sleep is disabled.
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+pub(crate) struct UsbSerialHost {
+    last_frame: esp_hal::time::Instant,
+    lock: Option<task::power::SleepLock>,
+}
+
+#[cfg(all(feature = "power-management", feature = "esp32s3"))]
+impl UsbSerialHost {
+    pub(crate) fn new() -> Self {
+        Self {
+            last_frame: esp_hal::time::Instant::now(),
+            lock: Some(task::power::SleepLock::acquire(
+                task::power::LockClass::Console,
+            )),
+        }
+    }
+
+    pub(crate) fn frame_pending() -> bool {
+        esp_hal::peripherals::USB_DEVICE::regs()
+            .int_raw()
+            .read()
+            .sof()
+            .bit_is_set()
+    }
+
+    pub(crate) fn update(&mut self) {
+        use esp_hal::{peripherals::USB_DEVICE, time::Instant};
+        use task::power::{LockClass, SleepLock};
+
+        let registers = USB_DEVICE::regs();
+        if Self::frame_pending() {
+            registers
+                .int_clr()
+                .write(|writer| writer.sof().clear_bit_by_one());
+            self.last_frame = Instant::now();
+            self.lock
+                .get_or_insert_with(|| SleepLock::acquire(LockClass::Console));
+        } else if self.last_frame.elapsed().as_millis() >= 3 {
+            self.lock = None;
+        }
     }
 }

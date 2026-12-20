@@ -49,6 +49,9 @@ pub mod psram_self_test;
 mod sd_card;
 pub mod session;
 
+#[cfg(feature = "power-management")]
+mod power_configuration;
+
 use alloc::boxed::Box;
 use core::{cell::RefCell, mem::MaybeUninit, ptr::addr_of_mut, time::Duration};
 
@@ -306,6 +309,8 @@ async fn start(task_manager: &'static task::Manager) {
 
     // - Console: serial input, output and logging over the board's port.
     log::initialize(&console::LOGGER).expect("Failed to initialize logger");
+    #[cfg(feature = "usb-serial")]
+    let usb_console = matches!(&console_port, console::ConsolePort::UsbComposite);
     let console_runner = console::ConsoleRunner::new(console_port);
     task_manager
         .spawn(task, "Serial console", None, async move |_| {
@@ -541,6 +546,18 @@ async fn start(task_manager: &'static task::Manager) {
     .await
     .expect("Failed to mount the watchdog device");
 
+    #[cfg(feature = "usb-serial")]
+    if usb_console {
+        drivers_peripherals::usb_device::mount_usb_device(
+            virtual_file_system,
+            task,
+            "usb0",
+            drivers_espressif::usb_device::bus_state(),
+        )
+        .await
+        .expect("Failed to mount the USB device status node");
+    }
+
     // - Real-time clock: the device node, and the write-back task that stores
     // UTC in the clock when it is known to be good (system to hardware clock,
     // like Linux `systohc`). The task runs outside the clock manager, because
@@ -728,6 +745,9 @@ async fn start(task_manager: &'static task::Manager) {
     if display.is_some() {
         log::warning!("Xila: the board has a screen, but the firmware has no graphics");
     }
+    #[cfg(feature = "power-management")]
+    power_configuration::apply(virtual_file_system, task).await;
+
     #[cfg(feature = "wifi")]
     let network_manager = {
         let peripherals = critical_section::with(|section| WIFI.borrow(section).take());
@@ -807,6 +827,21 @@ async fn start(task_manager: &'static task::Manager) {
         .await
         {
             log::warning!("Xila: cannot start the SNTP service ({error:?})");
+        }
+
+        // Answer multicast DNS queries once Wi-Fi is up, so the board is
+        // reachable as `<host name>.local` (platforms#382, Core decision 0349).
+        #[cfg(feature = "multicast-dns")]
+        if let Err(error) = xila::network::multicast_dns::Service::new(
+            task_manager,
+            manager,
+            time_manager,
+            virtual_file_system,
+        )
+        .start(task)
+        .await
+        {
+            log::warning!("Xila: cannot start the multicast DNS service ({error:?})");
         }
     }
 

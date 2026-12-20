@@ -78,6 +78,44 @@ instead. Graphical guests must use compatible Xila graphics bindings; see the
 [runtime documentation](../../executables/wasm/README.md) for supported APIs and
 limits.
 
+### Upload an application
+
+Log in to Xila, then open the Help panel. Click **Choose application file**
+or drop a single `.wasm` or `.xpk` file in the drop area. The file limit is
+4 MiB. Close the Help panel to see the application window.
+
+- For a `.wasm` file, select **Run in developer mode** for this upload. Xila
+  cannot verify the file. The application runs with the signed-in user's
+  permissions. Other files the application needs must already be on the
+  selected disk before launching.
+- For a `.xpk` file, sign in with a Xila administrator account. Select
+  **Verify and install**. The browser runs the normal package installer,
+  which requires the exact archive published by a configured registry and
+  checks its signature and file hashes. Xila starts the single bundle
+  executable or the bundle executable named by a Wasm `shortcuts/main.json`
+  shortcut.
+
+Xila copies the upload to temporary storage on the selected disk. It removes
+the copy when the operation ends and clears temporary storage at the next boot.
+On the default memory disk, reload discards all changes, including installed
+packages and accounts. On a saved disk, installed packages and their data
+follow that disk's normal persistence. The browser accepts one upload at a
+time. Close a running guest before you upload another file.
+
+The upload cannot upgrade an installed package yet
+([#583](https://github.com/xila-project/platforms/issues/583)). Use the
+`package` command in the terminal for that.
+
+When an application or the installer fails, the status line shows the last 256
+bytes of its standard error. The signed-in user can write the capture file and
+cannot read it. The file has no size limit while the application runs
+([#584](https://github.com/xila-project/platforms/issues/584)).
+
+The `application-upload` feature is on by default for this example. Omit it
+from the selected features in a `--no-default-features` build to remove the
+upload entry point and hide its controls. An instance that boots directly into
+a configured startup application also hides the controls.
+
 ## Localized and CJK builds
 
 Build the Applications guests (`XILA_FONT_CATALOG_ROOTS=/path/to/applications`)
@@ -111,8 +149,7 @@ The OS canvas still uses the existing localized LVGL Montserrat Regular subsets 
 
 ## Browser limitations
 
-- Choose a saved disk to keep files and settings across reloads. Other guest
-  files must already be on the selected disk before launching.
+- Choose a saved disk to keep files and settings across reloads.
 - Click **Enable audio** in the browser page before launching Synth. The click
   starts one `WebAudioDevice` and mounts it at `/devices/audio/playback`; Synth
   then writes ordinary PCM through its file descriptor. If Synth is already
@@ -260,8 +297,9 @@ browser (`--lib`); the device tests run under Node in CI and locally via
 mise run test:browser-http
 ```
 
-To test mode switching and recovery in Chromium, serve the built example as
-shown above, install Playwright locally, and run the browser regression:
+To test disk switching, recovery and application uploads in Chromium, serve
+the English example as shown above, install Playwright locally, and run the
+browser regressions:
 
 ```sh
 npm install --no-save --package-lock=false playwright
@@ -314,3 +352,4 @@ Design decisions that concern this crate:
 - [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0064.  Seed Story Writer in the browser and native images](../../documentation/decisions/0064-seed-story-writer-in-browser-and-native-images.md)
+- [0077. Stage browser application uploads on the selected disk](../../documentation/decisions/0077-stage-browser-application-uploads.md)

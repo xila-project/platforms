@@ -482,6 +482,20 @@ async fn main(task_manager: &'static xila::task::Manager) {
         }
 
         file.close(virtual_file_system).await.unwrap();
+
+        // Answer multicast DNS queries on the TAP interface, so the host is
+        // reachable as `<host name>.local` (platforms#382, Core decision 0349).
+        if let Err(error) = network::multicast_dns::Service::new(
+            task_manager,
+            network_manager,
+            time_manager,
+            virtual_file_system,
+        )
+        .start(task)
+        .await
+        {
+            log::warning!("Xila: cannot start the multicast DNS service ({error:?})");
+        }
     }
 
     if config.mock_wifi {

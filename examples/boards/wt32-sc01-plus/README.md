@@ -101,23 +101,33 @@ them:
 - Default build: the console, the logger and panic messages use the USB
   Serial/JTAG controller, which the host sees as `303a:1001`. espflash can
   reset the board into download mode over this controller.
+- With the `usb-serial` feature: the PHY is given to the USB OTG controller,
+  and the console runs over a CDC-ACM interface (`1209:0001`, product
+  `Xila USB console`). The status of the bus is readable at
+  `/devices/usb/usb0`.
 - With the `usb-human-interface` feature: the PHY is given to the USB OTG
   controller, and one composite USB device carries both the console (CDC-ACM)
-  and the human interface emulation (HID). The device then acts as a USB
-  keyboard, media remote, mouse and system control toward the computer it is
-  plugged into, and applications drive it through
-  `/devices/human_interface/emulation`.
+  and the human interface emulation (HID). The feature includes `usb-serial`.
+  The device then acts as a USB keyboard, media remote, mouse and system
+  control toward the computer it is plugged into, and applications drive it
+  through `/devices/human_interface/emulation`.
+
+Both features are off by default: the default firmware keeps the USB
+Serial/JTAG console. The instructions below to enter download mode and to
+return to the default firmware apply to both features.
 
 Build as usual, with the feature:
 
 ```sh
 mise trust
+mise run build:wt32-sc01-plus -- --features usb-serial
 mise run build:wt32-sc01-plus -- --features usb-human-interface
 ```
 
 Or build the firmware ELF only (as CI does):
 
 ```sh
+mise run check:wt32-sc01-plus-usb-serial
 mise run check:wt32-sc01-plus-usb-human-interface
 ```
 
@@ -126,12 +136,12 @@ while this firmware runs. To enter download mode, hold BOOT, press and release
 RESET, then release BOOT.
 
 Set `FLASH_PORT` to the port that appears in download mode. The task builds
-the USB human interface application image. It writes the bootloader, the
-partition table and the application image. It preserves the `storage`
-partition.
+the application image of the feature. It writes the bootloader, the partition
+table and the application image. It preserves the `storage` partition.
 
 ```sh
 export FLASH_PORT=/dev/ttyACM0
+mise run flash:wt32-sc01-plus-usb-serial
 mise run flash:wt32-sc01-plus-usb-human-interface
 ```
 
@@ -141,21 +151,27 @@ with BOOT and RESET, then run `mise run flash:wt32-sc01-plus`. The USB
 Serial/JTAG controller can reset the board again and the host sees
 `303a:1001`.
 
-The USB identifiers of the composite device are the test pair of pid.codes
-(`1209:0001`), the same as the Nordic USB console, with manufacturer `Xila`
-and product `Xila USB console and human interface`.
+The USB identifiers are the test pair of pid.codes (`1209:0001`), the same as
+the Nordic USB console, with manufacturer `Xila`. The product is
+`Xila USB console` with `usb-serial` and `Xila USB console and human interface`
+with `usb-human-interface`.
 
-Limits of the emulation:
+Limits of both features:
 
-- The HID descriptor does not declare the boot protocol, so the keyboard does
-  not work in a BIOS, UEFI or a bootloader, only in a running operating system.
-- Remote wake-up is not supported: the device cannot wake a suspended computer.
 - The console transmits only while the host asserts DTR on the CDC-ACM port,
   that is, while a terminal program has the port open. Output queued before that
   is sent when the port opens.
 - USB OTG owns the physical layer while the feature is on, so the panic
   handler saves the report and resets without writing to USB Serial/JTAG.
   After startup, use `crash show latest` to read the report.
+- esp-hal forces VBUSVALID, so the `ENABLED` bit of `/devices/usb/usb0` is
+  always set while the firmware runs. A removed cable shows as `SUSPENDED`.
+
+Limits of the human interface emulation:
+
+- The HID descriptor does not declare the boot protocol, so the keyboard does
+  not work in a BIOS, UEFI or a bootloader, only in a running operating system.
+- Remote wake-up is not supported: the device cannot wake a suspended computer.
 
 Check the enumeration:
 
@@ -297,6 +313,34 @@ placeholder only, because the NTP Pool asks vendors not to ship the standard
 `pool.ntp.org` names as a default configuration; a vendor zone such as
 `xila.pool.ntp.org` must be requested from the NTP Pool before release. An
 absent or invalid file falls back to the defaults with one warning in the log.
+
+## Light sleep
+
+The default firmware includes the `power-management` feature. The policy
+starts disabled. To enable light sleep at boot, put this JSON object in
+`/configuration/system/power.json` and restart the board.
+
+```json
+{"policy":1}
+```
+
+Set `policy` to `0` to keep the policy disabled. The file must belong to root
+and contain at most 128 bytes. Write permission for its group is allowed only
+when the file belongs to the root group. Others must have no write permission.
+A missing or invalid file leaves the policy disabled and logs a warning.
+
+With the light sleep policy and no saved Wi-Fi profile, Wi-Fi starts off.
+With a saved profile, Wi-Fi starts and joins the saved network.
+
+Light sleep requires the screen to be off, the Wi-Fi radio to have stayed
+off since boot, no active USB host or audio stream, and at least 20 ms until
+the next timer. The timer wakes the board. See
+[the board measurement plan](https://github.com/xila-project/platforms/issues/347)
+for the current, wake and clock checks. The power device commands for policy
+and statistics are tracked in [Core issue 1305](https://github.com/xila-project/core/issues/1305).
+The network stack still polls every 20 ms, even with Wi-Fi off. The poll
+timer prevents light sleep on the normal firmware until
+[Core issue 1307](https://github.com/xila-project/core/issues/1307) is fixed.
 
 ## Hardware smoke test
 
