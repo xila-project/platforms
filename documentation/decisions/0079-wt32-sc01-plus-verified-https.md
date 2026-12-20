@@ -48,8 +48,19 @@ only when the build has a publisher key:
   `wt32-sc01-plus-literal-loads.elf`, not the firmware of
   `build:wt32-sc01-plus`. Continuous integration also runs the stack frame
   check on it. `check:wt32-sc01-plus-release-literal-loads` checks the
-  configuration that continuous integration and the releases build, without
-  a key, for incorrect loads.
+  features and the key that continuous integration and the releases build
+  for incorrect loads. It builds without debug information, like the other
+  literal load checks, because with debug information the check exceeds the
+  time limit of a CI job. Debug information changes the generated code, so
+  this check does not cover the exact released machine code.
+- On 2026-12-20 (Platforms `9769e388`, Core `161f9342`, the release features,
+  no key, `SOURCE_DATE_EPOCH` fixed), the literal load check of the release
+  build with debug information passed: 8,023 functions, no incorrect load.
+  Its `.text`, `.rodata` and `.rwtext` were identical to those of the release
+  build, and `.data` differed only in the embedded commit identifier. It
+  took 44 minutes with two Cargo jobs. The same check without debug
+  information checked 8,021 functions, and its `.text` was 15,242 bytes
+  smaller.
 
 Use the package verifier of package_manager#148. It reads the signature in
 place. Remove the stack exception for the old verifier.
