@@ -47,7 +47,8 @@ returned an error in this case.
 Measured on 2026-12-19 from the linked ELF files with Rust 1.100.0 and
 esp-hal 1.3.0. "Before" is Platforms `3f07686` (platforms#568), "after" is
 this change on that base. Flash is the application image. Static RAM is `.data`
-plus `.bss`. The main stack is the `.stack` section, which receives the RAM
+plus `.bss` on the ESP32 and the ESP32-S3. On the ESP32-P4, `size_report.py`
+also counts the code in RAM as static RAM. The main stack is the `.stack` section, which receives the RAM
 that remains. Code in RAM is `.rwtext.checked` plus `.rwtext`. All values are
 bytes.
 
@@ -61,8 +62,9 @@ The RAM code of the flash path grows by about 1,330 bytes on the ESP32 and the
 ESP32-S3, and by about 2,460 bytes on the ESP32-P4. esp-hal builds at
 `opt-level` 2 on these chips (decision 0052), and `esp-storage` built at "z".
 On the
-ESP32, instruction RAM is separate from data RAM, so the main stack does not
-change. On the ESP32-S3, code in RAM and data share one memory, so the main
+ESP32, instruction RAM is separate from data RAM, so the code in RAM does not
+take space from the main stack. The main stack grows by 16 bytes because static
+RAM is 16 bytes smaller. On the ESP32-S3, code in RAM and data share one memory, so the main
 stack is 1,160 bytes smaller. On the ESP32-P4, `size_report.py` counts the
 code in RAM as static RAM, so the main stack is 2,304 bytes smaller.
 
@@ -71,7 +73,10 @@ In return, the flash code that runs while the cache is off is in `.rwtext.checke
 The update does not need a second flash driver or a copy of the ESP-IDF update
 state format.
 
-Every board stays within the budgets of `tools/ci/size_budgets.toml`.
+Every board stayed within the budgets of `tools/ci/size_budgets.toml` on that
+base. Main has changed since then, for example with the I2S DMA ring. The board
+builds of CI run `tools/ci/size_report.py report`, which fails the build when a
+board exceeds a budget, so each new head is checked again.
 
 Not measured: the write speed. This needs a board. The emulator boot tests of
 CI format and mount the storage partition through the new path.
