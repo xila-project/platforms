@@ -45,9 +45,7 @@ struct Input {
 impl Input {
     fn expire(&mut self, now: Instant) {
         if self.deadline.is_some_and(|deadline| now >= deadline) {
-            self.filter.expire(|byte| {
-                queue_terminal_input(&[byte]);
-            });
+            self.filter.expire(|byte| queue_terminal_input(&[byte]));
             self.deadline = None;
         }
     }
@@ -96,7 +94,7 @@ pub(crate) async fn initialize(file_system: &VirtualFileSystem, task: TaskIdenti
     ENABLED.store(allowed && closed.is_ok(), Ordering::Release);
 }
 
-pub(super) fn accept_input(bytes: &mut [u8]) -> bool {
+pub(super) fn accept_input(bytes: &mut [u8]) {
     critical_section::with(|section| {
         let mut input = INPUT.borrow(section).borrow_mut();
         let now = Instant::now();
@@ -108,7 +106,6 @@ pub(super) fn accept_input(bytes: &mut [u8]) -> bool {
             command_pending,
             ..
         } = &mut *input;
-        let mut overflow = false;
         let mut queued = false;
         for stored in bytes {
             let byte = *stored;
@@ -116,7 +113,7 @@ pub(super) fn accept_input(bytes: &mut [u8]) -> bool {
             unsafe { core::ptr::write_volatile(stored, 0) };
             filter.feed(
                 byte,
-                |text| overflow |= queue_terminal_input(&[text]),
+                |text| queue_terminal_input(&[text]),
                 |incoming| {
                     if !*command_pending {
                         command.write(incoming);
@@ -130,7 +127,6 @@ pub(super) fn accept_input(bytes: &mut [u8]) -> bool {
         if queued || (was_idle && input.deadline.is_some()) {
             INPUT_CHANGED.signal(());
         }
-        overflow
     })
 }
 

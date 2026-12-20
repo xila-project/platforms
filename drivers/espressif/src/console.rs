@@ -36,7 +36,7 @@ use embassy_futures::select::{Either, select};
 use embassy_sync::waitqueue::MultiWakerRegistration;
 use esp_hal::{
     Async, Blocking,
-    time::{Duration, Instant},
+    time::Instant,
     uart::{RxError, Uart, UartRx, UartTx},
 };
 use file_system::{
@@ -57,12 +57,44 @@ const LOG_MESSAGE_CAPACITY: usize = 256;
 struct InputState {
     queue: RingBuffer<INPUT_CAPACITY>,
     readers: MultiWakerRegistration<WAITERS>,
+    /// Input was lost since the last read.
+    overflowed: bool,
+    /// Time of the last warning, in milliseconds. An `Instant` has an 8-byte
+    /// alignment, which makes this static larger.
+    last_warning: Option<u32>,
+}
+
+impl InputState {
+    /// Records lost input. A reader reports it, because the caller can be an
+    /// interrupt handler, which must not format a log message.
+    fn record_overflow(&mut self) {
+        self.overflowed = true;
+        self.readers.wake();
+    }
+
+    /// Returns whether to warn about lost input now: at most once a second.
+    fn take_overflow_warning(&mut self) -> bool {
+        if !core::mem::take(&mut self.overflowed) {
+            return false;
+        }
+        // The counter wraps after 49 days. Only the difference matters.
+        let now = Instant::now().duration_since_epoch().as_millis() as u32;
+        let due = self
+            .last_warning
+            .is_none_or(|previous| now.wrapping_sub(previous) >= 1000);
+        if due {
+            self.last_warning = Some(now);
+        }
+        due
+    }
 }
 
 static INITIALIZED: Mutex<Cell<bool>> = Mutex::new(Cell::new(false));
 static INPUT: Mutex<RefCell<InputState>> = Mutex::new(RefCell::new(InputState {
     queue: RingBuffer::new(),
     readers: MultiWakerRegistration::new(),
+    overflowed: false,
+    last_warning: None,
 }));
 // All zero at startup, so the queue takes no flash memory.
 type Output = LineOutput<OUTPUT_CAPACITY, WAITERS, bool>;
@@ -85,6 +117,13 @@ fn terminal_control(
     }
 }
 
+// Not inlined: this path is rare, and each caller of `read` would hold a copy.
+#[cold]
+#[inline(never)]
+fn warn_overflow() {
+    log::warning!("Serial console input overflowed and dropped bytes");
+}
+
 /// Raw standard input from the serial port.
 #[derive(Clone, Copy, Default)]
 pub struct StandardInputDevice;
@@ -95,13 +134,19 @@ impl DirectBaseOperations for StandardInputDevice {
             return Poll::Ready(Ok(0));
         }
 
-        with_input(|input| {
+        let (result, warning) = with_input(|input| {
+            let warning = input.take_overflow_warning();
             if input.queue.is_empty() {
                 input.readers.register(context.waker());
-                return Poll::Pending;
+                return (Poll::Pending, warning);
             }
-            Poll::Ready(Ok(input.queue.pop_slice(buffer)))
-        })
+            (Poll::Ready(Ok(input.queue.pop_slice(buffer))), warning)
+        });
+        // Outside the critical section of `with_input`.
+        if warning {
+            warn_overflow();
+        }
+        result
     }
 
     fn write(&self, _: &mut Context<'_>, _: &[u8], _: Size) -> Poll<Result<usize>> {
@@ -254,36 +299,27 @@ impl log::LoggerTrait for Logger {
     }
 }
 
-/// Queues received bytes for the readers. Returns whether some did not fit.
-pub(crate) fn accept_input(bytes: &mut [u8]) -> bool {
+/// Queues received bytes for the readers.
+pub(crate) fn accept_input(bytes: &mut [u8]) {
     #[cfg(feature = "improv")]
     if improv::enabled() {
-        return improv::accept_input(bytes);
+        improv::accept_input(bytes);
+        return;
     }
-    queue_terminal_input(bytes)
+    queue_terminal_input(bytes);
 }
 
-fn queue_terminal_input(bytes: &[u8]) -> bool {
+fn queue_terminal_input(bytes: &[u8]) {
     with_input(|input| {
         // Preserve bytes already queued and drop any new bytes that do not fit.
         // The USB consoles could wait for room instead: xila-project/platforms#543.
         let accepted = input.queue.push_slice(bytes);
-        if accepted != 0 {
+        if accepted < bytes.len() {
+            input.record_overflow();
+        } else if accepted != 0 {
             input.readers.wake();
         }
-        accepted < bytes.len()
-    })
-}
-
-/// Warns about lost input at most once a second.
-pub(crate) fn report_overflow(last_warning: &mut Option<Instant>) {
-    let now = Instant::now();
-    if last_warning
-        .is_none_or(|previous| now < previous || now - previous >= Duration::from_secs(1))
-    {
-        *last_warning = Some(now);
-        log::warning!("Serial console input overflowed and dropped bytes");
-    }
+    });
 }
 
 /// Waits for queued output and moves it to `buffer`.
@@ -321,20 +357,14 @@ mod usb_serial_jtag {
         usb::usb_serial_jtag::{UsbSerialJtagRx, UsbSerialJtagTx},
     };
 
-    use super::{
-        TRANSFER_SIZE, accept_input, finish_transmission, next_output, output_is_empty,
-        report_overflow,
-    };
+    use super::{TRANSFER_SIZE, accept_input, finish_transmission, next_output, output_is_empty};
 
     pub(super) async fn receive_bytes(mut receive: UsbSerialJtagRx<'static, Async>) -> ! {
         let mut buffer = [0; TRANSFER_SIZE];
-        let mut last_warning = None;
         loop {
             // Reading the controller's FIFO cannot fail.
             let count = receive.read_async(&mut buffer).await.unwrap_or(0);
-            if accept_input(&mut buffer[..count]) {
-                report_overflow(&mut last_warning);
-            }
+            accept_input(&mut buffer[..count]);
         }
     }
 
@@ -557,16 +587,11 @@ async fn read_received(
 
 async fn receive_bytes(mut receive: UartRx<'static, Async>) -> ! {
     let mut buffer = [0; TRANSFER_SIZE];
-    let mut last_warning = None;
     loop {
-        let overflow = match read_received(&mut receive, &mut buffer).await {
+        match read_received(&mut receive, &mut buffer).await {
             Ok(count) => accept_input(&mut buffer[..count]),
-            Err(RxError::FifoOverflowed) => true,
-            Err(_) => false,
-        };
-
-        if overflow {
-            report_overflow(&mut last_warning);
+            Err(RxError::FifoOverflowed) => with_input(InputState::record_overflow),
+            Err(_) => {}
         }
     }
 }

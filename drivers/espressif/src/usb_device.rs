@@ -354,14 +354,9 @@ async fn pump_console(
 ) {
     let receive_future = async {
         let mut packet = [0u8; ENDPOINT_MAX_PACKET_SIZE];
-        let mut last_warning = None;
         loop {
             match receiver.read_packet(&mut packet).await {
-                Ok(count) if count > 0 => {
-                    if crate::console::accept_input(&mut packet[..count]) {
-                        crate::console::report_overflow(&mut last_warning);
-                    }
-                }
+                Ok(count) if count > 0 => crate::console::accept_input(&mut packet[..count]),
                 Ok(_) => {}
                 Err(_) => receiver.wait_connection().await,
             }
