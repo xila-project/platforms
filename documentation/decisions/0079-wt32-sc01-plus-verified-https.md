@@ -57,26 +57,42 @@ place. Remove the stack exception for the old verifier.
 ## Impact on the design priorities
 
 A build without the key, which includes the CI and release builds, has no
-TLS code. It is not byte for byte the build without the feature: Core's
-`network/transport_layer_security` feature adds the TLS service field to the
-network manager and a TLS slot to TCP sockets, and link-time optimization
-then inlines differently.
+TLS code: its ELF has no `rustls`, `webpki`, `HttpsClientDevice` or
+`network::tls` symbol. Its image differs from the image without the feature
+by a few KiB in either direction. The sign depends on the inlining of
+link-time optimization: with the release profile the build without the key
+was 6,864 bytes smaller, and without debug information it was 12,736 bytes
+larger (review of platforms#598). It is not a code cost of the client.
 
-Measured on 2026-12-20, platforms#598 (Platforms `fccfbbd2`, Core
-`161f9342`), WAMR classic, `release-embedded`, the release features
-(defaults and `development_transfer`), the same `SOURCE_DATE_EPOCH`:
+Measured on 2026-12-20, platforms#598, Core `161f9342`, WAMR classic,
+`release-embedded` (the profile that CI measures), the release features
+(defaults and `development_transfer`), the same `SOURCE_DATE_EPOCH`.
+`.rwtext` is the code in internal RAM. The main stack is the internal RAM
+that remains after static data, `.rwtext` and the heap:
 
-| Build | Application bytes | Static RAM bytes |
-| --- | ---: | ---: |
-| `main` at `9fffd2a6` (HTTPS off) | 2,918,320 | 241,268 |
-| Without the key | 2,914,336 | 241,268 |
-| Without `transport_layer_security` | 2,921,200 | 241,300 |
-| With a key and the compiler workaround | 3,814,288 | 243,444 |
+| Build | Application bytes | Static RAM bytes | `.rwtext` bytes | Main stack bytes |
+| --- | ---: | ---: | ---: | ---: |
+| `main` at `9fffd2a6` (HTTPS off) | 2,918,320 | 241,268 | | |
+| Without the key | 2,914,336 | 241,268 | 47,536 | 51,920 |
+| Without `transport_layer_security` | 2,921,200 | 241,300 | | |
+| With a key and the compiler workaround | 3,814,288 | 243,444 | 51,360 | 45,928 |
 
-The build with the key needs 899,952 bytes and 2,176 bytes of static RAM
-more than the build without the key. It leaves 2,477,168 bytes free in each
-6 MiB slot. The difference between `main` and the build without the key
-also contains the smaller package verifier of package_manager#148.
+The build with the key needs 899,952 bytes of flash, 2,176 bytes of static
+RAM and 3,824 bytes of `.rwtext` more than the build without the key. The
+compiler option also makes the code in internal RAM larger. Together they
+reduce the main stack of the default variant by 5,992 bytes (11.5 %). It
+stays above the 40 KiB minimum of the board linker script, and the stack
+frame check passes. The image leaves 2,477,168 bytes free in each 6 MiB
+slot. The difference between `main` and the build without the key also
+contains the smaller package verifier of package_manager#148.
+
+Core's `network/transport_layer_security` feature also costs heap in a build
+without the key. The network manager, which the firmware allocates once,
+holds `OnceLock<tls::Service>`: 312 bytes of its 368 bytes. Each TCP socket
+context and each retired socket holds an 8-byte TLS slot. Measured from the
+DWARF of the build without the key.
+[core#1320](https://github.com/xila-project/core/issues/1320) proposes to
+store the service behind a pointer.
 
 The earlier measurements of the client, on 2026-12-20, Platforms `3e551088`,
 Core `161f9342`, WAMR classic, `release-embedded`, a test publisher key,
@@ -142,4 +158,5 @@ budgets again.
 - [Trust store publication](https://github.com/xila-project/package_manager/issues/130)
 - [Verifier stack use](https://github.com/xila-project/package_manager/issues/145)
 - [Network time authentication](https://github.com/xila-project/core/issues/1008)
+- [TLS service behind a pointer](https://github.com/xila-project/core/issues/1320)
 - [WebPKI release requirement](https://github.com/xila-project/core/issues/1011)

@@ -301,9 +301,11 @@ of layout revision 2
 ([decision 0073](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)).
 
 - Without the variable, the build prints a warning that verified HTTPS is
-  not built. The image has no TLS code. It is not byte for byte the image
-  without the feature, because the Core feature adds fields to the network
-  manager and its sockets: on 2026-12-20 it was 6,864 bytes smaller. The
+  not built. The image has no TLS code. Its size differs from the image
+  without the feature by a few KiB in either direction, because link-time
+  optimization inlines differently. The Core feature still costs 312 bytes
+  of heap in the network manager and 8 bytes for each TCP socket
+  ([core#1320](https://github.com/xila-project/core/issues/1320)). The
   release workflow does not set the variable, so released images have no
   HTTPS client until
   [platforms#186](https://github.com/xila-project/platforms/issues/186)
@@ -311,7 +313,10 @@ of layout revision 2
 - A value that is not 64 hexadecimal digits stops the build. The registry
   root key cannot replace the publisher key: it verifies registry metadata,
   not HTTPS servers.
-- With the key, the USB human interface variant reserves 4 KiB less internal
+- With the key, the image needs 899,952 bytes more flash, 2,176 bytes more
+  static RAM and 3,824 bytes more code in internal RAM (`.rwtext`), measured
+  on 2026-12-20. The main stack of the default variant goes from 51,920 to
+  45,928 bytes. The USB human interface variant reserves 4 KiB less internal
   heap, so that the main stack keeps 40 KiB.
 
 Espressif Rust 1.100.0.0 generates incorrect loads in the TLS handshake
