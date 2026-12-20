@@ -34,7 +34,7 @@ only when the build has a publisher key:
   `XILA_TLS_ANCHOR_PUBLIC_KEY` is not empty. The mount, Rustls and the
   smaller heap of the USB human interface variant depend on it.
 - Without the key, the build prints a Cargo warning that verified HTTPS is
-  not built. The image is the same as the image without the feature.
+  not built. The image has no Rustls, WebPKI or HTTPS device code.
 - A key that is not 64 hexadecimal digits stops the build. The firmware
   still checks the Ed25519 point at boot.
 - `tools/dev/build_espressif_image.sh` passes the compiler workaround and
@@ -53,9 +53,27 @@ place. Remove the stack exception for the old verifier.
 
 ## Impact on the design priorities
 
-A build without the key, which includes the CI and release builds, has the
-same RAM, flash and CPU use as a build without HTTPS. The measurements of
-this change are in platforms#598.
+A build without the key, which includes the CI and release builds, has no
+TLS code. It is not byte for byte the build without the feature: Core's
+`network/transport_layer_security` feature adds the TLS service field to the
+network manager and a TLS slot to TCP sockets, and link-time optimization
+then inlines differently.
+
+Measured on 2026-12-20, platforms#598 (Platforms `fccfbbd2`, Core
+`161f9342`), WAMR classic, `release-embedded`, the release features
+(defaults and `development_transfer`), the same `SOURCE_DATE_EPOCH`:
+
+| Build | Application bytes | Static RAM bytes |
+| --- | ---: | ---: |
+| `main` at `9fffd2a6` (HTTPS off) | 2,918,320 | 241,268 |
+| Without the key | 2,914,336 | 241,268 |
+| Without `transport_layer_security` | 2,921,200 | 241,300 |
+| With a key and the compiler workaround | 3,814,288 | 243,444 |
+
+The build with the key needs 899,952 bytes and 2,176 bytes of static RAM
+more than the build without the key. It leaves 2,477,168 bytes free in each
+6 MiB slot. The difference between `main` and the build without the key
+also contains the smaller package verifier of package_manager#148.
 
 The earlier measurements of the client, on 2026-12-20, Platforms `3e551088`,
 Core `161f9342`, WAMR classic, `release-embedded`, a test publisher key,

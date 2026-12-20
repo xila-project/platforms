@@ -301,7 +301,9 @@ of layout revision 2
 ([decision 0073](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)).
 
 - Without the variable, the build prints a warning that verified HTTPS is
-  not built. The image is the same as the image without the feature. The
+  not built. The image has no TLS code. It is not byte for byte the image
+  without the feature, because the Core feature adds fields to the network
+  manager and its sockets: on 2026-12-20 it was 6,864 bytes smaller. The
   release workflow does not set the variable, so released images have no
   HTTPS client until
   [platforms#186](https://github.com/xila-project/platforms/issues/186)
