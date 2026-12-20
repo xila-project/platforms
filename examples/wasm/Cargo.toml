@@ -77,12 +77,15 @@ path = "src/main.rs"
 # Recent log lines in RAM (64 KiB), `/devices/log` and the `log` command.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
 default = [
+  "first-boot-assistant",
   "application-upload",
   "log-ring",
   "neural-network",
   "transport_layer_security",
   "virtual-gpio",
 ]
+# A sudo login asks for Wi-Fi and the time zone until the user closes the assistant once.
+first-boot-assistant = ["graphical_shell/first-boot-assistant"]
 application-upload = [
   "dep:js-sys",
   "dep:xila-package-manifest",

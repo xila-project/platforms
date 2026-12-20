@@ -62,6 +62,12 @@ WT32-SC01 enables it with its `wifi` feature: its Wi-Fi build still leaves
 `screen-idle` dims and turns off the display after inactivity. If `settings`
 is also enabled, it adds the timeout controls to the Appearance section.
 
+`first-boot-assistant` adds a skippable assistant to the graphical login. It
+opens at the login of an account in the `sudo` group until the user closes it once,
+so first after the creation of the first account. It has a time zone step and,
+with `network-settings` and a Wi-Fi interface, a Wi-Fi step. It needs
+`graphical-shell`. Both WT32-SC01 boards enable it.
+
 `storage-format` includes the native `format` command. It can format a block
 device that the firmware registers. The WT32-SC01 Plus enables it for its
 microSD card.

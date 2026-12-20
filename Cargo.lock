@@ -8084,6 +8084,7 @@ dependencies = [
  "miniserde",
  "xila",
  "xila-device",
+ "xila-settings",
 ]
 
 [[package]]

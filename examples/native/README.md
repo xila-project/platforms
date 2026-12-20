@@ -183,6 +183,10 @@ The example assumes an existing account named `administrator`, so it clicks the
 fresh image there is no account yet: the button is `Create account`, with
 `New password` and `Confirm the new password` fields.
 
+The login of an account in the `sudo` group opens the first boot assistant
+until the user closes it once. Choose the button of each step, `Skip`, `Next` or
+`Finish`, until the desktop shows.
+
 `find` requires exactly one matching visible element and a complete tree.
 `click` resolves a unique control under the graphics lock, hit-tests its current
 clipped center, and atomically queues its pointer click. It rejects ambiguous,
