@@ -33,6 +33,11 @@ bytes, as it did with `esp-storage`. Write and erase are `unsafe`, because the
 caller must not change flash that holds mapped code or data. The storage
 partition holds neither.
 
+The driver never unlocks the flash. `esp-storage` cleared the write protection
+of the flash status register once before the first write; `esp_hal::flash`
+has no such step. The driver relies on the second-stage bootloader, which
+unlocks the flash when it starts.
+
 The default `MultiCoreStrategy` is `AutoPark`. The second core does not run
 Xila code on any board, so the operation does not park a core. `esp-storage`
 returned an error in this case.
