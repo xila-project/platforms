@@ -14,8 +14,10 @@ it with the table that nanoflash generates from the layout:
         --previous-storage 0x410000:0xBF0000
 
 The tool continues when the tables are equal or when the board has no table.
-Otherwise it prints the backup command and stops, unless the environment
-variable XILA_ACCEPT_LAYOUT_CHANGE is 1.
+When the flash at the table offset of the layout is erased, the tool also
+reads the default ESP-IDF table offset (0x8000): a table there is another
+layout. Otherwise it prints the backup command and stops, unless the
+environment variable XILA_ACCEPT_LAYOUT_CHANGE is 1.
 """
 
 import argparse
@@ -28,6 +30,10 @@ from pathlib import Path
 
 # ESP-IDF partition tables are at most 0xC00 bytes (CONFIG_PARTITION_TABLE_SIZE).
 TABLE_LENGTH = 0xC00
+# Default offset of the ESP-IDF partition table (CONFIG_PARTITION_TABLE_OFFSET).
+DEFAULT_TABLE_OFFSET = 0x8000
+# First bytes of an ESP-IDF partition table entry (ESP_PARTITION_MAGIC).
+ENTRY_MAGIC = b"\xaa\x50"
 ACCEPT_VARIABLE = "XILA_ACCEPT_LAYOUT_CHANGE"
 
 SAME = "same"
@@ -35,15 +41,32 @@ BLANK = "blank"
 DIFFERENT = "different"
 
 
-def compare(board_table, expected_table):
-    """Compare the table read from the board with the generated table."""
+def check_length(data, offset):
+    """Refuse a read that is not one full table: it proves nothing."""
+    if len(data) != TABLE_LENGTH:
+        raise ValueError(
+            f"read {len(data)} bytes at {offset:#x} instead of {TABLE_LENGTH:#x}",
+        )
+    return data
+
+
+def compare(read, offset, expected_table):
+    """Compare the board with the generated table.
+
+    `read(offset)` returns the TABLE_LENGTH bytes of the board at `offset`.
+    The result is the state and the offset of the table that it describes.
+    """
     expected = expected_table.ljust(TABLE_LENGTH, b"\xff")[:TABLE_LENGTH]
-    board = board_table[:TABLE_LENGTH]
+    board = check_length(read(offset), offset)
     if board == expected:
-        return SAME
-    if board == b"\xff" * len(board):
-        return BLANK
-    return DIFFERENT
+        return SAME, offset
+    if board != b"\xff" * TABLE_LENGTH:
+        return DIFFERENT, offset
+    if offset != DEFAULT_TABLE_OFFSET:
+        other = check_length(read(DEFAULT_TABLE_OFFSET), DEFAULT_TABLE_OFFSET)
+        if other.startswith(ENTRY_MAGIC):
+            return DIFFERENT, DEFAULT_TABLE_OFFSET
+    return BLANK, offset
 
 
 def parse_region(text):
@@ -76,7 +99,7 @@ def generated_table(layout, directory):
 
 
 def board_table(arguments, offset, directory):
-    path = directory / "board.bin"
+    path = directory / f"board-{offset:x}.bin"
     subprocess.run(
         # Leave the chip in download mode for the flash tool that follows: a
         # board whose firmware uses the USB port for another class cannot
@@ -102,7 +125,8 @@ def refusal(arguments, offset):
         lines += [
             "",
             "To keep a copy of the storage of the previous layout, read it first:",
-            f"  mise run run:espflash -- read-flash --chip {arguments.chip} --port \"$FLASH_PORT\" \\",
+            "  mise run run:espflash -- read-flash --after no-reset \\",
+            f"    --chip {arguments.chip} --port \"$FLASH_PORT\" \\",
             f"    {storage_offset:#x} {storage_size:#x} storage-backup.bin",
         ]
     lines += [
@@ -129,8 +153,9 @@ def main():
     offset = table_offset(arguments.layout)
     with tempfile.TemporaryDirectory() as temporary:
         directory = Path(temporary)
-        state = compare(
-            board_table(arguments, offset, directory),
+        state, offset = compare(
+            lambda address: board_table(arguments, address, directory),
+            offset,
             generated_table(arguments.layout, directory),
         )
     if state == SAME:

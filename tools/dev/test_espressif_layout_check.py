@@ -3,6 +3,7 @@ import unittest
 
 from espressif_layout_check import (
     BLANK,
+    DEFAULT_TABLE_OFFSET,
     DIFFERENT,
     SAME,
     TABLE_LENGTH,
@@ -11,32 +12,81 @@ from espressif_layout_check import (
     refusal,
 )
 
+OFFSET = 0x10000
+ERASED = b"\xff" * TABLE_LENGTH
+
 
 def table(*entries):
-    """A partition table with one 32-byte entry for each byte value."""
+    """A made-up partition table with one 32-byte entry for each byte value."""
     return b"".join(bytes([0xAA, 0x50, value]) + bytes(29) for value in entries)
+
+
+def board(**regions):
+    """A board read function: erased flash, except the given regions.
+
+    Keys are `at_<hexadecimal offset>`; the function records each read.
+    """
+    contents = {int(key[3:], 16): value for key, value in regions.items()}
+    reads = []
+
+    def read(offset):
+        reads.append(offset)
+        return contents.get(offset, ERASED)
+
+    read.reads = reads
+    return read
 
 
 class CompareTest(unittest.TestCase):
     def test_equal_tables_are_the_same(self):
         generated = table(1, 2).ljust(TABLE_LENGTH, b"\xff")
-        self.assertEqual(compare(generated, generated), SAME)
+        read = board(at_10000=generated)
+        self.assertEqual(compare(read, OFFSET, generated), (SAME, OFFSET))
+        self.assertEqual(read.reads, [OFFSET])
 
     def test_a_short_generated_table_is_padded_with_erased_bytes(self):
-        board = table(1, 2).ljust(TABLE_LENGTH, b"\xff")
-        self.assertEqual(compare(board, table(1, 2)), SAME)
+        read = board(at_10000=table(1, 2).ljust(TABLE_LENGTH, b"\xff"))
+        self.assertEqual(compare(read, OFFSET, table(1, 2)), (SAME, OFFSET))
 
     def test_an_erased_board_has_no_table(self):
-        self.assertEqual(compare(b"\xff" * TABLE_LENGTH, table(1)), BLANK)
+        read = board()
+        self.assertEqual(compare(read, OFFSET, table(1)), (BLANK, OFFSET))
+        self.assertEqual(read.reads, [OFFSET, DEFAULT_TABLE_OFFSET])
+
+    def test_a_table_at_the_default_offset_is_another_layout(self):
+        read = board(at_8000=table(1).ljust(TABLE_LENGTH, b"\xff"))
+        self.assertEqual(
+            compare(read, OFFSET, table(1)), (DIFFERENT, DEFAULT_TABLE_OFFSET),
+        )
+
+    def test_other_bytes_at_the_default_offset_are_not_a_table(self):
+        read = board(at_8000=b"\x00" * TABLE_LENGTH)
+        self.assertEqual(compare(read, OFFSET, table(1)), (BLANK, OFFSET))
+
+    def test_a_layout_at_the_default_offset_reads_once(self):
+        read = board()
+        self.assertEqual(
+            compare(read, DEFAULT_TABLE_OFFSET, table(1)),
+            (BLANK, DEFAULT_TABLE_OFFSET),
+        )
+        self.assertEqual(read.reads, [DEFAULT_TABLE_OFFSET])
 
     def test_another_table_differs(self):
-        board = table(1, 3).ljust(TABLE_LENGTH, b"\xff")
-        self.assertEqual(compare(board, table(1, 2)), DIFFERENT)
+        read = board(at_10000=table(1, 3).ljust(TABLE_LENGTH, b"\xff"))
+        self.assertEqual(compare(read, OFFSET, table(1, 2)), (DIFFERENT, OFFSET))
 
     def test_a_change_after_the_entries_differs(self):
-        board = bytearray(table(1).ljust(TABLE_LENGTH, b"\xff"))
-        board[TABLE_LENGTH - 1] = 0
-        self.assertEqual(compare(bytes(board), table(1)), DIFFERENT)
+        changed = bytearray(table(1).ljust(TABLE_LENGTH, b"\xff"))
+        changed[TABLE_LENGTH - 1] = 0
+        read = board(at_10000=bytes(changed))
+        self.assertEqual(compare(read, OFFSET, table(1)), (DIFFERENT, OFFSET))
+
+    def test_an_empty_or_short_read_is_an_error(self):
+        for data in [b"", b"\xff" * (TABLE_LENGTH - 1), ERASED + b"\xff"]:
+            with self.assertRaises(ValueError):
+                compare(board(at_10000=data), OFFSET, table(1))
+        with self.assertRaises(ValueError):
+            compare(board(at_8000=b"\xaa\x50"), OFFSET, table(1))
 
 
 class RegionTest(unittest.TestCase):
@@ -57,7 +107,8 @@ class RefusalTest(unittest.TestCase):
         )
         message = refusal(arguments, 0x10000)
         self.assertIn("0x10000", message)
-        self.assertIn("read-flash --chip esp32s3", message)
+        self.assertIn("read-flash --after no-reset", message)
+        self.assertIn("--chip esp32s3", message)
         self.assertIn("0x410000 0xbf0000 storage-backup.bin", message)
         self.assertIn("full installation", message)
         self.assertIn("XILA_ACCEPT_LAYOUT_CHANGE=1", message)
