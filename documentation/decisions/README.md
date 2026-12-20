@@ -92,3 +92,4 @@ draft waits for platforms#246.
 | [0072](0072-build-esp-radio-without-wifi-softap.md) | Build esp-radio without Wi-Fi access point support | Accepted | 2026-12-18 |
 | [0073](0073-wt32-sc01-plus-two-firmware-slots.md) | Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus | Accepted (supersedes parts of 0023 and 0039) | 2026-12-19 |
 | [0077](0077-stage-browser-application-uploads.md) | Stage browser application uploads on the selected disk | Accepted | 2026-12-19 |
+| [0078](0078-receive-espressif-uart-console-input-in-the-interrupt.md) | Receive Espressif UART console input in the interrupt handler | Accepted | 2026-12-20 |
