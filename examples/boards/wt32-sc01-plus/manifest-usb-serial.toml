@@ -1,0 +1,22 @@
+[[board]]
+identifier = "wt32-sc01-plus"
+name = "WT32-SC01 Plus"
+protocol = "espressif"
+chip = "esp32-s3"
+layout = "layout.toml"
+reset = "espressif-usb-serial-jtag"
+application-devices = [{ vendor = 0x303a, product = 0x1001 }]
+
+[[board.image]]
+partition = "bootloader"
+path = "bootloader.bin"
+sha256 = "7f53695a4ffc24ded8e38f80e0a203d9d886f7686e93cfbcc2f56f98a7fc7c15"
+
+[[board.image]]
+partition = "firmware-a"
+path = "../../../target/espressif-emulator/wt32-sc01-plus-application-usb-serial.bin"
+
+# A host installation starts firmware-a: erase the boot selection and the
+# state of a trial boot (decision 0073).
+[[board.erase]]
+partition = "update-state"

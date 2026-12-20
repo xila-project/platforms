@@ -197,10 +197,13 @@ native-linked = [
 # Enables debug-level logging on the serial console, including periodic display
 # flush, frame-rate and invalidation summaries.
 debug-log = ["drivers_espressif/debug-log"]
+# CDC-ACM console and USB device status node (ESP32-S3).
+usb-serial = ["drivers_espressif/usb-serial", "drivers_peripherals/usb-device"]
 # Human interface emulation over USB: the board provides a composite USB device
 # (CDC-ACM console plus HID keyboard, media remote, mouse and system control) on
 # the USB OTG controller, mounted at `/devices/human_interface/emulation`.
 usb-human-interface = [
+  "usb-serial",
   "drivers_espressif/usb-human-interface",
   "drivers_peripherals/human-interface",
 ]
