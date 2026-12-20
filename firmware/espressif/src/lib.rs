@@ -308,6 +308,8 @@ async fn start(task_manager: &'static task::Manager) {
 
     // - Console: serial input, output and logging over the board's port.
     log::initialize(&console::LOGGER).expect("Failed to initialize logger");
+    #[cfg(feature = "usb-serial")]
+    let usb_console = matches!(&console_port, console::ConsolePort::UsbComposite);
     let console_runner = console::ConsoleRunner::new(console_port);
     task_manager
         .spawn(task, "Serial console", None, async move |_| {
@@ -537,6 +539,18 @@ async fn start(task_manager: &'static task::Manager) {
     )
     .await
     .expect("Failed to mount the watchdog device");
+
+    #[cfg(feature = "usb-serial")]
+    if usb_console {
+        drivers_peripherals::usb_device::mount_usb_device(
+            virtual_file_system,
+            task,
+            "usb0",
+            drivers_espressif::usb_device::bus_state(),
+        )
+        .await
+        .expect("Failed to mount the USB device status node");
+    }
 
     // - Real-time clock: the device node, and the write-back task that stores
     // UTC in the clock when it is known to be good (system to hardware clock,

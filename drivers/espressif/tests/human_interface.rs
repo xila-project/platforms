@@ -2,11 +2,15 @@
 // (src/human_interface/logic.rs) compiles on the host, so its unit tests run here.
 #[path = "../src/human_interface/logic.rs"]
 mod logic;
+// The buffer sizes of the USB device, shared with the firmware.
+#[path = "../src/usb_device/sizes.rs"]
+mod sizes;
 
-/// Builds the same composite device as `UsbHumanInterface::new` on a fake OTG
-/// instance, so that an endpoint allocation failure fails here instead of at boot
-/// on the board. The control endpoint 0 OUT is allocated from the OUT buffer too,
-/// which is why `ENDPOINT_OUT_BUFFER_SIZE` counts three max packet sizes.
+/// Builds the same devices as `UsbHumanInterface::new` and `serial_console` on a
+/// fake OTG instance, so that an endpoint allocation failure or a descriptor
+/// overflow fails here instead of at boot on the board. The control endpoint 0 OUT
+/// is allocated from the OUT buffer too, which is why the OUT buffer sizes count
+/// one max packet size more than the classes have OUT endpoints.
 mod composite_device {
     use embassy_sync_otg::blocking_mutex::raw::CriticalSectionRawMutex;
     use embassy_usb::class::cdc_acm::device::{
@@ -22,17 +26,23 @@ mod composite_device {
     };
     use peripherals::human_interface::REPORT_DESCRIPTOR;
 
-    use super::logic::{
-        CONTROL_BUFFER_SIZE, ENDPOINT_MAX_PACKET_SIZE, ENDPOINT_OUT_BUFFER_SIZE,
-        HID_POLL_MILLISECONDS,
+    use super::logic::HID_POLL_MILLISECONDS;
+    use super::sizes::{
+        COMPOSITE_CONFIGURATION_DESCRIPTOR_SIZE, COMPOSITE_CONTROL_BUFFER_SIZE,
+        COMPOSITE_OUT_BUFFER_SIZE, ENDPOINT_MAX_PACKET_SIZE, SERIAL_CONFIGURATION_DESCRIPTOR_SIZE,
+        SERIAL_CONTROL_BUFFER_SIZE, SERIAL_OUT_BUFFER_SIZE,
     };
 
     struct NoOpHandler;
 
     impl Handler for NoOpHandler {}
 
-    #[test]
-    fn the_composite_device_builds_with_the_out_buffer_size() {
+    fn build(
+        out_buffer_size: usize,
+        descriptor_size: usize,
+        control_buffer_size: usize,
+        with_human_interface: bool,
+    ) {
         let storage: &'static StateStorage<7> =
             Box::leak(Box::new(StateStorage::new(CriticalSectionRawMutex::new())));
         // The registers are never read: building allocates endpoints only.
@@ -47,15 +57,15 @@ mod composite_device {
             phy_type: PhyType::InternalFullSpeed,
             calculate_trdt_fn: |_| 5,
         };
-        let out: &'static mut [u8] =
-            Box::leak(vec![0u8; ENDPOINT_OUT_BUFFER_SIZE].into_boxed_slice());
+        let out: &'static mut [u8] = Box::leak(vec![0u8; out_buffer_size].into_boxed_slice());
         let driver = Driver::new(out, instance, Config::default());
 
-        let config_descriptor: &'static mut [u8] = Box::leak(vec![0u8; 256].into_boxed_slice());
+        let config_descriptor: &'static mut [u8] =
+            Box::leak(vec![0u8; descriptor_size].into_boxed_slice());
         let bos_descriptor: &'static mut [u8] = Box::leak(vec![0u8; 16].into_boxed_slice());
         let msos_descriptor: &'static mut [u8] = Box::leak(vec![0u8; 16].into_boxed_slice());
         let control: &'static mut [u8] =
-            Box::leak(vec![0u8; CONTROL_BUFFER_SIZE].into_boxed_slice());
+            Box::leak(vec![0u8; control_buffer_size].into_boxed_slice());
 
         let mut configuration = embassy_usb::Config::new(0x1209, 0x0001);
         configuration.max_packet_size_0 = ENDPOINT_MAX_PACKET_SIZE as u8;
@@ -71,25 +81,47 @@ mod composite_device {
         let cdc_state: &'static mut CdcState = Box::leak(Box::new(CdcState::new()));
         let _cdc = CdcAcmClass::new(&mut builder, cdc_state, CdcConfig::new());
         let hid_state: &'static mut HidState = Box::leak(Box::new(HidState::new()));
-        let _hid = HidReaderWriter::<_, 64, 64>::new(
-            &mut builder,
-            hid_state,
-            HidConfig {
-                report_descriptor: REPORT_DESCRIPTOR,
-                request_handler: None,
-                poll_ms: HID_POLL_MILLISECONDS,
-                max_packet_size: ENDPOINT_MAX_PACKET_SIZE as u16,
-                hid_subclass: HidSubclass::No,
-                hid_boot_protocol: HidBootProtocol::None,
-                interface_name: None,
-            },
-        );
+        let _hid = with_human_interface.then(|| {
+            HidReaderWriter::<_, 64, 64>::new(
+                &mut builder,
+                hid_state,
+                HidConfig {
+                    report_descriptor: REPORT_DESCRIPTOR,
+                    request_handler: None,
+                    poll_ms: HID_POLL_MILLISECONDS,
+                    max_packet_size: ENDPOINT_MAX_PACKET_SIZE as u16,
+                    hid_subclass: HidSubclass::No,
+                    hid_boot_protocol: HidBootProtocol::None,
+                    interface_name: None,
+                },
+            );
+        });
         let bus_event_handler: &'static mut NoOpHandler = Box::leak(Box::new(NoOpHandler));
         builder.handler(bus_event_handler);
 
         // Allocates the control endpoint 0 in and out; the OUT one takes its max
         // packet size from the OUT buffer, after the CDC and HID OUT endpoints.
         let _device = builder.build();
+    }
+
+    #[test]
+    fn the_composite_device_builds_with_the_out_buffer_size() {
+        build(
+            COMPOSITE_OUT_BUFFER_SIZE,
+            COMPOSITE_CONFIGURATION_DESCRIPTOR_SIZE,
+            COMPOSITE_CONTROL_BUFFER_SIZE,
+            true,
+        );
+    }
+
+    #[test]
+    fn the_console_device_builds_with_the_smaller_buffers() {
+        build(
+            SERIAL_OUT_BUFFER_SIZE,
+            SERIAL_CONFIGURATION_DESCRIPTOR_SIZE,
+            SERIAL_CONTROL_BUFFER_SIZE,
+            false,
+        );
     }
 }
 

@@ -76,7 +76,7 @@ network = { workspace = true }
 # on a fake OTG instance to check the endpoint allocation, and pins the
 # write-versus-bus-event race pattern with `select`.
 # The mock feature supplies ClassicFrame for receive queue tests.
-peripherals = { workspace = true, features = ["mock"] }
+peripherals = { workspace = true, features = ["mock", "usb-device"] }
 nb = "1"
 embedded-can = "0.4"
 critical-section = { workspace = true, features = ["std"] }
@@ -158,16 +158,15 @@ spi-display = [
 ]
 # Enable debug-level logging on the serial console (including display timings).
 debug-log = []
-# USB human interface emulation over the USB OTG controller, as a composite device
-# with the CDC-ACM console: the device acts as a USB keyboard, media remote, mouse
-# and system control toward the connected computer (ESP32-S3 only). The console
-# then runs over the CDC-ACM interface, not the USB Serial/JTAG controller.
-usb-human-interface = [
+# CDC-ACM console on the USB OTG controller (ESP32-S3 only).
+usb-serial = [
   "console",
   "dep:embassy-usb",
   "dep:peripherals",
-  "peripherals/human-interface",
+  "peripherals/usb-device",
 ]
+# Add a keyboard, media remote, mouse and system control to the USB console.
+usb-human-interface = ["usb-serial", "peripherals/human-interface"]
 # Executable memory for the native loader, on the chips listed in
 # `executable_memory`; elsewhere the feature adds nothing.
 executable-memory = ["dep:native_loader"]

@@ -1,8 +1,8 @@
 //! Transport-independent logic of the USB human interface lower half: the bounded
 //! report queue between `HumanInterfaceController::send_report` and the USB runner
 //! task, the report framing (the identifier byte in front of the report bytes), the
-//! parsing of the keyboard LED output report, the connection state machine driven by
-//! the USB bus events, and the endpoint buffer sizes.
+//! parsing of the keyboard LED output report, and the connection state machine driven by
+//! the USB bus events.
 //!
 //! Host-tested by `tests/human_interface.rs`.
 
@@ -20,14 +20,6 @@ pub const LED_INDICATOR_MASK: u8 = 0x07;
 
 /// Poll interval of the HID endpoints, in milliseconds.
 pub const HID_POLL_MILLISECONDS: u8 = 1;
-/// Max packet size of the HID and CDC endpoints, in bytes (full speed).
-pub const ENDPOINT_MAX_PACKET_SIZE: usize = 64;
-/// Buffer for received OUT packets. Every OUT endpoint takes its max packet size
-/// from it, including the control endpoint 0 OUT that `Driver::start` allocates:
-/// EP0 control OUT, CDC bulk OUT and HID interrupt OUT, so three times 64 bytes.
-pub const ENDPOINT_OUT_BUFFER_SIZE: usize = 3 * ENDPOINT_MAX_PACKET_SIZE;
-/// Largest control request of the composite device: the HID report descriptor read.
-pub const CONTROL_BUFFER_SIZE: usize = 256;
 
 /// Whether `identifier` is one of the `REPORT_IDENTIFIER_*` constants.
 pub const fn is_known_identifier(identifier: u8) -> bool {
@@ -724,14 +716,6 @@ mod tests {
         let outcome = state.apply(BusEvent::Configured);
         assert!(outcome.host_returned);
         assert!(state.is_connected());
-    }
-
-    #[test]
-    fn the_out_buffer_holds_the_control_endpoint_too() {
-        // EP0 control OUT, CDC bulk OUT and HID interrupt OUT each take one max
-        // packet size from the OUT buffer.
-        assert_eq!(ENDPOINT_OUT_BUFFER_SIZE, 3 * ENDPOINT_MAX_PACKET_SIZE);
-        assert_eq!(ENDPOINT_MAX_PACKET_SIZE, 64);
     }
 
     #[test]

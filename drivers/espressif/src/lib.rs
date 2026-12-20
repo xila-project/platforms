@@ -6,9 +6,9 @@
 //!
 //! The optional `console`, `executor`, `power`, `random` and `time` features
 //! provide the shell's runtime drivers. The `sd-card` feature adds a microSD
-//! card on the ESP32-S3, and `usb-human-interface` a composite USB device (the
-//! CDC-ACM console plus a HID keyboard, media remote, mouse and system control)
-//! on the USB OTG controller. Initialize the time driver before
+//! card on the ESP32-S3. `usb-serial` provides a CDC-ACM console on the USB OTG
+//! controller. `usb-human-interface` adds a keyboard, media remote, mouse and
+//! system control to that device. Initialize the time driver before
 //! starting the executor. Run the executor, console and timer on the same core.
 //!
 //! The optional `executable-memory` feature provides executable memory for the
@@ -77,7 +77,7 @@
     feature = "pwm",
     feature = "sd-card",
     feature = "speaker",
-    feature = "usb-human-interface",
+    feature = "usb-serial",
 ))]
 extern crate alloc;
 
@@ -99,8 +99,8 @@ const _: () = assert!(
 );
 
 const _: () = assert!(
-    !(cfg!(feature = "usb-human-interface") && !cfg!(feature = "esp32s3")),
-    "the usb-human-interface feature requires the esp32s3 chip feature: only the ESP32-S3 has the USB OTG controller this driver uses"
+    !(cfg!(feature = "usb-serial") && !cfg!(feature = "esp32s3")),
+    "the usb-serial feature requires the esp32s3 chip feature"
 );
 
 // The compare-and-set instruction is not supported on PSRAM. Every ESP32 board
@@ -174,6 +174,9 @@ pub extern crate memory as memory_exported;
 
 #[cfg(feature = "watchdog")]
 pub mod watchdog;
+
+#[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
+pub mod usb_device;
 
 #[cfg(feature = "wifi")]
 pub mod wifi;

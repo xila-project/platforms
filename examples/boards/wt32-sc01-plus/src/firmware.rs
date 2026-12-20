@@ -4,10 +4,9 @@
 //! - Console: the USB-C port is wired to the chip's USB pins (GPIO 19 and 20),
 //!   with no USB to UART bridge. By default the console, the logger and panic
 //!   messages use the USB Serial/JTAG controller (303a:1001). With the
-//!   `usb-human-interface` feature, the chip's single USB PHY is given to the USB
-//!   OTG controller instead, and the console runs over the CDC-ACM interface of a
-//!   composite USB device that also carries the human interface emulation; see
-//!   the board README.
+//!   `usb-serial` feature, the USB OTG controller uses the PHY and the console
+//!   runs over CDC-ACM. The `usb-human-interface` feature also adds HID. See
+//!   the board README for download mode and recovery.
 //! - Clocks: the CPU runs at 240 MHz, and the flash, in quad I/O mode, and
 //!   the PSRAM at 80 MHz. Enable the `boot-benchmark` feature to log their
 //!   speed once at boot.
@@ -54,7 +53,7 @@ use esp_hal::i2s::master::I2s;
 // The amplifier has one I2S controller.
 #[cfg(all(feature = "speaker", feature = "i2s"))]
 compile_error!("the `speaker` and `i2s` features use the same I2S controller: enable one");
-#[cfg(any(not(feature = "usb-human-interface"), not(feature = "crash")))]
+#[cfg(any(not(feature = "usb-serial"), not(feature = "crash")))]
 use esp_hal::usb::usb_serial_jtag::{Config as UsbSerialJtagConfig, UsbSerialJtag};
 use esp_hal::{
     clock::CpuClock,
@@ -150,14 +149,11 @@ fn main() -> ! {
     #[cfg(feature = "power-management")]
     drivers_espressif::executor::initialize_light_sleep(
         peripherals.LPWR,
-        !cfg!(feature = "usb-human-interface"),
+        !cfg!(feature = "usb-serial"),
     );
 
-    // The console: the USB Serial/JTAG controller by default, or, with the
-    // `usb-human-interface` feature, the CDC-ACM interface of the composite USB
-    // device on the USB OTG controller. The ESP32-S3 has one USB PHY, shared by
-    // both controllers, so only one of them can use the port.
-    #[cfg(not(feature = "usb-human-interface"))]
+    // USB Serial/JTAG and USB OTG share the same USB PHY.
+    #[cfg(not(feature = "usb-serial"))]
     let console = UsbSerialJtag::new(
         peripherals.USB_DEVICE,
         peripherals.GPIO20,
@@ -166,12 +162,22 @@ fn main() -> ! {
     )
     .expect("GPIO19 and GPIO20 are the USB Serial/JTAG pins")
     .into();
+    #[cfg(all(feature = "usb-serial", not(feature = "usb-human-interface")))]
+    let console = drivers_espressif::usb_device::serial_console(
+        peripherals.USB_FS,
+        peripherals.GPIO20,
+        peripherals.GPIO19,
+    )
+    .expect("The USB device was already initialized");
     #[cfg(feature = "usb-human-interface")]
     let usb_human_interface = drivers_espressif::human_interface::UsbHumanInterface::new(
         peripherals.USB_FS,
         peripherals.GPIO20,
         peripherals.GPIO19,
-        drivers_espressif::human_interface::UsbHumanInterfaceConfig::default(),
+        drivers_espressif::usb_device::UsbDeviceConfig {
+            product: Some("Xila USB console and human interface"),
+            ..Default::default()
+        },
     )
     .expect("The USB human interface device was already initialized");
     #[cfg(feature = "usb-human-interface")]
@@ -396,7 +402,7 @@ fn panic(information: &PanicInfo<'_>) -> ! {
     #[cfg(feature = "crash")]
     {
         firmware::crash::panic(information, crash_metadata(), || {
-            #[cfg(not(feature = "usb-human-interface"))]
+            #[cfg(not(feature = "usb-serial"))]
             {
                 let registers = esp_hal::peripherals::USB_DEVICE::regs();
                 for byte in b"\r\nXila panic: report captured\r\n" {
