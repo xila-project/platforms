@@ -62,6 +62,13 @@ fn main() -> ! {
                 .expect("the build date fits in a signed timestamp"),
         ),
     ));
+    #[cfg(feature = "log-ring")]
+    {
+        static LOG_RING: firmware::log_ring::RingBuffer<4096> =
+            firmware::log_ring::RingBuffer::new();
+        firmware::log_ring::install(&LOG_RING);
+    }
+
     let board = Board {
         #[cfg(feature = "crash")]
         pending_crash,

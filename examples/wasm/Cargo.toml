@@ -74,9 +74,12 @@ name = "wasm_example"
 path = "src/main.rs"
 
 [features]
+# Recent log lines in RAM (64 KiB), `/devices/log` and the `log` command.
+log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
 default = [
   "first-boot-assistant",
   "application-upload",
+  "log-ring",
   "neural-network",
   "transport_layer_security",
   "virtual-gpio",

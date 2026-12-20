@@ -67,6 +67,12 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
     let task = task_manager.get_current_task_identifier().await;
 
     // - Console: the only link to the outside.
+    #[cfg(feature = "log-ring")]
+    {
+        static LOG_RING: drivers_shared::log_ring::RingBuffer<4096> =
+            drivers_shared::log_ring::RingBuffer::new();
+        drivers_shared::log_ring::install(&LOG_RING);
+    }
     log::initialize(&console::LOGGER).expect("logger already set");
     let (transmit, receive) = board.console.split();
     task_manager
@@ -195,6 +201,10 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
     )
     .await
     .expect("Failed to mount the devices");
+    #[cfg(feature = "log-ring")]
+    drivers_shared::log_ring::mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the log device");
     drivers_peripherals::mount_peripheral(
         virtual_file_system,
         task,

@@ -78,6 +78,9 @@ pub use board::WasmRunner;
 pub use board::can_controller;
 pub use board::{Board, Display, ExternalMemory, MemoryReport, StoragePartition, parse_decimal};
 pub use drivers_espressif;
+/// The board installs its ring before it calls [`run`].
+#[cfg(feature = "log-ring")]
+pub use drivers_shared::log_ring;
 pub use sd_card::{OpenedSdCard, SdCardSlot};
 #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
 pub use wasm;
@@ -527,6 +530,11 @@ async fn start(task_manager: &'static task::Manager) {
     )
     .await
     .expect("Failed to mount the power device");
+
+    #[cfg(feature = "log-ring")]
+    log_ring::mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the log device");
 
     #[cfg(feature = "watchdog")]
     drivers_peripherals::mount_peripheral(

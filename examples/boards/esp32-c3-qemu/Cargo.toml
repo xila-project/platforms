@@ -27,7 +27,9 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 xila = { workspace = true, default-features = false }
 
 [features]
-default = ["watchdog"]
+# Recent log lines in RAM (2 KiB), `/devices/log` and the `log` command.
+log-ring = ["firmware/log-ring"]
+default = ["log-ring", "watchdog"]
 watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.

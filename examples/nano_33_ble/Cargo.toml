@@ -8,8 +8,10 @@ rust-version.workspace = true
 workspace = true
 
 [features]
+# Recent log lines in RAM (1 KiB), `/devices/log` and the `log` command.
+log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
 one_wire = ["drivers_nordic/one_wire", "drivers_peripherals/one_wire"]
-default = []
+default = ["log-ring"]
 watchdog = [
   "dep:embassy-sync",
   "dep:device",
