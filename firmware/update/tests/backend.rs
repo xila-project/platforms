@@ -2,7 +2,7 @@
 
 mod support;
 
-use firmware_update::{Error, State, Update};
+use firmware_update::{Error, FirmwareBackend, State, Update};
 use firmware_update_backend::{Backend, Configuration, Floors, SECTOR_SIZE, Slot};
 use support::{SignedRoot, key, public, signed_root, update_file};
 
@@ -24,6 +24,10 @@ struct MemorySlot {
     floors: Floors,
     /// The versions that `activate` recorded.
     recorded: Option<Floors>,
+    /// Every erase fails.
+    fail_erase: bool,
+    /// Writes at or after this offset fail.
+    fail_writes_from: u32,
 }
 
 impl MemorySlot {
@@ -37,6 +41,8 @@ impl MemorySlot {
             confirmed: false,
             floors: Floors::default(),
             recorded: None,
+            fail_erase: false,
+            fail_writes_from: CAPACITY,
         }
     }
 
@@ -53,6 +59,9 @@ impl Slot for &mut MemorySlot {
     fn erase(&mut self, offset: u32, length: u32) -> Result<(), Error> {
         assert!(!self.selected, "erase of the selected slot");
         assert!(offset.is_multiple_of(SECTOR_SIZE) && length.is_multiple_of(SECTOR_SIZE));
+        if self.fail_erase {
+            return Err(Error::Storage);
+        }
         self.bytes[offset as usize..(offset + length) as usize].fill(0xFF);
         self.erases += 1;
         Ok(())
@@ -61,6 +70,9 @@ impl Slot for &mut MemorySlot {
     fn write(&mut self, offset: u32, bytes: &[u8]) -> Result<(), Error> {
         assert!(!self.selected, "write to the selected slot");
         assert!(offset.is_multiple_of(4) && bytes.len().is_multiple_of(4));
+        if offset >= self.fail_writes_from {
+            return Err(Error::Storage);
+        }
         let target = &mut self.bytes[offset as usize..offset as usize + bytes.len()];
         assert!(
             target.iter().all(|byte| *byte == 0xFF),
@@ -255,6 +267,28 @@ fn refuses_a_changed_image_and_never_activates_it() {
     drop(update);
     assert!(!slot.selected);
     assert_eq!(slot.recorded, None);
+    assert!(first_sector_erased(&slot));
+}
+
+fn first_sector_erased(slot: &MemorySlot) -> bool {
+    slot.bytes[..SECTOR_SIZE as usize]
+        .iter()
+        .all(|byte| *byte == 0xFF)
+}
+
+#[test]
+fn refuses_a_signature_longer_than_the_root_key_signature() {
+    let mut slot = MemorySlot::new();
+    let mut stream = valid_stream(&image());
+    // An Ed25519 signature has 65 bytes with its suite byte.
+    stream.metadata[4..].copy_from_slice(&66u32.to_le_bytes());
+    let mut update = Update::new(Backend::new(&mut slot, configuration()));
+    assert_eq!(
+        update.begin(stream.bytes.len() as u64, &stream.metadata),
+        Err(Error::Length)
+    );
+    drop(update);
+    assert!(slot.untouched());
 }
 
 #[test]
@@ -281,6 +315,7 @@ fn an_abort_makes_the_verified_image_stale() {
     drop(update);
     assert!(!slot.selected);
     assert!(slot.confirmed);
+    assert!(first_sector_erased(&slot));
 }
 
 /// The signed header of a valid update followed by other image bytes.
@@ -327,4 +362,72 @@ fn deselects_the_slot_before_a_new_stream_writes_it() {
     drop(update);
     assert!(!slot.selected);
     assert_eq!(slot.deselects, 1);
+}
+
+/// The header and the first `image_bytes` bytes of the image of `stream`.
+fn partial(stream: &Stream, image_bytes: usize) -> &[u8] {
+    &stream.bytes[..stream.bytes.len() - image().len() + image_bytes]
+}
+
+#[test]
+fn a_failed_write_erases_the_first_sector() {
+    let mut slot = MemorySlot::new();
+    slot.fail_writes_from = SECTOR_SIZE;
+    let mut update = Update::new(Backend::new(&mut slot, configuration()));
+    assert_eq!(
+        send(&mut update, &valid_stream(&image())),
+        Err(Error::Storage)
+    );
+    drop(update);
+    assert!(!slot.selected);
+    assert!(first_sector_erased(&slot));
+}
+
+#[test]
+fn an_abort_erases_the_first_sector_only_after_the_first_erase() {
+    let stream = valid_stream(&image());
+    for (image_bytes, erased) in [(0, false), (SECTOR_SIZE as usize + 8, true)] {
+        let mut slot = MemorySlot::new();
+        let mut update = Update::new(Backend::new(&mut slot, configuration()));
+        update
+            .begin(stream.bytes.len() as u64, &stream.metadata)
+            .unwrap();
+        let bytes = partial(&stream, image_bytes);
+        let mut offset = 0;
+        while offset < bytes.len() {
+            offset += update.write(&bytes[offset..]).unwrap();
+        }
+        update.abort().unwrap();
+        drop(update);
+        assert_eq!(first_sector_erased(&slot), erased);
+        // Before the first erase, the previous firmware stays intact.
+        assert_eq!(slot.erases == 0, !erased);
+    }
+}
+
+#[test]
+fn an_erase_error_is_reported_and_retried() {
+    let mut slot = MemorySlot::new();
+    let stream = valid_stream(&image());
+    let mut backend = Backend::new(&mut slot, configuration());
+    backend
+        .begin(stream.bytes.len() as u64, &stream.metadata)
+        .unwrap();
+    let bytes = partial(&stream, SECTOR_SIZE as usize + 8);
+    let mut offset = 0;
+    while offset < bytes.len() {
+        offset += backend.write(&bytes[offset..]).unwrap();
+    }
+    backend.slot().fail_erase = true;
+    assert_eq!(backend.abort(), Err(Error::Storage));
+    assert_eq!(
+        backend.begin(stream.bytes.len() as u64, &stream.metadata),
+        Err(Error::Storage)
+    );
+    assert!(!first_sector_erased(backend.slot()));
+    backend.slot().fail_erase = false;
+    backend
+        .begin(stream.bytes.len() as u64, &stream.metadata)
+        .unwrap();
+    assert!(first_sector_erased(backend.slot()));
 }

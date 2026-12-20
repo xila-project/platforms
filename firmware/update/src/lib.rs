@@ -16,10 +16,18 @@
 //! and the image size. A rejected header never writes flash.
 //!
 //! Only then does the backend write the inactive slot. Before the first erase,
-//! it makes sure that the boot state does not select that slot, so an
-//! interrupted or refused image never starts. `ACTIVATE` selects the slot only
-//! after `FINISH` verified the image. After `ACTIVATE`, the backend refuses
-//! every new stream until the next start.
+//! it makes sure that the boot state does not select that slot. `ACTIVATE`
+//! selects the slot only after `FINISH` verified the image. After `ACTIVATE`,
+//! the backend refuses every new stream until the next start.
+//!
+//! The ESP-IDF bootloader tries the other slot when the selected image does
+//! not load. So once a stream has erased part of the slot, a failed write, a
+//! refused image or an abort before `ACTIVATE` makes the backend erase the
+//! first sector of the slot (platforms#594). An abort before the first erase
+//! keeps the previous firmware. An image that a power loss interrupts stays
+//! until the next stream. If the erase fails, `ABORT` and `BEGIN` return the
+//! error: the device stays with its current opener until the next start, and
+//! each `ABORT` tries the erase again.
 //!
 //! The floors ([`Floors`]) are the lowest security version and the lowest
 //! `root.json` version that an update must have. The board stores them in
@@ -40,14 +48,14 @@ use firmware_manifest::{MANIFEST_LENGTH, Manifest, Requirements};
 use firmware_update::{
     AUTHENTICATED_UPDATE, Capabilities, Error, FUNCTIONAL_REVERT, FirmwareBackend,
 };
-use package_manager::trust::{PolicyFloor, TrustedRoot};
-use verification::{ContentVerifier, MAX_SIGNATURE_BYTES, SuitePublicKey};
+use package_manager::trust::{PolicyFloor, TrustedRoot, signature_limit};
+use verification::{ContentVerifier, SuitePublicKey};
 
 /// Length of the `BEGIN` metadata.
 pub const METADATA_LENGTH: usize = 8;
 
 /// Largest accepted `root.json`. `TrustedRoot::bootstrap` refuses larger
-/// documents too.
+/// documents too (`MAX_MANIFEST_BYTES` of package_manager).
 pub const MAXIMUM_ROOT_LENGTH: usize = 64 * 1024;
 
 /// Erase unit of the slot.
@@ -167,6 +175,8 @@ pub struct Backend<S: Slot> {
     /// `ACTIVATE` ran: the next start runs the new firmware, so the backend
     /// refuses every new stream.
     activated: bool,
+    /// The slot holds bytes of a stream that `ACTIVATE` did not select.
+    unfinished: bool,
 }
 
 impl<S: Slot> Backend<S> {
@@ -177,6 +187,7 @@ impl<S: Slot> Backend<S> {
             stream: Stream::Idle,
             generation: 0,
             activated: false,
+            unfinished: false,
         }
     }
 
@@ -243,6 +254,8 @@ impl<S: Slot> Backend<S> {
     fn program(&mut self, offset: u32, bytes: &[u8], erased: &mut u32) -> Result<(), Error> {
         let end = offset + bytes.len() as u32;
         while *erased < end {
+            // Set before the erase: a failed erase can leave a partial sector.
+            self.unfinished = true;
             self.slot.erase(*erased, SECTOR_SIZE)?;
             *erased += SECTOR_SIZE;
         }
@@ -296,6 +309,37 @@ impl<S: Slot> Backend<S> {
         Ok(bytes.len())
     }
 
+    /// Erases the first sector of an image that will not be activated.
+    fn discard(&mut self) -> Result<(), Error> {
+        if self.unfinished && !self.activated {
+            self.slot.erase(0, SECTOR_SIZE)?;
+            self.unfinished = false;
+        }
+        Ok(())
+    }
+
+    fn verify_image(&mut self) -> Result<Verified, Error> {
+        let Stream::Image {
+            manifest,
+            floors,
+            verifier,
+            tail_length,
+            ..
+        } = core::mem::replace(&mut self.stream, Stream::Idle)
+        else {
+            return Err(Error::InvalidState);
+        };
+        if tail_length != 0 {
+            return Err(Error::Length);
+        }
+        verifier.verify().map_err(|_| Error::Authentication)?;
+        self.read_back(&manifest)?;
+        self.stream = Stream::Written { floors };
+        Ok(Verified {
+            generation: self.generation,
+        })
+    }
+
     /// Reads the image back from the slot and checks its SHA-256.
     fn read_back(&mut self, manifest: &Manifest) -> Result<(), Error> {
         let mut verifier = manifest
@@ -321,7 +365,9 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
 
     fn capabilities(&self) -> Capabilities {
         Capabilities {
-            max_image_size: (MAXIMUM_ROOT_LENGTH + MAX_SIGNATURE_BYTES + MANIFEST_LENGTH) as u64
+            max_image_size: (MAXIMUM_ROOT_LENGTH
+                + signature_limit([self.configuration.root_key])
+                + MANIFEST_LENGTH) as u64
                 + u64::from(self.slot.capacity()),
             max_chunk_size: MAXIMUM_CHUNK_SIZE,
             guarantees: AUTHENTICATED_UPDATE | FUNCTIONAL_REVERT,
@@ -332,6 +378,7 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
         if self.activated {
             return Err(Error::InvalidState);
         }
+        self.discard()?;
         let metadata: &[u8; METADATA_LENGTH] = metadata.try_into().map_err(|_| Error::Encoding)?;
         let [root, signature] = [0, 4].map(|start| {
             u32::from_le_bytes([
@@ -344,7 +391,8 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
         if root == 0
             || root > MAXIMUM_ROOT_LENGTH
             || signature == 0
-            || signature > MAX_SIGNATURE_BYTES
+            // Bounds the buffer reserved before authentication (platforms#595).
+            || signature > signature_limit([self.configuration.root_key])
         {
             return Err(Error::Length);
         }
@@ -379,7 +427,7 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
             bytes: header,
         } = &mut self.stream
         else {
-            return self.write_image(bytes);
+            return self.write_image(bytes).inspect_err(|_| _ = self.discard());
         };
         let total = *root_length + *signature_length + MANIFEST_LENGTH;
         let count = bytes.len().min(total - header.len());
@@ -411,25 +459,7 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
     }
 
     fn finish(&mut self) -> Result<Verified, Error> {
-        let Stream::Image {
-            manifest,
-            floors,
-            verifier,
-            tail_length,
-            ..
-        } = core::mem::replace(&mut self.stream, Stream::Idle)
-        else {
-            return Err(Error::InvalidState);
-        };
-        if tail_length != 0 {
-            return Err(Error::Length);
-        }
-        verifier.verify().map_err(|_| Error::Authentication)?;
-        self.read_back(&manifest)?;
-        self.stream = Stream::Written { floors };
-        Ok(Verified {
-            generation: self.generation,
-        })
+        self.verify_image().inspect_err(|_| _ = self.discard())
     }
 
     fn activate(&mut self, verified: Verified) -> Result<(), Error> {
@@ -444,15 +474,17 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
         // Set before the write: after a failed write the boot state is not
         // known, so no new stream may erase the slot.
         self.activated = true;
+        self.unfinished = false;
         self.slot.activate(floors)
     }
 
     fn abort(&mut self) -> Result<(), Error> {
         // The boot state does not change: an activated slot stays activated,
-        // and `begin` refuses new streams.
+        // and `begin` refuses new streams. An image that is not activated
+        // loses its first sector.
         self.stream = Stream::Idle;
         self.generation = self.generation.wrapping_add(1);
-        Ok(())
+        self.discard()
     }
 
     fn confirm_running(&mut self) -> Result<(), Error> {
