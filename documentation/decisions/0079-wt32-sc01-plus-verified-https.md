@@ -1,33 +1,65 @@
-# 0079. Build verified HTTPS on the WT32-SC01 Plus
+# 0079. Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set
 
-- Status: Proposed (supersedes the HTTPS default of 0023)
+- Status: Proposed (supersedes the HTTPS section of 0023)
 - Date: 2026-12-20
-- Source: Recorded in [platforms#186](https://github.com/xila-project/platforms/issues/186)
-- Crates: `xila-board-wt32-sc01-plus`
-- Review trigger: Espressif Rust fixes the literal loads in platforms#432, or an image exceeds the budget of decision 0041.
+- Source: Recorded in [platforms#186](https://github.com/xila-project/platforms/issues/186) and [platforms#432](https://github.com/xila-project/platforms/issues/432)
+- Crates: `xila-firmware-espressif`, `xila-board-wt32-sc01-plus`
+- Review trigger: the release workflow gets the official trust store publisher key, Espressif Rust fixes the literal loads of platforms#432, or an image exceeds the budget of decision 0041.
 
 ## Context
 
 The package installer needs verified HTTPS to download registry entries and
-archives. Layout revision 2 provides two 6 MiB slots (0073). The image fits.
-Espressif Rust 1.100.0.0 can still generate incorrect loads in the Rustls
-handshake parser. The compiler does not report an error.
+archives. Layout revision 2 provides two 6 MiB slots (0073). The image with
+the HTTPS client fits.
+
+The firmware mounts `/devices/network/https_client` only with the trust store
+publisher key (`XILA_TLS_ANCHOR_PUBLIC_KEY`), which is set at build time. The
+release workflow does not have the official key yet (platforms#186). Before
+this decision, a build without the key still linked the client, Rustls and
+WebPKI, because the mount was in an `async` function: 890,128 bytes of image
+and 2,168 bytes of static RAM that the firmware can never use.
+
+Espressif Rust 1.100.0.0 also generates incorrect loads in the Rustls
+handshake parser without an error (platforms#432). The workaround,
+`-C llvm-args=-combiner-disabled` on the final binary, changes the code of the
+whole binary and costs flash.
 
 ## Decision
 
-Enable `transport_layer_security` in the board defaults. Keep the Cargo
-feature so a build can omit the client. Disable the LLVM directed acyclic
-graph combiner during code generation for the final Plus binary with HTTPS.
-Link-time optimization generates the parser there. Keep the literal load
-check. Run it with a test publisher public key so it includes the mount path.
+Enable `transport_layer_security` in the board defaults, and build the client
+only when the build has a publisher key:
+
+- The build scripts of `xila-firmware-espressif` and of the board emit the
+  `xila_https_client` configuration only when the feature is on and
+  `XILA_TLS_ANCHOR_PUBLIC_KEY` is not empty. The mount, Rustls and the
+  smaller heap of the USB human interface variant depend on it.
+- Without the key, the build prints a Cargo warning that verified HTTPS is
+  not built. The image is the same as the image without the feature.
+- A key that is not 64 hexadecimal digits stops the build. The firmware
+  still checks the Ed25519 point at boot.
+- `tools/dev/build_espressif_image.sh` passes the compiler workaround and
+  sets `XILA_XTENSA_COMBINER_DISABLED=1` only for a Plus build with the
+  feature and the key. On Xtensa, the board build script refuses a build
+  with the client without that variable, so a direct Cargo build cannot
+  produce the incorrect parser.
+- The literal load check builds the client with a check public key. Its
+  private key was deleted after generation. The check writes
+  `wt32-sc01-plus-literal-loads.elf`, not the firmware of
+  `build:wt32-sc01-plus`. Continuous integration also runs the stack frame
+  check on it, and checks the build without HTTPS for incorrect loads.
 
 Use the package verifier of package_manager#148. It reads the signature in
 place. Remove the stack exception for the old verifier.
 
 ## Impact on the design priorities
 
-On 2026-12-20, Platforms `3e551088`, Core `161f9342`, WAMR classic,
-`release-embedded`, test publisher public key, without `development_transfer`:
+A build without the key, which includes the CI and release builds, has the
+same RAM, flash and CPU use as a build without HTTPS. The measurements of
+this change are in platforms#598.
+
+The earlier measurements of the client, on 2026-12-20, Platforms `3e551088`,
+Core `161f9342`, WAMR classic, `release-embedded`, a test publisher key,
+without `development_transfer`:
 
 | Build | Application bytes | Static RAM bytes |
 | --- | ---: | ---: |
@@ -35,36 +67,58 @@ On 2026-12-20, Platforms `3e551088`, Core `161f9342`, WAMR classic,
 | With HTTPS and incorrect loads | 3,211,152 | 243,164 |
 | With HTTPS and the compiler workaround | 3,741,312 | 243,164 |
 
-The workaround costs 530,160 bytes of flash and no additional static RAM.
-With the updated verifier on Platforms `cf9b51b8`, the default image uses
-3,732,480 bytes of flash and 243,172 bytes of static RAM with a test key.
-The release configuration adds `development_transfer`. It uses 3,800,224
-bytes of flash and 243,420 bytes of static RAM. Each slot has 2,491,232
-bytes free. Execution time and peak heap use on the board remain unmeasured.
+The workaround costs 530,160 bytes of flash and no static RAM. Its effect on
+the speed of the code outside TLS is not measured. With the key, the USB
+human interface variant reserves 4 KiB less internal heap to keep 40 KiB for
+the main stack. Execution time and peak heap use on the board are not
+measured.
+
+## Limitations
+
+A build with the key is not ready for a release:
+
+- No tool signs anchor files yet
+  ([package_manager#130](https://github.com/xila-project/package_manager/issues/130)).
+- Network time is not authenticated
+  ([core#1008](https://github.com/xila-project/core/issues/1008)). An
+  attacker on the network path can move the validation time into the
+  validity period of a certificate. The client only rejects a time before
+  the firmware build date or before the latest time it has seen.
+- The build uses WebPKI `0.104.0-alpha.9`. A release needs a stable WebPKI
+  with both Key Usage checks
+  ([core#1011](https://github.com/xila-project/core/issues/1011)).
+- The release workflow has no official publisher key and no signed anchors
+  (platforms#186).
 
 ## Alternatives that were rejected
 
+- Keep `transport_layer_security` off by default until the release workflow
+  has the key. The key condition gives the same image to builds without the
+  key and lets a developer build the client with the key alone.
 - Change only the Rustls optimization level. Both `"s"` and `2` still
   produce incorrect loads.
 - Raise the 20,480-byte stack exception. With HTTPS, the previous verifier
   uses 21,136 bytes. The updated verifier passes the normal check.
-- Use the registry root key as the trust store publisher key. The two
-  keys have separate roles.
+- Use the registry root key as the trust store publisher key. The two keys
+  have separate roles.
 
 ## Consequences
 
-The feature alone cannot establish trust. The board mounts the HTTPS client
-only with a valid publisher public key. It requires signed anchors and
-network time before it accepts a server certificate. The release needs an
-approved publisher key and signed anchors before deployment. The check key
-must never enter release images.
+The feature alone cannot establish trust. With the key, the board requires
+signed anchors and network time before it accepts a server certificate. The
+check key must never enter release images.
 
-Remove the compiler option when the literal load check passes without it
-on a fixed toolchain. Measure both budgets again at that time.
+Continuous integration measures the size budgets on the build without the
+key. When the release workflow gets the key, set the budgets of decision
+0041 for the image with the client. Remove the compiler option when the
+literal load check passes without it on a fixed toolchain, and measure both
+budgets again.
 
 ## References
 
+- [Publisher key and verified HTTPS](https://github.com/xila-project/platforms/issues/186)
 - [Compiler fault and removal condition](https://github.com/xila-project/platforms/issues/432)
 - [Trust store publication](https://github.com/xila-project/package_manager/issues/130)
 - [Verifier stack use](https://github.com/xila-project/package_manager/issues/145)
+- [Network time authentication](https://github.com/xila-project/core/issues/1008)
 - [WebPKI release requirement](https://github.com/xila-project/core/issues/1011)

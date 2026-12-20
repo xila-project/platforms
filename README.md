@@ -66,10 +66,11 @@ the board. A release that changes the layout of a board needs a full
 installation on that board, and the update file of that release makes a board
 with the old layout unable to start. Layout revision 2 of the WT32-SC01 Plus
 is such a change (decision 0073). The release uses the
-default configuration of each board. Verified HTTPS is off in the default
-WT32-SC01 Plus image: the compiler builds parts of `rustls` wrongly (#432),
-and the image would not mount the HTTPS client until #186 chooses the official
-trust store publisher key.
+default configuration of each board. The WT32-SC01 Plus builds the verified
+HTTPS client only with a trust store publisher key, which the release
+workflow does not have until #186 chooses it. Released images therefore have
+no HTTPS client. See
+[Verified HTTPS](examples/boards/wt32-sc01-plus/README.md#verified-https).
 
 ### Development pre-releases
 
