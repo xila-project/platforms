@@ -99,6 +99,19 @@ default = ["gpio", "i2c", "spi", "uart"]
 # Peripheral adapters.
 adc = ["dep:nb", "dep:peripherals", "peripherals/adc"]
 can = ["dep:embedded-can", "dep:nb", "dep:peripherals", "peripherals/can"]
+# DAC output on ESP32 and ESP32-S2.
+dac = [
+  "dep:device",
+  "dep:drivers_peripherals",
+  "dep:esp-hal",
+  "dep:file_system",
+  "dep:peripherals",
+  "dep:task",
+  "dep:virtual_file_system",
+  "device/dac",
+  "drivers_peripherals/dac",
+  "peripherals/dac",
+]
 gpio = [
   "dep:drivers_peripherals",
   "dep:embedded-hal",

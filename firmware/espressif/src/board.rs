@@ -4,6 +4,8 @@
 use alloc::boxed::Box;
 #[cfg(feature = "analog-input")]
 use drivers_espressif::peripherals::adc::EspAdc;
+#[cfg(feature = "dac")]
+use drivers_espressif::peripherals::dac::EspDac;
 #[cfg(feature = "pwm")]
 use drivers_espressif::peripherals::pwm::EspPwm;
 use drivers_espressif::{console::ConsolePort, random::RandomDevice, shared::Gpio};
@@ -68,6 +70,9 @@ pub struct Board {
     /// Optional SAR ADC endpoint, mounted at `/devices/adc/main`.
     #[cfg(feature = "analog-input")]
     pub adc: Option<EspAdc>,
+    /// Optional DAC endpoint, mounted at `/devices/dac/main`.
+    #[cfg(feature = "dac")]
+    pub dac: Option<EspDac>,
     #[cfg(feature = "pwm")]
     /// Optional LEDC endpoint, mounted at `/devices/pwm/main`.
     pub pwm: Option<&'static EspPwm>,

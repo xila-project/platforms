@@ -370,6 +370,11 @@ jobs:
             xtensa: true
             graphics: true
             task: check:wt32-sc01-feature-removal
+          - board: wt32-sc01
+            name: WT32-SC01 (DAC output)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-dac
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
             xtensa: true
