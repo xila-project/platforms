@@ -45,6 +45,8 @@ memory = { workspace = true, optional = true }
 embassy-usb = { version = "0.6.0", default-features = false, optional = true }
 little_fs = { workspace = true, optional = true }
 mipidsi = { workspace = true, optional = true }
+drivers_core = { workspace = true, optional = true }
+embassy-time = { workspace = true, optional = true }
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 cortex-m = { version = "0.7", optional = true }
@@ -68,6 +70,13 @@ getrandom = { version = "0.4.2", features = ["wasm_js"] }
 
 [features]
 improv = []
+# The log ring of Core: recent log lines in RAM and `/devices/log`.
+log-ring = [
+  "dep:drivers_core",
+  "dep:embassy-time",
+  "dep:log",
+  "drivers_core/log_device",
+]
 # The root file system mount of the firmware, which formats only blank storage.
 root-file-system = ["dep:little_fs", "dep:log", "dep:task"]
 default = ["network"]

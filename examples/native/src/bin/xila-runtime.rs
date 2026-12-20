@@ -338,6 +338,8 @@ async fn run_runtime(
         log as xila_log, users, virtual_file_system,
     };
 
+    #[cfg(feature = "log-ring")]
+    startup::install_log_ring();
     xila_log::initialize(&drivers_std::log::Logger)
         .map_err(|error| format!("logging initialization failed: {error:?}"))?;
     let (users_manager, time_manager) = startup::initialize_users_and_time()
@@ -426,6 +428,10 @@ async fn run_runtime(
     )
     .await
     .map_err(|error| format!("cannot mount standard devices: {error:?}"))?;
+    #[cfg(feature = "log-ring")]
+    drivers_shared::log_ring::mount(vfs, task)
+        .await
+        .map_err(|error| format!("cannot mount the log device: {error:?}"))?;
 
     let context: &'static ExecutableContext = Box::leak(Box::new(ExecutableContext {
         task_manager,

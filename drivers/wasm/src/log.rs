@@ -26,8 +26,9 @@ extern "C" {
 pub struct Logger;
 
 impl LoggerTrait for Logger {
-    fn enabled(&self, _: Level) -> bool {
-        true
+    fn enabled(&self, level: Level) -> bool {
+        // The default console level. `log --console-level` can raise it.
+        level <= Level::Information
     }
 
     fn write(&self, _: core::fmt::Arguments) {}
@@ -38,8 +39,8 @@ impl LoggerTrait for Logger {
             Level::Error => error(&message),
             Level::Warning => warn(&message),
             Level::Information => info(&message),
-            Level::Debug => (),
-            Level::Trace => (),
+            Level::Debug => debug(&message),
+            Level::Trace => trace(&message),
         }
     }
 }

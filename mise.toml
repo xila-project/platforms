@@ -422,7 +422,7 @@ tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
 run = """
 set -eu
 cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console,xila-drivers-shared/root-file-system
-cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console,xila-drivers-shared/root-file-system --doc
+cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console,xila-drivers-shared/root-file-system,xila-drivers-shared/log-ring --doc
 cargo test --locked -p xila-drivers-shared --features transport_layer_security --test https -- --ignored
 """
 
@@ -580,7 +580,7 @@ description = "Check the firmware with the settings of the WT32-SC01 and with fe
 run = '''
 set -eu
 chip=drivers_espressif/esp32,drivers_espressif/gpio,drivers_espressif/spi-display,esp-bootloader-esp-idf/esp32,esp-hal/esp32,esp-storage/esp32
-board=wasm-engine-wamr,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog
+board=log-ring,wasm-engine-wamr,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog
 for features in \
   shell,activity,boot-splash,file-manager,graphical-shell,settings,wasm-graphics \
   display \

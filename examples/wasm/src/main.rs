@@ -111,6 +111,12 @@ async fn main(task_manager: &'static xila::task::Manager) {
     console_error_panic_hook::set_once();
 
     // - Initialize the system
+    #[cfg(feature = "log-ring")]
+    {
+        static LOG_RING: drivers_shared::log_ring::RingBuffer<{ 64 * 1024 }> =
+            drivers_shared::log_ring::RingBuffer::new();
+        drivers_shared::log_ring::install(&LOG_RING);
+    }
     log::initialize(&drivers_wasm::log::Logger).unwrap();
 
     // Initialize the task manager
@@ -500,6 +506,10 @@ async fn main(task_manager: &'static xila::task::Manager) {
         return;
     }
 
+    #[cfg(feature = "log-ring")]
+    drivers_shared::log_ring::mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the log device");
     // System power device, the lifecycle supervisor's final step. Root and
     // the sudo group may use it, and therefore request a shutdown.
     drivers_peripherals::mount_peripheral(
