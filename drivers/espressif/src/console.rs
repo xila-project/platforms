@@ -505,7 +505,10 @@ impl ConsoleRunner {
         match self.0 {
             Transport::Uart(serial) => {
                 let (receive, transmit) = serial.split();
-                interrupt_task::start(async move { receive_bytes(receive).await });
+                // SAFETY: `ConsoleRunner` is not `Send`, so this is the core
+                // where `new` bound the UART interrupt. `receive_bytes` only
+                // moves bytes to the input queue, in short steps.
+                unsafe { interrupt_task::start(async move { receive_bytes(receive).await }) };
                 transmit_bytes(transmit).await
             }
             #[cfg(any(

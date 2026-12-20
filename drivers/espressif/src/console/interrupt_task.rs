@@ -21,9 +21,10 @@ use critical_section::Mutex;
 
 struct Slot(Option<Pin<Box<dyn Future<Output = Infallible>>>>);
 
-// SAFETY: the future of an asynchronous esp-hal driver is not `Send` because its
-// interrupt handler is bound to one core. The caller of `start` runs on that
-// core, and only that handler wakes the future, so no other core uses it.
+// SAFETY: every access to the future is inside a critical section, so two
+// accesses never run at the same time. The future of an asynchronous esp-hal
+// driver is not `Send` because its interrupt is bound to one core. The contract
+// of `start` covers that binding.
 unsafe impl Send for Slot {}
 
 struct Task {
@@ -70,10 +71,14 @@ fn poll() {
     });
 }
 
-/// Polls `future` once, then each time that something wakes it. Call once, on
-/// the core that handles the interrupts that wake the future. The future must
-/// only do work that is short and safe in an interrupt handler.
-pub(super) fn start(future: impl Future<Output = Infallible> + 'static) {
+/// Polls `future` once, then each time that something wakes it.
+///
+/// # Safety
+///
+/// - Call once, on the core that owns the interrupts that wake the future.
+/// - The future must be safe to run in an interrupt handler: it does short work,
+///   does not block, and does not wake itself at each poll.
+pub(super) unsafe fn start(future: impl Future<Output = Infallible> + 'static) {
     let future = Box::pin(future);
     critical_section::with(|section| TASK.borrow(section).slot.borrow_mut().0 = Some(future));
     poll();
