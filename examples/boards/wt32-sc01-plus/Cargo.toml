@@ -115,7 +115,7 @@ storage-format = ["firmware/storage-format"]
 # Verified HTTPS through `/devices/network/https_client` (decision 0079). The
 # firmware contains the client only when `XILA_TLS_ANCHOR_PUBLIC_KEY` sets the
 # trust store publisher key at build time (platforms#186). Without the key,
-# the image has no TLS code (decision 0079). With the key, the build
+# the image has no TLS code. With the key, the build
 # needs the compiler workaround of tools/dev/build_espressif_image.sh
 # (platforms#432).
 transport_layer_security = ["firmware/transport_layer_security"]
