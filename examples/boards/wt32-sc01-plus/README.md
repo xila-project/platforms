@@ -353,9 +353,10 @@ synchronization. The client rejects UTC before the firmware build date or
 before the latest time already observed by TLS.
 
 To leave the feature out, use `--no-default-features` and name the other
-board features. `mise run check:wt32-sc01-plus-without-https` builds the
-default features without `transport_layer_security` and checks the machine
-code for incorrect loads.
+board features. `mise run check:wt32-sc01-plus-release-literal-loads` checks
+the machine code of the configuration that continuous integration and the
+releases build: the default features and `development_transfer`, without a
+key.
 
 ## Time synchronization
 

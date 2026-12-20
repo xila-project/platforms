@@ -399,11 +399,11 @@ jobs:
             stack-frames: true
             stack-frames-elf: target/espressif-emulator/wt32-sc01-plus-literal-loads.elf
           - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (without HTTPS)
+            name: WT32-SC01 Plus (release, literal loads)
             xtensa: true
             graphics: true
-            task: check:wt32-sc01-plus-without-https
-            cache: wt32-sc01-plus-without-https
+            task: check:wt32-sc01-plus-release-literal-loads
+            cache: wt32-sc01-plus-release-literal-loads
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB serial)
             xtensa: true

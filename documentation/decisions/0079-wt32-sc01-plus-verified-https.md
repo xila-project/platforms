@@ -47,7 +47,9 @@ only when the build has a publisher key:
   private key was deleted after generation. The check writes
   `wt32-sc01-plus-literal-loads.elf`, not the firmware of
   `build:wt32-sc01-plus`. Continuous integration also runs the stack frame
-  check on it, and checks the build without HTTPS for incorrect loads.
+  check on it. `check:wt32-sc01-plus-release-literal-loads` checks the
+  configuration that continuous integration and the releases build, without
+  a key, for incorrect loads.
 
 Use the package verifier of package_manager#148. It reads the signature in
 place. Remove the stack exception for the old verifier.
