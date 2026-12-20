@@ -94,3 +94,4 @@ draft waits for platforms#246.
 | [0074](0074-espressif-flash-access-through-esp-hal.md) | Access the Espressif flash through `esp_hal::flash` | Accepted (supersedes the `esp-storage` pin of 0052) | 2026-12-19 |
 | [0077](0077-stage-browser-application-uploads.md) | Stage browser application uploads on the selected disk | Accepted | 2026-12-19 |
 | [0078](0078-receive-espressif-uart-console-input-in-the-interrupt.md) | Receive Espressif UART console input in the interrupt handler | Accepted | 2026-12-20 |
+| [0079](0079-wt32-sc01-plus-verified-https.md) | Build verified HTTPS on the WT32-SC01 Plus | Proposed | 2026-12-20 |

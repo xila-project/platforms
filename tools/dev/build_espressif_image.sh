@@ -144,6 +144,19 @@ optimize_esp_hal() {
 
 build_xtensa() {
     local compiler esp_root gcc_bin target_environment source_path_flags
+    local compiler_arguments=()
+    # Espressif Rust 1.100 can narrow a literal load in the Rustls handshake
+    # parser (platforms#432). The final link-time optimization generates that
+    # code. Pass the workaround only to the Plus binary, never to its build
+    # script, the other boards or a build without HTTPS.
+    if [[ $board == wt32-sc01-plus && $cargo_command == build ]] &&
+        [[ " $cargo_arguments" != *" --no-default-features "* ||
+           $cargo_arguments =~ (^|[[:space:],=/]|-F)(default|transport_layer_security)([[:space:],]|$) ||
+           " $cargo_arguments" == *" --all-features "* ]]; then
+        build_args[0]=rustc
+        build_args+=(--bin "$binary")
+        compiler_arguments=(-- -Cllvm-args=-combiner-disabled)
+    fi
     optimize_esp_hal
     compiler=$(rustup which --toolchain esp rustc)
     case "$("$compiler" --version)" in
@@ -206,11 +219,11 @@ build_xtensa() {
             build_args+=(--config "target.$target.rustflags=[\"-C\",\"llvm-args=-print-after=finalize-isel\",\"-Zunstable-options\",\"--jobs-backend=1\"]")
         fi
         CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo esp "${build_args[@]}" --target "$target" \
-            -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size 2>&1 \
+            -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size "${compiler_arguments[@]}" 2>&1 \
             | awk -f tools/dev/literal_loads.awk
     else
         CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo esp "${build_args[@]}" --target "$target" \
-            -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size
+            -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size "${compiler_arguments[@]}"
     fi
     [[ "$output" != check ]] || exit 0
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"

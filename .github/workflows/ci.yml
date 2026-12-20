@@ -396,6 +396,12 @@ jobs:
             task: check:wt32-sc01-plus-literal-loads
             cache: wt32-sc01-plus-literal-loads
           - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (without HTTPS)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-without-https
+            cache: esp32s3
+          - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB serial)
             xtensa: true
             graphics: true
