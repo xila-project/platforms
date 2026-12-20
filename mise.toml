@@ -205,6 +205,11 @@ description = "Erase WT32-SC01 Plus storage and delete all files"
 depends = ["build:wt32-sc01-plus-application", "image:wt32-sc01-plus"]
 run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
 
+[tasks."flash:wt32-sc01-plus-usb-serial"]
+description = "Flash the WT32-SC01 Plus firmware with the usb-serial feature; hold BOOT during reset first"
+depends = ["build:wt32-sc01-plus-usb-serial-application"]
+run = 'nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-serial.toml --port "${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"'
+
 [tasks."flash:wt32-sc01-plus-usb-human-interface"]
 description = "Flash the WT32-SC01 Plus firmware with the USB human interface feature"
 depends = ["build:wt32-sc01-plus-usb-human-interface-application"]
@@ -597,6 +602,14 @@ description = "Build the WT32-SC01 Plus application image with its flash setting
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus application"
 
+[tasks."build:wt32-sc01-plus-usb-serial-application"]
+description = "Build the WT32-SC01 Plus USB serial application image"
+depends = ["setup:espflash"]
+run = '''
+bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus application --features usb-serial
+mv target/espressif-emulator/wt32-sc01-plus-application.bin target/espressif-emulator/wt32-sc01-plus-application-usb-serial.bin
+'''
+
 [tasks."build:wt32-sc01-plus-usb-human-interface-application"]
 description = "Build the WT32-SC01 Plus USB human interface application image"
 depends = ["setup:espflash"]
@@ -609,6 +622,11 @@ mv target/espressif-emulator/wt32-sc01-plus-application.bin target/espressif-emu
 description = "Check the WT32-SC01 Plus firmware built with the usb-human-interface feature (ELF only, no flash image)"
 tools.node = "{{ vars.node_version }}"
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features usb-human-interface"
+
+[tasks."check:wt32-sc01-plus-usb-serial"]
+description = "Check the WT32-SC01 Plus firmware built with the usb-serial feature (ELF only, no flash image)"
+tools.node = "{{ vars.node_version }}"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features usb-serial"
 
 [tasks."check:wt32-sc01-plus-improv"]
 description = "Build the WT32-SC01 Plus firmware with Improv on the USB console"

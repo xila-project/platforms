@@ -8427,6 +8427,7 @@ source = "git+https://github.com/xila-project/core?branch=main#68d6d0f315123fe9b
 dependencies = [
  "critical-section",
  "embassy-sync 0.8.0",
+ "embassy-usb 0.7.0",
  "embedded-can",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
