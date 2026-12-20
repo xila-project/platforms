@@ -14,8 +14,9 @@ firmware `network-settings` feature to include the Settings Network tab.
 Build with `native-linked` to mount `c_demo` and `hexdump` under
 `/applications/executables`. Put the pinned Xtensa GCC tools on `PATH`
 before building the SDK. See the [SDK requirements](../README.md#linked-c-programs).
-The `native-linked` release build leaves 41,760 bytes free in the 4 MiB
-application partition (about 1%).
+On layout revision 1, the `native-linked` release build left 41,760 bytes free
+in the 4 MiB factory partition (about 1 %). Each firmware slot of layout
+revision 2 has 6 MiB, 2 MiB more.
 
 ```sh
 export XILA_SDK_DIRECTORY="$(mise run --quiet setup:native-sdk xtensa-esp32s3-elf)"

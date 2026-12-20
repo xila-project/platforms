@@ -55,7 +55,7 @@ can = ["firmware/can"]
 can-loopback = ["can"]
 one_wire = ["firmware/one_wire", "dep:static_cell"]
 # Answer multicast DNS queries for `<host name>.local` over Wi-Fi
-# (platforms#382). On by default: the factory partition has room for it.
+# (platforms#382). On by default: the 6 MiB firmware slot has room for it.
 multicast-dns = ["firmware/multicast-dns"]
 # Time zone features of Settings and the shell, passed to the firmware. The
 # default is all zone names: the board ships the whole IANA table and the raw

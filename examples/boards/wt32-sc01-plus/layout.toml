@@ -43,7 +43,9 @@ offset = 0x13000
 size = "8 KiB"
 espressif = { type = 0x40, subtype = 0x00 }
 
-# 0x15000 to 0x20000 stays erased for later boot data.
+# 0x15000 to 0x20000 is not allocated. It is reserved for later boot data.
+# On a board installed with layout revision 1 it still holds old
+# application bytes.
 
 [[partition]]
 name = "firmware-a"

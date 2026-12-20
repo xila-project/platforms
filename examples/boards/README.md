@@ -177,7 +177,7 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,822,176 bytes (6 MiB slot, 55.1 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,829,232 bytes (6 MiB slot, 55.0 % free) |
 | `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,125,600 bytes (3.125 MiB, 35.1 % free) |
 | `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
 | `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 623,232 bytes (2 MiB, 70.3 % free) |
@@ -586,7 +586,7 @@ in or use `sudo`. The image contains one WebAssembly application:
 ```sh
 XILA_IMAGE_PROFILE=wt32-sc01-plus-clock XILA_BUNDLES_DIR=/path/to/bundles mise run image:wt32-sc01-plus
 mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
-  --flash-size 16mb --flash-mode dio 0xC20000 target/seed/wt32-sc01-plus-clock/storage.img
+  0xC20000 target/seed/wt32-sc01-plus-clock/storage.img
 ```
 
 The Clock then fills the screen with no login or status bar, and starts

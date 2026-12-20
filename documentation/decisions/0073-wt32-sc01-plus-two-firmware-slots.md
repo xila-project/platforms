@@ -30,7 +30,7 @@ Layout revision 2 in [layout.toml](../../examples/boards/wt32-sc01-plus/layout.t
 | `partition-table` | | `0x10000` | 4 KiB |
 | `update-state` | `data`, `ota` | `0x11000` | 8 KiB |
 | `update-floors` | `0x40`, `0x00` | `0x13000` | 8 KiB |
-| Not allocated, erased | | `0x15000` | 44 KiB |
+| Not allocated | | `0x15000` | 44 KiB |
 | `firmware-a` | `app`, `ota_0` | `0x20000` | 6 MiB |
 | `firmware-b` | `app`, `ota_1` | `0x620000` | 6 MiB |
 | `storage` | `data`, LittleFS | `0xC20000` | 4,063,232 bytes |
@@ -74,11 +74,11 @@ digest changes with every offset or size without a number to maintain.
 ## Impact on the design priorities
 
 - Flash memory: each slot holds 6,291,456 bytes. The default image of
-  2,822,176 bytes (2026-12-13) uses 44.9 %. The image with TLS uses 80.0 % and
-  leaves 1,255,304 bytes. The storage decreases from 12,517,376 to 4,063,232
-  bytes. The seeded image of 2026-12-14 used 498 blocks of 4096 bytes. It fits
-  the 992 blocks of the new partition. The microSD card (0031) holds large user
-  files.
+  2,829,232 bytes (2026-12-20, with `power-management`) uses 45.0 %. The image
+  with TLS of platforms#304 uses 80.0 % and leaves 1,255,304 bytes. The
+  storage decreases from 12,517,376 to 4,063,232 bytes. The seeded image of
+  2026-12-14 used 498 blocks of 4096 bytes. It fits the 992 blocks of the new
+  partition. The microSD card (0031) holds large user files.
 - RAM: none. The ESP-IDF v6.1.1 bootloader keeps the loader region at
   `0x403CB700`, so the memory that esp-bootloader-esp-idf reclaims (0053) does
   not change.
