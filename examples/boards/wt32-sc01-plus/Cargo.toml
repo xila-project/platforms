@@ -22,7 +22,6 @@ drivers_shared = { workspace = true, default-features = false, features = [
 ] }
 esp-bootloader-esp-idf = { version = "0.7", features = ["esp32s3"] }
 esp-hal = { version = "=1.3.0", features = ["esp32s3", "unstable"] }
-esp-storage = { version = "0.11", features = ["esp32s3"] }
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "graphics",
   "neural-network",

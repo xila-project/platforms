@@ -8,7 +8,7 @@
 //! services.
 //!
 //! The board crate selects the chip: it enables exactly one chip feature of
-//! esp-hal, `xila-drivers-espressif`, esp-storage and the bootloader crate.
+//! esp-hal, `xila-drivers-espressif` and the bootloader crate.
 //! It also provides the panic handler and the application descriptor.
 #![no_std]
 #![cfg(all(
@@ -274,7 +274,7 @@ async fn start(task_manager: &'static task::Manager) {
         #[cfg(feature = "crash")]
         pending_crash,
         console: console_port,
-        flash_storage,
+        flash,
         storage,
         random_device,
         has_entropy_source,
@@ -417,9 +417,10 @@ async fn start(task_manager: &'static task::Manager) {
     }
 
     // - Root file system, in internal flash.
-    let drive: &'static flash::LittleFsPartition = Box::leak(Box::new(
-        flash::LittleFsPartition::new(flash_storage, storage),
-    ));
+    let flash = esp_hal::flash::Flash::new(flash, esp_hal::flash::Config::default())
+        .expect("Failed to identify the flash chip");
+    let drive: &'static flash::LittleFsPartition =
+        Box::leak(Box::new(flash::LittleFsPartition::new(flash, storage)));
     let little_file_system_options = little_fs::Options::new(CACHE_SIZE).set_block_cycles(500);
     let (file_system, formatted) =
         drivers_shared::root_file_system::mount(drive, little_file_system_options).await;

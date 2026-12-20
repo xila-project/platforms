@@ -9,7 +9,6 @@ use drivers_espressif::peripherals::dac::EspDac;
 #[cfg(feature = "pwm")]
 use drivers_espressif::peripherals::pwm::EspPwm;
 use drivers_espressif::{console::ConsolePort, random::RandomDevice, shared::Gpio};
-use esp_storage::FlashStorage;
 use peripherals::real_time_clock::RealTimeClockController;
 use xila::file_system::DirectCharacterDevice;
 
@@ -26,7 +25,7 @@ pub struct Board {
     /// The console: a UART or the USB Serial/JTAG controller.
     pub console: ConsolePort,
     /// The flash chip that holds the storage partition.
-    pub flash_storage: FlashStorage<'static>,
+    pub flash: esp_hal::peripherals::FLASH<'static>,
     /// The LittleFS partition, from the board's partition table.
     pub storage: StoragePartition,
     /// `/devices/random/source`.

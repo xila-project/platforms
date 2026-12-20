@@ -10,7 +10,6 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use esp_storage::FlashStorage;
 use firmware::{Board, MemoryReport, StoragePartition, parse_decimal, session};
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -53,7 +52,7 @@ fn main() -> ! {
     let board = Board {
         name: "ESP32-C3-DevKitM-1",
         console: serial.into(),
-        flash_storage: FlashStorage::new(peripherals.FLASH),
+        flash: peripherals.FLASH,
         storage: STORAGE,
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
         has_entropy_source: true,
