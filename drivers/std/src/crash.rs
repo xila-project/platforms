@@ -172,9 +172,7 @@ fn capture_panic(state: &State, information: &std::panic::PanicHookInfo<'_>) -> 
             break;
         }
     }
-    let bytes = writer.finish(format_args!("{information}"), &[], |output| {
-        Some(log::snapshot_tail(output))
-    });
+    let bytes = writer.finish(format_args!("{information}"), &[], log::snapshot_tail);
     #[cfg(unix)]
     return state.paths.write(bytes);
     #[cfg(not(unix))]

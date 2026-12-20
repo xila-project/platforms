@@ -73,6 +73,31 @@ WT32-SC01 settings and three feature selections: graphics without Terminal,
 `display` alone, and `graphics` without the shell features. It runs `cargo check`
 only. It does not compile the board crate, link firmware or measure sizes.
 
+## Log ring
+
+The `log-ring` feature of a board keeps the recent log lines in a static ring
+in RAM, mounts it at `/devices/log` and adds the `log` command to the shell.
+Every board enables it by default. To leave it out, set `--no-default-features`
+and name the other default features of the board.
+
+The board crate chooses the size of the ring, a power of two:
+
+| Board | Ring size |
+|---|---|
+| WT32-SC01 Plus, ESP32-S3 QEMU, ESP32-P4, STM32F746G-DISCO, Raspberry Pi Pico 2 W | 4 KiB |
+| WT32-SC01, ESP32-C3-DevKitM-1, ESP32-C3 QEMU, ESP32-C6 QEMU | 2 KiB |
+| Arduino Nano 33 BLE | 1 KiB |
+
+The native host targets and the browser keep 64 KiB.
+
+On the WT32-SC01, the feature costs 14,520 bytes of flash and 2,088 bytes of
+static RAM. On the Arduino Nano 33 BLE, it costs 9,808 bytes of flash and 1,060
+bytes of static RAM (Rust 1.100.0, `release-embedded`).
+
+On the serial console of an Espressif board, the limiter of an interactive
+session drops information lines. `log --console-level` does not change that.
+The lines stay in the ring.
+
 ## Build and flash the ESP32-C3-DevKitM-1
 
 Build the firmware with stable Rust and Clang. Set `FLASH_PORT` to the serial

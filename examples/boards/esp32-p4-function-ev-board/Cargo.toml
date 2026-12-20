@@ -27,6 +27,9 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 xila = { workspace = true, default-features = false }
 
 [features]
+default = ["log-ring"]
+# Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
+log-ring = ["firmware/log-ring"]
 # Use ADC1 for GPIO 20. This disables hardware entropy until support for the
 # seeded generator from platforms#524 is added (platforms#545).
 analog-input = ["firmware/analog-input"]

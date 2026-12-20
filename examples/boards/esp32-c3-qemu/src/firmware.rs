@@ -41,6 +41,13 @@ fn main() -> ! {
                 .expect("the build date fits in a signed timestamp"),
         ),
     ));
+    #[cfg(feature = "log-ring")]
+    {
+        static LOG_RING: firmware::log_ring::RingBuffer<2048> =
+            firmware::log_ring::RingBuffer::new();
+        firmware::log_ring::install(&LOG_RING);
+    }
+
     firmware::run(Board {
         name: "ESP32-C3 (Espressif QEMU)",
         console: serial.into(),

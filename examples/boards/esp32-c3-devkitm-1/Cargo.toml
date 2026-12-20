@@ -26,7 +26,9 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 ] }
 
 [features]
-default = ["watchdog", "wifi"]
+# Recent log lines in RAM (2 KiB), `/devices/log` and the `log` command.
+log-ring = ["firmware/log-ring"]
+default = ["log-ring", "watchdog", "wifi"]
 wifi = ["firmware/wifi-command"]
 watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
