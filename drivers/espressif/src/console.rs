@@ -73,6 +73,8 @@ impl InputState {
     }
 
     /// Returns whether to warn about lost input now: at most once a second.
+    /// A loss within a second of the previous warning is reported only if
+    /// another loss occurs later.
     fn take_overflow_warning(&mut self) -> bool {
         if !core::mem::take(&mut self.overflowed) {
             return false;

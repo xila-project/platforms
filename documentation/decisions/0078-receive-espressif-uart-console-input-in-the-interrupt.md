@@ -20,7 +20,8 @@ Poll the UART receive future from its waker. The interrupt handler of
 esp-hal calls the waker, so the future runs in the interrupt handler. It
 moves the bytes to the console input queue, which holds 256 bytes. The
 transmit task does not change. USB consoles have flow control, so their
-receive tasks do not change.
+receive tasks stay tasks. All consoles record lost input with a flag, and the
+next read of standard input writes the warning.
 
 ## Impact on the design priorities
 
