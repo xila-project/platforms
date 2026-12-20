@@ -81,7 +81,7 @@ default = [
 # input, which does not reach the application (core#1095, platforms#358).
 # The timeouts are in the Settings appearance section.
 screen-idle = ["firmware/screen-idle"]
-# A sudo login asks for Wi-Fi and the time zone until the assistant closes once.
+# A sudo login asks for Wi-Fi and the time zone until the user closes the assistant once.
 first-boot-assistant = ["firmware/first-boot-assistant"]
 power-management = ["firmware/power-management"]
 # Font glyphs for French, German, Spanish, Italian, Portuguese and Polish text,

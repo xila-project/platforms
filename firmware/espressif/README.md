@@ -63,7 +63,7 @@ WT32-SC01 enables it with its `wifi` feature: its Wi-Fi build still leaves
 is also enabled, it adds the timeout controls to the Appearance section.
 
 `first-boot-assistant` adds a skippable assistant to the graphical login. It
-opens at the login of an account in the `sudo` group until it closes once,
+opens at the login of an account in the `sudo` group until the user closes it once,
 so first after the creation of the first account. It has a time zone step and,
 with `network-settings` and a Wi-Fi interface, a Wi-Fi step. It needs
 `graphical-shell`. Both WT32-SC01 boards enable it.

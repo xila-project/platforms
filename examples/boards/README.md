@@ -193,7 +193,7 @@ boards without Settings use the command, with `sudo`.
 On the WT32-SC01 and WT32-SC01 Plus, a user therefore can change the time zone
 only in the [first boot assistant](#first-boot-assistant). After the assistant
 closes, also when the user skips the step, the time zone stays as it is, UTC by
-default. A factory reset does not set the time zone. It removes the marker of
+default. A factory reset keeps the time zone. It removes the marker of
 the assistant, so the assistant opens again after the creation of the first
 account. The planned fix is the graphical elevation prompt of
 [xila-project/applications#302](https://github.com/xila-project/applications/issues/302),
@@ -847,7 +847,7 @@ default. After the login screen creates the first account, a skippable
 assistant offers to join a Wi-Fi network and to set the time zone
 ([applications#529](https://github.com/xila-project/applications/issues/529)).
 The classic WT32-SC01 does not enable `wifi` by default, so its assistant
-shows only the time zone step. The assistant runs until it closes once. After a
+shows only the time zone step. The assistant runs until the user closes it once. After a
 power loss, it opens again at the next login of an account in the `sudo` group.
 A factory reset makes it run again.
 

@@ -184,7 +184,7 @@ fresh image there is no account yet: the button is `Create account`, with
 `New password` and `Confirm the new password` fields.
 
 The login of an account in the `sudo` group opens the first boot assistant
-until it closes once. Choose the button of each step, `Skip`, `Next` or
+until the user closes it once. Choose the button of each step, `Skip`, `Next` or
 `Finish`, until the desktop shows.
 
 `find` requires exactly one matching visible element and a complete tree.
