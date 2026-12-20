@@ -38,12 +38,21 @@ class DevelopmentTag(unittest.TestCase):
 
 
 class BoardBundle(unittest.TestCase):
-    def test_lists_the_17_board_files(self):
+    def test_lists_the_41_board_files(self):
         names = board_file_names()
-        self.assertEqual(len(names), 17)
+        self.assertEqual(len(names), 41)
         self.assertIn("nano-33-ble-install.json", names)
         self.assertIn("wt32-sc01-plus-bootloader.bin", names)
         self.assertNotIn("nano-33-ble-bootloader.bin", names)
+
+    def test_lists_the_files_of_the_generic_boards(self):
+        names = board_file_names()
+        for board in ("esp32-generic", "esp32-s3-generic", "esp32-c3-generic",
+                      "esp32-c6-generic"):
+            with self.subTest(board=board):
+                for suffix in (".bin", "-storage.img", "-layout.toml",
+                               "-install.json", "-update.json", "-bootloader.bin"):
+                    self.assertIn(f"{board}{suffix}", names)
 
     def test_accepts_exactly_the_board_files(self):
         with tempfile.TemporaryDirectory() as directory:
