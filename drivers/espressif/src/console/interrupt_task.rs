@@ -9,7 +9,7 @@
 
 use alloc::boxed::Box;
 use core::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     convert::Infallible,
     future::Future,
     pin::Pin,
@@ -26,7 +26,16 @@ struct Slot(Option<Pin<Box<dyn Future<Output = Infallible>>>>);
 // core, and only that handler wakes the future, so no other core uses it.
 unsafe impl Send for Slot {}
 
-static SLOT: Mutex<RefCell<Slot>> = Mutex::new(RefCell::new(Slot(None)));
+struct Task {
+    slot: RefCell<Slot>,
+    /// A wake arrived while the future ran.
+    repoll: Cell<bool>,
+}
+
+static TASK: Mutex<Task> = Mutex::new(Task {
+    slot: RefCell::new(Slot(None)),
+    repoll: Cell::new(false),
+});
 
 static VTABLE: RawWakerVTable =
     RawWakerVTable::new(|_| raw_waker(), |_| poll(), |_| poll(), |_| {});
@@ -37,16 +46,26 @@ fn raw_waker() -> RawWaker {
 
 fn poll() {
     critical_section::with(|section| {
+        let task = TASK.borrow(section);
         // The slot is already borrowed only if the future wakes itself while it
-        // runs. The future that runs the console input does not do this.
-        if let Ok(mut slot) = SLOT.borrow(section).try_borrow_mut()
-            && let Some(future) = slot.0.as_mut()
-        {
-            // SAFETY: the functions of the table ignore the data pointer and are
-            // safe to call from any context.
-            let waker = unsafe { Waker::from_raw(raw_waker()) };
+        // runs. The call that holds the slot then polls the future again.
+        let Ok(mut slot) = task.slot.try_borrow_mut() else {
+            task.repoll.set(true);
+            return;
+        };
+        let Some(future) = slot.0.as_mut() else {
+            return;
+        };
+        // SAFETY: the functions of the table ignore the data pointer and are
+        // safe to call from any context.
+        let waker = unsafe { Waker::from_raw(raw_waker()) };
+        let mut context = Context::from_waker(&waker);
+        loop {
             // The output type has no value, so the future stays pending.
-            let _ = future.as_mut().poll(&mut Context::from_waker(&waker));
+            let _ = future.as_mut().poll(&mut context);
+            if !task.repoll.replace(false) {
+                break;
+            }
         }
     });
 }
@@ -56,6 +75,6 @@ fn poll() {
 /// only do work that is short and safe in an interrupt handler.
 pub(super) fn start(future: impl Future<Output = Infallible> + 'static) {
     let future = Box::pin(future);
-    critical_section::with(|section| SLOT.borrow(section).borrow_mut().0 = Some(future));
+    critical_section::with(|section| TASK.borrow(section).slot.borrow_mut().0 = Some(future));
     poll();
 }
