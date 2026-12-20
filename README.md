@@ -108,10 +108,10 @@ without formatting. The emulator's random register supplies pseudorandom
 data. The board still declares no secure entropy source, so the firmware
 writes no seed marker to a freshly formatted file system and the first
 login cannot create an account. Logs are in
-`target/espressif-emulator/runs/esp32c3.*`. On the physical DevKitM-1, the
-console runs on UART0 through the Micro-USB connector's USB-to-UART bridge.
+`target/espressif-emulator/runs/esp32c3.*`. On the physical `esp32-c3-generic` board, the
+console runs on UART0 through the USB-to-UART bridge of the development kit.
 See the
-[DevKitM-1 flashing instructions](examples/boards/README.md#build-and-flash-the-esp32-c3-devkitm-1).
+[generic board instructions](examples/boards/README.md#generic-development-boards).
 
 The `esp32-*-generic` boards build one headless image for each chip, for plain development boards that have only a serial console. See [generic development boards](examples/boards/README.md#generic-development-boards).
 

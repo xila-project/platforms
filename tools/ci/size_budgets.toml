@@ -83,18 +83,18 @@ flash_reason = "Measured 623,232 bytes with esp-hal 1.3.0 on 2026-12-13 (platfor
 static_ram_budget_bytes = 281812
 static_ram_reason = "The 278,528-byte budget plus 3,284 bytes of `.trap` and `.rwtext*`, measured on the ESP32-C3 QEMU ELF on 2026-12-13 (platforms#455, platforms#472). Static RAM includes the 256 KiB heap reservation `firmware_espressif::HEAP`."
 
-[board."esp32-c3-devkitm-1"]
-name = "ESP32-C3-DevKitM-1"
-elf = "target/espressif-emulator/esp32-c3-devkitm-1.elf"
-image = "target/espressif-emulator/esp32-c3-devkitm-1-application.bin"
-layout = "examples/boards/esp32-c3-devkitm-1/layout.toml"
+[board."esp32-c3-generic"]
+name = "ESP32-C3 development board"
+elf = "target/espressif-emulator/esp32-c3-generic.elf"
+image = "target/espressif-emulator/esp32-c3-generic-application.bin"
+layout = "examples/boards/esp32-c3-generic/layout.toml"
 partition = "firmware"
 ram_bytes = 320512
 ram_source = "The DRAM region of esp-bootloader-esp-idf 0.7.0 ld/esp32c3/memory.x: 0x3FC80000 to 0x3FCCE400, 313 KiB."
 flash_budget_bytes = 1376256
 flash_reason = "Measured 1,318,864 bytes with Wi-Fi and esp-hal 1.3.0 on 2026-12-13 (platforms#455, UART0 console). Round up to the next 64 KiB and keep at least 50% headroom in the partition."
 static_ram_budget_bytes = 266100
-static_ram_reason = "The 229,376-byte budget plus 36,724 bytes of `.trap` and `.rwtext*`, measured with Wi-Fi on the ESP32-C3-DevKitM-1 ELF on 2026-12-13 (platforms#455, platforms#472). Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi (256 KiB without)."
+static_ram_reason = "The 229,376-byte budget plus 36,724 bytes of `.trap` and `.rwtext*`, measured with Wi-Fi on the ESP32-C3 generic ELF on 2026-12-13 (platforms#455, platforms#472). Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi (256 KiB without)."
 
 [board."esp32-p4-function-ev-board"]
 name = "ESP32-P4-Function-EV-Board"

@@ -162,7 +162,7 @@ members = [
   "drivers/stmicroelectronics",
   "drivers/wasm",
   "examples/native",
-  "examples/boards/esp32-c3-devkitm-1",
+  "examples/boards/esp32-c3-generic",
   "examples/boards/esp32-c3-qemu",
   "examples/boards/esp32-c6-generic",
   "examples/boards/esp32-c6-qemu",

@@ -1,4 +1,4 @@
-//! ESP32-C3 firmware for the Espressif DevKitM-1.
+//! ESP32-C3 firmware for development boards with a serial console only.
 #![cfg_attr(all(target_os = "none", target_arch = "riscv32"), no_std, no_main)]
 
 #[cfg(all(target_os = "none", target_arch = "riscv32"))]

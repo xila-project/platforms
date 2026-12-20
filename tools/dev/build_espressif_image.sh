@@ -371,7 +371,7 @@ case "$board" in
         build_xtensa
         check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
         ;;
-    esp32-c3-qemu|esp32-c3-devkitm-1)
+    esp32-c3-qemu|esp32-c3-generic)
         chip=esp32c3
         target=riscv32imc-unknown-none-elf
         flash_mode=dio

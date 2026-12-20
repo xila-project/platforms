@@ -1,9 +1,9 @@
 [package]
-name = "xila-board-esp32-c3-devkitm-1"
+name = "xila-board-esp32-c3-generic"
 version.workspace = true
 edition = "2024"
 rust-version.workspace = true
-description = "ESP32-C3 firmware for the Espressif DevKitM-1."
+description = "ESP32-C3 firmware for development boards with a serial console only."
 
 [lints]
 workspace = true
@@ -35,7 +35,7 @@ watchdog = ["firmware/watchdog"]
 development_transfer = ["firmware/development_transfer"]
 
 [[bin]]
-name = "esp32_c3_devkitm_1"
+name = "esp32_c3_generic"
 path = "src/main.rs"
 
 [build-dependencies]

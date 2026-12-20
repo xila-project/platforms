@@ -7330,7 +7330,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "xila-board-esp32-c3-devkitm-1"
+name = "xila-board-esp32-c3-generic"
 version = "0.1.0"
 dependencies = [
  "esp-bootloader-esp-idf",

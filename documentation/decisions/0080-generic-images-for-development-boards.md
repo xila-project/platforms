@@ -61,6 +61,7 @@ watchdog as the hardware boards. CPU time: none.
 
 | Image | Features | Image (bytes) | Partition | Static RAM (bytes) |
 |---|---|---:|---:|---:|
+| `esp32-c3-generic` | Wi-Fi, no WebAssembly | 1,300,432 | 2,097,152 (62.0 %) | 263,652 |
 | `esp32-c6-generic` | Wasmi, package installer, SLH-DSA signatures | 1,632,144 | 2,621,440 (62.3 %) | 288,680 |
 
 ## Alternatives that were rejected
@@ -74,6 +75,9 @@ watchdog as the hardware boards. CPU time: none.
 
 ## Consequences
 
+The ESP32-C3 image replaces the `esp32-c3-devkitm-1` board crate. Both were
+the same image on the same layout, so a flashed board keeps its files. The old
+name and its build and flash tasks are gone (before 1.0, platforms#448).
 Decision 0023 no longer states that no generic hardware build remains.
 Decision 0005 keeps its reference set for validation: the generic images are
 build-only until a person runs them on a board of each chip.
