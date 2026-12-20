@@ -395,12 +395,15 @@ jobs:
             graphics: true
             task: check:wt32-sc01-plus-literal-loads
             cache: wt32-sc01-plus-literal-loads
+            # The only Plus build in CI that contains the HTTPS client.
+            stack-frames: true
+            stack-frames-elf: target/espressif-emulator/wt32-sc01-plus-literal-loads.elf
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (without HTTPS)
             xtensa: true
             graphics: true
             task: check:wt32-sc01-plus-without-https
-            cache: esp32s3
+            cache: wt32-sc01-plus-without-https
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB serial)
             xtensa: true
@@ -473,7 +476,7 @@ jobs:
           retention-days: 30
       - name: "Validate | Stack frames"
         if: matrix.stack-frames
-        run: mise run ci:stack-frames ${{ matrix.board }}
+        run: mise run ci:stack-frames ${{ matrix.board }} ${{ matrix.stack-frames-elf && format('--elf {0}', matrix.stack-frames-elf) || '' }}
       - name: "Build | WT32-SC01 Wasmi fallback ELF"
         # Run after the release reports that use the default firmware ELF.
         if: matrix.task == 'release:wt32-sc01'

@@ -20,6 +20,9 @@
 # (tools/dev/literal_loads.awk) and fails when it finds one. With link-time
 # optimization and debug information the check is slow: the
 # `check:*-literal-loads` tasks build without debug information.
+#
+# XILA_FIRMWARE_NAME replaces BOARD in the names of the output files, so that
+# a check build does not replace the firmware of `build:BOARD`.
 set -euo pipefail
 
 if (( $# < 4 )); then
@@ -52,6 +55,7 @@ if [[ "$output" == check ]]; then
 fi
 binary=${board//-/_}
 root="$PWD/target/espressif-emulator"
+name=${XILA_FIRMWARE_NAME:-$board}
 partition_table="$directory/partitions.csv"
 partition_table_offset=0x8000
 if [[ -f "$directory/layout.toml" ]]; then
@@ -424,30 +428,30 @@ mkdir -p "$root"
 if [[ -f "$directory/layout.toml" ]]; then
     nanoflash layout write "$directory/layout.toml" --format espressif --output "$partition_table"
 fi
-cp "$CARGO_TARGET_DIR/$target/release-embedded/$binary" "$root/$board.elf"
+cp "$CARGO_TARGET_DIR/$target/release-embedded/$binary" "$root/$name.elf"
 
 if [[ "$output" == elf ]]; then
-    echo "Firmware: $root/$board.elf"
+    echo "Firmware: $root/$name.elf"
     exit 0
 fi
 
 if [[ "$output" == application ]]; then
-    application="$root/$board-application.bin"
+    application="$root/$name-application.bin"
     "$root/tools/espflash-$espflash_version/espflash" save-image --skip-update-check \
         --chip "$chip" --flash-size "$flash_size" --flash-mode "$flash_mode" \
-        "${flash_frequency_arguments[@]}" "$root/$board.elf" "$application"
+        "${flash_frequency_arguments[@]}" "$root/$name.elf" "$application"
     python3 tools/ci/validate_espressif_images.py "$application"
-    echo "Firmware: $root/$board.elf"
+    echo "Firmware: $root/$name.elf"
     echo "Application image: $application"
     exit 0
 fi
 
-report="$root/$board-save-image.log"
+report="$root/$name-save-image.log"
 if ! "$root/tools/espflash-$espflash_version/espflash" save-image --skip-update-check \
     --chip "$chip" --flash-size "$flash_size" --flash-mode "$flash_mode" \
     "${flash_frequency_arguments[@]}" \
     --partition-table "$partition_table" --partition-table-offset "$partition_table_offset" \
-    "${bootloader_arguments[@]}" --merge "$root/$board.elf" "$root/$board-flash.bin" \
+    "${bootloader_arguments[@]}" --merge "$root/$name.elf" "$root/$name-flash.bin" \
     > "$report" 2>&1; then
     cat "$report" >&2
     echo "Could not build the $board flash image with $partition_table." >&2
@@ -466,5 +470,5 @@ fi
 if (( used * 3 > capacity * 2 )); then
     echo "Warning: the $board firmware uses $used of $capacity bytes; $partition_table should keep at least 50% headroom." >&2
 fi
-echo "Firmware: $root/$board.elf"
-echo "Flash image: $root/$board-flash.bin"
+echo "Firmware: $root/$name.elf"
+echo "Flash image: $root/$name-flash.bin"
