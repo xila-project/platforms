@@ -250,11 +250,16 @@ class Policy(unittest.TestCase):
     def test_ci_checks_the_default_build_of_every_board(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
         job = workflow["jobs"]["espressif-boards"]
-        checked = {
-            row["board"]: row["task"]
-            for row in job["strategy"]["matrix"]["include"] if row.get("stack-frames")
-        }
+        rows = [row for row in job["strategy"]["matrix"]["include"] if row.get("stack-frames")]
+        # A row with `stack-frames-elf` checks another build of the board, such
+        # as the WT32-SC01 Plus with the HTTPS client. It does not replace the
+        # check of the default build.
+        checked = {row["board"]: row["task"] for row in rows if "stack-frames-elf" not in row}
         self.assertEqual(checked, {board: f"release:{board}" for board in stack_frames.BOARDS})
+        for row in rows:
+            if "stack-frames-elf" in row:
+                self.assertIn(row["board"], stack_frames.BOARDS)
+                self.assertRegex(row["stack-frames-elf"], r"^target/espressif-emulator/[\w-]+\.elf$")
         steps = [step for step in job["steps"] if "ci:stack-frames" in step.get("run", "")]
         self.assertEqual([step["if"] for step in steps], ["matrix.stack-frames"])
 
