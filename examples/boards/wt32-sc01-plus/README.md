@@ -318,10 +318,12 @@ Espressif Rust 1.100.0.0 generates incorrect loads in the TLS handshake
 parser of Rustls
 ([platforms#432](https://github.com/xila-project/platforms/issues/432)). With
 the key, the board build tasks pass `-C llvm-args=-combiner-disabled` to the
-final binary and set `XILA_XTENSA_COMBINER_DISABLED=1`. The board build
-script stops an Xtensa build with the key that does not set this variable.
-For `cargo check` or Clippy with the key, set the variable yourself: they
-generate no machine code. `mise run check:wt32-sc01-plus-literal-loads`
+final binary and set `XILA_XTENSA_COMBINER_DISABLED=1`. The build script of
+`xila-firmware-espressif` stops an Xtensa build with the key that does not
+set this variable. `cargo check` and Clippy generate no machine code: with the
+key, set the variable for that one command, for example
+`XILA_XTENSA_COMBINER_DISABLED=1 cargo clippy ...`. Do not export it in your
+shell, because it would also hide a later build without the option. `mise run check:wt32-sc01-plus-literal-loads`
 builds the client with a check public key and checks the machine code. It
 writes `target/espressif-emulator/wt32-sc01-plus-literal-loads.elf`. Do not
 install that file on a board.

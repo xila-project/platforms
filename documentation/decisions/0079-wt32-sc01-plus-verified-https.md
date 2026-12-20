@@ -39,9 +39,10 @@ only when the build has a publisher key:
   still checks the Ed25519 point at boot.
 - `tools/dev/build_espressif_image.sh` passes the compiler workaround and
   sets `XILA_XTENSA_COMBINER_DISABLED=1` only for a Plus build with the
-  feature and the key. On Xtensa, the board build script refuses a build
-  with the client without that variable, so a direct Cargo build cannot
-  produce the incorrect parser.
+  feature and the key, and unsets a value from the caller first. On Xtensa,
+  the firmware build script, which emits the configuration, refuses a build
+  with the client without that variable. A direct Cargo build cannot
+  produce the incorrect parser, whichever feature spelling it uses.
 - The literal load check builds the client with a check public key. Its
   private key was deleted after generation. The check writes
   `wt32-sc01-plus-literal-loads.elf`, not the firmware of

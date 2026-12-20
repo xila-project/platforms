@@ -154,8 +154,15 @@ build_xtensa() {
     # code. Pass the workaround only to the Plus binary, never to its build
     # script, the other boards or a build without the HTTPS client. The
     # firmware contains the client only with a publisher key (decision 0079),
-    # and the option changes the code of the whole binary. The board build
-    # script refuses a build with the client without XILA_XTENSA_COMBINER_DISABLED.
+    # and the option changes the code of the whole binary. The firmware build
+    # script refuses an Xtensa build with the client without
+    # XILA_XTENSA_COMBINER_DISABLED=1. Only this script sets the variable, so
+    # that a value left in the shell of the caller cannot hide a build without
+    # the option. `cargo check` generates no machine code and needs no option.
+    unset XILA_XTENSA_COMBINER_DISABLED
+    if [[ $cargo_command == check ]]; then
+        export XILA_XTENSA_COMBINER_DISABLED=1
+    fi
     if [[ $board == wt32-sc01-plus && $cargo_command == build && -n ${XILA_TLS_ANCHOR_PUBLIC_KEY:-} ]] &&
         [[ " $cargo_arguments" != *" --no-default-features "* ||
            $cargo_arguments =~ (^|[[:space:],=/]|-F)(default|transport_layer_security)([[:space:],]|$) ||
