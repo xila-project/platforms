@@ -368,6 +368,30 @@ case "$board" in
         build_xtensa
         check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
         ;;
+    esp32-s3-generic)
+        chip=esp32s3
+        target=xtensa-esp32s3-none-elf
+        flash_mode=dio
+        flash_size=4mb
+        # The `psram` feature adds the PSRAM to the heap when esp-hal finds it,
+        # so no atomic operation may use the compare-and-set instruction on it.
+        # Apply -s32c1i through the profile so xtensa-lx-rt can preserve
+        # SCOMPARE1 for the precompiled radio code (platforms#208), as on the
+        # WT32-SC01 Plus. The check below verifies the result in the ELF.
+        export CARGO_ENCODED_RUSTFLAGS=$'--cfg\x1fsha2_backend_soft="compact"'
+        build_args+=(
+            -Zprofile-rustflags
+            --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
+            --config 'profile.release-embedded.build-override.rustflags=[]'
+            --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
+        )
+        # The C code may be given PSRAM memory. With this flag its atomic
+        # operations, if it ever has any, call the functions of
+        # xila-drivers-espressif instead of using S32C1I.
+        c_flags="-mdisable-hardware-atomics"
+        build_xtensa
+        check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        ;;
     wt32-sc01-plus)
         chip=esp32s3
         target=xtensa-esp32s3-none-elf

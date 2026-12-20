@@ -41,9 +41,13 @@ the image does not depend on a board.
   rest unused. 8 MiB and 16 MiB layouts need a storage partition that
   follows the detected flash size, and the firmware reads the storage
   partition at build time (platforms#600).
-- **Memory.** The image uses the internal memory only, except on the ESP32-S3,
-  where esp-hal can detect an external PSRAM at run time (see the record of
-  that board in its pull request). The ESP32 leaves its PSRAM unused.
+- **Memory.** The image uses the internal memory only, except on the ESP32-S3.
+  There the `psram` feature (on by default) lets esp-hal detect quad or octal
+  PSRAM and its size at run time in its automatic mode, at 40 MHz. A module
+  without PSRAM gives a size of zero, and the heap stays internal. The
+  detection is not checked on a module (see the board README). The ESP32
+  leaves its PSRAM unused: it needs compiler workarounds for it, which cost
+  flash on every module.
 - **Release files.** The release bundle names each image with its board
   identifier. The website selects it from the chip.
 
@@ -61,6 +65,7 @@ watchdog as the hardware boards. CPU time: none.
 
 | Image | Features | Image (bytes) | Partition | Static RAM (bytes) |
 |---|---|---:|---:|---:|
+| `esp32-s3-generic` | WAMR, package installer, Wi-Fi, PSRAM detection | 1,835,520 | 3,145,728 (58.3 %) | 233,500 |
 | `esp32-generic` | WAMR, package installer | 1,233,104 | 2,097,152 (58.8 %) | 107,152 |
 | `esp32-c3-generic` | Wi-Fi, no WebAssembly | 1,300,432 | 2,097,152 (62.0 %) | 263,652 |
 | `esp32-c6-generic` | Wasmi, package installer, SLH-DSA signatures | 1,632,144 | 2,621,440 (62.3 %) | 288,680 |
