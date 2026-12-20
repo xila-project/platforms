@@ -536,10 +536,10 @@ impl ConsoleRunner {
     }
 }
 
-/// Completes the second time that its task polls it.
+/// Completes the second time that it is polled.
 ///
-/// A task polls all of its pending futures each time that it wakes up. This
-/// future therefore completes at the first wake-up after it starts.
+/// `select` polls its two futures at each wake. This future therefore completes
+/// at the first wake after it starts.
 struct AfterWakeUp {
     polled: bool,
 }
@@ -556,21 +556,22 @@ impl Future for AfterWakeUp {
     }
 }
 
-/// Reads received bytes. Starts the read again at each wake-up of the task, so
-/// that it arms the receive interrupts again.
+/// Reads received bytes. Starts the read again at each wake of the interrupt
+/// handler, so that it arms the receive interrupts again.
 ///
 /// The future of `read_async` in esp-hal enables its interrupts in its first
 /// poll only. The interrupt handler disables each interrupt that fires, then
-/// wakes the task. The future completes only if the event is still set when
-/// the task polls it. The Espressif QEMU UART model clears the receive timeout
-/// event when more bytes arrive. If that happens between the interrupt and the
-/// poll, the future stays pending with all of its interrupts disabled. The
-/// received bytes then stay in the FIFO and nothing wakes the task.
+/// calls the waker, which polls the future in the handler. The future completes
+/// only if the event is still set at that poll. The Espressif QEMU UART model
+/// clears the receive timeout event when more bytes arrive. If that happens
+/// between the handler's read of `int_st` and the poll, the future stays
+/// pending with all of its interrupts disabled. The received bytes then stay in
+/// the FIFO and nothing wakes the future.
 ///
 /// A new `read_async` future first reads the FIFO count, then enables the
-/// interrupts. A wake-up that finds no event therefore finds the bytes, or
-/// arms the interrupts again. `read_async` is cancellation safe, so no byte is
-/// lost when the read starts again.
+/// interrupts. A wake that finds no event therefore finds the bytes, or arms
+/// the interrupts again. `read_async` is cancellation safe, so no byte is lost
+/// when the read starts again.
 async fn read_received(
     receive: &mut UartRx<'static, Async>,
     buffer: &mut [u8],
