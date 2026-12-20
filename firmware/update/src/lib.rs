@@ -25,9 +25,10 @@
 //! refused image or an abort before `ACTIVATE` makes the backend erase the
 //! first sector of the slot (platforms#594). An abort before the first erase
 //! keeps the previous firmware. An image that a power loss interrupts stays
-//! until the next stream. If the erase fails, `ABORT` and `BEGIN` return the
-//! error: the device stays with its current opener until the next start, and
-//! each `ABORT` tries the erase again.
+//! until the next stream. If the erase fails, `ABORT` returns the error, and
+//! the program that holds the device can send `ABORT` again. If that program
+//! closes the device, each open fails until the next start. The image then
+//! stays until a new stream writes the slot.
 //!
 //! The floors ([`Floors`]) are the lowest security version and the lowest
 //! `root.json` version that an update must have. The board stores them in
