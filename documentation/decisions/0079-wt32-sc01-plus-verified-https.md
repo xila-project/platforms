@@ -62,7 +62,10 @@ TLS code: its ELF has no `rustls`, `webpki`, `HttpsClientDevice` or
 by a few KiB in either direction. The sign depends on the inlining of
 link-time optimization: with the release profile the build without the key
 was 6,864 bytes smaller, and without debug information it was 12,736 bytes
-larger (review of platforms#598). It is not a code cost of the client.
+larger. Both measured on 2026-12-20 on Platforms `3bc8f617`, Core
+`161f9342`, the release features and the same `SOURCE_DATE_EPOCH`, with
+`profile.release-embedded.debug` on and off. It is not a code cost of the
+client.
 
 Measured on 2026-12-20, platforms#598, Core `161f9342`, WAMR classic,
 `release-embedded` (the profile that CI measures), the release features
