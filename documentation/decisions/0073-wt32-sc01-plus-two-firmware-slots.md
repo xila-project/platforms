@@ -75,10 +75,13 @@ digest changes with every offset or size without a number to maintain.
 
 - Flash memory: each slot holds 6,291,456 bytes. The default image of
   2,829,232 bytes (2026-12-20, with `power-management`) uses 45.0 %. The image
-  with TLS of platforms#304 uses 80.0 % and leaves 1,255,304 bytes. The
-  storage decreases from 12,517,376 to 4,063,232 bytes. The seeded image of
-  2026-12-14 used 498 blocks of 4096 bytes. It fits the 992 blocks of the new
-  partition. The microSD card (0031) holds large user files.
+  with TLS of platforms#304 (5,036,152 bytes) uses 80.0 % and leaves 1,255,304
+  bytes. With the WAMR engine, the default image with TLS measured 3,198,016
+  bytes on 2026-12-20 (50.8 %). TLS stays off by default (platforms#569,
+  platforms#432). The storage decreases from 12,517,376 to 4,063,232 bytes.
+  The seeded image of 2026-12-14 used 498 blocks of 4096 bytes. It fits the
+  992 blocks of the new partition. The microSD card (0031) holds large user
+  files.
 - RAM: none. The ESP-IDF v6.1.1 bootloader keeps the loader region at
   `0x403CB700`, so the memory that esp-bootloader-esp-idf reclaims (0053) does
   not change.
