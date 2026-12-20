@@ -61,6 +61,7 @@ watchdog as the hardware boards. CPU time: none.
 
 | Image | Features | Image (bytes) | Partition | Static RAM (bytes) |
 |---|---|---:|---:|---:|
+| `esp32-generic` | WAMR, package installer | 1,233,104 | 2,097,152 (58.8 %) | 107,152 |
 | `esp32-c3-generic` | Wi-Fi, no WebAssembly | 1,300,432 | 2,097,152 (62.0 %) | 263,652 |
 | `esp32-c6-generic` | Wasmi, package installer, SLH-DSA signatures | 1,632,144 | 2,621,440 (62.3 %) | 288,680 |
 

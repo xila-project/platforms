@@ -19,6 +19,7 @@ random and power), backed by LittleFS in internal flash.
 | [`esp32-s3-qemu`](esp32-s3-qemu) | ESP32-S3 | 4 MB | UART0 | `mise run test:esp32-s3-qemu` (Espressif QEMU) |
 | [`esp32-c3-qemu`](esp32-c3-qemu) | ESP32-C3 | 4 MB | UART0 | `mise run test:esp32-c3-qemu` (Espressif QEMU) |
 | [`esp32-c3-generic`](esp32-c3-generic) | ESP32-C3 | 4 MB or more | UART0 | `mise run build:esp32-c3-generic` |
+| [`esp32-generic`](esp32-generic) | ESP32 | 4 MB or more | UART0 | `mise run build:esp32-generic` |
 | [`esp32-c6-qemu`](esp32-c6-qemu) | ESP32-C6 | 4 MB | UART0 | `mise run test:esp32-c6-qemu` (Espressif QEMU) |
 | [`esp32-c6-generic`](esp32-c6-generic) | ESP32-C6 | 4 MB or more | UART0 | `mise run build:esp32-c6-generic` |
 | [`esp32-p4-function-ev-board`](esp32-p4-function-ev-board) | ESP32-P4 | 16 MB | UART0 | `mise run build:esp32-p4-function-ev-board` |
@@ -86,7 +87,7 @@ The board crate chooses the size of the ring, a power of two:
 | Board | Ring size |
 |---|---|
 | WT32-SC01 Plus, ESP32-S3 QEMU, ESP32-P4, STM32F746G-DISCO, Raspberry Pi Pico 2 W | 4 KiB |
-| WT32-SC01, ESP32-C3 generic, ESP32-C3 QEMU, ESP32-C6 QEMU, ESP32-C6 generic | 2 KiB |
+| WT32-SC01, ESP32 generic, ESP32-C3 generic, ESP32-C3 QEMU, ESP32-C6 QEMU, ESP32-C6 generic | 2 KiB |
 | Arduino Nano 33 BLE | 1 KiB |
 
 The native host targets and the browser keep 64 KiB.
@@ -108,6 +109,7 @@ gives the reasons.
 
 | Board crate | Chip | Console | Features without wiring |
 |---|---|---|---|
+| [`esp32-generic`](esp32-generic) | ESP32 | UART0, TX GPIO1, RX GPIO3 | shell, file system, WAMR, package installer, Wi-Fi (opt-in) |
 | [`esp32-c3-generic`](esp32-c3-generic) | ESP32-C3 | UART0, TX GPIO21, RX GPIO20 | shell, file system, Wi-Fi (no WebAssembly engine) |
 | [`esp32-c6-generic`](esp32-c6-generic) | ESP32-C6 | UART0, TX GPIO16, RX GPIO17 | shell, file system, Wasmi, package installer |
 
@@ -142,6 +144,7 @@ The hardware boards mount these endpoints on their expansion connectors.
 
 | Board | `/devices/adc/main` | `/devices/pwm/main` |
 |---|---|---|
+| ESP32 generic | Reserved for entropy | Unavailable |
 | ESP32-C3 generic | Reserved for entropy | Unavailable |
 | ESP32-C6 generic | Reserved for entropy | Unavailable |
 | WT32-SC01 | Reserved for entropy | IO33 |
@@ -216,6 +219,7 @@ The board crates pass these features to the firmware:
 | `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,125,600 bytes (3.125 MiB, 35.1 % free) |
 | `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
 | `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 623,232 bytes (2 MiB, 70.3 % free) |
+| `esp32-generic` | `time-zone-command`, `wasm-engine-wamr`, `package-installer` | 1,233,104 bytes (2 MiB, 41.2 % free) |
 | `esp32-c3-generic` | `time-zone-command`, `wifi` (no WebAssembly engine) | 1,300,432 bytes (2 MiB, 38.0 % free) |
 | `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |
 | `esp32-c6-generic` | `time-zone-command`, `wasm-engine-wasmi`, `package-installer` | 1,632,144 bytes (2.5 MiB, 37.7 % free) |

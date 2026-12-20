@@ -189,6 +189,11 @@ description = "Build and flash the ESP32-C3 generic development board firmware w
 depends = ["build:esp32-c3-generic"]
 run = 'nanoflash flash --board examples/boards/esp32-c3-generic/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the ESP32-C3 development board port}"'
 
+[tasks."flash:esp32-generic"]
+description = "Build and flash the ESP32 generic development board firmware with nanoflash"
+depends = ["build:esp32-generic"]
+run = 'nanoflash flash --board examples/boards/esp32-generic/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the ESP32 development board port}"'
+
 [tasks."flash:esp32-c6-generic"]
 description = "Build and flash the ESP32-C6 generic development board firmware with nanoflash"
 depends = ["build:esp32-c6-generic"]
@@ -561,6 +566,17 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets
   "riscv32imac-unknown-none-elf",
 ] }
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-c6-generic application"
+
+[tasks."build:esp32-generic"]
+description = "Build the ESP32 firmware for development boards with a serial console only, as an application image"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-generic application"
+
+[tasks."check:esp32-generic-wifi"]
+env.XILA_ESP32_RADIO_BUILD = "1"
+description = "Check the ESP32 generic development board firmware with Wi-Fi and without WebAssembly (ELF only, no flash image)"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-generic elf --no-default-features --features log-ring,watchdog,wifi"
 
 [tasks."build:esp32-p4-function-ev-board"]
 description = "Build the ESP32-P4X-Function-EV-Board firmware (examples/boards/esp32-p4-function-ev-board) and merge it into a 16 MiB flash image"
