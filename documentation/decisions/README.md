@@ -90,3 +90,4 @@ draft waits for platforms#246.
 | [0070](0070-transmit-classic-remote-frames.md) | Keep the requested length of a classic CAN remote frame | Accepted | 2026-12-15 |
 | [0071](0071-answer-multicast-dns-on-network-boards.md) | Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host | Accepted | 2026-12-18 |
 | [0072](0072-build-esp-radio-without-wifi-softap.md) | Build esp-radio without Wi-Fi access point support | Accepted | 2026-12-18 |
+| [0077](0077-stage-browser-application-uploads.md) | Stage browser application uploads on the selected disk | Accepted | 2026-12-19 |
