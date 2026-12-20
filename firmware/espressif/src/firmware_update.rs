@@ -313,7 +313,9 @@ async fn install(
     }
     .await;
     // Closing the device ends the stream. It never cancels an activation.
-    let _ = device.close(virtual_file_system).await;
+    if let Err(error) = device.close(virtual_file_system).await {
+        log::error!("Firmware update: cannot close {DEVICE_PATH} ({error})");
+    }
     result
 }
 
