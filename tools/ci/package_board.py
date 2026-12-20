@@ -14,13 +14,23 @@ from validate_espressif_images import validate_image
 
 BOARD_DIRECTORIES = {
     "nano-33-ble": Path("examples/nano_33_ble"),
+    "esp32-c3-generic": Path("examples/boards/esp32-c3-generic"),
+    "esp32-c6-generic": Path("examples/boards/esp32-c6-generic"),
+    "esp32-generic": Path("examples/boards/esp32-generic"),
+    "esp32-s3-generic": Path("examples/boards/esp32-s3-generic"),
     "wt32-sc01": Path("examples/boards/wt32-sc01"),
     "wt32-sc01-plus": Path("examples/boards/wt32-sc01-plus"),
 }
 # Flash mode and flash size/frequency bytes from the board flash settings.
 # The ROM loads an ESP-IDF bootloader in DIO: a QIO bootloader keeps DIO in its
 # header and switches the flash chip to quad I/O itself.
+# The generic boards use DIO at 40 MHz (`0x20`) with a 4 MiB flash chip; the
+# ESP32-C6 and ESP32-C3 ROM accept the same bytes.
 ESPRESSIF_HEADERS = {
+    "esp32-c3-generic": {"bootloader": (0x02, 0x20), "firmware": (0x02, 0x20)},
+    "esp32-c6-generic": {"bootloader": (0x02, 0x20), "firmware": (0x02, 0x20)},
+    "esp32-generic": {"bootloader": (0x02, 0x20), "firmware": (0x02, 0x20)},
+    "esp32-s3-generic": {"bootloader": (0x02, 0x20), "firmware": (0x02, 0x20)},
     "wt32-sc01": {"bootloader": (0x02, 0x20), "firmware": (0x02, 0x20)},
     "wt32-sc01-plus": {"bootloader": (0x02, 0x4F), "firmware": (0x00, 0x4F)},
 }

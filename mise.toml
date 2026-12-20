@@ -389,6 +389,28 @@ fi
 cargo run --locked -p xila-fs-image -- target/seed/browser/seed.img 16777216 --bundle wasm --bundles-dir "$bundles"
 '''
 
+[tasks."image:headless-seed"]
+tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
+description = "Create the raw LittleFS storage image of a generic development board (argument: BOARD) with the official registry and no application"
+usage = 'arg "<board>" help="Board identifier, for example esp32-generic"'
+run = '''
+set -eu
+board="${usage_board:?}"
+partition_size=$(nanoflash layout check "examples/boards/$board/layout.toml" --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
+output="target/seed/$board"
+if [ -L target/seed ] || [ -L "$output" ]; then
+  echo "Refusing a symbolic link in the seed output path" >&2
+  exit 1
+fi
+mkdir -p "$output"
+staging=$(mktemp -d "$output/.image.XXXXXXXX")
+trap 'rm -rf -- "$staging"' EXIT
+cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
+  --layout raw --block-size 4096 --bundle headless --bundles-dir "$staging"
+python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
+  "$staging/storage.img" "$output/storage.img"
+'''
+
 [tasks."image:wt32-sc01"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 description = "Create a raw LittleFS storage image for the WT32-SC01 from signed bundles, or from XILA_BUNDLES_DIR"
