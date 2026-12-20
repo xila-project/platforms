@@ -105,6 +105,9 @@ package-installer = ["firmware/package-installer"]
 package-slh-dsa-sha2-128s = ["firmware/package-slh-dsa-sha2-128s"]
 # PCM playback through the NS4168 amplifier at `/devices/audio/playback`.
 speaker = ["firmware/speaker"]
+# Raw I2S sample stream to the NS4168 amplifier at `/devices/i2s/amplifier`.
+# The amplifier has one I2S controller: disable `speaker` to use it.
+i2s = ["firmware/i2s"]
 # The operators and states of language models such as stories260K, used by the
 # Story Writer application (applications#512).
 neural-network-language-model = ["firmware/neural-network-language-model"]

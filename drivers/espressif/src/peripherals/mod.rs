@@ -18,6 +18,8 @@ pub mod adc;
 pub mod can;
 #[cfg(feature = "i2c")]
 pub mod i2c;
+#[cfg(feature = "i2s")]
+pub mod i2s;
 #[cfg(all(
     feature = "one_wire",
     any(

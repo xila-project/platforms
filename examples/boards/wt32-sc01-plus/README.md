@@ -26,10 +26,10 @@ mise run build:wt32-sc01-plus -- --features native-linked
 
 The default `speaker` Cargo feature mounts `/devices/audio/playback`. To
 build without speaker playback, disable the default features and name the
-other ones:
+other defaults:
 
 ```sh
-mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,package-installer,storage-format,time-zone-names-all,wasm-engine-wamr
+mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,screen-idle,storage-format,time-zone-names-all,watchdog,wasm-engine-wamr
 ```
 
 The NS4168 mono amplifier drives the two-pin speaker connector. Connect a
@@ -91,6 +91,45 @@ the device report `DeviceUnavailable` until reboot.
    Release the note and check that playback returns to silence.
 5. Change the volume and play the same note again. Close Synth, run the
    command again, and check that a new stream plays.
+
+## Raw I2S output
+
+The `i2s` Cargo feature mounts the amplifier pins as the I2S node
+`/devices/i2s/amplifier` (kind `b'I'`, Core record 0376). The node gives the
+I2S controller to one application, which configures the stream and writes
+whole frames. The `speaker` and `i2s` features use the same I2S controller,
+so they exclude each other. Disable the default features, name the other
+defaults and add `i2s`:
+
+```sh
+mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,screen-idle,storage-format,time-zone-names-all,watchdog,wasm-engine-wamr,i2s
+```
+
+The node supports transmit only, in the controller role, with the Philips,
+left-justified, PCM short and PCM long standards. The sample rate goes from
+8 kHz to 192 kHz, with 8, 16, 24 or 32-bit samples and up to 8 channels.
+The frame on the wire (slot bits times slots, with two slots for one
+channel) must divide 256 bits and be at most 64 bits, so that the bit clock
+is exact: for example 8-bit slots with up to 8 channels, 16-bit slots with
+1, 2 or 4 channels, and 32-bit slots with 1 or 2 channels.
+`SET_CONFIGURATION` returns `Unsupported` for other frames. 24-bit samples
+need 32-bit slots (`slot_bits` 32). The default configuration is 48 kHz,
+16-bit stereo, Philips. The NS4168 reads the left slot when R9 pulls CTRL
+high.
+
+`START` reserves an 8,064-byte DMA buffer with eight 1,008-byte descriptors
+in internal SRAM: 42 ms of 48 kHz 16-bit stereo, 21 ms of 8-byte frames.
+1,008 bytes hold whole frames of every supported size, so the output
+restarts at the start of a frame after an underrun. `STOP` and close free
+it. A write before `START` fails with `InvalidState`. The output starts when
+the writes have filled four descriptors. When the application does not
+refill the buffer in time, the output stops and the underrun counter of
+`GET_STATUS` increases. The node keeps the samples that it did not send. If
+full descriptors wait when the output stops, they start again without
+another call; otherwise the output starts again when four descriptors are
+full. To play the last samples, write at least 8,064 bytes of silence after
+them, in whole frames. Receive is not supported
+([platforms#521](https://github.com/xila-project/platforms/issues/521)).
 
 ## USB console and human interface emulation
 
