@@ -20,6 +20,7 @@ random and power), backed by LittleFS in internal flash.
 | [`esp32-c3-qemu`](esp32-c3-qemu) | ESP32-C3 | 4 MB | UART0 | `mise run test:esp32-c3-qemu` (Espressif QEMU) |
 | [`esp32-c3-devkitm-1`](esp32-c3-devkitm-1) | ESP32-C3 | 4 MB | UART0 via the Micro-USB bridge | `mise run build:esp32-c3-devkitm-1` |
 | [`esp32-c6-qemu`](esp32-c6-qemu) | ESP32-C6 | 4 MB | UART0 | `mise run test:esp32-c6-qemu` (Espressif QEMU) |
+| [`esp32-c6-generic`](esp32-c6-generic) | ESP32-C6 | 4 MB or more | UART0 | `mise run build:esp32-c6-generic` |
 | [`esp32-p4-function-ev-board`](esp32-p4-function-ev-board) | ESP32-P4 | 16 MB | UART0 | `mise run build:esp32-p4-function-ev-board` |
 | [`wt32-sc01`](wt32-sc01) | ESP32 | 4 MB | UART0 via CP210x | `mise run build:wt32-sc01` |
 | [`wt32-sc01-plus`](wt32-sc01-plus) | ESP32-S3 | 16 MB | USB Serial/JTAG | `mise run build:wt32-sc01-plus` |
@@ -85,7 +86,7 @@ The board crate chooses the size of the ring, a power of two:
 | Board | Ring size |
 |---|---|
 | WT32-SC01 Plus, ESP32-S3 QEMU, ESP32-P4, STM32F746G-DISCO, Raspberry Pi Pico 2 W | 4 KiB |
-| WT32-SC01, ESP32-C3-DevKitM-1, ESP32-C3 QEMU, ESP32-C6 QEMU | 2 KiB |
+| WT32-SC01, ESP32-C3-DevKitM-1, ESP32-C3 QEMU, ESP32-C6 QEMU, ESP32-C6 generic | 2 KiB |
 | Arduino Nano 33 BLE | 1 KiB |
 
 The native host targets and the browser keep 64 KiB.
@@ -127,6 +128,40 @@ See [Platforms #455][c3-tracking].
 [devkitm-1-board]: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html
 [c3-tracking]: https://github.com/xila-project/platforms/issues/455
 
+## Generic development boards
+
+A generic board crate builds one headless image for one chip. The image runs
+on a plain development board that has only a serial console. It uses no board
+wiring. Decision [0080](../../documentation/decisions/0080-generic-images-for-development-boards.md)
+gives the reasons.
+
+| Board crate | Chip | Console | Features without wiring |
+|---|---|---|---|
+| [`esp32-c6-generic`](esp32-c6-generic) | ESP32-C6 | UART0, TX GPIO16, RX GPIO17 | shell, file system, Wasmi, package installer |
+
+Every generic image has these properties:
+
+- The console is UART0 at 115200 baud. Connect the UART port of the board, the
+  one behind the USB-to-UART bridge. A native USB port shows no console and
+  cannot reset the board for flashing (platforms#599).
+- The partition layout is 4 MiB. A board with more flash works. Xila leaves the
+  flash above 4 MiB unused (platforms#600).
+- The image reserves the random number generator and ADC1 for the analog
+  entropy source. The first login creates the first account.
+- The image has no application bundles. Install WebAssembly applications with
+  the package installer.
+
+To build and flash an image, connect the UART port and run these commands.
+Replace `CHIP` with the name of the board crate. The flash task writes the
+bootloader, the partition table and the application. It keeps the storage
+partition at its offset when the layout does not change.
+
+```sh
+mise run build:CHIP-generic
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
+mise run flash:CHIP-generic
+```
+
 ## ADC and PWM
 
 The hardware boards mount these endpoints on their expansion connectors.
@@ -134,6 +169,7 @@ The hardware boards mount these endpoints on their expansion connectors.
 | Board | `/devices/adc/main` | `/devices/pwm/main` |
 |---|---|---|
 | ESP32-C3-DevKitM-1 | Reserved for entropy | Unavailable |
+| ESP32-C6 generic | Reserved for entropy | Unavailable |
 | WT32-SC01 | Reserved for entropy | IO33 |
 | WT32-SC01 Plus | Reserved for entropy | J5 pin 4, GPIO 11 |
 | ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 with `analog-input` | Unavailable |
@@ -208,6 +244,7 @@ The board crates pass these features to the firmware:
 | `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 623,232 bytes (2 MiB, 70.3 % free) |
 | `esp32-c3-devkitm-1` | `time-zone-command` (no WebAssembly engine) | 1,318,864 bytes (2 MiB, 37.1 % free) |
 | `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |
+| `esp32-c6-generic` | `time-zone-command`, `wasm-engine-wasmi`, `package-installer` | 1,632,144 bytes (2.5 MiB, 37.7 % free) |
 | `esp32-p4-function-ev-board` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 709,776 bytes (3 MiB, 77.4 % free) |
 
 System changes such as the time zone need root. Settings shows the time zone

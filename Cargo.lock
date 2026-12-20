@@ -7309,6 +7309,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "xila-board-esp32-c6-generic"
+version = "0.1.0"
+dependencies = [
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "nanoflash",
+ "xila-drivers-espressif",
+ "xila-firmware-espressif",
+]
+
+[[package]]
 name = "xila-board-esp32-c6-qemu"
 version = "0.1.0"
 dependencies = [

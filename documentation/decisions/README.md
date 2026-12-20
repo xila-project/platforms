@@ -95,3 +95,4 @@ draft waits for platforms#246.
 | [0077](0077-stage-browser-application-uploads.md) | Stage browser application uploads on the selected disk | Accepted | 2026-12-19 |
 | [0078](0078-receive-espressif-uart-console-input-in-the-interrupt.md) | Receive Espressif UART console input in the interrupt handler | Accepted | 2026-12-20 |
 | [0079](0079-wt32-sc01-plus-verified-https.md) | Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set | Proposed (supersedes the HTTPS section of 0023) | 2026-12-20 |
+| [0080](0080-generic-images-for-development-boards.md) | One generic headless image for each Espressif development board family | Accepted | 2026-12-20 |

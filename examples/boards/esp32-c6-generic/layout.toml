@@ -1,0 +1,35 @@
+# 4 MiB of flash. The layout also works on a board with more flash: nanoflash
+# accepts a flash larger than the layout, and Xila leaves the rest unused
+# (platforms#448).
+[flash]
+size = "4 MiB"
+alignment = "4 KiB"
+base-address = 0x0
+
+[[partition]]
+name = "bootloader"
+role = "bootloader"
+offset = 0x0
+size = "32 KiB"
+
+[[partition]]
+name = "partition-table"
+role = "partition-table"
+offset = 0x8000
+size = "4 KiB"
+
+# 2.5 MiB: the image measures 1.56 MiB with the WebAssembly runtime and the
+# package installer, which leaves the headroom that decision 0023 asks for.
+[[partition]]
+name = "firmware"
+role = "firmware"
+offset = 0x10000
+size = "2560 KiB"
+alignment = "64 KiB"
+
+[[partition]]
+name = "storage"
+role = "storage"
+offset = 0x290000
+size = "0x170000"
+filesystem = "littlefs"

@@ -114,6 +114,8 @@ console runs on UART0 through the Micro-USB connector's USB-to-UART bridge.
 See the
 [DevKitM-1 flashing instructions](examples/boards/README.md#build-and-flash-the-esp32-c3-devkitm-1).
 
+The `esp32-*-generic` boards build one headless image for each chip, for plain development boards that have only a serial console. See [generic development boards](examples/boards/README.md#generic-development-boards).
+
 Versions and SHA-256 digests of QEMU and espflash are pinned in `mise.toml` and `tools/dev/install_espressif_emulator.sh`.
 
 ## Package installation (native runtime)

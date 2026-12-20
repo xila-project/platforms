@@ -121,3 +121,16 @@ flash_budget_bytes = 393216
 flash_reason = "Measured 331,224 bytes on 2026-12-13 (platforms#456, headless shell over the USB console, no Wi-Fi), rounded up to the next 64 KiB. The firmware partition of layout.toml is 2 MiB: the Wi-Fi follow-up raises this budget with its measurement. See decision 0041."
 static_ram_budget_bytes = 8192
 static_ram_reason = "Measured 2,452 bytes on 2026-12-13 (platforms#456), rounded up to the next 4 KiB, plus 4 KiB of growth. The heap is 485 KiB (497,260 bytes). Static data reduces the heap, and RAM is the first design priority."
+
+[board."esp32-c6-generic"]
+name = "ESP32-C6 development board"
+elf = "target/espressif-emulator/esp32-c6-generic.elf"
+image = "target/espressif-emulator/esp32-c6-generic-application.bin"
+layout = "examples/boards/esp32-c6-generic/layout.toml"
+partition = "firmware"
+ram_bytes = 451088
+ram_source = "The RAM region of esp-bootloader-esp-idf 0.7.0 ld/esp32c6/memory.x: 0x40800000 to 0x4086E610."
+flash_budget_bytes = 1703936
+flash_reason = "Measured 1,632,144 bytes on 2026-12-20 with Wasmi and the package installer on main at d4973f0e (esp-hal 1.3.0), 62.3% of the 2.5 MiB partition. Round up to the next 64 KiB, then allow one more 64 KiB page. Without the installer the image measured 1,446,736 bytes."
+static_ram_budget_bytes = 294912
+static_ram_reason = "Measured 288,680 bytes on 2026-12-20 with Wasmi and the package installer on main at d4973f0e (14,168 bytes `.data`, 269,872 bytes `.bss`, 4,640 bytes `.trap` and `.rwtext*`), rounded up to the next 4 KiB, plus 4 KiB of growth. Static RAM includes the 256 KiB heap reservation `firmware_espressif::HEAP`, which leaves the main stack 164,376 bytes. platforms#472 tracks counting the code in RAM as static RAM."

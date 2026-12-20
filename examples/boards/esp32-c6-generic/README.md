@@ -1,0 +1,26 @@
+# ESP32-C6 development board
+
+Firmware for a development board with an ESP32-C6 and a serial console only,
+such as the ESP32-C6-DevKitC-1. The image needs no board wiring. See
+[generic development boards](../README.md#generic-development-boards) for the
+build and flash steps and for the properties that every generic image has.
+
+| Property | Value |
+|---|---|
+| Console | UART0 at 115200 baud, TX GPIO16, RX GPIO17: the UART port of the development kit |
+| Flash layout | 4 MiB: 2.5 MiB firmware at `0x10000`, 1,472 KiB LittleFS at `0x290000` |
+| WebAssembly | Wasmi (`wasm-engine-wasmi`) and the package installer |
+| Wi-Fi | Not available: the ESP32-C6 has no radio support in `drivers/espressif` yet |
+| PSRAM | None: the ESP32-C6 has no PSRAM interface |
+| Image | 1,632,144 bytes, 62.3 % of the firmware partition |
+| Static RAM | 288,680 bytes, including the 256 KiB heap reservation |
+
+Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-20. The board
+has not run the image yet. A person must check the first boot on a board.
+
+To build without an optional feature, pass `--no-default-features` and name
+the features to keep:
+
+```sh
+mise run build:esp32-c6-generic -- --no-default-features --features log-ring,watchdog
+```

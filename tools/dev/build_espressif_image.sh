@@ -406,6 +406,13 @@ case "$board" in
         flash_size=4mb
         build_riscv
         ;;
+    esp32-c6-generic)
+        chip=esp32c6
+        target=riscv32imac-unknown-none-elf
+        flash_mode=dio
+        flash_size=4mb
+        build_riscv
+        ;;
     esp32-c6-qemu)
         chip=esp32c6
         target=riscv32imac-unknown-none-elf
