@@ -65,10 +65,10 @@ layout = "examples/boards/wt32-sc01-plus/layout.toml"
 partition = "firmware-a"
 ram_bytes = 341760
 ram_source = "The dram_seg of esp-bootloader-esp-idf 0.7.0 ld/esp32s3/memory.x: 0x3FC88000 to 0x3FCDB700."
-flash_budget_bytes = 3801088
-flash_reason = "Measured 3,800,224 bytes on 2026-12-20 with the Plus defaults, development_transfer, a test publisher key and the compiler workaround for platforms#432. Round up to 64 KiB (decision 0041). Measure again when the workaround is removed."
-static_ram_budget_bytes = 249856
-static_ram_reason = "Measured 243,420 bytes on 2026-12-20 with the same verified HTTPS release features (platforms#186). Round up to 4 KiB and allow 4 KiB for growth (decision 0041)."
+flash_budget_bytes = 3604480
+flash_reason = "Measured 2,822,176 bytes on 2026-12-13 with the WAMR classic engine as the default (wasm-engine-wamr, applications decision 0047) on main at 834e1f30 (Core 168409e9, Applications c130b25d, esp-hal 1.3.0, wasmi 2.0.6); the Wasmi fallback build of the same features measured 3,480,624 bytes the same day, and this budget still covers it. See decision 0041."
+static_ram_budget_bytes = 241664
+static_ram_reason = "Measured 236,572 bytes on 2026-12-13 with the WAMR classic engine as the default on main at 834e1f30 (the Wasmi fallback build measured 247,520 bytes the same day), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
 
 [board."esp32-c3-qemu"]
 name = "ESP32-C3 QEMU"
