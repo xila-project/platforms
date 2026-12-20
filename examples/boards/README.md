@@ -111,7 +111,7 @@ gives the reasons.
 | Board crate | Chip | Console | Features without wiring |
 |---|---|---|---|
 | [`esp32-generic`](esp32-generic) | ESP32 | UART0, TX GPIO1, RX GPIO3 | shell, file system, WAMR, package installer, Wi-Fi (opt-in) |
-| [`esp32-s3-generic`](esp32-s3-generic) | ESP32-S3 | UART0, TX GPIO43, RX GPIO44 | shell, file system, WAMR, package installer, Wi-Fi, PSRAM when detected |
+| [`esp32-s3-generic`](esp32-s3-generic) | ESP32-S3 | UART0, TX GPIO43, RX GPIO44 | shell, file system, WAMR, package installer, Wi-Fi |
 | [`esp32-c3-generic`](esp32-c3-generic) | ESP32-C3 | UART0, TX GPIO21, RX GPIO20 | shell, file system, Wi-Fi (no WebAssembly engine) |
 | [`esp32-c6-generic`](esp32-c6-generic) | ESP32-C6 | UART0, TX GPIO16, RX GPIO17 | shell, file system, Wasmi, package installer |
 
@@ -222,7 +222,7 @@ The board crates pass these features to the firmware:
 | `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,125,600 bytes (3.125 MiB, 35.1 % free) |
 | `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
 | `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 623,232 bytes (2 MiB, 70.3 % free) |
-| `esp32-s3-generic` | `time-zone-command`, `wasm-engine-wamr`, `package-installer`, `psram`, `wifi-command` | 1,835,520 bytes (3 MiB, 41.7 % free) |
+| `esp32-s3-generic` | `time-zone-command`, `wasm-engine-wamr`, `package-installer`, `wifi-command` | 1,823,456 bytes (3 MiB, 42.0 % free) |
 | `esp32-generic` | `time-zone-command`, `wasm-engine-wamr`, `package-installer` | 1,233,104 bytes (2 MiB, 41.2 % free) |
 | `esp32-c3-generic` | `time-zone-command`, `wifi` (no WebAssembly engine) | 1,300,432 bytes (2 MiB, 38.0 % free) |
 | `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |

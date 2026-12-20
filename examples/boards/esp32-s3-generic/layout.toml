@@ -1,6 +1,7 @@
 # 4 MiB of flash. The layout also works on a board with more flash: nanoflash
 # accepts a flash larger than the layout, and Xila leaves the rest unused
-# (platforms#448).
+# (platforms#448). The image uses dual I/O flash, so modules with octal flash,
+# for example the ESP32-S3-WROOM-2, are not supported.
 [flash]
 size = "4 MiB"
 alignment = "4 KiB"

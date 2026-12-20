@@ -2,8 +2,8 @@
 //!
 //! The firmware uses no board wiring except the serial console. It runs on the
 //! ESP32-S3-DevKitC-1 and on boards with the same module and a USB-to-UART
-//! bridge on UART0. The `psram` feature adds the PSRAM of the module to the
-//! heap when esp-hal detects it at run time.
+//! bridge on UART0. The opt-in `psram` feature adds the PSRAM of the module to
+//! the heap when esp-hal detects it at run time.
 
 extern crate alloc;
 use alloc::boxed::Box;
@@ -122,7 +122,11 @@ fn main() -> ! {
                 firmware::WasmRunner::INTERNAL_LIMITS
             }),
         ),
-        memory_check: Some(check_memory),
+        memory_check: if cfg!(feature = "psram") {
+            Some(check_memory)
+        } else {
+            None
+        },
         system_check: None,
         display: None,
         sd_card: None,
@@ -136,13 +140,16 @@ fn main() -> ! {
         ),
         sessions: &[session::CONSOLE],
     };
+    #[cfg(feature = "wifi")]
     firmware::run_with_wifi(
         board,
         drivers_espressif::wifi::Hardware::Station(drivers_espressif::wifi::Peripherals {
             radio: peripherals.WIFI,
             scheduler_timer: peripherals.TIMG0,
         }),
-    )
+    );
+    #[cfg(not(feature = "wifi"))]
+    firmware::run(board)
 }
 
 /// The board's memory check: the PSRAM self-test. It does nothing without PSRAM.

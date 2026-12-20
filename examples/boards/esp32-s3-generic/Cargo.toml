@@ -22,7 +22,6 @@ esp-println = { version = "0.19", default-features = false, features = [
 # No Settings on this board: the `time_zone` shell command sets the time zone.
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "time-zone-command",
-  "wifi-command",
 ] }
 
 [features]
@@ -32,17 +31,21 @@ default = [
   "log-ring",
   "package-installer",
   "package-slh-dsa-sha2-128s",
-  "psram",
   "wasm-engine-wamr",
   "watchdog",
+  "wifi",
 ]
 watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
 development_transfer = ["firmware/development_transfer"]
-# Detect external PSRAM at run time and add it to the heap. A board without
-# PSRAM boots as without this feature. The feature costs flash for the PSRAM
-# setup of esp-hal and its self-test. See the board README.
+# The `wifi` shell command and the Wi-Fi radio.
+wifi = ["firmware/wifi-command"]
+# Detect external PSRAM at run time and add it to the heap. Off by default:
+# the automatic detection of esp-hal 1.3.0 leaves the flash controller in a
+# slow mode and changes SPI1 when a module has no PSRAM, and its quad
+# detection accepts any identifier except 0xFFFFFF. The feature costs flash
+# for the PSRAM setup of esp-hal and its self-test. See the board README.
 psram = []
 # Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]

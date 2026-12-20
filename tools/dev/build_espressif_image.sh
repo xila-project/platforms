@@ -373,18 +373,13 @@ case "$board" in
         target=xtensa-esp32s3-none-elf
         flash_mode=dio
         flash_size=4mb
-        # The `psram` feature adds the PSRAM to the heap when esp-hal finds it,
-        # so no atomic operation may use the compare-and-set instruction on it.
-        # Apply -s32c1i through the profile so xtensa-lx-rt can preserve
-        # SCOMPARE1 for the precompiled radio code (platforms#208), as on the
-        # WT32-SC01 Plus. The check below verifies the result in the ELF.
+        # The opt-in `psram` feature adds the PSRAM to the heap, so no atomic
+        # operation may use the compare-and-set instruction on it. The build
+        # disables the instruction for every feature set, as the WT32-SC01
+        # Plus does, so that the checked Wi-Fi configuration stays the same.
+        # The check below verifies the result in the ELF.
         export CARGO_ENCODED_RUSTFLAGS=$'--cfg\x1fsha2_backend_soft="compact"'
-        build_args+=(
-            -Zprofile-rustflags
-            --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
-            --config 'profile.release-embedded.build-override.rustflags=[]'
-            --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
-        )
+        disable_s32c1i_in_profile
         # The C code may be given PSRAM memory. With this flag its atomic
         # operations, if it ever has any, call the functions of
         # xila-drivers-espressif instead of using S32C1I.
@@ -413,12 +408,7 @@ case "$board" in
         # .cargo/config.toml, so it carries the flags that stay on for every
         # unit.
         export CARGO_ENCODED_RUSTFLAGS=$'--cfg\x1fsha2_backend_soft="compact"'
-        build_args+=(
-            -Zprofile-rustflags
-            --config 'profile.release-embedded.rustflags=["-C","target-feature=-s32c1i"]'
-            --config 'profile.release-embedded.build-override.rustflags=[]'
-            --config 'profile.release-embedded.package.xtensa-lx-rt.rustflags=[]'
-        )
+        disable_s32c1i_in_profile
         # The C code may be given PSRAM memory, as the heap uses PSRAM for
         # large allocations. With this flag its atomic operations, if it ever
         # has any, call the functions of xila-drivers-espressif, as Rust's do,
