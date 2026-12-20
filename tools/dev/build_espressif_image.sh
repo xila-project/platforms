@@ -148,14 +148,18 @@ build_xtensa() {
     # Espressif Rust 1.100 can narrow a literal load in the Rustls handshake
     # parser (platforms#432). The final link-time optimization generates that
     # code. Pass the workaround only to the Plus binary, never to its build
-    # script, the other boards or a build without HTTPS.
-    if [[ $board == wt32-sc01-plus && $cargo_command == build ]] &&
+    # script, the other boards or a build without the HTTPS client. The
+    # firmware contains the client only with a publisher key (decision 0079),
+    # and the option changes the code of the whole binary. The board build
+    # script refuses a build with the client without XILA_XTENSA_COMBINER_DISABLED.
+    if [[ $board == wt32-sc01-plus && $cargo_command == build && -n ${XILA_TLS_ANCHOR_PUBLIC_KEY:-} ]] &&
         [[ " $cargo_arguments" != *" --no-default-features "* ||
            $cargo_arguments =~ (^|[[:space:],=/]|-F)(default|transport_layer_security)([[:space:],]|$) ||
            " $cargo_arguments" == *" --all-features "* ]]; then
         build_args[0]=rustc
         build_args+=(--bin "$binary")
         compiler_arguments=(-- -Cllvm-args=-combiner-disabled)
+        export XILA_XTENSA_COMBINER_DISABLED=1
     fi
     optimize_esp_hal
     compiler=$(rustup which --toolchain esp rustc)
