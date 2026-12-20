@@ -289,31 +289,37 @@ Settings continues to use DHCP.
 
 ## Verified HTTPS
 
-The default firmware includes Wi-Fi. Verified HTTPS is off by default. To
-include it in an experimental build, pass `--features transport_layer_security`.
-For the USB human interface variant, pass
-`--features transport_layer_security,usb-human-interface`.
+The default firmware includes Wi-Fi. Verified HTTPS (the
+`transport_layer_security` feature) is off by default. To include it, pass
+`--features transport_layer_security`, for example
+`mise run build:wt32-sc01-plus-application -- --features transport_layer_security`.
+The image with it fits the 6 MiB firmware slots of layout revision 2
+([decision 0073](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)).
 
-The factory application partition holds 4,194,304 bytes. Espressif Rust
-1.97.0.0 can fail with `Cannot select: XtensaISD::PCREL_WRAPPER` on a build
-with TLS. This was not tested again with 1.100.0.0. The experimental builds below use Rustls at `opt-level = "s"`
-and disable LLVM's DAG combiner during the final build. Image creation
-rejects both TLS variants because they exceed the partition capacity.
-See [LLVM #227826](https://github.com/llvm/llvm-project/issues/227826) and
-[Platforms #186](https://github.com/xila-project/platforms/issues/186).
+A build with Verified HTTPS is subject to
+[platforms#432](https://github.com/xila-project/platforms/issues/432):
+Espressif Rust 1.100.0.0 compiles 3 literal loads in 2 functions of the
+`rustls` TLS handshake parser wrongly, and the literal load check reports
+them:
+`mise run check:wt32-sc01-plus-literal-loads -- --features transport_layer_security`.
+Do not rely on such a build until #432 has a fixed compiler or a
+workaround.
 
-| Build | Application bytes | Main stack bytes |
+Measured on 2026-12-20 with the WAMR classic engine, on layout revision 2 (#568) rebased on `main` (`24510631`, with `multicast-dns` and `power-management` in the default features):
+
+| Build | Application bytes | Static RAM bytes |
 |---|---:|---:|
-| Default | 3,763,408 | 46,856 |
-| USB human interface | 3,801,200 | 45,040 |
-| Experimental TLS | 5,007,904 | 42,656 |
-| Experimental TLS and USB human interface | 5,052,672 | 44,960 |
+| Default features | 2,829,232 | 236,712 |
+| Default features and Verified HTTPS | 3,198,016 | 238,920 |
 
-For an experimental build, set
-`XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's 64-digit
+Set `XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's 64-digit
 hexadecimal Ed25519 public key when you build the firmware. The firmware
 mounts `/devices/network/https_client` only when it has a valid publisher
-key.
+key. A build without this variable contains the HTTPS client but does not
+mount it. The release workflow does not set the variable: even with the
+feature, released images would not mount the HTTPS client until
+[platforms#186](https://github.com/xila-project/platforms/issues/186) chooses
+the official trust store publisher key.
 
 Set `XILA_TRUST_ANCHORS_DIRECTORY` to the directory of signed anchor files
 when you build the seed image. To update an existing device, install new
