@@ -487,6 +487,11 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         check = tasks['check:wt32-sc01-plus-release-literal-loads']
         self.assertEqual(features(check['run']), features(release[0]))
         self.assertEqual(check['env']['XILA_TLS_ANCHOR_PUBLIC_KEY'], '')
+        # The development release builds the client with the same features as
+        # the release plus a key (decision 0081). Its literal load check must
+        # build the same features, because the features change the code.
+        key_check = tasks['check:wt32-sc01-plus-literal-loads']
+        self.assertEqual(features(key_check['run']), features(release[0]))
 
         variable = 'XILA_TLS_ANCHOR_PUBLIC_KEY'
         publisher = 'trust/anchor-publisher.public'
