@@ -10,6 +10,11 @@ espflash_version = "4.7.0"
 esp_idf_version = "v6.1.1"
 esp_idf_commit = "051e4c4eb20346e043cdd47bc388fde75ff8af63"
 nanoflash_version = "0.1.2"
+# package_manager commit of the `xila-package` command line that checks the
+# trust anchors of the development releases (trust/README.md, decision 0081).
+# Cargo.lock still locks an older package_manager without the `anchors`
+# commands. Use the locked commit when Cargo.lock reaches this one.
+xila_package_revision = "23fc2cf38a05ca45b11ddfc9a2995a0e904553f7"
 node_version = "24.22.0"
 wasm_bindgen_version = "0.2.129"
 taplo_version = "0.10.0"
@@ -685,6 +690,30 @@ env.XILA_FIRMWARE_NAME = "wt32-sc01-plus-release-literal-loads"
 description = "Check the WT32-SC01 Plus release configuration, without a publisher key, for wrong literal loads of the Xtensa compiler (ELF only, without debug information)"
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features development_transfer --config profile.release-embedded.debug=false"
+
+[tasks."setup:xila-package"]
+description = "Install the xila-package command line of package_manager at xila_package_revision in target/tools (trust/README.md)"
+run = '''
+set -eu
+root="target/tools/xila-package-{{ vars.xila_package_revision }}"
+if [ ! -x "$root/bin/xila-package" ]; then
+  cargo install --locked --git https://github.com/xila-project/package_manager \
+    --rev '{{ vars.xila_package_revision }}' --root "$root" xila-package-builder
+fi
+'''
+
+[tasks."check:trust-anchors"]
+description = "Verify the signed anchor files of trust/anchors against the development trust store publisher key (decision 0081)"
+depends = ["setup:xila-package"]
+run = '''
+set -eu
+if [ -z "$(find trust/anchors -maxdepth 1 -type f 2>/dev/null)" ]; then
+  echo "trust/anchors has no signed anchor files: see trust/README.md" >&2
+  exit 1
+fi
+"target/tools/xila-package-{{ vars.xila_package_revision }}/bin/xila-package" \
+  anchors verify trust/anchors --public-key trust/anchor-publisher.public
+'''
 
 [tasks."build:wt32-sc01-application"]
 tools.node = "{{ vars.node_version }}"
