@@ -49,7 +49,6 @@ class ReleaseToolchainPolicy(unittest.TestCase):
     def test_release_tasks_request_one_rust_toolchain(self):
         tasks, templates = read_definitions()
         release = [name for name in tasks if name.startswith('release:')]
-        self.assertIn('release:esp32-c3-generic', release)
         for name in release:
             requests = {
                 repr(tools_of(tasks[member], templates)['rust'])
@@ -60,6 +59,22 @@ class ReleaseToolchainPolicy(unittest.TestCase):
                 len(requests), 1,
                 f'{name} and its dependencies request different Rust toolchains: {sorted(requests)}',
             )
+
+    def test_riscv_generic_boards_request_both_targets(self):
+        tasks, templates = read_definitions()
+        requests = []
+        for board in ('esp32-c3-generic', 'esp32-c6-generic'):
+            with self.subTest(board=board):
+                members = closure(f'release:{board}', tasks)
+                for member in (f'build:{board}', 'image:headless-seed'):
+                    self.assertIn(member, members)
+                    requests.append(tools_of(tasks[member], templates)['rust'])
+        for request in requests:
+            self.assertEqual(request, requests[0])
+        self.assertEqual(
+            set(requests[0]['targets']),
+            {'riscv32imc-unknown-none-elf', 'riscv32imac-unknown-none-elf'},
+        )
 
 
 if __name__ == '__main__':
