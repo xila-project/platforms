@@ -30,7 +30,6 @@ contacts. Each root comes from the Mozilla root store (CCADB report
 | Host | Purpose | Current chain | Root anchor |
 | --- | --- | --- | --- |
 | `registry.xila.dev` | Registry `root.json`, `index.json` and entries | Let's Encrypt YR1, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
-| `xila-project.github.io` | Archives of the official packages | Let's Encrypt YR2, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
 | `github.com` | Archives of packages in GitHub releases (first request, answered with a redirect) | Sectigo Public Server Authentication CA DV E36 | Sectigo Public Server Authentication Root E46 |
 | `release-assets.githubusercontent.com` | Target of the GitHub release redirect | Let's Encrypt YR2, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
 | `objects.githubusercontent.com` | Earlier target of the GitHub release redirect | Let's Encrypt YR2, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
@@ -49,8 +48,22 @@ contacts. Each root comes from the Mozilla root store (CCADB report
   looks up the issuer of each certificate in order, so the path stops one
   certificate earlier, and Root E46 expires in 2046, USERTrust ECC in 2038.
 - A third-party package whose archive is on another host needs the root of
-  that host. Without it, the installation fails with a certificate error.
-  Nothing falls back to an unverified connection.
+  that host. Without it, the installation fails. Nothing falls back to an
+  unverified connection.
+
+## Error messages
+
+When the installer cannot authenticate a host, it prints one of these
+messages. The texts are those of the English locale.
+
+| Message | Cause | Action |
+| --- | --- | --- |
+| `package: response from <host> failed: Permission denied` | No anchor in `/system/trust/anchors` validates the certificate chain of `<host>`. For example, the set does not contain the root of the host. An anchor file with an invalid signature and an expired certificate give the same message. | Compare `<host>` with the table above. Add its root to the set (see "Update the anchors"). |
+| `package: response from <host> failed: Invalid state for operation` | The clock has no valid network time. The log contains `TLS: failed to get current time`. | Connect the board to a network that reaches its time server, wait for the synchronization and try again. |
+
+The message starts with `response from`, because the HTTPS device accepts the
+request first and reports the TLS error on the next read. A host without an
+anchor adds no `TLS:` line to the log.
 
 ## Update the anchors
 

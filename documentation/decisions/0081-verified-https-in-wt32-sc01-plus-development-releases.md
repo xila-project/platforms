@@ -41,14 +41,20 @@ HTTPS, and keep every other build without the key:
   task. `tools/ci/test_workflows.py` requires that only this task and the two
   literal load checks name the key variable, that only the development
   release workflow runs a `development-release:` task, and that no workflow
-  file names the variable or the key file.
+  file names the variable or the key file. It also requires that the literal
+  load check with the key builds the features of the release, so that it
+  covers the code that the development release ships.
 - The anchor set holds only the roots of the hosts that the package
   installer contacts: ISRG Root X1 and Sectigo Public Server Authentication
   Root E46, from the Mozilla root store. `trust/README.md` gives the hosts,
   the fingerprints and the reason for each root.
 - `check:trust-anchors` installs `xila-package` from package_manager
-  `xila_package_revision`. Platforms' `Cargo.lock` locks an older
-  package_manager without the `anchors` commands.
+  `xila_package_revision`, with the pinned Rust of `setup:xila-package`.
+  Platforms' `Cargo.lock` locks an older package_manager without the
+  `anchors` commands.
+- The `native` job of continuous integration runs `check:trust-anchors`, so
+  a wrong anchor file fails the pull request that changes it. The task is
+  offline.
 
 ## Impact on the design priorities
 
@@ -56,7 +62,7 @@ Firmware flash and RAM are those of the build with a key in decision 0079.
 Measured on 2026-12-21 on this branch (Platforms `65a8d752`, Core
 `161f9342`), `release:wt32-sc01-plus` with the release features (defaults and
 `development_transfer`), `release-embedded`, WAMR classic, the interim
-public key and the unsigned anchor files staged in the seed image:
+public key and the signed anchor files staged in the seed image:
 
 | Metric | Bytes |
 | --- | ---: |
@@ -90,7 +96,7 @@ firmware.
   core#1322 are solved.
 - Set the key in the workflow file. The workflow runs mise tasks only, and
   the key would then have two sources: the file and the workflow.
-- Seed the full Mozilla root store. The installer contacts five hosts that
+- Seed the full Mozilla root store. The installer contacts four hosts that
   two roots cover. Each additional root is one more authority that can issue
   a certificate that the device accepts.
 - Use USERTrust ECC Certification Authority for `github.com`. It is the top
@@ -106,14 +112,18 @@ firmware.
 
 ## Consequences
 
-The development release fails until the maintainer signs the anchor files
-and commits them to `trust/anchors/`. Ordinary continuous integration does
-not run `check:trust-anchors`, so a change to `trust/` shows its error only
-in the next development release.
+The maintainer signed the anchor files and committed them to
+`trust/anchors/`. `mise run check:trust-anchors` passes. The `native` job
+runs it, so a change to `trust/` that breaks a signature fails the pull
+request.
 
 When a host changes its certificate authority, the device refuses the host
 until the anchors are signed again. A package archive on a host that the
-set does not cover fails to install with a certificate error.
+set does not cover fails to install with
+`response from <host> failed: Permission denied`. A board without
+synchronized network time prints
+`response from <host> failed: Invalid state for operation`. `trust/README.md`
+explains both messages.
 
 ## References
 
