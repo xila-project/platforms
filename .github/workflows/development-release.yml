@@ -75,7 +75,7 @@ jobs:
             graphics: true
           - board: wt32-sc01-plus
             name: WT32-SC01 Plus
-            task: release:wt32-sc01-plus
+            task: development-release:wt32-sc01-plus
             packages: ci:packages-espressif
             rust-action: false
             xtensa: true

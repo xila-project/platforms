@@ -306,10 +306,18 @@ of layout revision 2
   optimization inlines differently. The Core feature still costs 312 bytes
   of heap in the network manager and 8 bytes for each TCP socket
   ([core#1320](https://github.com/xila-project/core/issues/1320)). The
-  release workflow does not set the variable, so released images have no
-  HTTPS client until
+  release workflow and continuous integration do not set the variable, so
+  their images have no HTTPS client until
   [platforms#186](https://github.com/xila-project/platforms/issues/186)
   chooses the official publisher key.
+- The development release (`.github/workflows/development-release.yml`)
+  builds this board with the interim publisher key of
+  `trust/anchor-publisher.public` and seeds the signed anchors of
+  `trust/anchors`
+  ([decision 0081](../../../documentation/decisions/0081-verified-https-in-wt32-sc01-plus-development-releases.md)).
+  Its images install packages from the official registry over verified
+  HTTPS. [`trust/README.md`](../../../trust/README.md) lists the hosts and
+  the roots.
 - A value that is not 64 hexadecimal digits stops the build. The registry
   root key cannot replace the publisher key: it verifies registry metadata,
   not HTTPS servers.
@@ -335,8 +343,8 @@ install that file on a board.
 
 A build with the key is not ready for a release:
 
-- No tool signs anchor files yet
-  ([package_manager#130](https://github.com/xila-project/package_manager/issues/130)).
+- The anchor file format has no algorithm identifier and no rollback
+  protection ([core#1322](https://github.com/xila-project/core/issues/1322)).
 - Network time is not authenticated
   ([core#1008](https://github.com/xila-project/core/issues/1008)). An
   attacker on the network path can move the validation time into the
@@ -682,6 +690,7 @@ Design decisions that concern this crate:
 - [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
 - [0073. Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)
 - [0079. Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set](../../../documentation/decisions/0079-wt32-sc01-plus-verified-https.md)
+- [0081. Build verified HTTPS into the WT32-SC01 Plus development releases](../../../documentation/decisions/0081-verified-https-in-wt32-sc01-plus-development-releases.md)
 
 ## Flashing with nanoflash
 

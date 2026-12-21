@@ -248,6 +248,19 @@ description = "Build and validate the ESP32-C6 generic board release files"
 depends = ["build:esp32-c6-generic", "image:headless-seed esp32-c6-generic"]
 run = "python3 tools/ci/package_board.py esp32-c6-generic"
 
+[tasks."development-release:wt32-sc01-plus"]
+description = "Build and validate the WT32-SC01 Plus development release files with verified HTTPS: the publisher key of trust/anchor-publisher.public and the signed anchors of trust/anchors (decision 0081)"
+# Only the development release workflow runs this task. The other release
+# and build tasks never set the publisher key (decision 0079).
+depends = ["check:trust-anchors"]
+run = '''
+set -eu
+XILA_TLS_ANCHOR_PUBLIC_KEY=$(cat trust/anchor-publisher.public)
+XILA_TRUST_ANCHORS_DIRECTORY="$PWD/trust/anchors"
+export XILA_TLS_ANCHOR_PUBLIC_KEY XILA_TRUST_ANCHORS_DIRECTORY
+mise run release:wt32-sc01-plus
+'''
+
 [tasks."release:development-publish"]
 description = "Publish the combined board bundle of XILA_DEVELOPMENT_DIRECTORY as an immutable development pre-release of XILA_DEVELOPMENT_COMMIT"
 run = "python3 tools/ci/publish_development.py --target \"$XILA_DEVELOPMENT_COMMIT\" --directory \"$XILA_DEVELOPMENT_DIRECTORY\""
