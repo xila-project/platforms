@@ -4,7 +4,7 @@
 - Date: 2026-12-21
 - Source: Recorded in [platforms#186](https://github.com/xila-project/platforms/issues/186)
 - Crates: `xila-board-wt32-sc01-plus`
-- Review trigger: the release workflow gets a publisher key (core#1008, core#1011 and core#1322 are closed), the anchor file format changes (core#1322), the certificate chain of a host in `trust/README.md` changes, or Platforms' `Cargo.lock` reaches `xila_package_revision`.
+- Review trigger: the release workflow gets a publisher key (core#1008, core#1011 and core#1322 are closed), the anchor file format changes (core#1322), or the certificate chain of a host in `trust/README.md` changes.
 
 ## Context
 
@@ -50,8 +50,9 @@ HTTPS, and keep every other build without the key:
   the fingerprints and the reason for each root.
 - `check:trust-anchors` installs `xila-package` from package_manager
   `xila_package_revision`, with the pinned Rust of `setup:xila-package`.
-  Platforms' `Cargo.lock` locks an older package_manager without the
-  `anchors` commands.
+  Platforms' `Cargo.lock` locked an older package_manager without the
+  `anchors` commands on the date of this record. It locks the same commit
+  since 2026-12-22, with root format 3.
 - The `native` job of continuous integration runs `check:trust-anchors`, so
   a wrong anchor file fails the pull request that changes it. The task is
   offline.
