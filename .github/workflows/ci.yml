@@ -65,6 +65,10 @@ jobs:
         run: mise run test:seed
       - name: "Test | Console file transfer"
         run: mise run test:development-transfer
+      - name: "Test | Development trust anchors"
+        # Offline check of the signed files of trust/anchors, which the
+        # development release workflow runs only after the merge (decision 0081).
+        run: mise run check:trust-anchors
       - name: "Test | Native firmware"
         run: mise run firmware:test
       - name: "Test | Profiling"

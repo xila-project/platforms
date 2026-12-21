@@ -536,6 +536,12 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         check_key = tomllib.loads(read('mise.toml'))['tasks'][
             'check:wt32-sc01-plus-literal-loads']['env']['XILA_TLS_ANCHOR_PUBLIC_KEY']
         self.assertNotEqual(key.strip(), check_key)
+        # A wrong anchor file must fail a pull request, not the development
+        # release after the merge, and the tool must use the pinned Rust.
+        native = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']['native']
+        self.assertIn('mise run check:trust-anchors', [step.get('run') for step in native['steps']])
+        setup = tomllib.loads(read('mise.toml'))['tasks']['setup:xila-package']
+        self.assertEqual(setup['tools']['rust']['version'], '{{ vars.rust_version }}')
         anchors = ROOT / 'trust/anchors'
         for path in sorted(anchors.iterdir()) if anchors.is_dir() else []:
             self.assertRegex(path.name, r'^[0-9a-f]{64}$')
