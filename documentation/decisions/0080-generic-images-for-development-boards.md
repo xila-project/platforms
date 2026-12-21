@@ -54,7 +54,13 @@ the image does not depend on a board.
 - **Flash type.** The image uses dual I/O flash. Modules with octal flash, for
   example the ESP32-S3-WROOM-2, are not supported.
 - **Release files.** The release bundle names each image with its board
-  identifier. The website selects it from the chip.
+  identifier. The website selects it from the chip. The development release
+  workflow builds the four boards. The storage image comes from the `headless`
+  profile of `tools/fs_image`, which seeds the official registry and the time
+  zone and installs no application. The release firmware has the default
+  features of the board: unlike the WT32-SC01 Plus, no catalog needs the
+  console file transfer (decision 0061). The flash header of every image is
+  DIO, 4 MiB and 40 MHz. `package_board.py` checks it.
 
 ## Impact on the design priorities
 

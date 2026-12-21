@@ -228,6 +228,26 @@ depends = [
 ]
 run = "python3 tools/ci/package_board.py wt32-sc01-plus"
 
+[tasks."release:esp32-generic"]
+description = "Build and validate the ESP32 generic board release files"
+depends = ["build:esp32-generic", "image:headless-seed esp32-generic"]
+run = "python3 tools/ci/package_board.py esp32-generic"
+
+[tasks."release:esp32-s3-generic"]
+description = "Build and validate the ESP32-S3 generic board release files"
+depends = ["build:esp32-s3-generic", "image:headless-seed esp32-s3-generic"]
+run = "python3 tools/ci/package_board.py esp32-s3-generic"
+
+[tasks."release:esp32-c3-generic"]
+description = "Build and validate the ESP32-C3 generic board release files"
+depends = ["build:esp32-c3-generic", "image:headless-seed esp32-c3-generic"]
+run = "python3 tools/ci/package_board.py esp32-c3-generic"
+
+[tasks."release:esp32-c6-generic"]
+description = "Build and validate the ESP32-C6 generic board release files"
+depends = ["build:esp32-c6-generic", "image:headless-seed esp32-c6-generic"]
+run = "python3 tools/ci/package_board.py esp32-c6-generic"
+
 [tasks."release:development-publish"]
 description = "Publish the combined board bundle of XILA_DEVELOPMENT_DIRECTORY as an immutable development pre-release of XILA_DEVELOPMENT_COMMIT"
 run = "python3 tools/ci/publish_development.py --target \"$XILA_DEVELOPMENT_COMMIT\" --directory \"$XILA_DEVELOPMENT_DIRECTORY\""

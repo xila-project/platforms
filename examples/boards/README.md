@@ -115,6 +115,10 @@ gives the reasons.
 | [`esp32-c3-generic`](esp32-c3-generic) | ESP32-C3 | UART0, TX GPIO21, RX GPIO20 | shell, file system, Wi-Fi (no WebAssembly engine) |
 | [`esp32-c6-generic`](esp32-c6-generic) | ESP32-C6 | UART0, TX GPIO16, RX GPIO17 | shell, file system, Wasmi, package installer |
 
+Each generic board has a development release bundle (`release:<board>` task).
+The bundle holds the bootloader, the firmware, a storage image without
+applications, the layout, and the full install and firmware update manifests.
+
 Every generic image has these properties:
 
 - The console is UART0 at 115200 baud. Connect the UART port of the board, the
