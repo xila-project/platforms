@@ -58,19 +58,36 @@ HTTPS, and keep every other build without the key:
 
 ## Impact on the design priorities
 
-Firmware flash and RAM are those of the build with a key in decision 0079.
-Measured on 2026-12-21 on this branch (Platforms `65a8d752`, Core
-`161f9342`), `release:wt32-sc01-plus` with the release features (defaults and
-`development_transfer`), `release-embedded`, WAMR classic, the interim
-public key and the signed anchor files staged in the seed image:
+Firmware flash and RAM are those of a build with a key (decision 0079).
+Measured on 2026-12-21 on platforms#609, based on Platforms `d469cc39`, with
+Core `161f9342`, the release features (defaults and `development_transfer`),
+`release-embedded` with debug information, WAMR classic and the interim
+public key:
 
 | Metric | Bytes |
 | --- | ---: |
-| Application image | 3,814,240 |
-| Free space in each 6 MiB firmware slot | 2,477,216 |
+| Application image | 3,814,336 |
+| Free space in each 6 MiB firmware slot | 2,477,120 |
 | Static RAM (`.data` and `.bss`) | 243,276 |
 | `.rwtext`, `.rwtext.checked` and `.rwtext.wifi` | 53,500 |
 | Main stack (`_stack_start` minus `_stack_end`) | 43,944 |
+
+The main stack is 2,984 bytes above the 40 KiB minimum that the board linker
+script requires. Decision 0079 gives 45,928 bytes for a build with a key.
+That measurement does not contain platforms#571, which moved flash code to
+internal RAM and reduced the main stack of this board by 1,160 bytes. The
+cause of the other 824 bytes is not measured. When internal RAM use grows by
+more than the margin, the link fails.
+[platforms#394](https://github.com/xila-project/platforms/issues/394) tracks
+the measurement of the real stack use, which must come before a change of the
+minimum.
+
+The literal load check of this configuration, with debug information, passed
+on the same day: 9,137 functions, no incorrect load, 52 minutes with two
+Cargo jobs. The stack frame check of the same ELF passed. Its largest frame
+is the known frame of `drivers_espressif::speaker::new_system` (20,624
+bytes), and the next is 9,808 bytes for a limit of 10,986 bytes. Continuous
+integration runs both checks on the same features without debug information.
 
 The build without a key, which continuous integration measures, has 2,914,336
 bytes of image and 241,268 bytes of static RAM (decision 0079). The
