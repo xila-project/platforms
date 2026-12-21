@@ -822,12 +822,13 @@ async fn start(task_manager: &'static task::Manager) {
         .await
         .expect("Failed to mount HTTP client device");
 
-        #[cfg(feature = "transport_layer_security")]
-        if let Some(publisher_key) = option_env!("XILA_TLS_ANCHOR_PUBLIC_KEY") {
+        // build.rs sets `xila_https_client` only with a publisher key.
+        #[cfg(xila_https_client)]
+        {
             match drivers_shared::devices::HttpsClientDevice::configure(
                 manager,
                 task_manager,
-                publisher_key,
+                env!("XILA_TLS_ANCHOR_PUBLIC_KEY"),
                 Some(BUILD_EPOCH),
                 core::num::NonZeroUsize::new(2).unwrap(),
             ) {

@@ -104,12 +104,13 @@ const PSRAM_FREQUENCY: SpiRamFreq = SpiRamFreq::Freq80m;
 /// this, not the image header, sets the flash clock once the firmware runs.
 const FLASH_FREQUENCY: FlashFreq = FlashFreq::FlashFreq80m;
 
-#[cfg(all(feature = "transport_layer_security", feature = "usb-human-interface"))]
+#[cfg(all(xila_https_client, feature = "usb-human-interface"))]
 fn initialize_heap() -> &'static drivers_espressif::memory::MemoryManager {
     use core::mem::MaybeUninit;
 
-    // Leave 4 KiB more internal SRAM for the main stack when both features
-    // are enabled. The board linker still checks the 40 KiB minimum.
+    // Leave 4 KiB more internal SRAM for the main stack when the build has
+    // both the HTTPS client and the USB human interface. The board linker
+    // still checks the 40 KiB minimum.
     const HEAP_SIZE: usize = firmware::HEAP_SIZE - 4 * 1024;
     static mut HEAP: [MaybeUninit<u8>; HEAP_SIZE] = [MaybeUninit::uninit(); HEAP_SIZE];
 
@@ -121,9 +122,9 @@ fn initialize_heap() -> &'static drivers_espressif::memory::MemoryManager {
 #[esp_hal::main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CPU_CLOCK));
-    #[cfg(not(all(feature = "transport_layer_security", feature = "usb-human-interface")))]
+    #[cfg(not(all(xila_https_client, feature = "usb-human-interface")))]
     let heap = firmware::initialize_heap();
-    #[cfg(all(feature = "transport_layer_security", feature = "usb-human-interface"))]
+    #[cfg(all(xila_https_client, feature = "usb-human-interface"))]
     let heap = initialize_heap();
     #[cfg(feature = "crash")]
     let pending_crash = firmware::crash::early_boot(crash_metadata());

@@ -1,6 +1,6 @@
 # 0023. One shared Espressif firmware crate and one crate per board
 
-- Status: Accepted (WT32-SC01 Plus layout superseded by 0073)
+- Status: Accepted (WT32-SC01 Plus layout superseded by 0073, HTTPS section superseded by 0079)
 - Date: 2026-11-22
 - Source: Recorded (https://github.com/xila-project/platforms/pull/175)
 - Crates: `xila-firmware-espressif, xila-board-esp32-s3-qemu, xila-board-esp32-c3-qemu, xila-board-esp32-c3-devkitm-1, xila-board-esp32-c6-qemu, xila-board-esp32-p4-function-ev-board, xila-board-wt32-sc01, xila-board-wt32-sc01-plus`
@@ -114,6 +114,10 @@ function with the same name).
 See the [WT32-SC01 measurements](../../examples/boards/wt32-sc01/README.md#wamr-interpreter-in-instruction-ram).
 
 ## Verified HTTPS on the WT32-SC01 Plus
+
+Superseded by [0079](0079-wt32-sc01-plus-verified-https.md): layout
+revision 2 has room for the client, and the board builds it when a
+publisher key is set. The text below records the earlier decision.
 
 Keep the 4 MiB factory partition and the existing LittleFS offset.
 The default and USB human interface images fit with TLS disabled. With the

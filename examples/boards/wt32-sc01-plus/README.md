@@ -289,37 +289,61 @@ Settings continues to use DHCP.
 
 ## Verified HTTPS
 
-The default firmware includes Wi-Fi. Verified HTTPS (the
-`transport_layer_security` feature) is off by default. To include it, pass
-`--features transport_layer_security`, for example
-`mise run build:wt32-sc01-plus-application -- --features transport_layer_security`.
-The image with it fits the 6 MiB firmware slots of layout revision 2
+The board enables Wi-Fi and the `transport_layer_security` feature by
+default. The firmware contains the HTTPS client only when
+`XILA_TLS_ANCHOR_PUBLIC_KEY` is set at build time
+([decision 0079](../../../documentation/decisions/0079-wt32-sc01-plus-verified-https.md)).
+Set it to the trust store publisher's 64-digit hexadecimal Ed25519 public
+key, then run the board build task, for example
+`mise run build:wt32-sc01-plus-application`. The firmware mounts the client
+at `/devices/network/https_client`. The client fits the 6 MiB firmware slots
+of layout revision 2
 ([decision 0073](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)).
 
-A build with Verified HTTPS is subject to
-[platforms#432](https://github.com/xila-project/platforms/issues/432):
-Espressif Rust 1.100.0.0 compiles 3 literal loads in 2 functions of the
-`rustls` TLS handshake parser wrongly, and the literal load check reports
-them:
-`mise run check:wt32-sc01-plus-literal-loads -- --features transport_layer_security`.
-Do not rely on such a build until #432 has a fixed compiler or a
-workaround.
+- Without the variable, the build prints a warning that verified HTTPS is
+  not built. The image has no TLS code. Its size differs from the image
+  without the feature by a few KiB in either direction, because link-time
+  optimization inlines differently. The Core feature still costs 312 bytes
+  of heap in the network manager and 8 bytes for each TCP socket
+  ([core#1320](https://github.com/xila-project/core/issues/1320)). The
+  release workflow does not set the variable, so released images have no
+  HTTPS client until
+  [platforms#186](https://github.com/xila-project/platforms/issues/186)
+  chooses the official publisher key.
+- A value that is not 64 hexadecimal digits stops the build. The registry
+  root key cannot replace the publisher key: it verifies registry metadata,
+  not HTTPS servers.
+- With the key, the image needs 899,952 bytes more flash, 2,176 bytes more
+  static RAM and 3,824 bytes more code in internal RAM (`.rwtext`), measured
+  on 2026-12-20. The main stack of the default variant goes from 51,920 to
+  45,928 bytes. The USB human interface variant reserves 4 KiB less internal
+  heap, so that the main stack keeps 40 KiB.
 
-Measured on 2026-12-20 with the WAMR classic engine, on layout revision 2 (#568) rebased on `main` (`24510631`, with `multicast-dns` and `power-management` in the default features):
+Espressif Rust 1.100.0.0 generates incorrect loads in the TLS handshake
+parser of Rustls
+([platforms#432](https://github.com/xila-project/platforms/issues/432)). With
+the key, the board build tasks pass `-C llvm-args=-combiner-disabled` to the
+final binary and set `XILA_XTENSA_COMBINER_DISABLED=1`. The build script of
+`xila-firmware-espressif` stops an Xtensa build with the key that does not
+set this variable. `cargo check` and Clippy generate no machine code: with the
+key, set the variable for that one command, for example
+`XILA_XTENSA_COMBINER_DISABLED=1 cargo clippy ...`. Do not export it in your
+shell, because it would also hide a later build without the option. `mise run check:wt32-sc01-plus-literal-loads`
+builds the client with a check public key and checks the machine code. It
+writes `target/espressif-emulator/wt32-sc01-plus-literal-loads.elf`. Do not
+install that file on a board.
 
-| Build | Application bytes | Static RAM bytes |
-|---|---:|---:|
-| Default features | 2,829,232 | 236,712 |
-| Default features and Verified HTTPS | 3,198,016 | 238,920 |
+A build with the key is not ready for a release:
 
-Set `XILA_TLS_ANCHOR_PUBLIC_KEY` to the trust store publisher's 64-digit
-hexadecimal Ed25519 public key when you build the firmware. The firmware
-mounts `/devices/network/https_client` only when it has a valid publisher
-key. A build without this variable contains the HTTPS client but does not
-mount it. The release workflow does not set the variable: even with the
-feature, released images would not mount the HTTPS client until
-[platforms#186](https://github.com/xila-project/platforms/issues/186) chooses
-the official trust store publisher key.
+- No tool signs anchor files yet
+  ([package_manager#130](https://github.com/xila-project/package_manager/issues/130)).
+- Network time is not authenticated
+  ([core#1008](https://github.com/xila-project/core/issues/1008)). An
+  attacker on the network path can move the validation time into the
+  validity period of a certificate.
+- The build uses WebPKI `0.104.0-alpha.9`. A release needs a stable WebPKI
+  with both Key Usage checks
+  ([core#1011](https://github.com/xila-project/core/issues/1011)).
 
 Set `XILA_TRUST_ANCHORS_DIRECTORY` to the directory of signed anchor files
 when you build the seed image. To update an existing device, install new
@@ -332,6 +356,16 @@ The board allows two concurrent TLS connections. A missing or invalid
 anchor prevents the connection. HTTPS requires a successful network time
 synchronization. The client rejects UTC before the firmware build date or
 before the latest time already observed by TLS.
+
+To leave the feature out, use `--no-default-features` and name the other
+board features. `mise run check:wt32-sc01-plus-release-literal-loads` checks
+the features and the key of the configuration that continuous integration
+and the releases build: the default features and `development_transfer`,
+without a key. It builds without debug information to stay inside the time
+limit of continuous integration, and debug information changes the generated
+code: on 2026-12-20 its `.text` was 15,242 bytes smaller than in the released
+build. A check of the released build itself, with debug information, passed
+on the same day (decision 0079).
 
 ## Time synchronization
 
@@ -647,6 +681,7 @@ Design decisions that concern this crate:
 - [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
 - [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
 - [0073. Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)
+- [0079. Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set](../../../documentation/decisions/0079-wt32-sc01-plus-verified-https.md)
 
 ## Flashing with nanoflash
 

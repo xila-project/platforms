@@ -469,6 +469,38 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             assert_setup(env)
             assert_setup(env | {'GIT_ALLOW_PROTOCOL': ''})
 
+    def test_wt32_sc01_plus_release_check_builds_the_release_without_a_key(self):
+        # CI and the releases build the WT32-SC01 Plus without the HTTPS client
+        # because nothing sets the trust store publisher key (decision 0079).
+        # The literal load check of that image must build the same features.
+        files = {name: tomllib.loads(read(name)) for name in ('mise.toml', 'mise.ci.toml', 'mise.development.toml')}
+        tasks = {name: task for document in files.values() for name, task in document.get('tasks', {}).items()}
+
+        def features(arguments):
+            return re.findall(r'(?:--no-default-features|--all-features|(?:--features|-F)[ =]?\S+)', arguments)
+
+        release = [
+            dependency for dependency in tasks['release:wt32-sc01-plus']['depends']
+            if dependency.startswith('build:wt32-sc01-plus-application')
+        ]
+        self.assertEqual(len(release), 1)
+        check = tasks['check:wt32-sc01-plus-release-literal-loads']
+        self.assertEqual(features(check['run']), features(release[0]))
+        self.assertEqual(check['env']['XILA_TLS_ANCHOR_PUBLIC_KEY'], '')
+
+        variable = 'XILA_TLS_ANCHOR_PUBLIC_KEY'
+        for path in sorted((ROOT / '.github').rglob('*.y*ml')):
+            self.assertNotIn(variable, path.read_text(), path)
+        for name, document in files.items():
+            self.assertNotIn(variable, document.get('env', {}), name)
+        check_key = tasks['check:wt32-sc01-plus-literal-loads']['env'][variable]
+        for name, task in tasks.items():
+            text = repr(task)
+            if name.startswith(('release:', 'build:')):
+                self.assertNotIn(variable, text, name)
+            if not name.startswith('check:'):
+                self.assertNotIn(check_key, text, name)
+
     def test_driver_and_seed_checks_are_required(self):
         ci = read('.github/workflows/ci.yml')
         for task in ('clippy:drivers', 'test:drivers', 'test:seed', 'firmware:test',

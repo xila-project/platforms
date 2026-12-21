@@ -43,7 +43,7 @@ draft waits for platforms#246.
 | 0020 |  Espressif QEMU fork as the CI emulator | Accepted | 2026-11-19 |
 | 0021 |  portable-atomic on chips without compare-and-swap | Accepted | 2026-11-19 |
 | 0022 |  Pointer drivers queue events so short taps are not lost | Accepted | 2026-11-20 |
-| 0023 |  One shared Espressif firmware crate and one crate per board | Accepted (WT32-SC01 Plus layout superseded by 0073) | 2026-11-22 |
+| 0023 |  One shared Espressif firmware crate and one crate per board | Accepted (WT32-SC01 Plus layout superseded by 0073, HTTPS section superseded by 0079) | 2026-11-22 |
 | 0024 |  Browser draw buffer: one bounded row tile | Accepted | 2026-11-22 |
 | 0025 |  Executable memory for native executables per target | Accepted | 2026-11-22 |
 | 0026 |  Host file system entry operations act on pinned directory handles | Accepted | 2026-11-22 |
@@ -94,3 +94,4 @@ draft waits for platforms#246.
 | [0074](0074-espressif-flash-access-through-esp-hal.md) | Access the Espressif flash through `esp_hal::flash` | Accepted (supersedes the `esp-storage` pin of 0052) | 2026-12-19 |
 | [0077](0077-stage-browser-application-uploads.md) | Stage browser application uploads on the selected disk | Accepted | 2026-12-19 |
 | [0078](0078-receive-espressif-uart-console-input-in-the-interrupt.md) | Receive Espressif UART console input in the interrupt handler | Accepted | 2026-12-20 |
+| [0079](0079-wt32-sc01-plus-verified-https.md) | Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set | Proposed (supersedes the HTTPS section of 0023) | 2026-12-20 |
