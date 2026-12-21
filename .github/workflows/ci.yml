@@ -348,6 +348,12 @@ jobs:
             graphics: false
             task: build:esp32-c6-generic
             size-report: true
+          - board: esp32-s3-generic
+            name: ESP32-S3 development board
+            xtensa: true
+            graphics: false
+            task: build:esp32-s3-generic
+            size-report: true
           - board: esp32-generic
             name: ESP32 development board
             xtensa: true

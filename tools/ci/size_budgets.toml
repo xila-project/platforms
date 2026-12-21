@@ -147,3 +147,16 @@ flash_budget_bytes = 1310720
 flash_reason = "Measured 1,233,104 bytes on 2026-12-20 with the WAMR classic engine and the package installer on main at d4973f0e (esp-hal 1.3.0), 58.8% of the 2 MiB partition. Round up to the next 64 KiB, then allow one more 64 KiB page."
 static_ram_budget_bytes = 114688
 static_ram_reason = "Measured 107,152 bytes on 2026-12-20 (1,024 bytes `.data`, 106,128 bytes `.bss`), rounded up to the next 4 KiB, plus 4 KiB of growth. The static data holds the 96 KiB heap reservation, which leaves the main stack 89,456 bytes. Static data reduces the main stack, and RAM is the first design priority."
+
+[board."esp32-s3-generic"]
+name = "ESP32-S3 development board"
+elf = "target/espressif-emulator/esp32-s3-generic.elf"
+image = "target/espressif-emulator/esp32-s3-generic-application.bin"
+layout = "examples/boards/esp32-s3-generic/layout.toml"
+partition = "firmware"
+ram_bytes = 341760
+ram_source = "The dram_seg of esp-bootloader-esp-idf 0.7.0 ld/esp32s3/memory.x: 0x3FC88000 to 0x3FCDB700."
+flash_budget_bytes = 1900544
+flash_reason = "Measured 1,823,456 bytes on 2026-12-21 with the WAMR classic engine, Wi-Fi and the package installer, without the opt-in `psram` feature (esp-hal 1.3.0), 58.0% of the 3 MiB partition. Round up to the next 64 KiB, then allow one more 64 KiB page."
+static_ram_budget_bytes = 237568
+static_ram_reason = "Measured 233,372 bytes on 2026-12-21 (13,516 bytes `.data`, 219,856 bytes `.bss`), rounded up to the next 4 KiB, plus 4 KiB of growth. Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi and leaves the main stack 63,616 bytes. Static data reduces the internal heap, and RAM is the first design priority."
