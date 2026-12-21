@@ -41,11 +41,26 @@ the image does not depend on a board.
   rest unused. 8 MiB and 16 MiB layouts need a storage partition that
   follows the detected flash size, and the firmware reads the storage
   partition at build time (platforms#600).
-- **Memory.** The image uses the internal memory only, except on the ESP32-S3,
-  where esp-hal can detect an external PSRAM at run time (see the record of
-  that board in its pull request). The ESP32 leaves its PSRAM unused.
+- **Memory.** The image uses the internal memory only. The ESP32-S3 has an
+  opt-in `psram` feature that lets esp-hal detect quad or octal PSRAM and its
+  size at run time, at 40 MHz. It is off in the default and in the release
+  image: the automatic mode of esp-hal 1.3.0 leaves the flash controller in a
+  slow mode and changes SPI1 when a module has no PSRAM, and its quad
+  detection accepts any identifier except 0xFFFFFF. A hardware test of three
+  modules must pass before the feature is on by default
+  ([platforms#606](https://github.com/xila-project/platforms/issues/606)).
+  The ESP32 leaves its PSRAM unused: it needs compiler workarounds for it,
+  which cost flash on every module.
+- **Flash type.** The image uses dual I/O flash. Modules with octal flash, for
+  example the ESP32-S3-WROOM-2, are not supported.
 - **Release files.** The release bundle names each image with its board
-  identifier. The website selects it from the chip.
+  identifier. The website selects it from the chip. The development release
+  workflow builds the four boards. The storage image comes from the `headless`
+  profile of `tools/fs_image`, which seeds the official registry and the time
+  zone and installs no application. The release firmware has the default
+  features of the board: unlike the WT32-SC01 Plus, no catalog needs the
+  console file transfer (decision 0061). The flash header of every image is
+  DIO, 4 MiB and 40 MHz. `package_board.py` checks it.
 
 ## Impact on the design priorities
 
@@ -57,10 +72,13 @@ watchdog as the hardware boards. CPU time: none.
 
 ## Measured sizes
 
-`release-embedded`, Platforms `d4973f0e`, esp-hal 1.3.0, 2026-12-20.
+`release-embedded`, esp-hal 1.3.0. The ESP32-S3 row dates from 2026-12-21 (default features, no PSRAM). The other rows date from 2026-12-20 on Platforms `d4973f0e`.
 
 | Image | Features | Image (bytes) | Partition | Static RAM (bytes) |
 |---|---|---:|---:|---:|
+| `esp32-s3-generic` | WAMR, package installer, Wi-Fi | 1,823,456 | 3,145,728 (58.0 %) | 233,372 |
+| `esp32-generic` | WAMR, package installer | 1,233,104 | 2,097,152 (58.8 %) | 107,152 |
+| `esp32-c3-generic` | Wi-Fi, no WebAssembly | 1,300,432 | 2,097,152 (62.0 %) | 263,652 |
 | `esp32-c6-generic` | Wasmi, package installer, SLH-DSA signatures | 1,632,144 | 2,621,440 (62.3 %) | 288,680 |
 
 ## Alternatives that were rejected
@@ -74,6 +92,9 @@ watchdog as the hardware boards. CPU time: none.
 
 ## Consequences
 
+The ESP32-C3 image replaces the `esp32-c3-devkitm-1` board crate. Both were
+the same image on the same layout, so a flashed board keeps its files. The old
+name and its build and flash tasks are gone (before 1.0, platforms#448).
 Decision 0023 no longer states that no generic hardware build remains.
 Decision 0005 keeps its reference set for validation: the generic images are
 build-only until a person runs them on a board of each chip.

@@ -7284,7 +7284,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "xila-board-esp32-c3-devkitm-1"
+name = "xila-board-esp32-c3-generic"
 version = "0.1.0"
 dependencies = [
  "esp-bootloader-esp-idf",
@@ -7334,6 +7334,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "xila-board-esp32-generic"
+version = "0.1.0"
+dependencies = [
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "nanoflash",
+ "static_cell",
+ "xila-drivers-espressif",
+ "xila-firmware-espressif",
+]
+
+[[package]]
 name = "xila-board-esp32-p4-function-ev-board"
 version = "0.1.0"
 dependencies = [
@@ -7342,6 +7355,18 @@ dependencies = [
  "esp-println",
  "nanoflash",
  "xila",
+ "xila-drivers-espressif",
+ "xila-firmware-espressif",
+]
+
+[[package]]
+name = "xila-board-esp32-s3-generic"
+version = "0.1.0"
+dependencies = [
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "nanoflash",
  "xila-drivers-espressif",
  "xila-firmware-espressif",
 ]
