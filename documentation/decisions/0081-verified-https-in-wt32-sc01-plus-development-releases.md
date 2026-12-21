@@ -113,7 +113,7 @@ firmware.
   core#1322 are solved.
 - Set the key in the workflow file. The workflow runs mise tasks only, and
   the key would then have two sources: the file and the workflow.
-- Seed the full Mozilla root store. The installer contacts four hosts that
+- Seed the full Mozilla root store. The installer contacts five hosts that
   two roots cover. Each additional root is one more authority that can issue
   a certificate that the device accepts.
 - Use USERTrust ECC Certification Authority for `github.com`. It is the top

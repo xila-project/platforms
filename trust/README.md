@@ -30,7 +30,8 @@ contacts. Each root comes from the Mozilla root store (CCADB report
 | Host | Purpose | Current chain | Root anchor |
 | --- | --- | --- | --- |
 | `registry.xila.dev` | Registry `root.json`, `index.json` and entries | Let's Encrypt YR1, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
-| `github.com` | Archives of packages in GitHub releases (first request, answered with a redirect) | Sectigo Public Server Authentication CA DV E36 | Sectigo Public Server Authentication Root E46 |
+| `xila-project.github.io` | Archives of the official packages | Let's Encrypt YR2, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
+| `github.com` | Archives of community packages in GitHub releases (first request, answered with a redirect) | Sectigo Public Server Authentication CA DV E36 | Sectigo Public Server Authentication Root E46 |
 | `release-assets.githubusercontent.com` | Target of the GitHub release redirect | Let's Encrypt YR2, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
 | `objects.githubusercontent.com` | Earlier target of the GitHub release redirect | Let's Encrypt YR2, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
 
