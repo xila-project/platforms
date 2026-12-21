@@ -489,8 +489,10 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(check['env']['XILA_TLS_ANCHOR_PUBLIC_KEY'], '')
 
         variable = 'XILA_TLS_ANCHOR_PUBLIC_KEY'
+        publisher = 'trust/anchor-publisher.public'
         for path in sorted((ROOT / '.github').rglob('*.y*ml')):
             self.assertNotIn(variable, path.read_text(), path)
+            self.assertNotIn(publisher, path.read_text(), path)
         for name, document in files.items():
             self.assertNotIn(variable, document.get('env', {}), name)
         check_key = tasks['check:wt32-sc01-plus-literal-loads']['env'][variable]
@@ -500,6 +502,40 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 self.assertNotIn(variable, text, name)
             if not name.startswith('check:'):
                 self.assertNotIn(check_key, text, name)
+        # Only the development release builds with the development publisher
+        # key, and only the development release workflow runs it (decision 0081).
+        self.assertEqual(
+            {name for name, task in tasks.items() if variable in repr(task)},
+            {'check:wt32-sc01-plus-literal-loads', 'check:wt32-sc01-plus-release-literal-loads',
+             'development-release:wt32-sc01-plus'},
+        )
+        self.assertEqual(
+            {name for name, task in tasks.items() if publisher in repr(task)},
+            {'check:trust-anchors', 'development-release:wt32-sc01-plus'},
+        )
+        development = tasks['development-release:wt32-sc01-plus']
+        self.assertEqual(development['depends'], ['check:trust-anchors'])
+        self.assertIn('mise run release:wt32-sc01-plus\n', development['run'])
+        for path in sorted((ROOT / '.github').rglob('*.y*ml')):
+            uses_development = 'development-release:' in path.read_text()
+            self.assertEqual(uses_development, path.name == 'development-release.yml', path)
+        rows = yaml.safe_load(read('.github/workflows/development-release.yml'))['jobs']['build']
+        rows = {row['board']: row['task'] for row in rows['strategy']['matrix']['include']}
+        self.assertEqual(rows['wt32-sc01-plus'], 'development-release:wt32-sc01-plus')
+
+    def test_development_trust_store_has_a_public_key_and_anchor_files_only(self):
+        # The image builder copies every file of trust/anchors to
+        # /system/trust/anchors and refuses other names (decision 0081).
+        key = read('trust/anchor-publisher.public')
+        self.assertRegex(key, r'^[0-9a-f]{64}\n$')
+        check_key = tomllib.loads(read('mise.toml'))['tasks'][
+            'check:wt32-sc01-plus-literal-loads']['env']['XILA_TLS_ANCHOR_PUBLIC_KEY']
+        self.assertNotEqual(key.strip(), check_key)
+        anchors = ROOT / 'trust/anchors'
+        for path in sorted(anchors.iterdir()) if anchors.is_dir() else []:
+            self.assertRegex(path.name, r'^[0-9a-f]{64}$')
+            self.assertTrue(path.is_file(), path)
+            self.assertTrue(85 <= path.stat().st_size <= 4096, path)
 
     def test_driver_and_seed_checks_are_required(self):
         ci = read('.github/workflows/ci.yml')
