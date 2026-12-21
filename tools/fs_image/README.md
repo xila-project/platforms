@@ -80,8 +80,9 @@ modification times do not enter the image.
 The native and browser profiles both contain Calculator, Clock, Digits, Pixel
 Painter, Serpent, Story Writer, Synth, Text Editor, Tile Merge and Weather. In the browser, Weather and `web_request` reach the network through the `fetch`-backed
 `https_client` device, so they only work against servers that allow cross-origin requests.
-Both include native application shortcuts. The `nano-33-ble` profile seeds
-the file system, the account initialization marker and the UTC time zone.
+Both include native application shortcuts. The `nano-33-ble` and `headless`
+profiles seed the file system, the account initialization marker, the official
+registry and the UTC time zone. The generic development boards use `headless`.
 The `wt32-sc01` and `wt32-sc01-plus`
 profiles share the Activity, File Manager, Settings and Terminal shortcuts and
 seed the official registry. The Plus profile also includes the same ten Wasm

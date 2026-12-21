@@ -38,6 +38,34 @@ jobs:
             rust-action: true
             xtensa: false
             graphics: false
+          - board: esp32-generic
+            name: ESP32 generic board
+            task: release:esp32-generic
+            packages: ci:packages-espressif
+            rust-action: false
+            xtensa: true
+            graphics: false
+          - board: esp32-s3-generic
+            name: ESP32-S3 generic board
+            task: release:esp32-s3-generic
+            packages: ci:packages-espressif
+            rust-action: false
+            xtensa: true
+            graphics: false
+          - board: esp32-c3-generic
+            name: ESP32-C3 generic board
+            task: release:esp32-c3-generic
+            packages: ci:packages-espressif
+            rust-action: false
+            xtensa: false
+            graphics: false
+          - board: esp32-c6-generic
+            name: ESP32-C6 generic board
+            task: release:esp32-c6-generic
+            packages: ci:packages-espressif
+            rust-action: false
+            xtensa: false
+            graphics: false
           - board: wt32-sc01
             name: WT32-SC01
             task: release:wt32-sc01

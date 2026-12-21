@@ -135,7 +135,8 @@ code.
 
 ## Consequences
 The emulator matrix runs the QEMU board tasks. The physical board builds
-run in a separate advisory matrix. No generic "chip only" hardware build remains.
+run in a separate advisory matrix. Decision 0080 adds one generic hardware
+build for each of the ESP32, ESP32-S3, ESP32-C3 and ESP32-C6.
 
 ## References
 - https://github.com/xila-project/platforms/pull/171.

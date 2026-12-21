@@ -336,12 +336,35 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - board: esp32-c3-devkitm-1
-            name: ESP32-C3-DevKitM-1
+          - board: esp32-c3-generic
+            name: ESP32-C3 development board
             xtensa: false
             graphics: false
-            task: build:esp32-c3-devkitm-1
+            task: build:esp32-c3-generic
             size-report: true
+          - board: esp32-c6-generic
+            name: ESP32-C6 development board
+            xtensa: false
+            graphics: false
+            task: build:esp32-c6-generic
+            size-report: true
+          - board: esp32-s3-generic
+            name: ESP32-S3 development board
+            xtensa: true
+            graphics: false
+            task: build:esp32-s3-generic
+            size-report: true
+          - board: esp32-generic
+            name: ESP32 development board
+            xtensa: true
+            graphics: false
+            task: build:esp32-generic
+            size-report: true
+          - board: esp32-generic
+            name: ESP32 development board (Wi-Fi only)
+            xtensa: true
+            graphics: false
+            task: check:esp32-generic-wifi
           - board: esp32-p4-function-ev-board
             name: ESP32-P4-Function-EV-Board
             xtensa: false

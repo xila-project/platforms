@@ -1,0 +1,16 @@
+[[board]]
+identifier = "esp32-c6-generic"
+name = "ESP32-C6 development board"
+protocol = "espressif"
+chip = "esp32-c6"
+layout = "layout.toml"
+reset = "espressif-classic"
+
+[[board.image]]
+partition = "bootloader"
+path = "bootloader.bin"
+sha256 = "fd24ac48e1e4326300709a617dfbb84b4d8a40942cc65a5535e94421e99eef06"
+
+[[board.image]]
+partition = "firmware"
+path = "../../../target/espressif-emulator/esp32-c6-generic-application.bin"

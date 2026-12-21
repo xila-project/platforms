@@ -41,7 +41,9 @@ The ESP32 sources and Wokwi board files are retained from Core, but the current 
 
 The [Platforms releases](https://github.com/xila-project/platforms/releases)
 publish these files for the Arduino Nano 33 BLE (`nano-33-ble`), WT32-SC01
-(`wt32-sc01`) and WT32-SC01 Plus (`wt32-sc01-plus`). Replace `BOARD` with the
+(`wt32-sc01`), WT32-SC01 Plus (`wt32-sc01-plus`) and the generic development
+boards: ESP32 (`esp32-generic`), ESP32-S3 (`esp32-s3-generic`), ESP32-C3
+(`esp32-c3-generic`) and ESP32-C6 (`esp32-c6-generic`). Replace `BOARD` with the
 name in parentheses.
 
 | File | Contents |
@@ -49,15 +51,16 @@ name in parentheses.
 | `BOARD.bin` | Firmware image |
 | `BOARD-storage.img` | Seeded LittleFS image sized to the storage partition |
 | `BOARD-layout.toml` | nanoflash board layout |
-| `BOARD-bootloader.bin` | Complete Espressif bootloader for the WT32 boards |
+| `BOARD-bootloader.bin` | Complete Espressif bootloader for the WT32 boards and the generic development boards |
 | `BOARD-install.json` | nanoflash manifest for a full installation |
 | `BOARD-update.json` | nanoflash manifest for a firmware update |
 
 Download the manifest and the files it references from the same release. Each
 manifest includes the SHA-256 digest of every image it references. The full
-installation replaces all board files and accounts. On the WT32 boards, it
-also writes the bootloader and generates the partition table from the layout.
-The Arduino installation uses the board's existing bootloader.
+installation replaces all board files and accounts. On the Espressif boards
+(the WT32 boards and the generic development boards), it also writes the
+bootloader and generates the partition table from the layout. The Arduino
+installation uses the board's existing bootloader.
 
 A firmware update preserves the storage partition. The WT32 update assumes
 that the device already uses the published layout: nanoflash writes the
@@ -109,10 +112,12 @@ without formatting. The emulator's random register supplies pseudorandom
 data. The board still declares no secure entropy source, so the firmware
 writes no seed marker to a freshly formatted file system and the first
 login cannot create an account. Logs are in
-`target/espressif-emulator/runs/esp32c3.*`. On the physical DevKitM-1, the
-console runs on UART0 through the Micro-USB connector's USB-to-UART bridge.
+`target/espressif-emulator/runs/esp32c3.*`. On the physical `esp32-c3-generic` board, the
+console runs on UART0 through the USB-to-UART bridge of the development kit.
 See the
-[DevKitM-1 flashing instructions](examples/boards/README.md#build-and-flash-the-esp32-c3-devkitm-1).
+[generic board instructions](examples/boards/README.md#generic-development-boards).
+
+The `esp32-*-generic` boards build one headless image for each chip, for plain development boards that have only a serial console. See [generic development boards](examples/boards/README.md#generic-development-boards).
 
 Versions and SHA-256 digests of QEMU and espflash are pinned in `mise.toml` and `tools/dev/install_espressif_emulator.sh`.
 

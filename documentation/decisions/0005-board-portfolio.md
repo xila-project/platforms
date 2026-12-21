@@ -23,7 +23,9 @@ instruction. QEMU verifies its boot. The DevKitM-1 is build-only pending a
 hardware test ([platforms#455](https://github.com/xila-project/platforms/issues/455)).
 The Arduino
 Nano 33 BLE proves the 256 KiB RAM floor. The ESP32-P4 is build-only for now,
-until the S3 vertical slice is reliable. The native and browser runtimes serve
+until the S3 vertical slice is reliable. Decision 0080 adds generic images
+for plain development boards. They are build-only until a person runs them on
+a board of each chip. The native and browser runtimes serve
 development and demos; they never count as hardware validation (AGENTS.md).
 
 ## Impact on the design priorities

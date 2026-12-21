@@ -1,0 +1,16 @@
+[[board]]
+identifier = "esp32-s3-generic"
+name = "ESP32-S3 development board"
+protocol = "espressif"
+chip = "esp32-s3"
+layout = "layout.toml"
+reset = "espressif-classic"
+
+[[board.image]]
+partition = "bootloader"
+path = "bootloader.bin"
+sha256 = "c6733c5eb97b062b219a1124dffb928768961301da30df88aa124263ae96b947"
+
+[[board.image]]
+partition = "firmware"
+path = "../../../target/espressif-emulator/esp32-s3-generic-application.bin"

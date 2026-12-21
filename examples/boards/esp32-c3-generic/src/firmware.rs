@@ -1,4 +1,8 @@
-//! ESP32-C3 firmware for the Espressif DevKitM-1.
+//! ESP32-C3 firmware for development boards with a serial console only.
+//!
+//! The firmware uses no board wiring except the serial console. It runs on the
+//! ESP32-C3-DevKitM-1, the ESP32-C3-DevKitC-02 and on boards with the same
+//! module and a USB-to-UART bridge on UART0.
 
 extern crate alloc;
 use alloc::boxed::Box;
@@ -28,8 +32,8 @@ fn main() -> ! {
     let system_timer = SystemTimer::new(peripherals.SYSTIMER);
     drivers_espressif::time::initialize(system_timer.alarm0);
 
-    // The Micro-USB connector goes through the board's USB-to-UART bridge,
-    // which is wired to UART0: TX GPIO21, RX GPIO20.
+    // The UART port of the development boards goes through a USB-to-UART
+    // bridge on UART0: TX GPIO21, RX GPIO20.
     let serial = Uart::new(peripherals.UART0, UartConfiguration::default())
         .expect("Failed to configure UART0")
         .with_tx(peripherals.GPIO21)
@@ -50,7 +54,7 @@ fn main() -> ! {
     }
 
     let board = Board {
-        name: "ESP32-C3-DevKitM-1",
+        name: "ESP32-C3 (generic development board)",
         console: serial.into(),
         flash: peripherals.FLASH,
         storage: STORAGE,
