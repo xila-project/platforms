@@ -41,7 +41,9 @@ The ESP32 sources and Wokwi board files are retained from Core, but the current 
 
 The [Platforms releases](https://github.com/xila-project/platforms/releases)
 publish these files for the Arduino Nano 33 BLE (`nano-33-ble`), WT32-SC01
-(`wt32-sc01`) and WT32-SC01 Plus (`wt32-sc01-plus`). Replace `BOARD` with the
+(`wt32-sc01`), WT32-SC01 Plus (`wt32-sc01-plus`) and the generic development
+boards: ESP32 (`esp32-generic`), ESP32-S3 (`esp32-s3-generic`), ESP32-C3
+(`esp32-c3-generic`) and ESP32-C6 (`esp32-c6-generic`). Replace `BOARD` with the
 name in parentheses.
 
 | File | Contents |
@@ -49,15 +51,16 @@ name in parentheses.
 | `BOARD.bin` | Firmware image |
 | `BOARD-storage.img` | Seeded LittleFS image sized to the storage partition |
 | `BOARD-layout.toml` | nanoflash board layout |
-| `BOARD-bootloader.bin` | Complete Espressif bootloader for the WT32 boards |
+| `BOARD-bootloader.bin` | Complete Espressif bootloader for the WT32 boards and the generic development boards |
 | `BOARD-install.json` | nanoflash manifest for a full installation |
 | `BOARD-update.json` | nanoflash manifest for a firmware update |
 
 Download the manifest and the files it references from the same release. Each
 manifest includes the SHA-256 digest of every image it references. The full
-installation replaces all board files and accounts. On the WT32 boards, it
-also writes the bootloader and generates the partition table from the layout.
-The Arduino installation uses the board's existing bootloader.
+installation replaces all board files and accounts. On the Espressif boards
+(the WT32 boards and the generic development boards), it also writes the
+bootloader and generates the partition table from the layout. The Arduino
+installation uses the board's existing bootloader.
 
 A firmware update preserves the storage partition. The WT32 update assumes
 that the device already uses the published layout: nanoflash writes the

@@ -8,13 +8,20 @@ import subprocess
 from datetime import datetime, timezone
 
 REPOSITORY = "xila-project/platforms"
-BOARDS = ("nano-33-ble", "wt32-sc01", "wt32-sc01-plus")
-ESPRESSIF_BOARDS = ("wt32-sc01", "wt32-sc01-plus")
+ESPRESSIF_BOARDS = (
+    "esp32-c3-generic",
+    "esp32-c6-generic",
+    "esp32-generic",
+    "esp32-s3-generic",
+    "wt32-sc01",
+    "wt32-sc01-plus",
+)
+BOARDS = ("nano-33-ble", *ESPRESSIF_BOARDS)
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 
 
 def board_file_names():
-    """The 17 file names of the combined board bundle (README, "Board release files")."""
+    """The 41 file names of the combined board bundle (README, "Board release files")."""
     names = set()
     for board in BOARDS:
         names |= {
