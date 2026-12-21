@@ -493,6 +493,10 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         key_check = tasks['check:wt32-sc01-plus-literal-loads']
         self.assertEqual(features(key_check['run']), features(release[0]))
 
+        # Without this feature, a build with a key has no HTTPS client.
+        board = tomllib.loads(read('examples/boards/wt32-sc01-plus/Cargo.toml'))
+        self.assertIn('transport_layer_security', board['features']['default'])
+
         variable = 'XILA_TLS_ANCHOR_PUBLIC_KEY'
         publisher = 'trust/anchor-publisher.public'
         for path in sorted((ROOT / '.github').rglob('*.y*ml')):
@@ -520,7 +524,12 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         )
         development = tasks['development-release:wt32-sc01-plus']
         self.assertEqual(development['depends'], ['check:trust-anchors'])
-        self.assertIn('mise run release:wt32-sc01-plus\n', development['run'])
+        self.assertRegex(development['run'], r'(?m)^XILA_TLS_ANCHOR_PUBLIC_KEY=\$\(cat trust/anchor-publisher\.public\)$')
+        self.assertRegex(development['run'], r'(?m)^XILA_TRUST_ANCHORS_DIRECTORY="\$PWD/trust/anchors"$')
+        self.assertIn(
+            '\nexport XILA_TLS_ANCHOR_PUBLIC_KEY XILA_TRUST_ANCHORS_DIRECTORY\nmise run release:wt32-sc01-plus\n',
+            development['run'],
+        )
         for path in sorted((ROOT / '.github').rglob('*.y*ml')):
             uses_development = 'development-release:' in path.read_text()
             self.assertEqual(uses_development, path.name == 'development-release.yml', path)
@@ -543,7 +552,10 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         setup = tomllib.loads(read('mise.toml'))['tasks']['setup:xila-package']
         self.assertEqual(setup['tools']['rust']['version'], '{{ vars.rust_version }}')
         anchors = ROOT / 'trust/anchors'
-        for path in sorted(anchors.iterdir()) if anchors.is_dir() else []:
+        # The last column of the root table of trust/README.md names each file.
+        listed = set(re.findall(r'(?m)`([0-9a-f]{64})` \|$', read('trust/README.md')))
+        self.assertEqual({path.name for path in anchors.iterdir()}, listed)
+        for path in sorted(anchors.iterdir()):
             self.assertRegex(path.name, r'^[0-9a-f]{64}$')
             self.assertTrue(path.is_file(), path)
             self.assertTrue(85 <= path.stat().st_size <= 4096, path)
