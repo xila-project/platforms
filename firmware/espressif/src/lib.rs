@@ -37,6 +37,8 @@ mod board;
 #[cfg(feature = "crash")]
 pub mod crash;
 mod flash;
+#[cfg(feature = "gpio-events-board-test")]
+mod gpio_edge_board_test;
 #[cfg(feature = "display")]
 pub mod graphics;
 #[cfg(feature = "native-dev")]
@@ -655,6 +657,21 @@ async fn start(task_manager: &'static task::Manager) {
         )
         .await
         .expect("Failed to mount the PWM device");
+    }
+    #[cfg(feature = "gpio-events-board-test")]
+    {
+        task_manager
+            .spawn(task, "GPIO test heartbeat", None, async move |_| {
+                gpio_edge_board_test::heartbeat().await
+            })
+            .await
+            .expect("Failed to spawn the GPIO test heartbeat");
+        task_manager
+            .spawn(task, "GPIO edge board test", None, async move |task| {
+                gpio_edge_board_test::run(virtual_file_system, task).await
+            })
+            .await
+            .expect("Failed to spawn the GPIO edge board test");
     }
 
     #[cfg(feature = "one_wire")]
