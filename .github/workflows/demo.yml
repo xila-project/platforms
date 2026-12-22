@@ -79,6 +79,17 @@ jobs:
         run: mise run pages:build
       - name: "Report | Record the Platforms revision"
         run: mise run release:browser-revision
+      # The publication needs this job (decision 0084). The second attempt is
+      # for a failure of a download, of the registry or of a slow runner.
+      - name: "Test | Upload an application to the built page"
+        id: smoke
+        continue-on-error: true
+        timeout-minutes: 10
+        run: mise run test:browser-smoke
+      - name: "Test | Upload an application to the built page, second attempt"
+        if: steps.smoke.outcome == 'failure'
+        timeout-minutes: 10
+        run: mise run test:browser-smoke
       - uses: actions/upload-pages-artifact@v5
         with:
           path: pages/

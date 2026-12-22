@@ -11,6 +11,9 @@ const failingGuestBytes = Buffer.from(
   "hex",
 );
 const signedPackage = process.env.XILA_BROWSER_PACKAGE_FILE;
+// The publication job sets this, so that a missing input is a failure and not
+// a skipped test.
+const required = process.env.XILA_BROWSER_REQUIRED === "1";
 
 // A module with one memory and an empty _start function.
 const guestBytes = Buffer.from(
@@ -21,10 +24,14 @@ const guestBytes = Buffer.from(
 test(
   "upload a guest through the picker and drop area",
   {
-    skip: !exampleAddress,
+    skip: !required && !exampleAddress,
     timeout: 90_000,
   },
   async () => {
+    if (required) {
+      assert.ok(exampleAddress, "XILA_BROWSER_EXAMPLE_ADDRESS is not set");
+      assert.ok(signedPackage, "XILA_BROWSER_PACKAGE_FILE is not set");
+    }
     const { chromium } = await import(
       process.env.XILA_PLAYWRIGHT_MODULE ?? "playwright"
     );

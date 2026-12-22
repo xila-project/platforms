@@ -281,6 +281,18 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(artifacts['platform-demonstrations'], 'pages/demonstrations/')
         self.assertEqual(artifacts['reference-filesystem-images'], 'target/reference-filesystem-images/')
 
+        # The publication waits for the upload test on the built page, which
+        # gets one retry and may not skip an input (decision 0084).
+        smoke = [(idx, step) for idx, step in enumerate(steps)
+                 if step.get('run') == 'mise run test:browser-smoke']
+        self.assertEqual(len(smoke), 2)
+        self.assertLess(pages_idx, smoke[0][0])
+        self.assertLess(smoke[1][0], steps.index(pages_upload))
+        self.assertTrue(smoke[0][1]['continue-on-error'])
+        self.assertNotIn('continue-on-error', smoke[1][1])
+        self.assertEqual(smoke[1][1]['if'], "steps.smoke.outcome == 'failure'")
+        self.assertIn('XILA_BROWSER_REQUIRED=1', tasks['test:browser-smoke']['run'])
+
         deploy = demo['jobs']['deploy']
         self.assertEqual(deploy['needs'], 'build')
         self.assertEqual(deploy['permissions']['pages'], 'write')
