@@ -708,6 +708,13 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertNotIn('continue-on-error', attempts[1])
         self.assertEqual(attempts[1]['if'], "steps.first-attempt.outcome == 'failure'")
         self.assertNotIn('continue-on-error', jobs['boot'])
+        # The job runs the selected commit, so it uses no cache and no action
+        # of that checkout.
+        uses = {step['uses']: step.get('with', {}) for step in jobs['boot']['steps']
+                if 'uses' in step}
+        self.assertFalse([action for action in uses if action.startswith('./')
+                          or 'setup-rust' in action or action.startswith('actions/cache')])
+        self.assertIs(uses['jdx/mise-action@v5.2.2']['cache'], False)
 
     def test_quality_reuses_shared_job_without_weakening_gate(self):
         ci = read('.github/workflows/ci.yml')

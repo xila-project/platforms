@@ -143,11 +143,6 @@ jobs:
     timeout-minutes: 50
     permissions:
       contents: read
-    env:
-      # Keep incremental compilation off, so that firmware from the build cache
-      # is the same as firmware from a clean build.
-      MBX_EAGER_INCREMENTAL: "0"
-      MBX_SHARED_INCREMENTAL: "0"
     steps:
       - name: "Validate | The selected commit is a full commit SHA"
         env:
@@ -171,15 +166,20 @@ jobs:
           set -eu
           git fetch --no-tags origin main
           git merge-base --is-ancestor "$COMMIT" FETCH_HEAD
-      - name: "Setup | Toolchain and build cache"
-        uses: ./.github/actions/setup-espressif
+      # No cache and no action of the checkout: this job runs the selected
+      # commit in the cache scope of the default branch, so it must not write a
+      # cache that a later run restores.
+      - name: "Setup | Activate mise"
+        uses: jdx/mise-action@v5.2.2
         with:
-          xtensa: true
-          cache-generation: v1-platforms-esp32s3
+          version: "2026.12.0"
+          cache: false
       - name: "Setup | Native QEMU libraries"
         run: mise run ci:packages-espressif
       - name: "Setup | Native SDK packages"
         run: mise run ci:packages-espressif-sdk
+      - name: "Setup | Espressif Rust and GCC toolchain"
+        run: mise run setup:espressif-rust
       - name: "Setup | Locked npm dependencies"
         run: mise run ci:deps-npm
       # One retry, for a failure that does not come from the firmware, such as
