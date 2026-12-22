@@ -57,8 +57,8 @@ mod logic;
 mod ring;
 
 use logic::{
-    DESCRIPTORS, MAXIMUM_CHANNELS, bit_clock_divider, can_start, free_bytes, is_valid_buffer_size,
-    queue,
+    DESCRIPTORS, Descriptors, MAXIMUM_CHANNELS, bit_clock_divider, free_bytes,
+    is_valid_buffer_size, resumes_after_stop, start_descriptor, write, write_result,
 };
 use ring::{Ring, RingStart};
 
@@ -152,15 +152,16 @@ impl State {
         let (Transmit::Idle(_), Some(ring)) = (&self.transmit, &self.ring) else {
             return Ok(());
         };
-        let queue = queue(ring.dma_owned(), self.position, self.descriptor_bytes());
-        if !can_start(queue, self.resume) {
+        let Some(first) =
+            start_descriptor(ring, self.position, self.descriptor_bytes(), self.resume)
+        else {
             return Ok(());
-        }
+        };
         // The samples stay in the ring. The next write tries again.
         if !self.port.update_transmitter() {
             return Err(Error::Other);
         }
-        let buffer = ring.transfer_from(queue.first);
+        let buffer = ring.transfer_from(first);
         let Transmit::Idle(transmitter) = mem::replace(&mut self.transmit, Transmit::Failed) else {
             return Ok(());
         };
@@ -195,8 +196,7 @@ impl State {
         self.transmit = Transmit::Idle(transfer.stop().0);
         self.underruns = self.underruns.saturating_add(1);
         if let Some(ring) = &self.ring {
-            self.resume =
-                queue(ring.dma_owned(), self.position, self.descriptor_bytes()).descriptors > 0;
+            self.resume = resumes_after_stop(ring, self.position, self.descriptor_bytes());
         }
     }
 
@@ -225,36 +225,12 @@ impl State {
         self.check_underrun();
         self.start_transfer()?;
         let descriptor_bytes = self.descriptor_bytes();
-        let buffer_bytes = self.buffer_bytes;
         let (true, Some(ring)) = (self.running(), &mut self.ring) else {
             return Err(Error::NotStarted);
         };
-        let mut total = 0;
-        loop {
-            let index = self.position / descriptor_bytes;
-            if ring.owned_by_dma(index) {
-                break;
-            }
-            // SAFETY: the CPU owns the descriptor, checked above.
-            let region = unsafe { ring.region(index, self.position % descriptor_bytes) };
-            let offered = region.len();
-            let written = fill(region).min(offered);
-            total += written;
-            self.position += written;
-            if written < offered {
-                break;
-            }
-            ring.queue(index);
-            self.position %= buffer_bytes;
-        }
-        if total == 0 {
-            self.start_transfer()?;
-        } else {
-            // The samples are accepted. The next call tries a failed start
-            // again.
-            let _ = self.start_transfer();
-        }
-        Ok(total)
+        let total = write(ring, &mut self.position, descriptor_bytes, fill);
+        let start = self.start_transfer();
+        write_result(total, start)
     }
 
     /// Starts the stream with `ring`, which the caller reserved outside the
