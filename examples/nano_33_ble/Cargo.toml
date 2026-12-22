@@ -10,8 +10,10 @@ workspace = true
 [features]
 # Recent log lines in RAM (1 KiB), `/devices/log` and the `log` command.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
+# The `processes` and `stop` shell commands (applications#527).
+shell-process-control = ["command_line_shell/process-control"]
 one_wire = ["drivers_nordic/one_wire", "drivers_peripherals/one_wire"]
-default = ["log-ring"]
+default = ["log-ring", "shell-process-control"]
 watchdog = [
   "dep:embassy-sync",
   "dep:device",

@@ -16,6 +16,7 @@ enables all of these features:
 | `shell-line-editing` | Edit and redraw the current command line. |
 | `shell-completion` | Complete command names and paths with Tab. Enables `shell-line-editing`. |
 | `shell-history` | Recall commands from the current session. Enables `shell-line-editing`. |
+| `shell-process-control` | Add the `processes` and `stop` commands. |
 
 Set `default-features = false` on the firmware dependency to omit the `shell`
 group. List the shell features that the board needs.
@@ -25,6 +26,8 @@ The `graphics` group enables all of these features:
 | Feature | Behavior |
 |---|---|
 | `activity` | Mount Activity. |
+| `application-failures` | Show a dialog when an application that the desk started fails. |
+| `file-actions` | Rename, delete, copy and move in File Manager. |
 | `file-manager` | Mount File Manager. |
 | `settings` | Mount Settings. |
 | `terminal` | Mount Terminal and its command-line shell entry. |

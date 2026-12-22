@@ -7932,6 +7932,8 @@ name = "xila-file-manager"
 version = "0.1.0"
 source = "git+https://github.com/xila-project/applications?branch=main#f0780e48b70ce90eabf76fb0634169d7f3e61ee2"
 dependencies = [
+ "embassy-futures",
+ "embedded-i18n",
  "xila",
 ]
 
@@ -8040,10 +8042,12 @@ name = "xila-graphical-shell"
 version = "0.1.0"
 source = "git+https://github.com/xila-project/applications?branch=main#f0780e48b70ce90eabf76fb0634169d7f3e61ee2"
 dependencies = [
+ "embassy-sync 0.8.0",
  "embedded-i18n",
  "getargs",
  "getargs-derive",
  "miniserde",
+ "portable-atomic-util",
  "xila",
  "xila-device",
  "xila-settings",

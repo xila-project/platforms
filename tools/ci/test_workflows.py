@@ -755,7 +755,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             self.assertLessEqual(chip | defaults, features)
             combinations.append({name for name in features - defaults if '/' not in name})
         self.assertCountEqual(combinations, [
-            {'shell', *package['features']['graphics']} - {'terminal'},
+            {'shell', *package['features']['graphics']}
+            - {'terminal', 'application-failures', 'file-actions'},
             {'display'},
             {'graphics'},
         ])

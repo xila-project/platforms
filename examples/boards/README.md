@@ -52,14 +52,14 @@ uses the installed compiler and skips image packaging.
 
 The Espressif firmware dependency enables `shell` by default. To choose
 which shell functions a board includes, set `default-features = false` on
-that dependency and list `shell-completion`, `shell-history` or
-`shell-line-editing` as needed. Completion and history each enable line
-editing. The serial console is available with all three features off.
+that dependency and list `shell-completion`, `shell-history`,
+`shell-line-editing` or `shell-process-control` as needed. Completion and history each enable line
+editing. The serial console is available with all four features off.
 
 The WT32-SC01 and WT32-SC01 Plus select the full `graphics` group. A board
 can replace that group in its firmware dependency with any combination of
 `activity`, `file-manager`, `settings`, `terminal`, `graphical-shell`,
-`boot-splash` and `wasm-graphics`. Keep `wasm-graphics` for WebAssembly
+`boot-splash`, `wasm-graphics`, `application-failures` and `file-actions`. Keep `wasm-graphics` for WebAssembly
 applications that use the display. A board with a screen, such as either WT32
 board, must keep `display` if it omits every feature in the `graphics` group.
 Without `graphical-shell`, a board can still start a configured application on
