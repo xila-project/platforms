@@ -179,6 +179,7 @@ entry when the report says that no frame matches it.
 - [0060. Run the speaker DMA only while a stream has queued audio](../../documentation/decisions/0060-speaker-dma-while-audio-is-queued.md)
 - [0063. Verify hybrid package signatures on the WT32 boards](../../documentation/decisions/0063-verify-hybrid-signatures-on-wt32-boards.md)
 - [0071. Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host](../../documentation/decisions/0071-answer-multicast-dns-on-network-boards.md)
+- [0086. Keep the switch tables and merged constants of Espressif boards in flash](../../documentation/decisions/0086-keep-constants-of-espressif-boards-in-flash.md)
 
 ## Serial Wi-Fi provisioning
 

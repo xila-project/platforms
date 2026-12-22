@@ -265,6 +265,7 @@ build_xtensa() {
     fi
     [[ "$output" != check ]] || exit 0
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"
+    check_flash_cache_off "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
 }
 
 build_riscv() {
@@ -313,6 +314,12 @@ check_esp32_atomics() {
     echo "Atomics: checked the ESP32 compare-and-set instruction and interrupt context"
 }
 
+# GNU ld does not see a reference from the code that runs with the flash cache
+# off to a local symbol in flash, so read the linked code (platforms#439).
+check_flash_cache_off() {
+    python3 tools/dev/flash_cache_off.py "$objdump" "$1"
+}
+
 # The rwtext_hook.x patterns name the WAMR interpreter function exactly. A
 # renamed function or a changed section name would put it back in flash
 # without an error, so check its address after the link.
@@ -331,6 +338,13 @@ check_wamr_instruction_ram() {
     fi
     echo "WAMR: $symbol is in instruction RAM at 0x$address"
 }
+
+# RAM is the first design priority, so keep the switch tables and the merged
+# constants in flash (decision 0086). Code that runs while the flash cache is
+# off must not read them there: a violation crashes the board with a cache
+# error. LLD rejects such a reference when it links the RISC-V boards, and
+# check_flash_cache_off checks the Xtensa boards.
+export ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM=false
 
 # Extra C compiler flags of an Xtensa board.
 c_flags=
@@ -357,12 +371,6 @@ case "$board" in
         export ESP_HAL_CONFIG_MIN_CHIP_REVISION=100
         # Include the board's instruction RAM placement for WAMR.
         export ESP_HAL_CONFIG_USE_RWTEXT_LD_HOOK=true
-        # xila-project/platforms#359: RAM is the first design priority and this
-        # board has the least of it, so keep the switch tables and the merged
-        # constants in flash. Code that runs while the flash cache is off must
-        # not read a constant from flash: a violation crashes the board with
-        # a cache error.
-        export ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM=false
         if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
             esp32_radio_build
         fi
@@ -382,10 +390,6 @@ case "$board" in
         target=xtensa-esp32-none-elf
         # Development boards carry ESP32 revisions from v1.0 on.
         export ESP_HAL_CONFIG_MIN_CHIP_REVISION=100
-        # xila-project/platforms#359: RAM is the first design priority, so
-        # keep the switch tables and the merged constants in flash, as the
-        # WT32-SC01 does.
-        export ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM=false
         # The Rust code takes no S32C1I instruction (.cargo/config.toml). The
         # C code (LittleFS, WAMR) gets the same rule, so the atomics check
         # below passes. This image does not use PSRAM.
