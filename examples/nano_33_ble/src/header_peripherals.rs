@@ -4,26 +4,25 @@ extern crate alloc;
 
 use alloc::boxed::Box;
 use drivers_nordic::peripherals::{
-    NordicAdc, NordicI2c, NordicPwm, NordicSpi, NordicUart, NordicUartWakers,
+    NordicAdc, NordicI2c, NordicPwm, NordicSpi, NordicUart, NordicUartInterrupt,
 };
 use embassy_nrf::{
     Peri, bind_interrupts, buffered_uarte,
     gpio::{Level, Output, OutputDrive},
-    peripherals as hardware, saadc, spim, uarte,
+    peripherals as hardware, saadc, spim,
 };
 use peripherals::{i2c::BusConfig, pwm::ChannelId, spi::DeviceConfig};
 use xila::{io_error, task, virtual_file_system::VirtualFileSystem};
 
 bind_interrupts!(struct Interrupts {
     SPI2 => spim::InterruptHandler<hardware::SPI2>;
-    UARTE1 => buffered_uarte::InterruptHandler<hardware::UARTE1>;
+    UARTE1 => NordicUartInterrupt<hardware::UARTE1>, buffered_uarte::InterruptHandler<hardware::UARTE1>;
     SAADC => saadc::InterruptHandler;
 });
 
 const I2C_BUFFER_LENGTH: usize = 128;
 const UART_RECEIVE_LENGTH: usize = 128;
 const UART_TRANSMIT_LENGTH: usize = 64;
-static UART_WAKERS: NordicUartWakers = NordicUartWakers::new();
 
 pub struct HeaderPeripherals {
     pub i2c: Peri<'static, hardware::TWISPI0>,
@@ -90,7 +89,7 @@ impl HeaderPeripherals {
         .await?;
 
         // The USB controller serves the console and logger. UARTE1 serves the header.
-        let uart = buffered_uarte::BufferedUarte::new(
+        let uart = NordicUart::new(
             self.uart,
             self.uart_timer,
             self.uart_connection_start,
@@ -99,17 +98,10 @@ impl HeaderPeripherals {
             self.uart_receive,
             self.uart_transmit,
             Interrupts,
-            uarte::Config::default(),
             Box::leak(Box::new([0; UART_RECEIVE_LENGTH])),
             Box::leak(Box::new([0; UART_TRANSMIT_LENGTH])),
         );
-        drivers_peripherals::uart::mount_uart(
-            file_system,
-            task,
-            "uart1",
-            NordicUart::new(uart, UART_RECEIVE_LENGTH, &UART_WAKERS),
-        )
-        .await?;
+        drivers_peripherals::uart::mount_uart(file_system, task, "uart1", uart).await?;
 
         let adc = NordicAdc::new(self.adc, Interrupts, self.adc_input).await;
         drivers_peripherals::adc::mount_adc(file_system, task, "a0", adc).await?;
