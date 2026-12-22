@@ -109,9 +109,9 @@ needs `wifi`. Each opening of the device is one MQTT session. The
 [frame layouts](https://github.com/xila-project/core/blob/main/devices/src/mqtt.rs)
 and the
 [limits](https://github.com/xila-project/core/blob/main/subsystems/network/src/mqtt.rs)
-are in Core. On the WT32-SC01 Plus, `mqtt` adds 44,648 bytes of flash memory
-(47,336 bytes with `transport_layer_security`) and 72 bytes of static RAM
-([decision 0375](https://github.com/xila-project/core/blob/main/documentation/decisions/0375-add-an-mqtt-client-device.md)).
+are in Core. The WT32-SC01 Plus builds of 2026-12-16 measured 44,648 extra bytes
+of flash memory without TLS, 47,336 extra bytes with TLS and 72 extra bytes of
+static RAM with either configuration ([Core #1278](https://github.com/xila-project/core/pull/1278)).
 
 A session allocates its memory when it starts. An idle plain TCP session holds
 about 7.2 KiB of heap. The largest case, with queued messages and commands, is
