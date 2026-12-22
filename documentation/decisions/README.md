@@ -100,3 +100,4 @@ draft waits for platforms#246.
 | [0081](0081-verified-https-in-wt32-sc01-plus-development-releases.md) | Build verified HTTPS into the WT32-SC01 Plus development releases | Proposed | 2026-12-21 |
 | [0082](0082-component-inventory-of-board-releases.md) | Publish a CycloneDX component inventory of each board image | Proposed | 2026-12-22 |
 | [0084](0084-test-the-demonstration-before-publication.md) | Test the browser demonstration before publication | Accepted | 2026-12-22 |
+| [0087](0087-restart-espressif-boards-after-a-panic.md) | Restart the Espressif boards by software after a panic | Accepted | 2026-12-22 |

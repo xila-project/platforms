@@ -124,6 +124,10 @@ The ESP32-P4 board leaves the feature off by default. The other Espressif
 boards enable it by default. Use `--no-default-features` on the board crate
 and select any other features you need to omit the watchdog.
 
+A panic does not wait for the watchdog: `panic::restart` sends the message,
+waits five seconds and restarts the chip
+([decision 0087](../../documentation/decisions/0087-restart-espressif-boards-after-a-panic.md)).
+
 The timer group watchdog has no hardware debug-halt pause setting. Espressif
 OpenOCD [disables the timer group watchdogs at breakpoints][debug-watchdog].
 OpenOCD leaves the watchdogs disabled when execution resumes. Reset the board
@@ -179,6 +183,7 @@ entry when the report says that no frame matches it.
 - [0060. Run the speaker DMA only while a stream has queued audio](../../documentation/decisions/0060-speaker-dma-while-audio-is-queued.md)
 - [0063. Verify hybrid package signatures on the WT32 boards](../../documentation/decisions/0063-verify-hybrid-signatures-on-wt32-boards.md)
 - [0071. Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host](../../documentation/decisions/0071-answer-multicast-dns-on-network-boards.md)
+- [0087. Restart the Espressif boards by software after a panic](../../documentation/decisions/0087-restart-espressif-boards-after-a-panic.md)
 
 ## Serial Wi-Fi provisioning
 
