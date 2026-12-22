@@ -132,6 +132,7 @@ first-boot-assistant = ["graphical_shell?/first-boot-assistant"]
 power-management = [
   "dep:miniserde",
   "drivers_espressif/power-management",
+  "drivers_peripherals/power_management",
   "xila/power_management",
 ]
 # WebAssembly runtime mounted at `/applications/executables/wasm`. Combined

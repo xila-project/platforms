@@ -59,6 +59,9 @@ address. The WT32-SC01 Plus enables the feature by default, and the classic
 WT32-SC01 enables it with its `wifi` feature: its Wi-Fi build still leaves
 889,008 bytes free in the firmware partition with the responder on.
 
+`power-management` enables the sleep policy and statistics commands on
+`/devices/power`. The WT32-SC01 Plus enables this feature by default.
+
 `screen-idle` dims and turns off the display after inactivity. If `settings`
 is also enabled, it adds the timeout controls to the Appearance section.
 
