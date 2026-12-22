@@ -956,11 +956,12 @@ RAM and no application uses edges. To enable it there:
 mise run build:wt32-sc01 -- --features gpio-events
 ```
 
-Measured on 2026-12-18 on the WT32-SC01 Plus with the pinned Espressif Rust
-1.100.0.0 toolchain: the feature adds about 5 to 6 KB of flash memory and 1.9 KB
-of static RAM. The RAM is the GPIO interrupt handler of esp-hal in instruction
-RAM ([platforms#562](https://github.com/xila-project/platforms/issues/562)).
-Each watched line also uses 24 bytes of heap.
+Measured on 2026-12-22 on the WT32-SC01 Plus in continuous integration, against
+`main` without the feature: the application image grows by 7,232 bytes and the
+main stack shrinks by 1,888 bytes, from 50,768 to 48,880 bytes. The RAM is the
+GPIO interrupt handler of esp-hal in instruction RAM
+([platforms#562](https://github.com/xila-project/platforms/issues/562)). Static
+data does not grow. Each watched line also uses 24 bytes of heap.
 
 ## Language models
 
