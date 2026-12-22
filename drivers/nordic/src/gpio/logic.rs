@@ -165,7 +165,8 @@ pub struct DecodedConfiguration {
 
 /// Validate a `ConfigureAbi` request.
 pub fn validate_configure(request: &ConfigureAbi) -> Result<DecodedConfiguration, Kind> {
-    if request.version != ABI_VERSION || request.reserved != 0 {
+    // This adapter detects no edges, so it refuses a request for them.
+    if request.version != ABI_VERSION || request.edge != 0 || request.reserved != 0 {
         return Err(Kind::InvalidArgument);
     }
 
@@ -210,7 +211,7 @@ pub const fn get_capabilities() -> CapabilitiesAbi {
         pull_up: 1,
         pull_down: 1,
         open_drain: 1,
-        reserved: 0,
+        edge: 0,
     }
 }
 
@@ -342,6 +343,7 @@ mod tests {
             pull: 1, // Pull Up
             drive_mode: 0,
             initial_level: 0,
+            edge: 0,
             reserved: 0,
         };
         assert_eq!(
@@ -360,6 +362,7 @@ mod tests {
             pull: 0,
             drive_mode: 0,
             initial_level: 1,
+            edge: 0,
             reserved: 0,
         };
         assert_eq!(
@@ -378,6 +381,7 @@ mod tests {
             pull: 1, // with pull-up
             drive_mode: 1,
             initial_level: 0,
+            edge: 0,
             reserved: 0,
         };
         assert_eq!(
@@ -402,6 +406,13 @@ mod tests {
             ..input_req
         };
         assert_eq!(validate_configure(&bad_res), Err(Kind::InvalidArgument));
+
+        // Edge events
+        let edge = ConfigureAbi {
+            edge: 1,
+            ..input_req
+        };
+        assert_eq!(validate_configure(&edge), Err(Kind::InvalidArgument));
 
         // Invalid pull
         let bad_pull = ConfigureAbi {
@@ -455,6 +466,6 @@ mod tests {
         assert_eq!(caps.pull_up, 1);
         assert_eq!(caps.pull_down, 1);
         assert_eq!(caps.open_drain, 1);
-        assert_eq!(caps.reserved, 0);
+        assert_eq!(caps.edge, 0);
     }
 }

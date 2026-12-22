@@ -12,8 +12,7 @@ esp_idf_commit = "051e4c4eb20346e043cdd47bc388fde75ff8af63"
 nanoflash_version = "0.1.2"
 # package_manager commit of the `xila-package` command line that checks the
 # trust anchors of the development releases (trust/README.md, decision 0081).
-# Cargo.lock still locks an older package_manager without the `anchors`
-# commands. Use the locked commit when Cargo.lock reaches this one.
+# Cargo.lock locks the same commit.
 xila_package_revision = "23fc2cf38a05ca45b11ddfc9a2995a0e904553f7"
 node_version = "24.22.0"
 wasm_bindgen_version = "0.2.129"
