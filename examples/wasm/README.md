@@ -308,6 +308,12 @@ XILA_BROWSER_EXAMPLE_ADDRESS=http://localhost:8080 \
 node --test examples/wasm/tests/{browser_disk_modes,browser_application_upload}.test.mjs
 ```
 
+The demonstration workflow runs the upload test on the built English page
+before it publishes the page
+([decision 0084](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)).
+After `mise -E ci run pages:build`, `mise -E ci run test:browser-smoke` runs the
+same test, with the signed package path.
+
 To include the signed package path, set `XILA_BROWSER_PACKAGE_FILE` to an
 uninstalled graphical guest archive listed by the configured registry. This
 part of the test needs network access to the registry. It installs and starts
@@ -358,3 +364,4 @@ Design decisions that concern this crate:
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0064.  Seed Story Writer in the browser and native images](../../documentation/decisions/0064-seed-story-writer-in-browser-and-native-images.md)
 - [0077. Stage browser application uploads on the selected disk](../../documentation/decisions/0077-stage-browser-application-uploads.md)
+- [0084. Test the browser demonstration before publication](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)

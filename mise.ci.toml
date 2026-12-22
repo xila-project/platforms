@@ -111,6 +111,34 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", compone
 tools."github:trunk-rs/trunk" = "0.21.14"
 run = "trunk build --release --public-url ./"
 
+[tasks."test:browser-smoke"]
+description = "Run the application upload test on the English demonstration that pages:build wrote (decision 0084)"
+tools.node = "{{ vars.node_version }}"
+# The package is a published bundle that the browser image does not seed, so
+# the test installs it through the public registry.
+run = '''
+set -eu
+page=pages/demonstrations/wasm/en
+test -f "$page/index.html"
+work="$PWD/target/browser-smoke"
+mkdir -p "$work"
+archive="$work/dashboard.xpk"
+curl -fsSL --retry 3 -o "$archive" \
+  https://github.com/xila-project/applications/releases/download/xila.dashboard-v0.4.1/dev.xila.dashboard-0.4.1-wasm32-wasip1.xpk
+echo "6c32ddddb0d1d0f3ef5ad44a144b78c278e523429c58c0df12ff834f17bcdf3b  $archive" | sha256sum -c -
+npm install --prefix "$work" --no-save --package-lock=false 'playwright@{{ vars.playwright_version }}'
+node "$work/node_modules/playwright/cli.js" install chromium
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$page" >"$work/server.log" 2>&1 &
+server=$!
+trap 'kill "$server"' EXIT
+curl -fsS --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8080/
+XILA_BROWSER_REQUIRED=1 \
+XILA_BROWSER_EXAMPLE_ADDRESS=http://127.0.0.1:8080 \
+XILA_BROWSER_PACKAGE_FILE="$archive" \
+XILA_PLAYWRIGHT_MODULE="$work/node_modules/playwright/index.mjs" \
+  node --test examples/wasm/tests/browser_application_upload.test.mjs
+'''
+
 [tasks."ci:font-japanese"]
 description = "Install the verified Japanese font from the matching Core checkout"
 tools.uv = "{{ vars.uv_version }}"

@@ -18,6 +18,8 @@ cargo_cyclonedx_version = "0.5.10"
 # Cargo.lock locks the same commit.
 xila_package_revision = "23fc2cf38a05ca45b11ddfc9a2995a0e904553f7"
 node_version = "24.22.0"
+# Playwright of the browser smoke test (`test:browser-smoke` in mise.ci.toml).
+playwright_version = "1.66.1"
 wasm_bindgen_version = "0.2.129"
 taplo_version = "0.10.0"
 actionlint_version = "1.7.7"
