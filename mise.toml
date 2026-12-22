@@ -499,13 +499,13 @@ python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
 '''
 
 [tasks."firmware:test"]
-description = "Test the native firmware simulator and VFS integration"
+description = "Test the native firmware simulator, VFS integration and firmware update backend"
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
 run = '''
 set -eu
-cargo nextest run --locked -p xila-firmware-native
-cargo test --locked -p xila-firmware-native --doc
-cargo clippy --locked -p xila-firmware-native --all-targets -- -D warnings
+cargo nextest run --locked -p xila-firmware-native -p xila-firmware-update-backend
+cargo test --locked -p xila-firmware-native -p xila-firmware-update-backend --doc
+cargo clippy --locked -p xila-firmware-native -p xila-firmware-update-backend --all-targets -- -D warnings
 cargo check --locked -p xila-firmware-native --no-default-features --lib --target wasm32-unknown-unknown
 '''
 
