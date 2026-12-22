@@ -18,7 +18,9 @@ a commit on `main` can fail to boot.
 
 The publication waits for the `test:esp32-s3-qemu` task on the selected commit.
 The task boots the ESP32-S3 emulator board, logs in to the shell and checks the
-output of a command. It runs in its own job, beside the board builds.
+output of a command. It runs in its own job, beside the board builds. The job
+runs the selected commit in the cache scope of the default branch. It therefore
+uses no cache and no action of that commit.
 
 Each attempt has a limit of 20 minutes. The job makes a second attempt when the
 first one fails, so that a download failure or a slow runner does not block a
@@ -30,9 +32,10 @@ Decision 0020 does not change.
 ## Impact on the design priorities
 
 RAM and flash memory: no firmware change. Stability: a commit that does not
-reach the shell in the emulator is not published. Time: in the runs from
-2026-12-21 and 2026-12-22 the task takes 3 to 5 minutes, and its job 5 to 7
-minutes. The board builds take about 11 minutes and run at the same time.
+reach the shell in the emulator is not published. Time: without a cache, the
+job took 364 s in one run on 2026-12-22, of which 103 s for the Xtensa
+toolchain and 231 s for the task. The board builds take about 11 minutes and run
+at the same time.
 
 ## Alternatives that were rejected
 
