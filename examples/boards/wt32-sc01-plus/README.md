@@ -102,7 +102,7 @@ so they exclude each other. Disable the default features, name the other
 defaults and add `i2s`:
 
 ```sh
-mise run build:wt32-sc01-plus -- --no-default-features --features first-boot-assistant,log-ring,latin-glyphs,multicast-dns,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,power-management,screen-idle,storage-format,time-zone-names-all,transport_layer_security,watchdog,wasm-engine-wamr,i2s
+mise run build:wt32-sc01-plus -- --no-default-features --features first-boot-assistant,gpio-events,log-ring,latin-glyphs,multicast-dns,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,power-management,screen-idle,storage-format,time-zone-names-all,transport_layer_security,watchdog,wasm-engine-wamr,i2s
 ```
 
 The node supports transmit only, in the controller role, with the Philips,
