@@ -8,14 +8,22 @@
 //! drives the wire, the pull resistors decide (the line's own pull first), and
 //! a floating wire reads low. An open-drain output drives only the low level.
 //! When both ends drive, each line reads its own level.
+//!
+//! With the `gpio-events` feature, a watched input detects the edges that its
+//! wire shows when the other end changes.
 
 use core::cell::RefCell;
+
+#[cfg(feature = "gpio-events")]
+use core::task::{Context, Poll, Waker};
 
 use critical_section::Mutex;
 use embedded_hal::digital::{ErrorKind, ErrorType, InputPin, OutputPin, StatefulOutputPin};
 use peripherals::gpio::{
     DriveMode, GpioController, InputConfig, LineCapabilities, LineId, OutputConfig, PinState, Pull,
 };
+#[cfg(feature = "gpio-events")]
+use peripherals::gpio::{EdgeInput, Edges};
 
 const LINE_COUNT: usize = 4;
 
@@ -96,14 +104,39 @@ impl State {
     }
 }
 
+/// Edge detection of one line.
+#[cfg(feature = "gpio-events")]
+struct Watch {
+    edges: Option<Edges>,
+    /// Level at the last change of the wires.
+    level: bool,
+    /// Level after a detected edge that no `poll_edge` returned yet.
+    latched: Option<bool>,
+    waker: Option<Waker>,
+}
+
+#[cfg(feature = "gpio-events")]
+impl Watch {
+    const NONE: Self = Self {
+        edges: None,
+        level: false,
+        latched: None,
+        waker: None,
+    };
+}
+
 pub struct VirtualGpio {
     lines: Mutex<RefCell<[State; LINE_COUNT]>>,
+    #[cfg(feature = "gpio-events")]
+    watches: Mutex<RefCell<[Watch; LINE_COUNT]>>,
 }
 
 impl VirtualGpio {
     pub const fn new() -> Self {
         Self {
             lines: Mutex::new(RefCell::new([State::Free; LINE_COUNT])),
+            #[cfg(feature = "gpio-events")]
+            watches: Mutex::new(RefCell::new([Watch::NONE; LINE_COUNT])),
         }
     }
 
@@ -124,11 +157,43 @@ impl VirtualGpio {
             }
             lines[index] = state;
             Ok(())
-        })
+        })?;
+        #[cfg(feature = "gpio-events")]
+        self.detect();
+        Ok(())
     }
 
     fn update(&self, index: usize, change: impl FnOnce(&mut State)) {
         critical_section::with(|section| change(&mut self.lines.borrow_ref_mut(section)[index]));
+        #[cfg(feature = "gpio-events")]
+        self.detect();
+    }
+
+    /// Latches the edges that the last change of the wires made, and wakes the
+    /// waiters outside the critical section.
+    #[cfg(feature = "gpio-events")]
+    fn detect(&self) {
+        let mut wakers = [const { None::<Waker> }; LINE_COUNT];
+        critical_section::with(|section| {
+            let levels: [bool; LINE_COUNT] = core::array::from_fn(|index| self.level(index));
+            let mut watches = self.watches.borrow_ref_mut(section);
+            for ((watch, level), waker) in watches.iter_mut().zip(levels).zip(&mut wakers) {
+                let selected = match watch.edges {
+                    Some(Edges::Rising) => level,
+                    Some(Edges::Falling) => !level,
+                    Some(Edges::Both) => true,
+                    None => false,
+                };
+                if selected && watch.level != level {
+                    watch.latched = Some(level);
+                    *waker = watch.waker.take();
+                }
+                watch.level = level;
+            }
+        });
+        for waker in wakers.into_iter().flatten() {
+            waker.wake();
+        }
     }
 
     /// The level that line `index` reads from its wire.
@@ -220,8 +285,41 @@ pub struct VirtualOutput<'a> {
 
 impl Drop for VirtualInput<'_> {
     fn drop(&mut self) {
+        #[cfg(feature = "gpio-events")]
+        critical_section::with(|section| {
+            self.controller.watches.borrow_ref_mut(section)[self.index] = Watch::NONE;
+        });
         self.controller
             .update(self.index, |state| *state = State::Free);
+    }
+}
+
+#[cfg(feature = "gpio-events")]
+impl EdgeInput for VirtualInput<'_> {
+    fn listen(&mut self, edges: Edges) -> Result<(), Error> {
+        let level = self.controller.level(self.index);
+        critical_section::with(|section| {
+            self.controller.watches.borrow_ref_mut(section)[self.index] = Watch {
+                edges: Some(edges),
+                level,
+                ..Watch::NONE
+            };
+        });
+        Ok(())
+    }
+
+    fn poll_edge(&mut self, context: &mut Context<'_>) -> Poll<Result<PinState, Error>> {
+        critical_section::with(|section| {
+            let watch = &mut self.controller.watches.borrow_ref_mut(section)[self.index];
+            match watch.latched.take() {
+                Some(true) => Poll::Ready(Ok(PinState::High)),
+                Some(false) => Poll::Ready(Ok(PinState::Low)),
+                None => {
+                    watch.waker = Some(context.waker().clone());
+                    Poll::Pending
+                }
+            }
+        })
     }
 }
 
@@ -371,6 +469,27 @@ mod tests {
             gpio.request_input(LineId::new(1), InputConfig::default())
                 .is_ok()
         );
+    }
+
+    #[test]
+    #[cfg(feature = "gpio-events")]
+    fn a_watched_input_latches_the_edges_of_the_other_end() {
+        let gpio = VirtualGpio::new();
+        let mut reader = gpio
+            .request_input(LineId::new(1), InputConfig::default())
+            .unwrap();
+        reader.listen(Edges::Rising).unwrap();
+        let context = &mut Context::from_waker(Waker::noop());
+        assert!(reader.poll_edge(context).is_pending());
+
+        let mut driver = gpio
+            .request_output(LineId::new(0), output(DriveMode::PushPull, false))
+            .unwrap();
+        assert!(reader.poll_edge(context).is_pending());
+        driver.set_high().unwrap();
+        driver.set_low().unwrap();
+        assert_eq!(reader.poll_edge(context), Poll::Ready(Ok(PinState::High)));
+        assert!(reader.poll_edge(context).is_pending());
     }
 
     #[test]

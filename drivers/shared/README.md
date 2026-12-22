@@ -26,3 +26,8 @@ Lab runs unchanged.
 - When nothing drives a wire, the pull resistors set the level, and a floating
   wire reads low. An open-drain output drives only the low level.
 - `pin3` is an input only.
+- The `gpio-events` Cargo feature adds edge events on inputs, with the Core
+  `gpio-events` contract. An input latches the edges that the other end of its
+  wire drives. The native and browser examples enable it by default. The
+  WT32-SC01 and WT32-SC01 Plus boards have a feature with the same name for
+  their physical lines, on by default only on the Plus.
