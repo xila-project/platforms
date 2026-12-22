@@ -1,5 +1,8 @@
-//! Espressif QEMU's ESP32-S3 machine: 4 MB of flash, the console on UART0 and
+//! Espressif QEMU's ESP32-S3 machine: 16 MiB of flash, the console on UART0 and
 //! the emulator's virtual RGB panel, which renders one test frame at boot.
+//!
+//! The board uses the flash layout and the bootloader of the WT32-SC01 Plus
+//! (decision 0073), so the emulator tests the firmware update of that board.
 
 extern crate alloc;
 use alloc::boxed::Box;
@@ -26,7 +29,7 @@ fn crash_metadata() -> firmware::crash::Metadata {
     }
 }
 
-/// The `storage` partition of `partitions.csv`.
+/// The `storage` partition of `layout.toml`.
 const STORAGE: StoragePartition = StoragePartition {
     offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
     length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
@@ -72,6 +75,8 @@ fn main() -> ! {
         #[cfg(feature = "crash")]
         pending_crash,
         name: "ESP32-S3 (Espressif QEMU)",
+        #[cfg(feature = "firmware-update")]
+        identifier: "esp32-s3-qemu",
         console: serial.into(),
         flash: peripherals.FLASH,
         storage: STORAGE,

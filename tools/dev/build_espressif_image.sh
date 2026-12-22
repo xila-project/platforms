@@ -345,7 +345,7 @@ case "$board" in
         chip=esp32s3
         target=xtensa-esp32s3-none-elf
         flash_mode=dio
-        flash_size=4mb
+        flash_size=16mb
         build_xtensa
         ;;
     wt32-sc01)

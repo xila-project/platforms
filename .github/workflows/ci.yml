@@ -255,7 +255,7 @@ jobs:
     # Advisory while the emulator check settles: not in the `required` gate.
     name: "Test / ${{ matrix.name }} emulator"
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: read
       actions: read
@@ -304,6 +304,9 @@ jobs:
       - name: "Test | Retain crash report across reset"
         if: matrix.chip == 'esp32s3'
         run: mise run test:esp32-s3-qemu-crash
+      - name: "Test | Firmware update and refused update files"
+        if: matrix.chip == 'esp32s3'
+        run: mise run test:esp32-s3-qemu-update
       - name: "Report | Download the base branch size report"
         if: matrix.size-report
         env:
