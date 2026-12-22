@@ -425,8 +425,14 @@ Light sleep requires the screen to be off, the Wi-Fi radio to have stayed
 off since boot, no active USB host or audio stream, and at least 20 ms until
 the next timer. The timer wakes the board. See
 [the board measurement plan](https://github.com/xila-project/platforms/issues/347)
-for the current, wake and clock checks. The power device commands for policy
-and statistics are tracked in [Core issue 1305](https://github.com/xila-project/core/issues/1305).
+for the current, wake and clock checks.
+
+Use `GET_SLEEP_POLICY`, `SET_SLEEP_POLICY` and `GET_STATISTICS` on
+`/devices/power` to read the policy, change it and read the sleep statistics
+at run time. `SET_SLEEP_POLICY` requires write access and changes the policy
+until the next restart. `GET_WAKE` and `SET_WAKE` return `Unsupported`
+because the board has no configurable wake sources.
+
 The network stack still polls every 20 ms, even with Wi-Fi off. The poll
 timer prevents light sleep on the normal firmware until
 [Core issue 1307](https://github.com/xila-project/core/issues/1307) is fixed.
