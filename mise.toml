@@ -10,6 +10,9 @@ espflash_version = "4.7.0"
 esp_idf_version = "v6.1.1"
 esp_idf_commit = "051e4c4eb20346e043cdd47bc388fde75ff8af63"
 nanoflash_version = "0.1.2"
+# Writes the CycloneDX component inventory of the board releases
+# (documentation/decisions/0082).
+cargo_cyclonedx_version = "0.5.10"
 # package_manager commit of the `xila-package` command line that checks the
 # trust anchors of the development releases (trust/README.md, decision 0081).
 # Cargo.lock locks the same commit.
@@ -101,6 +104,11 @@ mkdir -p target/release-artifacts
 "$system_root/lib/rustlib/$host/bin/llvm-objcopy" -O binary \
   "$target_directory/thumbv7em-none-eabihf/release-embedded/nano_33_ble_example" \
   target/release-artifacts/nano-33-ble.bin
+# The component inventory resolves the packages of this build
+# (tools/ci/inventory.py).
+mkdir -p target/build-record
+printf '%s\\n' '{{ vars.rust_version }}' thumbv7em-none-eabihf xila-nano-33-ble-example \
+  > target/build-record/nano-33-ble
 """
 
 [tasks."image:nano-33-ble"]
@@ -696,6 +704,11 @@ env.XILA_FIRMWARE_NAME = "wt32-sc01-plus-release-literal-loads"
 description = "Check the WT32-SC01 Plus release configuration, without a publisher key, for wrong literal loads of the Xtensa compiler (ELF only, without debug information)"
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features development_transfer --config profile.release-embedded.debug=false"
+
+[tasks."release:inventory"]
+description = "Write the CycloneDX component inventory of a built board release (arguments: BOARD [--output DIRECTORY]; documentation/decisions/0082)"
+tools."github:CycloneDX/cyclonedx-rust-cargo" = "cargo-cyclonedx-{{ vars.cargo_cyclonedx_version }}"
+run = "python3 tools/ci/inventory.py"
 
 [tasks."setup:xila-package"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }

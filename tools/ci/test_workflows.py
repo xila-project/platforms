@@ -618,6 +618,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(tasks, [
             'mise run ci:packages-linker',
             'mise run release:nano-33-ble',
+            'mise run release:inventory nano-33-ble --output target/inventory',
             'mise run ci:size-base nano-33-ble target/size-base',
             'mise run ci:size-report nano-33-ble --base target/size-base',
             'mise run build:nano-33-ble -- --features watchdog',
@@ -653,6 +654,23 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(merge['name'], 'xila-nano-33-ble')
         self.assertEqual(merge['pattern'], 'xila-board-*')
         self.assertFalse(merge['separate-directories'])
+
+    def test_component_inventory_stays_outside_the_board_release_files(self):
+        # The workspace release accepts no unknown file in the CI bundles, so
+        # only the development release puts the inventory beside the images.
+        jobs = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']
+        for name in ('nano-33-ble', 'espressif-boards'):
+            commands = [step['run'] for step in jobs[name]['steps']
+                        if 'release:inventory' in step.get('run', '')]
+            self.assertEqual(len(commands), 1, name)
+            self.assertTrue(commands[0].endswith(' --output target/inventory'), name)
+        steps = yaml.safe_load(
+            read('.github/workflows/development-release.yml'))['jobs']['build']['steps']
+        commands = [step.get('run', '') for step in steps]
+        self.assertLess(
+            commands.index('mise run ${{ matrix.task }}'),
+            commands.index('mise run release:inventory ${{ matrix.board }}'),
+        )
 
     def test_development_release_workflow_policies(self):
         workflow = yaml.safe_load(read('.github/workflows/development-release.yml'))

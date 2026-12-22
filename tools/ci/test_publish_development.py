@@ -1,6 +1,7 @@
 """Tests for the development pre-release publisher."""
 
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -38,9 +39,9 @@ class DevelopmentTag(unittest.TestCase):
 
 
 class BoardBundle(unittest.TestCase):
-    def test_lists_the_41_board_files(self):
+    def test_lists_the_48_board_files(self):
         names = board_file_names()
-        self.assertEqual(len(names), 41)
+        self.assertEqual(len(names), 48)
         self.assertIn("nano-33-ble-install.json", names)
         self.assertIn("wt32-sc01-plus-bootloader.bin", names)
         self.assertNotIn("nano-33-ble-bootloader.bin", names)
@@ -51,7 +52,8 @@ class BoardBundle(unittest.TestCase):
                       "esp32-c6-generic"):
             with self.subTest(board=board):
                 for suffix in (".bin", "-storage.img", "-layout.toml",
-                               "-install.json", "-update.json", "-bootloader.bin"):
+                               "-install.json", "-update.json", "-bootloader.bin",
+                               ".cdx.json"):
                     self.assertIn(f"{board}{suffix}", names)
 
     def test_accepts_exactly_the_board_files(self):
@@ -166,12 +168,17 @@ class Publish(unittest.TestCase):
     def test_creates_a_prerelease_that_holds_the_bundle(self):
         calls = []
 
+        digest_lists = []
+        published = [*board_file_names(), "SHA256SUMS"]
+
         def fake_github(*arguments):
             calls.append(arguments)
+            if arguments[:2] == ("release", "create"):
+                digest_lists.append(Path(arguments[-1]).read_text())
             if arguments[:2] == ("release", "view") and arguments[2] == development_tag(COMMIT):
                 return json.dumps({
                     "isPrerelease": True,
-                    "assets": [{"name": name} for name in board_file_names()],
+                    "assets": [{"name": name} for name in published],
                 })
             return ""
 
@@ -188,8 +195,15 @@ class Publish(unittest.TestCase):
             [argument for argument in create if str(self.directory) in argument],
             [str(self.directory / name) for name in sorted(board_file_names())],
         )
-        # The notes file is removed after the upload.
+        digest = hashlib.sha256(b"x").hexdigest()
+        self.assertEqual(
+            digest_lists,
+            ["".join(f"{digest}  {name}\n" for name in sorted(board_file_names()))],
+        )
+        self.assertEqual(create[-1], str(self.directory.parent / "SHA256SUMS"))
+        # The notes file and the digest list are removed after the upload.
         self.assertFalse(list(self.directory.parent.glob("*-notes.md")))
+        self.assertFalse((self.directory.parent / "SHA256SUMS").exists())
 
     def test_fails_when_the_release_does_not_hold_the_bundle(self):
         def fake_github(*arguments):

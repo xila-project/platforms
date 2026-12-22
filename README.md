@@ -87,6 +87,20 @@ the tag already exists, and no tag or release is ever edited, moved or deleted.
 The website pins one such tag in its configuration and copies the files at
 build time; at the 0.1 release it pins the `v0.1.0` release files instead.
 
+A development pre-release also holds these files:
+
+| File | Contents |
+|---|---|
+| `BOARD.cdx.json` | CycloneDX 1.6 component inventory of the images of the board |
+| `SHA256SUMS` | SHA-256 digest of every other file of the pre-release |
+
+The inventory lists the Cargo packages of the firmware build, the native
+libraries, the Rust standard library, the bootloader and the application
+bundles of the storage image. To write it after a `release:BOARD` task, run
+`mise run release:inventory BOARD`. It does not list the dependencies of the
+application bundles. See
+[decision 0082](documentation/decisions/0082-component-inventory-of-board-releases.md).
+
 The ESP32-P4X-Function-EV-Board is a build-only target. See the
 [board portfolio decision](documentation/decisions/0005-board-portfolio.md).
 
