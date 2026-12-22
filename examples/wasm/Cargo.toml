@@ -39,9 +39,9 @@ xila = { workspace = true, features = [
   "graphics_glyphs_polish",
   "graphics_glyphs_cyrillic",
 ] }
-file_manager = { workspace = true }
+file_manager = { workspace = true, features = ["file-actions"] }
 command_line_shell = { workspace = true }
-graphical_shell = { workspace = true }
+graphical_shell = { workspace = true, features = ["application-failures"] }
 wasm = { workspace = true, default-features = false, features = [
   "engine_wasmi",
   "graphics",

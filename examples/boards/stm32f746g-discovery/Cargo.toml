@@ -10,7 +10,9 @@ workspace = true
 [features]
 # Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
-default = ["log-ring", "sdram"]
+# The `processes` and `stop` shell commands (applications#527).
+shell-process-control = ["command_line_shell/process-control"]
+default = ["log-ring", "sdram", "shell-process-control"]
 # The 8 MiB external SDRAM as a second heap region.
 sdram = [
   "drivers_stmicroelectronics/sdram",

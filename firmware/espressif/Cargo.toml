@@ -74,10 +74,17 @@ storage_format = { workspace = true, optional = true }
 [features]
 default = ["shell"]
 # The console shell remains available with any of these features off.
-shell = ["shell-completion", "shell-history", "shell-line-editing"]
+shell = [
+  "shell-completion",
+  "shell-history",
+  "shell-line-editing",
+  "shell-process-control",
+]
 shell-completion = ["shell-line-editing", "command_line_shell/completion"]
 shell-history = ["shell-line-editing", "command_line_shell/history"]
 shell-line-editing = ["command_line_shell/line-editing"]
+# The `processes` and `stop` shell commands (applications#527).
+shell-process-control = ["command_line_shell/process-control"]
 # Recent log lines in a RAM ring, `/devices/log` and the `log` shell command.
 # The board crate owns the ring and chooses its size.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
@@ -109,6 +116,8 @@ display = [
 # Full graphical session and native graphical applications.
 graphics = [
   "activity",
+  "application-failures",
+  "file-actions",
   "boot-splash",
   "file-manager",
   "graphical-shell",
@@ -119,6 +128,10 @@ graphics = [
 # Run applications on the display and restore its saved appearance.
 graphical-runtime = ["display"]
 activity = ["graphical-runtime", "dep:activity"]
+# A dialog on the desk when a started application fails (applications#533).
+application-failures = ["graphical_shell?/application-failures"]
+# Rename, delete, copy and move in File Manager (applications#530).
+file-actions = ["file_manager?/file-actions"]
 boot-splash = ["graphical-runtime", "xila/bootsplash"]
 file-manager = ["graphical-runtime", "dep:file_manager"]
 graphical-shell = ["graphical-runtime", "dep:graphical_shell"]

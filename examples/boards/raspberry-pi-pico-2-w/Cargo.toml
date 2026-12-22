@@ -10,7 +10,9 @@ workspace = true
 [features]
 # Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
-default = ["log-ring"]
+# The `processes` and `stop` shell commands (applications#527).
+shell-process-control = ["command_line_shell/process-control"]
+default = ["log-ring", "shell-process-control"]
 # The shell and the log on UART0 (GP0 transmits, GP1 receives) instead of
 # the USB port.
 uart-console = ["drivers_raspberry_pi/uart-console"]
