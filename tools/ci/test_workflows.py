@@ -516,7 +516,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(
             {name for name, task in tasks.items() if variable in repr(task)},
             {'check:wt32-sc01-plus-literal-loads', 'check:wt32-sc01-plus-release-literal-loads',
-             'development-release:wt32-sc01-plus'},
+             'check:wt32-sc01-plus-mqtt', 'development-release:wt32-sc01-plus'},
         )
         self.assertEqual(
             {name for name, task in tasks.items() if publisher in repr(task)},

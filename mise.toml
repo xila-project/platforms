@@ -807,6 +807,28 @@ description = "Check the WT32-SC01 Plus firmware built with the i2s feature inst
 tools.node = "{{ vars.node_version }}"
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --no-default-features --features first-boot-assistant,log-ring,latin-glyphs,multicast-dns,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,power-management,screen-idle,storage-format,time-zone-names-all,transport_layer_security,watchdog,wasm-engine-wamr,i2s"
 
+[tasks."check:wt32-sc01-plus-mqtt"]
+description = "Compare WT32-SC01 Plus flash and static RAM with MQTT disabled and enabled"
+tools.node = "{{ vars.node_version }}"
+usage = 'arg "<publisher_key>" { choices "without-key" "with-key" }'
+run = '''
+set -eu
+export XILA_TLS_ANCHOR_PUBLIC_KEY=
+if [ "$usage_publisher_key" = with-key ]; then
+  XILA_TLS_ANCHOR_PUBLIC_KEY=$(python3 - <<'PYTHON'
+import tomllib
+
+with open("mise.toml", "rb") as file:
+    task = tomllib.load(file)["tasks"]["check:wt32-sc01-plus-literal-loads"]
+print(task["env"]["XILA_TLS_ANCHOR_PUBLIC_KEY"])
+PYTHON
+  )
+fi
+XILA_FIRMWARE_NAME=wt32-sc01-plus-mqtt-baseline bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf
+XILA_FIRMWARE_NAME=wt32-sc01-plus-mqtt-enabled bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features mqtt
+python3 tools/ci/mqtt_size.py
+'''
+
 [tasks."check:wt32-sc01-plus-usb-serial"]
 description = "Check the WT32-SC01 Plus firmware built with the usb-serial feature (ELF only, no flash image)"
 tools.node = "{{ vars.node_version }}"

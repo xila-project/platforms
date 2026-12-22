@@ -441,6 +441,18 @@ jobs:
             task: check:wt32-sc01-plus-release-literal-loads
             cache: wt32-sc01-plus-release-literal-loads
           - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (MQTT without a publisher key)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-mqtt without-key
+            cache: esp32s3
+          - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (MQTT with a publisher key)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-mqtt with-key
+            cache: esp32s3
+          - board: wt32-sc01-plus
             name: WT32-SC01 Plus (USB serial)
             xtensa: true
             graphics: true
