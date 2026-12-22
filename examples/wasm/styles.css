@@ -54,20 +54,21 @@ a:hover {
 #sidebar.open {
   transform: translateX(0);
 }
+/* The tab sits in the empty left end of the Xila status bar, so it covers no
+   control. 24 px fits that bar and is the minimum size of a target. */
 #sidebar-toggle {
   position: absolute;
   left: 100%;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 0;
   z-index: 1100;
   background: #444;
   color: #fff;
   border: none;
-  padding: 8px 0 8px 2px;
-  border-radius: 0 6px 6px 0;
+  padding: 0 0 0 2px;
+  border-radius: 0 0 6px 0;
   cursor: pointer;
   width: 32px;
-  height: 48px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
