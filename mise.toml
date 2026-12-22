@@ -869,6 +869,19 @@ description = "Check ESP32-C3 QEMU boot, LittleFS remount and the serial login p
 depends = ["build:esp32-c3-qemu"]
 run = "python3 -I tools/dev/espressif_smoke.py --chip esp32c3 target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c3-qemu-flash.bin target/espressif-emulator/runs"
 
+[tasks."test:esp32-c3-qemu-panic"]
+description = "Panic once in the ESP32-C3 emulator, then check the complete message and the restart"
+depends = ["setup:espressif-riscv-emulator"]
+tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets = [
+  "riscv32imc-unknown-none-elf",
+] }
+env.XILA_FIRMWARE_NAME = "esp32-c3-qemu-panic"
+run = """
+set -eu
+bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-c3-qemu --features panic-smoke-test
+python3 -I tools/dev/espressif_smoke.py --chip esp32c3 --panic-restart target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c3-qemu-panic-flash.bin target/espressif-emulator/runs
+"""
+
 [tasks."test:esp32-c6-qemu"]
 description = "Boot the ESP32-C6 QEMU board headless in Espressif QEMU, check LittleFS, the heap, the shell login prompt and the native SDK images"
 depends = ["build:esp32-c6-qemu", "build:esp32-c6-qemu-sdk-images"]
