@@ -377,8 +377,9 @@ def inventory(board, output, root):
     cargo = run(["rustup", "which", "--toolchain", toolchain, "cargo"]).strip()
     rustc = run(["rustup", "which", "--toolchain", toolchain, "rustc"]).strip()
     # The configuration of the workspace gives compiler flags that only the
-    # toolchain of the build accepts.
-    environment = os.environ | {"CARGO": cargo, "RUSTC": rustc}
+    # toolchain of the build accepts. Continuous integration forces colors,
+    # which would put escape sequences into the output that this script reads.
+    environment = os.environ | {"CARGO": cargo, "RUSTC": rustc, "CARGO_TERM_COLOR": "never"}
     # `--locked` also keeps the lockfile unchanged in the later Cargo calls.
     tree = run([cargo, "tree", "--locked", "--package", package, "--target", target,
                 "--edges", "normal,no-proc-macro", "--prefix", "depth",
