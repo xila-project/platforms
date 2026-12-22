@@ -316,9 +316,6 @@ fn panic(information: &PanicInfo<'_>) -> ! {
     }
     #[cfg(not(feature = "crash"))]
     {
-        esp_println::println!("Xila panic: {information}");
-        loop {
-            core::hint::spin_loop();
-        }
+        firmware::panic::restart(|| esp_println::println!("Xila panic: {information}"))
     }
 }
