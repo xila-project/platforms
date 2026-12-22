@@ -39,6 +39,8 @@ pub mod crash;
 mod flash;
 #[cfg(feature = "display")]
 pub mod graphics;
+#[cfg(feature = "i2s-board-test")]
+mod i2s_board_test;
 #[cfg(feature = "native-dev")]
 pub mod native;
 #[cfg(feature = "display")]
@@ -637,6 +639,20 @@ async fn start(task_manager: &'static task::Manager) {
             Ok(()) => log::information!("Xila: I2S mounted at /devices/i2s/{name}"),
             Err(error) => log::error!("Xila: I2S setup failed: {error:?}"),
         }
+        #[cfg(feature = "i2s-board-test")]
+        task_manager
+            .spawn(task, "I2S board test heartbeat", None, async move |_| {
+                i2s_board_test::heartbeat().await
+            })
+            .await
+            .expect("Failed to spawn the I2S board test heartbeat");
+        #[cfg(feature = "i2s-board-test")]
+        task_manager
+            .spawn(task, "I2S board test", None, async move |task| {
+                i2s_board_test::run(virtual_file_system, task, name).await
+            })
+            .await
+            .expect("Failed to spawn the I2S board test");
     }
     #[cfg(feature = "dac")]
     if let Some(dac) = dac {

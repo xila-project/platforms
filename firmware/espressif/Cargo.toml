@@ -157,6 +157,9 @@ package-slh-dsa-sha2-128s = ["package-installer", "package/slh-dsa-sha2-128s"]
 speaker = ["drivers_espressif/speaker"]
 # Raw I2S sample stream at `/devices/i2s/<name>` (ESP32-S3).
 i2s = ["drivers_espressif/i2s", "drivers_peripherals/i2s"]
+# Board test of the I2S node: plays test tones at each boot and logs the
+# results. Only for hardware tests.
+i2s-board-test = ["i2s", "drivers_espressif/i2s-diagnostics"]
 neural-network = ["drivers_shared/neural-network-classifier"]
 # Language models such as stories260K (applications#512): their operators, the
 # states of the key and value caches, and a loader limit of 1 MiB instead of

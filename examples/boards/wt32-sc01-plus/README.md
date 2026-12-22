@@ -131,6 +131,75 @@ full. To play the last samples, write at least 8,064 bytes of silence after
 them, in whole frames. Receive is not supported
 ([platforms#521](https://github.com/xila-project/platforms/issues/521)).
 
+### Board test of the I2S node
+
+The `i2s-board-test` feature (it enables `i2s`) starts a test at each boot,
+after the node is mounted. For each frame format, the test plays a triangle
+tone of about 440 Hz at 48 kHz for 1.5 seconds, pauses for 200 ms, which
+causes an underrun, and plays 1.5 seconds more. It writes 1,024 bytes at a
+time, in whole frames. When the ring is full, the node returns `WouldBlock`,
+and the test waits for write readiness, as an application does with `poll`.
+A wait of more than 500 ms fails the format. It then logs the sample rate
+that the DMA consumed, the underrun counter, the result of a second `START`
+and a verdict. It also checks
+that 3 channels return `Unsupported`. The formats are 16-bit stereo, 24-bit
+stereo in 32-bit slots, 32-bit stereo and 8-bit with 8 channels. The test
+starts 10 seconds after the mount and then takes about 30 seconds.
+
+1. Connect the speaker with the board powered off.
+2. Build the firmware:
+
+   ```sh
+   mise run build:wt32-sc01-plus-application -- --no-default-features \
+     --features latin-glyphs,package-installer,storage-format,time-zone-names-all,wasm-engine-wamr,watchdog,i2s-board-test
+   ```
+
+3. Flash it. Do not use `mise run flash:wt32-sc01-plus`, because that task
+   builds the default features again.
+
+   ```sh
+   export FLASH_PORT=/dev/ttyACM0
+   nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port "$FLASH_PORT"
+   ```
+
+4. Open the console, which resets the board:
+
+   ```sh
+   mise run run:espflash -- monitor --chip esp32s3 --port "$FLASH_PORT"
+   ```
+
+5. Listen to the first three tones. Each tone must have the same pitch before
+   and after the pause, with no noise after it. Noise after the pause shows a
+   restart inside a frame. The NS4168 does not read 8 channels correctly, so
+   only the log of the fourth format counts.
+6. Read the log. Each format logs `PASS` when the rate is within 1 % of
+   48,000 Hz, the underrun counter is exactly 1 and the second `START` returns
+   `ResourceBusy`. A failed step logs `FAIL` with the step and the error. The
+   last line starts with `I2S board test: done, 5 of 5 checks pass`. The log
+   cannot detect a restart inside a frame, so step 5 is still necessary.
+   Once the login prompt appears, the console leaves out informational
+   messages and limits warnings and errors to a few per second. The test
+   logs its results and the waits of each half as warnings, and its failures
+   as errors, so they stay visible. It logs the lines of a format after the
+   stream stops, 1.1 seconds apart. The line of each half gives the waits
+   for readiness and the longest wait, then the driver counters (feature
+   `i2s-diagnostics` of `drivers_espressif`): the DMA starts, the failed
+   starts, the stops with an empty ring, the stops with descriptors that the
+   CPU had filled but the DMA did not send and their bytes, and the
+   `TX_IDLE` reads that were clear again 64 microseconds later (`idle`). The test starts 10
+   seconds after the mount, so that the boot does not hold the executor
+   during the test. A second task sleeps for 1 ms in a loop and logs a
+   `heartbeat` warning every 5 seconds with the longest delay of these
+   sleeps. The writer and the driver task that signals free space run on
+   the same executor: a delay longer than six descriptor periods (31.5 ms
+   for 16-bit stereo, 15.75 ms for 8-byte frames) can cause an underrun.
+   No heartbeat shows that the executor or the timers stopped. The
+   `watchdog` feature resets the board when the executor stops, and the next
+   boot logs the reset reason. The rate counts the gaps after underruns, so
+   each underrun lowers it.
+
+Build without `i2s-board-test` after the test.
+
 ## USB console and human interface emulation
 
 The USB-C port is wired to the chip's USB pins (D- on GPIO 19, D+ on GPIO 20),

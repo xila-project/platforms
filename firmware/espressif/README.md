@@ -90,6 +90,20 @@ and frees them at `STOP` and at close. The buffer size must be a multiple of
 every supported size.
 The WT32-SC01 Plus uses an 8,064-byte buffer.
 
+`i2s-board-test` starts a test of the node at each boot, after the mount.
+For each frame format, it plays a triangle tone, pauses to cause an
+underrun, and plays again, then logs the sample rate that the DMA consumed,
+the underrun counter and a verdict. It enables `i2s` and the
+`i2s-diagnostics` feature of `drivers_espressif`. It exists only for
+hardware tests: build without it after the test. The README of the
+WT32-SC01 Plus board gives the procedure.
+
+`i2s-diagnostics` is a feature of `drivers_espressif` that `i2s-board-test`
+enables. It counts the starts and the stops of the I2S transmitter and
+sorts each stop by the full descriptors that the DMA still owned. The board
+test logs these counters to show why the transmitter stopped. The driver
+compiles no counter code when the feature is off.
+
 `package-slh-dsa-sha2-128s` lets the package installer verify packages signed
 with the Ed25519 plus SLH-DSA-SHA2-128s hybrid suite. It enables
 `package-installer`. Without it, the installer accepts only Ed25519 signatures,

@@ -53,6 +53,8 @@ pub use peripherals::i2s::Configuration;
 use peripherals::i2s::{Capabilities, Directions, Error, I2sController, Role, Standard, Status};
 use task::{Manager, TaskIdentifier};
 
+#[cfg(feature = "i2s-diagnostics")]
+pub mod diagnostics;
 mod logic;
 mod ring;
 
@@ -159,6 +161,8 @@ impl State {
         };
         // The samples stay in the ring. The next write tries again.
         if !self.port.update_transmitter() {
+            #[cfg(feature = "i2s-diagnostics")]
+            diagnostics::count(&diagnostics::START_FAILURES, 1);
             return Err(Error::Other);
         }
         let buffer = ring.transfer_from(first);
@@ -167,12 +171,16 @@ impl State {
         };
         match transmitter.write(buffer) {
             Ok(transfer) => {
+                #[cfg(feature = "i2s-diagnostics")]
+                diagnostics::count(&diagnostics::STARTS, 1);
                 self.resume = false;
                 self.transmit = Transmit::Running(transfer);
                 self.started = Instant::now();
                 Ok(())
             }
             Err((_, transmitter, _)) => {
+                #[cfg(feature = "i2s-diagnostics")]
+                diagnostics::count(&diagnostics::START_FAILURES, 1);
                 self.transmit = Transmit::Idle(transmitter);
                 Err(Error::Other)
             }
@@ -190,12 +198,16 @@ impl State {
         if Instant::now() < self.started + self.period || !transfer.is_done() {
             return;
         }
+        #[cfg(feature = "i2s-diagnostics")]
+        diagnostics::check_idle(|| transfer.is_done());
         let Transmit::Running(transfer) = mem::replace(&mut self.transmit, Transmit::Failed) else {
             return;
         };
         self.transmit = Transmit::Idle(transfer.stop().0);
         self.underruns = self.underruns.saturating_add(1);
         if let Some(ring) = &self.ring {
+            #[cfg(feature = "i2s-diagnostics")]
+            diagnostics::stop(ring.dma_owned(), self.position, self.descriptor_bytes());
             self.resume = resumes_after_stop(ring, self.position, self.descriptor_bytes());
         }
     }

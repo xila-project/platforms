@@ -75,8 +75,14 @@ network = { workspace = true }
 # host-tested in tests/human_interface.rs, which also builds the composite device
 # on a fake OTG instance to check the endpoint allocation, and pins the
 # write-versus-bus-event race pattern with `select`.
-# The mock feature supplies ClassicFrame for receive queue tests.
-peripherals = { workspace = true, features = ["mock", "usb-device"] }
+# The mock feature supplies ClassicFrame and the I2S node for host tests.
+peripherals = { workspace = true, features = [
+  "can",
+  "human-interface",
+  "i2s",
+  "mock",
+  "usb-device",
+] }
 nb = "1"
 embedded-can = "0.4"
 critical-section = { workspace = true, features = ["std"] }
@@ -133,6 +139,8 @@ i2s = [
   "dep:task",
   "peripherals/i2s",
 ]
+# Counters of the I2S transmitter stops and starts, for the board test.
+i2s-diagnostics = ["i2s"]
 spi = ["dep:embedded-hal", "dep:peripherals", "peripherals/spi"]
 pwm = ["dep:embedded-hal", "dep:peripherals", "peripherals/pwm"]
 uart = ["dep:embedded-io", "dep:peripherals", "peripherals/uart"]
