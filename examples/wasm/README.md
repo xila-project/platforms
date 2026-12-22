@@ -35,7 +35,7 @@ image on every page load. A new saved disk starts with the same image and
 commits it after mounting LittleFS and initializing accounts.
 
 Clock's settings directory is provisioned per user at
-`<home>/applications/clock/configuration`, in the home recorded in the account
+`<home>/applications/dev.xila.clock/configuration`, in the home recorded in the account
 (`/users/alice` for an account named `alice`). Its saved preferences and
 alarm follow the persistence limits of the selected disk. Accounts saved
 before homes were recorded keep their numeric home: on such a saved disk the
@@ -52,11 +52,11 @@ disk with an existing account, use your saved credentials. Select an application
 **Calculator**, **Clock**, **Pixel Painter**, **Text Editor**, **Synth**, **Tile Merge** or **Serpent**. Text Editor uses a temporary on-disk working copy and edits UTF-8-safe 4 KiB pages. They can also be launched from Xila's terminal:
 
 ```text
-/applications/executables/wasm /applications/executables/calculator
-/applications/executables/wasm /applications/executables/clock
-/applications/executables/wasm /applications/executables/pixel_painter
-/applications/executables/wasm /applications/executables/text_editor
-/applications/executables/wasm /applications/executables/synth
+/applications/executables/wasm /applications/bundles/dev.xila.calculator/executables/calculator.wasm
+/applications/executables/wasm /applications/bundles/dev.xila.clock/executables/clock.wasm
+/applications/executables/wasm /applications/bundles/dev.xila.pixel-painter/executables/pixel_painter.wasm
+/applications/executables/wasm /applications/bundles/dev.xila.text-editor/executables/text_editor.wasm
+/applications/executables/wasm /applications/bundles/dev.xila.synth/executables/synth.wasm
 ```
 
 The example mounts the Wasmi-backed runtime at `/applications/executables/wasm`, with the same
@@ -72,9 +72,7 @@ bundles.
 /applications/executables/wasm --developer-mode /path/to/guest.wasm
 ```
 
-WASI Preview 1 command guests should export `_start: () -> ()`. Use
-`/applications/executables/wasm --developer-mode --install /path/to/guest.wasm` to call `__install: () -> ()`
-instead. Graphical guests must use compatible Xila graphics bindings; see the
+WASI Preview 1 command guests should export `_start: () -> ()`. Graphical guests must use compatible Xila graphics bindings; see the
 [runtime documentation](../../executables/wasm/README.md) for supported APIs and
 limits.
 

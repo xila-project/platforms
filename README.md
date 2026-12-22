@@ -11,7 +11,7 @@
 
 [![vulnerabilities](https://vulnerabilities.xila.dev/badges/2f847275d320cb402f5783a00e432736.svg)](https://vulnerabilities.xila.dev/public/03a8e31dccc60986544bf477121fea40)
 
-This workspace assembles Xila runtimes, drivers, the integration harness and seed images. Core and Applications are pinned Git dependencies in `Cargo.toml`; the current branches are part of an unfinished coordinated migration.
+This workspace assembles Xila runtimes, drivers, the integration harness and seed images. Core and Applications are Git dependencies on their `main` branches in `Cargo.toml`, and `Cargo.lock` holds the commits.
 
 For local development install [mise](https://mise.jdx.dev/), run `mise bootstrap packages apply --manager apt`, and run `npm ci` for the graphics font converter. Development and CI use Rust 1.100.0. The minimum supported Rust version is 1.100. `mise run build:native` builds the native runtime and `mise run check:browser` checks the browser assembly. `mise run test:seed` runs filesystem-image and package-preparation tests.
 
@@ -35,7 +35,7 @@ The **Cross-repository integration** Actions workflow accepts explicit Core and 
 
 Core builds the fonts for the glyph set of the build: printable ASCII and common punctuation, the alphabet of the locale (`EMBEDDED_I18N_LOCALE`) and of its fallbacks, and the alphabet of each enabled `graphics_glyphs_*` Cargo feature of `xila`. It also adds every character of the translation catalogs of the locale. Set `XILA_FONT_CATALOG_ROOTS` to the Applications checkout (or a path list of catalog roots) to include the characters of the application catalogs. Chinese and Japanese builds need this, because they have no alphabet: their glyphs come only from the catalogs and date names. Each root must contain the application `executables/` and `libraries/` directories. A character outside the glyph set draws a placeholder rectangle.
 
-The ESP32 sources and Wokwi board files are retained from Core, but the current Espressif driver is gated out on host targets and still contains legacy API references. The Wokwi files have not been built or run.
+The board crates in [`examples/boards`](examples/boards/README.md) build the Espressif drivers. The files in `wokwi/` are not used: no task or workflow runs them, and they point to an ESP-IDF build that this repository does not make (decision records [0019](documentation/decisions/0019-espressif-esp-hal.md) and [0020](documentation/decisions/0020-espressif-qemu-emulator.md)).
 
 ## Board release files
 
