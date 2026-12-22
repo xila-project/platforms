@@ -7985,6 +7985,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "xila-firmware-manifest"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/package_manager?branch=main#23fc2cf38a05ca45b11ddfc9a2995a0e904553f7"
+dependencies = [
+ "xila-package-verification",
+]
+
+[[package]]
 name = "xila-firmware-native"
 version = "0.1.0"
 dependencies = [
@@ -8013,6 +8021,18 @@ dependencies = [
  "xila-file-system",
  "xila-io-error",
  "xila-shared",
+]
+
+[[package]]
+name = "xila-firmware-update-backend"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "xila-firmware-manifest",
+ "xila-firmware-update",
+ "xila-package-manager",
+ "xila-package-manifest",
+ "xila-package-verification",
 ]
 
 [[package]]
@@ -8342,6 +8362,7 @@ name = "xila-package-manager"
 version = "0.7.0"
 source = "git+https://github.com/xila-project/package_manager?branch=main#23fc2cf38a05ca45b11ddfc9a2995a0e904553f7"
 dependencies = [
+ "xila-firmware-manifest",
  "xila-package-manifest",
  "xila-package-verification",
 ]
