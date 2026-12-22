@@ -81,7 +81,7 @@ class ElfSections(unittest.TestCase):
                 "text": 100, "rodata": 50, "data": 60, "bss": 70, "ram_code": 90,
             })
 
-    def test_keeps_xtensa_trap_and_rwtext_classification(self):
+    def test_keeps_the_rwtext_classification_of_separate_xtensa_ram(self):
         sections = [
             (".text", 100), (".trap", 20), (".rwtext", 30), (".rwtext.checked", 40),
             (".rodata", 50), (".data", 60), (".bss", 70),
@@ -91,6 +91,21 @@ class ElfSections(unittest.TestCase):
             path.write_bytes(build_elf(sections, machine=94))
             self.assertEqual(size_report.elf_section_sizes(path), {
                 "text": 170, "rodata": 50, "data": 60, "bss": 70, "ram_code": 0,
+            })
+
+    def test_counts_code_in_shared_xtensa_ram_as_ram_code(self):
+        # The ESP32-S3 linker script reserves `.rwdata_dummy` for `.vectors`
+        # and `.rwtext*`.
+        sections = [
+            (".vectors", 10), (".rwtext.checked", 40), (".rwtext", 30), (".rwtext.wifi", 20),
+            (".rwdata_dummy", 100), (".rotext_dummy", 9999), (".text", 100), (".rodata", 50),
+            (".data", 60), (".data.wifi", 5), (".bss", 70),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "esp32s3.elf"
+            path.write_bytes(build_elf(sections, machine=94))
+            self.assertEqual(size_report.elf_section_sizes(path), {
+                "text": 100, "rodata": 50, "data": 65, "bss": 70, "ram_code": 100,
             })
 
     def test_refuses_a_file_that_is_not_an_elf(self):
