@@ -370,6 +370,13 @@ check_wamr_instruction_ram() {
     echo "WAMR: $symbol is in instruction RAM at 0x$address"
 }
 
+# RAM is the first design priority, so keep the switch tables and the merged
+# constants in flash (decision 0086). Code that runs while the flash cache is
+# off must not read them there: a violation crashes the board with a cache
+# error. LLD rejects such a reference when it links the RISC-V boards, and
+# build_xtensa runs flash_cache_references.py for the Xtensa boards.
+export ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM=false
+
 # Extra C compiler flags of an Xtensa board.
 c_flags=
 # The Montserrat sizes of the 3.5 inch panel of the WT32 boards (165 dots per
@@ -399,12 +406,6 @@ case "$board" in
         # Include the board's instruction RAM placement for WAMR.
         export ESP_HAL_CONFIG_USE_RWTEXT_LD_HOOK=true
         export XILA_FONT_SIZES="${XILA_FONT_SIZES:-$wt32_font_sizes}"
-        # xila-project/platforms#359: RAM is the first design priority and this
-        # board has the least of it, so keep the switch tables and the merged
-        # constants in flash. Code that runs while the flash cache is off must
-        # not read a constant from flash: a violation crashes the board with
-        # a cache error.
-        export ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM=false
         if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
             esp32_radio_build
         fi
@@ -424,10 +425,6 @@ case "$board" in
         target=xtensa-esp32-none-elf
         # Development boards carry ESP32 revisions from v1.0 on.
         export ESP_HAL_CONFIG_MIN_CHIP_REVISION=100
-        # xila-project/platforms#359: RAM is the first design priority, so
-        # keep the switch tables and the merged constants in flash, as the
-        # WT32-SC01 does.
-        export ESP_HAL_CONFIG_PLACE_SWITCH_TABLES_IN_RAM=false
         # The Rust code takes no S32C1I instruction (.cargo/config.toml). The
         # C code (LittleFS, WAMR) gets the same rule, so the atomics check
         # below passes. This image does not use PSRAM.
