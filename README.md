@@ -81,7 +81,11 @@ Before the first Xila release, the website flasher uses development builds.
 Run the **Development board release** workflow from the Actions tab with a
 Platforms commit on `main`. The workflow builds the board bundles of that
 commit with the same `release:*` tasks as CI, combines them, and publishes
-them as a GitHub pre-release tagged `development-<YYYY-MM-DD>-<short commit>`
+them as a GitHub pre-release. The publication also waits for the
+`test:esp32-s3-qemu` task on that commit, which must log in to the shell in the
+emulator within two attempts
+([decision 0083](documentation/decisions/0083-boot-development-releases-in-the-emulator.md)).
+The pre-release is tagged `development-<YYYY-MM-DD>-<short commit>`
 (date in UTC). The pre-release is immutable: the workflow refuses to run when
 the tag already exists, and no tag or release is ever edited, moved or deleted.
 The website pins one such tag in its configuration and copies the files at

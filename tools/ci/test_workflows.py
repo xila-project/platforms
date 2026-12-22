@@ -697,6 +697,17 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                     self.assertNotEqual(permissions.get('contents'), 'write', name)
                 for step in job['steps']:
                     self.assertNotIn('${{ inputs.', step.get('run', ''), step.get('name'))
+        # Publication waits for the emulator boot of the selected commit, which
+        # gets one retry (decision 0083).
+        jobs = workflow['jobs']
+        self.assertIn('boot', jobs['publish']['needs'])
+        attempts = [step for step in jobs['boot']['steps']
+                    if step.get('run') == 'mise run test:esp32-s3-qemu']
+        self.assertEqual(len(attempts), 2)
+        self.assertTrue(attempts[0]['continue-on-error'])
+        self.assertNotIn('continue-on-error', attempts[1])
+        self.assertEqual(attempts[1]['if'], "steps.first-attempt.outcome == 'failure'")
+        self.assertNotIn('continue-on-error', jobs['boot'])
 
     def test_quality_reuses_shared_job_without_weakening_gate(self):
         ci = read('.github/workflows/ci.yml')
