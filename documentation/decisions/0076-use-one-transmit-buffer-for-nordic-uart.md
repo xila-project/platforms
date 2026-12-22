@@ -1,4 +1,4 @@
-# 0065. Use one transmit buffer for Nordic UART
+# 0076. Use one transmit buffer for Nordic UART
 
 - Status: Accepted
 - Date: 2026-12-15
