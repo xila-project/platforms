@@ -195,6 +195,7 @@ build_xtensa() {
         export XILA_XTENSA_COMBINER_DISABLED=1
     fi
     optimize_esp_hal
+    toolchain=esp
     compiler=$(rustup which --toolchain esp rustc)
     case "$("$compiler" --version)" in
         *"($rust_version.0)") ;;
@@ -269,13 +270,14 @@ build_xtensa() {
 build_riscv() {
     local target_environment=${target//-/_} compiler source_path_flags
     local c_flags_variable=CFLAGS_$target_environment
-    compiler=$(rustup which --toolchain "$rust_version" rustc)
+    toolchain=$rust_version
+    compiler=$(rustup which --toolchain "$toolchain" rustc)
     remap_arguments=(--compiler "$compiler")
     export "CC_$target_environment=clang"
     source_path_flags=$(c_path_flags)
     export "$c_flags_variable=${!c_flags_variable-}$source_path_flags"
     remap_rust_paths
-    CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo "$rust_version" "${build_args[@]}" --target "$target"
+    CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo "$toolchain" "${build_args[@]}" --target "$target"
     [[ "$output" != check ]] || exit 0
 }
 
@@ -482,6 +484,11 @@ case "$board" in
         ;;
     *) echo "No image settings for the Espressif board $board." >&2; exit 2 ;;
 esac
+
+# The component inventory of the release resolves the packages of this build
+# (tools/ci/inventory.py).
+mkdir -p target/build-record
+printf '%s\n' "$toolchain" "$target" "$package" "$@" > "target/build-record/$name"
 
 mkdir -p "$root"
 # nanoflash owns board layouts for physical boards (#145). Keep espflash for QEMU image builds.

@@ -126,6 +126,8 @@ jobs:
         run: mise run ci:deps-npm
       - name: "Build | Board bundle of the selected commit"
         run: mise run ${{ matrix.task }}
+      - name: "Build | Component inventory of the board images"
+        run: mise run release:inventory ${{ matrix.board }}
       - name: "Report | Upload the board bundle"
         uses: actions/upload-artifact@v7
         with:

@@ -97,3 +97,4 @@ draft waits for platforms#246.
 | [0079](0079-wt32-sc01-plus-verified-https.md) | Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set | Proposed (supersedes the HTTPS section of 0023) | 2026-12-20 |
 | [0080](0080-generic-images-for-development-boards.md) | One generic headless image for each Espressif development board family | Accepted | 2026-12-20 |
 | [0081](0081-verified-https-in-wt32-sc01-plus-development-releases.md) | Build verified HTTPS into the WT32-SC01 Plus development releases | Proposed | 2026-12-21 |
+| [0082](0082-component-inventory-of-board-releases.md) | Publish a CycloneDX component inventory of each board image | Proposed | 2026-12-22 |

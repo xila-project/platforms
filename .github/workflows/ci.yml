@@ -123,6 +123,15 @@ jobs:
           name: xila-board-nano-33-ble
           path: target/board-release/nano-33-ble/
           if-no-files-found: error
+      # Outside the board release files: the workspace release accepts no other file there.
+      - name: "Build | Component inventory of the release files"
+        run: mise run release:inventory nano-33-ble --output target/inventory
+      - name: "Report | Upload component inventory"
+        uses: actions/upload-artifact@v7
+        with:
+          name: inventory-nano-33-ble
+          path: target/inventory/nano-33-ble.cdx.json
+          if-no-files-found: error
       - name: "Report | Download the base branch size report"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -484,6 +493,17 @@ jobs:
         with:
           name: xila-board-${{ matrix.board }}
           path: target/board-release/${{ matrix.board }}/
+          if-no-files-found: error
+      # Outside the board release files: the workspace release accepts no other file there.
+      - name: "Build | Component inventory of the release files"
+        if: startsWith(matrix.task, 'release:')
+        run: mise run release:inventory ${{ matrix.board }} --output target/inventory
+      - name: "Report | Upload component inventory"
+        if: startsWith(matrix.task, 'release:')
+        uses: actions/upload-artifact@v7
+        with:
+          name: inventory-${{ matrix.board }}
+          path: target/inventory/${{ matrix.board }}.cdx.json
           if-no-files-found: error
       - name: "Report | Download the base branch size report"
         if: matrix.size-report

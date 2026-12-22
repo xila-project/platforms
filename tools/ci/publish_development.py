@@ -1,6 +1,7 @@
 """Publish the combined board bundle as an immutable development pre-release."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -17,11 +18,13 @@ ESPRESSIF_BOARDS = (
     "wt32-sc01-plus",
 )
 BOARDS = ("nano-33-ble", *ESPRESSIF_BOARDS)
+# The digest list of the pre-release, in the format of `sha256sum`.
+CHECKSUM_FILE = "SHA256SUMS"
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 
 
 def board_file_names():
-    """The 41 file names of the combined board bundle (README, "Board release files")."""
+    """The 48 file names of the combined board bundle (README, "Board release files")."""
     names = set()
     for board in BOARDS:
         names |= {
@@ -30,6 +33,7 @@ def board_file_names():
             f"{board}-layout.toml",
             f"{board}-install.json",
             f"{board}-update.json",
+            f"{board}.cdx.json",
         }
     for board in ESPRESSIF_BOARDS:
         names.add(f"{board}-bootloader.bin")
@@ -102,8 +106,19 @@ def release_notes(tag, commit):
         "on the same UTC day fails, because the tag already exists.\n\n"
         "The Xila website pins one tag of this form and copies these files at build time, "
         "because GitHub release downloads send no CORS headers. Each manifest lists the "
-        "SHA-256 digest of every image it references.\n"
+        "SHA-256 digest of every image it references.\n\n"
+        "Each `<board>.cdx.json` file is a CycloneDX component inventory of the images of "
+        f"that board. `{CHECKSUM_FILE}` holds the SHA-256 digest of every other file.\n"
     )
+
+
+def checksums(directory, files):
+    """The digest list of the bundle files."""
+    lines = []
+    for name in files:
+        with (Path(directory) / name).open("rb") as stream:
+            lines.append(f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {name}\n")
+    return "".join(lines)
 
 
 def check_bundle(directory):
@@ -128,20 +143,24 @@ def publish(commit, directory):
         )
     notes = Path(directory).parent / f"{tag}-notes.md"
     notes.write_text(release_notes(tag, commit))
+    # Outside the bundle directory, which holds exactly the bundle files.
+    digests = Path(directory).parent / CHECKSUM_FILE
+    digests.write_text(checksums(directory, files))
     try:
         github(
             "release", "create", tag, "--repo", REPOSITORY, "--target", commit,
             "--prerelease", "--title", tag, "--notes-file", str(notes),
-            *[str(Path(directory) / name) for name in files],
+            *[str(Path(directory) / name) for name in files], str(digests),
         )
     finally:
         notes.unlink(missing_ok=True)
+        digests.unlink(missing_ok=True)
     release = json.loads(github(
         "release", "view", tag, "--repo", REPOSITORY,
         "--json", "isPrerelease,assets", "--jq", ".",
     ))
     uploaded = sorted(asset["name"] for asset in release["assets"])
-    if uploaded != files or not release["isPrerelease"]:
+    if uploaded != sorted([*files, CHECKSUM_FILE]) or not release["isPrerelease"]:
         raise ValueError(f"the pre-release {tag} does not hold the board bundle")
     return tag
 
