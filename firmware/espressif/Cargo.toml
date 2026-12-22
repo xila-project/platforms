@@ -183,6 +183,7 @@ wifi = [
   "command_line_shell/network",
   "drivers_shared/network",
   "xila/network",
+  "graphical_shell?/network-status",
 ]
 # Answer multicast DNS queries for `<host name>.local` on the Wi-Fi interface
 # (xila-project/platforms#382, Core decision 0349). Off by default.

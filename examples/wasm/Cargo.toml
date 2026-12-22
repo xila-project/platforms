@@ -41,7 +41,10 @@ xila = { workspace = true, features = [
 ] }
 file_manager = { workspace = true, features = ["file-actions"] }
 command_line_shell = { workspace = true }
-graphical_shell = { workspace = true, features = ["application-failures"] }
+graphical_shell = { workspace = true, features = [
+  "application-failures",
+  "network-status",
+] }
 wasm = { workspace = true, default-features = false, features = [
   "engine_wasmi",
   "graphics",
