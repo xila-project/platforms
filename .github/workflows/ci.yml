@@ -444,6 +444,12 @@ jobs:
             task: check:wt32-sc01-plus-usb-human-interface
             cache: esp32s3
           - board: wt32-sc01-plus
+            name: WT32-SC01 Plus (I2S node)
+            xtensa: true
+            graphics: true
+            task: check:wt32-sc01-plus-i2s
+            cache: esp32s3
+          - board: wt32-sc01-plus
             name: WT32-SC01 Plus (Improv provisioning)
             xtensa: true
             graphics: true

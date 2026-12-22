@@ -21,7 +21,7 @@ use esp_hal::dma::{DmaDescriptor, DmaTxBuffer, Owner, Preparation};
 use memory::{CapabilityFlags, global_manager};
 use peripherals::i2s::Error;
 
-use super::logic::DESCRIPTORS;
+use super::logic::{DESCRIPTORS, Descriptors};
 
 pub(super) struct Ring {
     pointer: NonNull<u8>,
@@ -77,9 +77,15 @@ impl Ring {
         self.descriptor(DESCRIPTORS).cast()
     }
 
-    /// True when the DMA owns descriptor `index`. The DMA writes the owner
-    /// bit, so the read is volatile.
-    pub(super) fn owned_by_dma(&self, index: usize) -> bool {
+    /// The buffer of a transfer that starts at descriptor `index`.
+    pub(super) fn transfer_from(&self, index: usize) -> RingStart {
+        RingStart(self.descriptor(index))
+    }
+}
+
+impl Descriptors for Ring {
+    /// The DMA writes the owner bit, so the read is volatile.
+    fn owned_by_dma(&self, index: usize) -> bool {
         // SAFETY: the descriptor is in the allocation and initialized.
         let flags = unsafe { ptr::addr_of!((*self.descriptor(index)).flags).read_volatile() };
         DmaDescriptor {
@@ -90,20 +96,11 @@ impl Ring {
             == Owner::Dma
     }
 
-    pub(super) fn dma_owned(&self) -> [bool; DESCRIPTORS] {
-        core::array::from_fn(|index| self.owned_by_dma(index))
-    }
-
-    /// The samples of descriptor `index` from `offset` to its end.
-    ///
-    /// # Safety
-    ///
-    /// The CPU must own the descriptor, so that the DMA does not read it.
-    pub(super) unsafe fn region(&mut self, index: usize, offset: usize) -> &mut [u8] {
+    unsafe fn region(&mut self, index: usize, offset: usize) -> &mut [u8] {
         assert!(index < DESCRIPTORS && offset < self.descriptor_bytes);
         debug_assert!(!self.owned_by_dma(index));
         // SAFETY: the region is in the samples of the descriptor, which only
-        // the CPU accesses until `queue`.
+        // the CPU accesses until `give_to_dma`.
         unsafe {
             core::slice::from_raw_parts_mut(
                 self.samples().add(index * self.descriptor_bytes + offset),
@@ -112,8 +109,7 @@ impl Ring {
         }
     }
 
-    /// Gives the full descriptor `index` to the DMA.
-    pub(super) fn queue(&mut self, index: usize) {
+    fn give_to_dma(&mut self, index: usize) {
         // The samples must be in memory before the DMA sees the owner bit.
         fence(Ordering::SeqCst);
         // SAFETY: the descriptor is in the allocation, and the CPU owns it, so
@@ -128,11 +124,6 @@ impl Ring {
             descriptor.set_owner(Owner::Dma);
             flags.write_volatile(descriptor.flags);
         }
-    }
-
-    /// The buffer of a transfer that starts at descriptor `index`.
-    pub(super) fn transfer_from(&self, index: usize) -> RingStart {
-        RingStart(self.descriptor(index))
     }
 }
 

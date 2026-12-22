@@ -125,3 +125,86 @@ pub(super) fn free_bytes(
         .count();
     (free * descriptor_bytes).saturating_sub(position % descriptor_bytes)
 }
+
+/// The descriptors of the ring, as the write logic sees them. The driver
+/// implements it over DMA memory (`ring.rs`), the host tests over a model.
+pub(super) trait Descriptors {
+    /// True when the DMA owns descriptor `index`.
+    fn owned_by_dma(&self, index: usize) -> bool;
+
+    /// The samples of descriptor `index` from `offset` to its end.
+    ///
+    /// # Safety
+    ///
+    /// The CPU must own the descriptor, so that the DMA does not read it.
+    unsafe fn region(&mut self, index: usize, offset: usize) -> &mut [u8];
+
+    /// Gives the full descriptor `index` to the DMA.
+    fn give_to_dma(&mut self, index: usize);
+
+    fn dma_owned(&self) -> [bool; DESCRIPTORS] {
+        core::array::from_fn(|index| self.owned_by_dma(index))
+    }
+}
+
+/// Copies samples from `fill` into the free descriptors from `position` in
+/// ring order, gives each full descriptor to the DMA, advances `position`
+/// and returns the bytes copied.
+pub(super) fn write(
+    ring: &mut impl Descriptors,
+    position: &mut usize,
+    descriptor_bytes: usize,
+    fill: &mut dyn FnMut(&mut [u8]) -> usize,
+) -> usize {
+    let mut total = 0;
+    loop {
+        let index = *position / descriptor_bytes;
+        if ring.owned_by_dma(index) {
+            break;
+        }
+        // SAFETY: the CPU owns the descriptor, checked above.
+        let region = unsafe { ring.region(index, *position % descriptor_bytes) };
+        let offered = region.len();
+        let written = fill(region).min(offered);
+        total += written;
+        *position += written;
+        if written < offered {
+            break;
+        }
+        ring.give_to_dma(index);
+        *position %= DESCRIPTORS * descriptor_bytes;
+    }
+    total
+}
+
+/// The descriptor where the DMA starts, or `None` when `can_start` refuses.
+pub(super) fn start_descriptor(
+    ring: &impl Descriptors,
+    position: usize,
+    descriptor_bytes: usize,
+    resume: bool,
+) -> Option<usize> {
+    let queue = queue(ring.dma_owned(), position, descriptor_bytes);
+    can_start(queue, resume).then_some(queue.first)
+}
+
+/// True when the DMA stopped before full descriptors. They continue the
+/// stream that was playing, so `can_start` starts them without half the ring.
+pub(super) fn resumes_after_stop(
+    ring: &impl Descriptors,
+    position: usize,
+    descriptor_bytes: usize,
+) -> bool {
+    queue(ring.dma_owned(), position, descriptor_bytes).descriptors > 0
+}
+
+/// The result of a write that copied `total` bytes and then tried to start
+/// the DMA. Accepted samples are reported also when the start failed, so
+/// that the caller does not send them twice: the next call tries the start
+/// again. A write that accepted nothing reports the error.
+pub(super) fn write_result<E>(total: usize, start: Result<(), E>) -> Result<usize, E> {
+    match start {
+        Err(error) if total == 0 => Err(error),
+        _ => Ok(total),
+    }
+}
