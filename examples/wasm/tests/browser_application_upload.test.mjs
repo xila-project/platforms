@@ -102,11 +102,17 @@ test(
         await page.keyboard.type(value, { delay: 40 });
       }
       await page.mouse.click(512, 505, { delay: 75 });
-      await page.waitForFunction(() => {
-        const canvas = document.querySelector("#canvas-screen");
-        const [red] = canvas.getContext("2d").getImageData(400, 505, 1, 1).data;
-        return red <= 200;
-      });
+      // The first boot assistant follows the new account. The session starts
+      // only after its light Skip button, at the top right, is chosen.
+      const skipIsVisible = (visible) =>
+        page.waitForFunction((expected) => {
+          const canvas = document.querySelector("#canvas-screen");
+          const [red] = canvas.getContext("2d").getImageData(965, 40, 1, 1).data;
+          return red > 200 === expected;
+        }, visible);
+      await skipIsVisible(true);
+      await page.mouse.click(987, 49, { delay: 75 });
+      await skipIsVisible(false);
 
       await helpPanel.click();
       await chooseFile({ ...guest, buffer: Buffer.from("invalid Wasm") });

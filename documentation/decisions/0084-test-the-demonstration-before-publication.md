@@ -44,7 +44,9 @@ the test.
 ## Consequences
 
 The publication depends on the public registry and on a release download. An
-outage of either one blocks it. The other locales are not tested.
+outage of either one blocks it. The other locales are not tested. The test uses
+pixel positions on the screen of Xila, so a change of the login screen or of the
+first boot assistant needs a change of the test.
 
 ## References
 
