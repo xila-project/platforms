@@ -104,6 +104,19 @@ WT32-SC01 Plus. It adds no static data. The SLH-DSA check needs a 19,904-byte
 stack frame
 ([package_manager#145](https://github.com/xila-project/package_manager/issues/145)).
 
+`firmware-update` mounts `/devices/system/firmware` and the native
+`firmware install ROOT SIGNATURE UPDATE` command. The board needs two OTA
+application partitions, the ESP-IDF bootloader with rollback and an
+`update-floors` partition (type `0x40`, subtype `0x00`, 8 KiB) for the
+security version and `root.json` version floors. Set
+`XILA_FIRMWARE_ROOT_PUBLIC_KEY` to the text form of `root.pub` when you build
+the firmware. Without it, the firmware confirms itself on boot but does not
+mount the device. `XILA_FIRMWARE_SECURITY_VERSION` sets the security version
+of the firmware (0 by default). The build fails if one of the two values is
+invalid. A firmware that cannot confirm itself does not mount the device. The
+WT32-SC01 Plus enables the feature by default
+([decision 0075](../../documentation/decisions/0075-verify-firmware-updates-in-the-kernel.md)).
+
 `watchdog` enables the executor supervisor and mounts the read-only
 `/devices/watchdog` status node. Each board crate selects its timeout.
 The ESP32-P4 board leaves the feature off by default. The other Espressif
@@ -165,6 +178,8 @@ entry when the report says that no frame matches it.
 - [0060. Run the speaker DMA only while a stream has queued audio](../../documentation/decisions/0060-speaker-dma-while-audio-is-queued.md)
 - [0063. Verify hybrid package signatures on the WT32 boards](../../documentation/decisions/0063-verify-hybrid-signatures-on-wt32-boards.md)
 - [0071. Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host](../../documentation/decisions/0071-answer-multicast-dns-on-network-boards.md)
+- [0074. Access the Espressif flash through `esp_hal::flash`](../../documentation/decisions/0074-espressif-flash-access-through-esp-hal.md)
+- [0075. Verify firmware updates in the kernel against a pinned root key](../../documentation/decisions/0075-verify-firmware-updates-in-the-kernel.md)
 
 ## Serial Wi-Fi provisioning
 

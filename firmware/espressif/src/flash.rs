@@ -34,18 +34,61 @@ fn bytes_of(words: &mut [u32]) -> &mut [u8] {
     unsafe { core::slice::from_raw_parts_mut(words.as_mut_ptr().cast(), size_of_val(words)) }
 }
 
+/// The flash driver, shared by the storage and the firmware update slot.
+pub(super) type SharedFlash = Mutex<CriticalSectionRawMutex, RefCell<Flash<'static, Blocking>>>;
+
+/// Reads `buffer.len()` bytes at `address`. Both must be multiples of 4.
+pub(super) fn read(
+    flash: &mut Flash<'static, Blocking>,
+    address: u32,
+    buffer: &mut [u8],
+) -> Result<()> {
+    if !((address as usize).is_multiple_of(WORD) && buffer.len().is_multiple_of(WORD)) {
+        return Err(Kind::InputOutput);
+    }
+    let mut transfer = [0u32; TRANSFER_WORDS];
+    for (index, chunk) in buffer.chunks_mut(TRANSFER_WORDS * WORD).enumerate() {
+        let offset = address + (index * TRANSFER_WORDS * WORD) as u32;
+        let words = &mut transfer[..chunk.len() / WORD];
+        flash.read(offset, words).map_err(|_| Kind::InputOutput)?;
+        chunk.copy_from_slice(bytes_of(words));
+    }
+    Ok(())
+}
+
+/// Writes `buffer` to erased flash at `address`. Both must be multiples of 4.
+///
+/// # Safety
+///
+/// The range must not hold code or data that the running firmware maps.
+pub(super) unsafe fn write(
+    flash: &mut Flash<'static, Blocking>,
+    address: u32,
+    buffer: &[u8],
+) -> Result<()> {
+    if !((address as usize).is_multiple_of(WORD) && buffer.len().is_multiple_of(WORD)) {
+        return Err(Kind::InputOutput);
+    }
+    let mut transfer = [0u32; TRANSFER_WORDS];
+    for (index, chunk) in buffer.chunks(TRANSFER_WORDS * WORD).enumerate() {
+        let offset = address + (index * TRANSFER_WORDS * WORD) as u32;
+        let words = &mut transfer[..chunk.len() / WORD];
+        bytes_of(words).copy_from_slice(chunk);
+        // SAFETY: the caller guarantees that the range is not mapped.
+        unsafe { flash.write(offset, words) }.map_err(|_| Kind::InputOutput)?;
+    }
+    Ok(())
+}
+
 /// The board's storage partition as a block device.
 pub(super) struct LittleFsPartition {
-    flash: Mutex<CriticalSectionRawMutex, RefCell<Flash<'static, Blocking>>>,
+    flash: &'static SharedFlash,
     partition: StoragePartition,
 }
 
 impl LittleFsPartition {
-    pub(super) fn new(storage: Flash<'static, Blocking>, partition: StoragePartition) -> Self {
-        Self {
-            flash: Mutex::new(RefCell::new(storage)),
-            partition,
-        }
+    pub(super) fn new(flash: &'static SharedFlash, partition: StoragePartition) -> Self {
+        Self { flash, partition }
     }
 
     fn address(&self, position: Size, length: Size) -> Result<u32> {
@@ -61,20 +104,8 @@ impl DirectBaseOperations for LittleFsPartition {
     fn read(&self, _: &mut Context<'_>, buffer: &mut [u8], position: Size) -> Poll<Result<usize>> {
         file_system::ready(|| {
             let address = self.address(position, buffer.len() as Size)?;
-            if !((address as usize).is_multiple_of(WORD) && buffer.len().is_multiple_of(WORD)) {
-                return Err(Kind::InputOutput);
-            }
-            self.flash.lock(|flash| -> Result<()> {
-                let mut flash = flash.borrow_mut();
-                let mut transfer = [0u32; TRANSFER_WORDS];
-                for (index, chunk) in buffer.chunks_mut(TRANSFER_WORDS * WORD).enumerate() {
-                    let offset = address + (index * TRANSFER_WORDS * WORD) as u32;
-                    let words = &mut transfer[..chunk.len() / WORD];
-                    flash.read(offset, words).map_err(|_| Kind::InputOutput)?;
-                    chunk.copy_from_slice(bytes_of(words));
-                }
-                Ok(())
-            })?;
+            self.flash
+                .lock(|flash| read(&mut flash.borrow_mut(), address, buffer))?;
             Ok(buffer.len())
         })
     }
@@ -82,22 +113,10 @@ impl DirectBaseOperations for LittleFsPartition {
     fn write(&self, _: &mut Context<'_>, buffer: &[u8], position: Size) -> Poll<Result<usize>> {
         file_system::ready(|| {
             let address = self.address(position, buffer.len() as Size)?;
-            if !((address as usize).is_multiple_of(WORD) && buffer.len().is_multiple_of(WORD)) {
-                return Err(Kind::InputOutput);
-            }
-            self.flash.lock(|flash| -> Result<()> {
-                let mut flash = flash.borrow_mut();
-                let mut transfer = [0u32; TRANSFER_WORDS];
-                for (index, chunk) in buffer.chunks(TRANSFER_WORDS * WORD).enumerate() {
-                    let offset = address + (index * TRANSFER_WORDS * WORD) as u32;
-                    let words = &mut transfer[..chunk.len() / WORD];
-                    bytes_of(words).copy_from_slice(chunk);
-                    // SAFETY: `address` checked that the range is inside the
-                    // storage partition, which holds no mapped code or data.
-                    unsafe { flash.write(offset, words) }.map_err(|_| Kind::InputOutput)?;
-                }
-                Ok(())
-            })?;
+            // SAFETY: `address` checked that the range is inside the storage
+            // partition, which holds no mapped code or data.
+            self.flash
+                .lock(|flash| unsafe { write(&mut flash.borrow_mut(), address, buffer) })?;
             Ok(buffer.len())
         })
     }

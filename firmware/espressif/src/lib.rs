@@ -28,7 +28,8 @@ extern crate alloc;
     feature = "package-installer",
     feature = "development_transfer",
     feature = "storage-format",
-    feature = "native-linked"
+    feature = "native-linked",
+    feature = "firmware-update"
 ))]
 mod applications;
 #[cfg(feature = "display")]
@@ -36,6 +37,8 @@ pub mod backlight;
 mod board;
 #[cfg(feature = "crash")]
 pub mod crash;
+#[cfg(feature = "firmware-update")]
+mod firmware_update;
 mod flash;
 #[cfg(feature = "display")]
 pub mod graphics;
@@ -271,6 +274,8 @@ async fn start(task_manager: &'static task::Manager) {
         .expect("The board was already taken");
     let Board {
         name,
+        #[cfg(feature = "firmware-update")]
+        identifier,
         #[cfg(feature = "crash")]
         pending_crash,
         console: console_port,
@@ -417,8 +422,12 @@ async fn start(task_manager: &'static task::Manager) {
     }
 
     // - Root file system, in internal flash.
-    let flash = esp_hal::flash::Flash::new(flash, esp_hal::flash::Config::default())
-        .expect("Failed to identify the flash chip");
+    let flash: &'static flash::SharedFlash = Box::leak(Box::new(
+        embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(
+            esp_hal::flash::Flash::new(flash, esp_hal::flash::Config::default())
+                .expect("Failed to identify the flash chip"),
+        )),
+    ));
     let drive: &'static flash::LittleFsPartition =
         Box::leak(Box::new(flash::LittleFsPartition::new(flash, storage)));
     let little_file_system_options = little_fs::Options::new(CACHE_SIZE).set_block_cycles(500);
@@ -920,7 +929,8 @@ async fn start(task_manager: &'static task::Manager) {
         feature = "package-installer",
         feature = "development_transfer",
         feature = "storage-format",
-        feature = "native-linked"
+        feature = "native-linked",
+        feature = "firmware-update"
     ))]
     applications::mount(
         executable_context,
@@ -1018,6 +1028,11 @@ async fn start(task_manager: &'static task::Manager) {
         }
     }
     task::yield_now().await;
+
+    // - Firmware update: the boot reached this point, so confirm the running
+    // firmware if it runs on trial, then offer the update device.
+    #[cfg(feature = "firmware-update")]
+    firmware_update::mount(flash, identifier, virtual_file_system, task).await;
 
     // - Startup application: one application in place of the graphical
     // shell, when `/configuration/system/startup.json` names one. Any problem

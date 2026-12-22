@@ -118,6 +118,15 @@ pub(crate) async fn mount(
         storage_format::FormatExecutable,
     )
     .await;
+    #[cfg(feature = "firmware-update")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/firmware",
+        crate::firmware_update::FirmwareExecutable,
+    )
+    .await;
     #[cfg(feature = "native-linked")]
     {
         mount_one(

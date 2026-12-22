@@ -19,6 +19,10 @@ use crate::{SdCardSlot, session::Session};
 pub struct Board {
     /// The board's name, logged at boot.
     pub name: &'static str,
+    /// The board identifier that firmware update manifests name, for example
+    /// `wt32-sc01-plus`.
+    #[cfg(feature = "firmware-update")]
+    pub identifier: &'static str,
     /// Report copied from retention before other devices start.
     #[cfg(feature = "crash")]
     pub pending_crash: Option<alloc::boxed::Box<[u8]>>,
