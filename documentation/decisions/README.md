@@ -100,3 +100,4 @@ draft waits for platforms#246.
 | [0081](0081-verified-https-in-wt32-sc01-plus-development-releases.md) | Build verified HTTPS into the WT32-SC01 Plus development releases | Proposed | 2026-12-21 |
 | [0082](0082-component-inventory-of-board-releases.md) | Publish a CycloneDX component inventory of each board image | Proposed | 2026-12-22 |
 | [0084](0084-test-the-demonstration-before-publication.md) | Test the browser demonstration before publication | Accepted | 2026-12-22 |
+| [0085](0085-seed-package-origins.md) | Seed an origin record for each released application | Accepted | 2026-12-22 |

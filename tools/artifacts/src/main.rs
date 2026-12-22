@@ -5,8 +5,7 @@ use std::{
 };
 use xila_package_manifest::SuitePublicKey;
 
-const USAGE: &str =
-    "usage: xila-prepare-applications ARCHIVE SHA256 NAME VERSION OUTPUT_DIR [PUBLIC_KEY]";
+const USAGE: &str = "usage: xila-prepare-applications ARCHIVE SHA256 NAME VERSION OUTPUT_DIR [PUBLIC_KEY [REPOSITORY KEY_GENERATION ORIGIN_FILE]]";
 
 fn digest(hex: &str) -> Result<[u8; 32], &'static str> {
     if hex.len() != 64
@@ -64,7 +63,7 @@ fn write_bundle(
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
-    if args.len() != 5 && args.len() != 6 {
+    if !matches!(args.len(), 5 | 6 | 9) {
         return Err(USAGE.into());
     }
     let archive = fs::read(&args[0])?;
@@ -76,10 +75,30 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         digest(&args[1])?,
         key.as_ref(),
     )?;
+    let origin = match (&key, args.get(6..)) {
+        (Some(key), Some([repository, generation, path])) => {
+            let generation = generation
+                .parse()
+                .map_err(|_| "the key generation must be a positive integer")?;
+            let record = xila_prepare_applications::origin(
+                &args[2], &args[3], &args[1], key, generation, repository,
+            )?;
+            Some((path, record))
+        }
+        _ => None,
+    };
     // Creating the directory first refuses to replace an existing bundle.
     let output = Path::new(&args[4]);
     fs::create_dir(output)?;
-    if let Err(error) = write_bundle(output, &files) {
+    let written = write_bundle(output, &files).and_then(|()| match &origin {
+        Some((path, record)) => fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)?
+            .write_all(record.as_bytes()),
+        None => Ok(()),
+    });
+    if let Err(error) = written {
         let _ = fs::remove_dir_all(output);
         return Err(error.into());
     }
