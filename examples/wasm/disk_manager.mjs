@@ -223,6 +223,7 @@ export function setSeedVersion(version) {
 
 export function diskManagerReady(name) {
   activeDisk = name;
+  delete status.dataset.starting;
   setStatus(`Using ${displayName(name)}.`);
   if (isManagedDiskName(name)) {
     rememberSavedDisk(name);
@@ -235,7 +236,10 @@ export function diskManagerReady(name) {
 export function diskManagerStartupFailed(name, message, canRebuild) {
   startupFailedDisk = name;
   recoverableDisk = canRebuild ? name : null;
-  setStatus(message, true);
+  // Memory starts from the downloaded image only, and it has no recovery here.
+  setStatus(name === MEMORY_DISK
+    ? `Xila could not start. The disk image did not load, or it is damaged. Reload the page, or try another network. (${message})`
+    : message, true);
   updateControls();
   if (isManagedDiskName(name)) {
     if (!sidebar.classList.contains('open')) window.toggleSidebar();

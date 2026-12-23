@@ -112,7 +112,7 @@ tools."github:trunk-rs/trunk" = "0.21.14"
 run = "trunk build --release --public-url ./"
 
 [tasks."test:browser-smoke"]
-description = "Run the application upload test on the English demonstration that pages:build wrote (decision 0084)"
+description = "Run the start and upload tests on the English demonstration that pages:build wrote (decision 0084)"
 tools.node = "{{ vars.node_version }}"
 # The package is a published bundle that the browser image does not seed, so
 # the test installs it through the public registry.
@@ -136,7 +136,9 @@ XILA_BROWSER_REQUIRED=1 \
 XILA_BROWSER_EXAMPLE_ADDRESS=http://127.0.0.1:8080 \
 XILA_BROWSER_PACKAGE_FILE="$archive" \
 XILA_PLAYWRIGHT_MODULE="$work/node_modules/playwright/index.mjs" \
-  node --test examples/wasm/tests/browser_application_upload.test.mjs
+  node --test --test-concurrency=1 \
+    examples/wasm/tests/browser_start_message.test.mjs \
+    examples/wasm/tests/browser_application_upload.test.mjs
 '''
 
 [tasks."ci:font-japanese"]
