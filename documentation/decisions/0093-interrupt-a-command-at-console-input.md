@@ -24,7 +24,13 @@ On Nordic, Raspberry Pi and Unix, wait up to 200 ms for room. If the
 queue remains full and a canonical command is active, drop excess bytes
 to keep receiving Control+C. Recheck the selection after each wait. This
 also covers a queue that filled before the command started. In raw mode
-or without a selection, keep waiting for room.
+or without a selection, keep waiting for room. Each packet, or each host line
+on Unix, waits again: a large paste delays the interrupt, and a command that
+pauses for more than 200 ms loses input. A pending end of input does not stop
+host reads while a command runs. An interrupt drops it.
+
+Only the tasks that join the shell's interrupt receive it. A process that a
+program starts itself, native or WebAssembly, does not receive it.
 
 Use the task manager to validate a selection and deliver the interrupt.
 The Espressif UART handler only flags the request and wakes the console task.
@@ -33,7 +39,8 @@ The same task handles USB. Clearing the selection discards a pending request.
 On Unix, use Control+C as a line delimiter while a foreground task runs.
 The host then releases the line to the input thread without sending a
 process signal. Restore the original settings after the command
-and on shutdown, including SIGQUIT. [Decision 0090](0090-read-native-input-only-when-it-is-ready.md)
+and on shutdown. With `terminal-interrupt`, the native example also handles
+SIGQUIT this way. [Decision 0090](0090-read-native-input-only-when-it-is-ready.md)
 keeps the host end-of-file key unchanged. Only the interrupt key needs
 a temporary delimiter, so the host can report it without ending Xila.
 
