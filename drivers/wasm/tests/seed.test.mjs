@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { importSeed } from "../src/devices/seed.mjs";
+import { importSeed } from "../src/devices/seed.js";
 
 async function withResponse(response, action) {
   const original = globalThis.fetch;
@@ -69,7 +69,7 @@ test("propagates network failures and cancels an overflowing reader", async () =
 });
 
 test("fingerprints the exact seed contents", async () => {
-  const { fingerprintSeed } = await import("../src/devices/seed.mjs");
+  const { fingerprintSeed } = await import("../src/devices/seed.js");
   assert.equal(
     await fingerprintSeed(Uint8Array.of(1, 2, 3)),
     "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81",

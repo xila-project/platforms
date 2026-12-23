@@ -172,8 +172,18 @@ async fn main(task_manager: &'static xila::task::Manager) {
         }
     };
 
-    let mbr = Mbr::read_from_device(drive).unwrap();
-    log::information!("MBR Information: {mbr}");
+    match Mbr::read_from_device(drive) {
+        Ok(mbr) => log::information!("MBR Information: {mbr}"),
+        Err(error) => {
+            let _ = drive.discard_unsaved();
+            disk_manager_startup_failed(
+                &selected_disk,
+                &alloc::format!("Could not read the partitions of {disk_label}: {error}"),
+                persistent,
+            );
+            return;
+        }
+    }
 
     let virtual_file_system = match virtual_file_system::initialize(
         task_manager,
@@ -576,6 +586,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // A disk switch is an explicit restart of this instance: the lifecycle
     // stops the guests, commits the disk, releases its lock and reloads.
     let switch_requested: &'static AtomicBool = Box::leak(Box::new(AtomicBool::new(false)));
+    let restarting: &'static AtomicBool = Box::leak(Box::new(AtomicBool::new(false)));
     let disk_name_for_switch = selected_disk.clone();
     let switch_callback: Closure<dyn FnMut()> = Closure::wrap(Box::new(move || {
         switch_requested.store(true, Ordering::Release);
@@ -601,6 +612,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
                         disk_manager_error(&message);
                         continue;
                     }
+                    restarting.store(true, Ordering::Release);
                     let _ = xila::lifecycle::SYSTEM.request(xila::lifecycle::Action::Restart, 0);
                     break;
                 }
@@ -721,6 +733,15 @@ async fn main(task_manager: &'static xila::task::Manager) {
     };
     let mut drivers = power::BrowserDrivers::new(drive, autosave);
     if let Err(error) = supervisor.run(&xila::lifecycle::SYSTEM, &mut drivers).await {
+        // A task that does not stop must not keep the user on the old disk.
+        // Save the disk and reload the page, which releases the disk.
+        if restarting.load(Ordering::Acquire)
+            && error == xila::lifecycle::Error::Timeout
+            && drive.sync().await.is_ok()
+            && web_sys::window().is_some_and(|window| window.location().reload().is_ok())
+        {
+            return;
+        }
         disk_manager_error(&alloc::format!("Xila could not shut down: {error}"));
     }
 }

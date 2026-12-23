@@ -359,7 +359,7 @@ set -eu
 if [ -z "${CHROMEDRIVER:-}" ] && [ -n "${CHROMEWEBDRIVER:-}" ]; then
   export CHROMEDRIVER="$CHROMEWEBDRIVER/chromedriver"
 fi
-cargo test --locked -p xila-drivers-wasm --features audio,task_metrics --target wasm32-unknown-unknown --lib --test browser_input --test executor
+cargo test --locked -p xila-drivers-wasm --features audio,task_metrics --target wasm32-unknown-unknown --lib --test browser_input --test executor --test opfs
 """
 
 [tasks."test:seed"]
