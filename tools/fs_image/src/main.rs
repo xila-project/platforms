@@ -254,7 +254,9 @@ fn profile(name: &str, native_runtime: NativeRuntime) -> Result<Profile, Box<dyn
         shortcuts,
         // The official registry, trusted by its root key (fingerprint
         // f43a eae1 24d3 19fd 6a4e 9bfd e519 b518), so `package install` works
-        // without a trust prompt. Versions start at 0 and only increase.
+        // without a trust prompt. `root_version` is the version of the root
+        // that this key signed: a device follows the later versions from it.
+        // Change the two together.
         repositories: vec![ProfileFile {
             name: "xila.json".into(),
             content: include_bytes!("../repositories/xila.json").to_vec(),
@@ -430,6 +432,20 @@ mod tests {
                 .contains(&"weather".to_owned())
         );
         assert!(profile("other", NativeRuntime::host()).is_err());
+    }
+
+    #[test]
+    fn the_official_repository_names_the_root_version_of_its_key() {
+        let profile = profile("headless", NativeRuntime::host()).unwrap();
+        let repository =
+            package_manifest::decode_repository(&profile.repositories[0].content).unwrap();
+        assert!(
+            repository
+                .root_key
+                .starts_with("ed25519+slh-dsa-sha2-128s:g03hug8Y")
+        );
+        // This key signed root.json of version 3 of registry.xila.dev.
+        assert_eq!(repository.root_version, 3);
     }
 
     #[test]
