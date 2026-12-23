@@ -67,8 +67,8 @@ ram_bytes = 341760
 ram_source = "The dram_seg of esp-bootloader-esp-idf 0.7.0 ld/esp32s3/memory.x: 0x3FC88000 to 0x3FCDB700."
 flash_budget_bytes = 3604480
 flash_reason = "Measured 2,822,176 bytes on 2026-12-13 with the WAMR classic engine as the default (wasm-engine-wamr, applications decision 0047) on main at 834e1f30 (Core 168409e9, Applications c130b25d, esp-hal 1.3.0, wasmi 2.0.6); the Wasmi fallback build of the same features measured 3,480,624 bytes the same day, and this budget still covers it. See decision 0041."
-static_ram_budget_bytes = 241664
-static_ram_reason = "Measured 236,572 bytes on 2026-12-13 with the WAMR classic engine as the default on main at 834e1f30 (the Wasmi fallback build measured 247,520 bytes the same day), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
+static_ram_budget_bytes = 291552
+static_ram_reason = "The 241,664-byte budget plus 49,888 bytes of `.vectors` and `.rwtext*`, measured on 2026-12-22: the instruction RAM and the data RAM of the ESP32-S3 are the same memory, and earlier reports did not count this code. The 241,664-byte budget: measured 236,572 bytes on 2026-12-13 with the WAMR classic engine as the default on main at 834e1f30 (the Wasmi fallback build measured 247,520 bytes the same day), rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
 
 [board."esp32-c3-qemu"]
 name = "ESP32-C3 QEMU"
@@ -158,5 +158,5 @@ ram_bytes = 341760
 ram_source = "The dram_seg of esp-bootloader-esp-idf 0.7.0 ld/esp32s3/memory.x: 0x3FC88000 to 0x3FCDB700."
 flash_budget_bytes = 1900544
 flash_reason = "Measured 1,823,456 bytes on 2026-12-21 with the WAMR classic engine, Wi-Fi and the package installer, without the opt-in `psram` feature (esp-hal 1.3.0), 58.0% of the 3 MiB partition. Round up to the next 64 KiB, then allow one more 64 KiB page."
-static_ram_budget_bytes = 237568
-static_ram_reason = "Measured 233,372 bytes on 2026-12-21 (13,516 bytes `.data`, 219,856 bytes `.bss`), rounded up to the next 4 KiB, plus 4 KiB of growth. Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi and leaves the main stack 63,616 bytes. Static data reduces the internal heap, and RAM is the first design priority."
+static_ram_budget_bytes = 282336
+static_ram_reason = "The 237,568-byte budget plus 44,768 bytes of `.vectors` and `.rwtext*`, measured on 2026-12-22: the instruction RAM and the data RAM of the ESP32-S3 are the same memory, and earlier reports did not count this code. The 237,568-byte budget: measured 233,372 bytes on 2026-12-21 (13,516 bytes `.data`, 219,856 bytes `.bss`), rounded up to the next 4 KiB, plus 4 KiB of growth. Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi and leaves the main stack 63,616 bytes. Static data reduces the internal heap, and RAM is the first design priority."
