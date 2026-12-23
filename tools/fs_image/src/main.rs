@@ -113,6 +113,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             }
             let profile = profile(name, native_runtime.unwrap_or_else(NativeRuntime::host))?;
             let staging = tools_image::stage(&profile, &directory)?;
+            seed_origins(staging.path(), &directory, &profile)?;
             seed_configuration(staging.path(), name)?;
             if matches!(name, "native" | "wt32-sc01-plus" | "wt32-sc01-plus-clock")
                 && let Some(directory) = std::env::var_os("XILA_TRUST_ANCHORS_DIRECTORY")
@@ -285,6 +286,29 @@ fn seed_configuration(staging: &std::path::Path, name: &str) -> Result<(), Box<d
     Ok(())
 }
 
+/// Copy the origin record of each seeded application, which
+/// `tools/prepare_seed.py` writes for a released archive. With this record, the
+/// package installer upgrades the application from its repository and with its
+/// pinned key. A locally built bundle has no record.
+fn seed_origins(
+    staging: &std::path::Path,
+    bundles: &std::path::Path,
+    profile: &Profile,
+) -> Result<(), Box<dyn Error>> {
+    let mut count = 0;
+    for application in &profile.applications {
+        let name = format!("{}.json", tools_image::package_identifier(application));
+        let source = bundles.join("origins").join(&name);
+        if source.try_exists()? {
+            let destination = staging.join("configuration/system/packages/installed");
+            fs::copy(source, destination.join(name))?;
+            count += 1;
+        }
+    }
+    println!("Seeded {count} package origins");
+    Ok(())
+}
+
 /// Copy pre-signed trust anchor files into the image.
 fn seed_trust_anchors(
     staging: &std::path::Path,
@@ -444,6 +468,40 @@ mod tests {
         )
         .unwrap();
         assert_eq!(fs::metadata(image).unwrap().len(), capacity as u64);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn seeds_the_origins_of_the_applications_in_the_profile() {
+        use std::fs;
+
+        let root = env::current_exe()
+            .unwrap()
+            .with_file_name(format!("xila-fs-image-origins-test-{}", process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let bundles = root.join("bundles");
+        fs::create_dir_all(bundles.join("origins")).unwrap();
+        for name in ["dev.xila.pixel-painter", "dev.xila.other"] {
+            fs::write(bundles.join(format!("origins/{name}.json")), name).unwrap();
+        }
+        let staging = root.join("staging");
+        let installed = staging.join("configuration/system/packages/installed");
+        fs::create_dir_all(&installed).unwrap();
+        let profile = Profile {
+            applications: vec!["clock".into(), "pixel_painter".into()],
+            ..Profile::default()
+        };
+        // The clock is a local bundle without a record.
+        seed_origins(&staging, &bundles, &profile).unwrap();
+        let names: Vec<_> = fs::read_dir(&installed)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["dev.xila.pixel-painter.json"]);
+        assert_eq!(
+            fs::read(installed.join("dev.xila.pixel-painter.json")).unwrap(),
+            b"dev.xila.pixel-painter"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 

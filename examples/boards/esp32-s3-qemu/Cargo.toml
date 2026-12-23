@@ -24,7 +24,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
   "native-dev",
   "native-linked",
   "time-zone-command",
-  "wifi",
+  "wifi-command",
 ] }
 xila = { workspace = true, default-features = false, features = [
   "graphics_rendering_rgb565",

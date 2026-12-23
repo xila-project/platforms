@@ -66,6 +66,7 @@ draft waits for platforms#246.
 | 0044 | Normalize mouse wheel input in the pointer drivers | Proposed | 2026-12-07 |
 | [0045](0045-opt-in-improv-on-the-serial-console.md) | Require opt-in for Improv on the serial console | Accepted | 2026-12-07 |
 | [0046](0046-board-font-glyph-sets.md) | Each board chooses its font glyph sets | Accepted | 2026-12-08 |
+| [0047](0047-main-stack-measurement.md) | Measure the main stack high-water mark at run time | Accepted | 2026-12-08 |
 | [0048](0048-compact-sha2-on-espressif.md) | Use compact software SHA-2 on Espressif targets | Accepted | 2026-12-08 |
 | [0049](0049-xtensa-runtime-from-the-esp-hal-release-tag.md) | Take xtensa-lx-rt from the esp-hal 1.2.3 release tag | Superseded by 0052 | 2026-12-10 |
 | [0050](0050-stable-source-path-remapping.md) | Remap source paths with stable compiler flags | Accepted | 2026-12-10 |
@@ -92,6 +93,7 @@ draft waits for platforms#246.
 | [0072](0072-build-esp-radio-without-wifi-softap.md) | Build esp-radio without Wi-Fi access point support | Accepted | 2026-12-18 |
 | [0073](0073-wt32-sc01-plus-two-firmware-slots.md) | Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus | Accepted (supersedes parts of 0023 and 0039) | 2026-12-19 |
 | [0074](0074-espressif-flash-access-through-esp-hal.md) | Access the Espressif flash through `esp_hal::flash` | Accepted (supersedes the `esp-storage` pin of 0052) | 2026-12-19 |
+| [0075](0075-verify-firmware-updates-in-the-kernel.md) | Verify firmware updates in the kernel against a pinned root key | Accepted | 2026-12-19 |
 | [0076](0076-use-one-transmit-buffer-for-nordic-uart.md) | Use one transmit buffer for Nordic UART | Accepted | 2026-12-15 |
 | [0077](0077-stage-browser-application-uploads.md) | Stage browser application uploads on the selected disk | Accepted | 2026-12-19 |
 | [0078](0078-receive-espressif-uart-console-input-in-the-interrupt.md) | Receive Espressif UART console input in the interrupt handler | Accepted | 2026-12-20 |
@@ -100,4 +102,5 @@ draft waits for platforms#246.
 | [0081](0081-verified-https-in-wt32-sc01-plus-development-releases.md) | Build verified HTTPS into the WT32-SC01 Plus development releases | Proposed | 2026-12-21 |
 | [0082](0082-component-inventory-of-board-releases.md) | Publish a CycloneDX component inventory of each board image | Proposed | 2026-12-22 |
 | [0084](0084-test-the-demonstration-before-publication.md) | Test the browser demonstration before publication | Accepted | 2026-12-22 |
+| [0085](0085-seed-package-origins.md) | Seed an origin record for each released application | Accepted | 2026-12-22 |
 | [0087](0087-restart-espressif-boards-after-a-panic.md) | Restart the Espressif boards by software after a panic | Accepted | 2026-12-22 |

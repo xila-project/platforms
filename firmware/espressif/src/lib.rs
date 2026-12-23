@@ -18,18 +18,6 @@
 
 extern crate alloc;
 
-#[cfg(any(
-    feature = "activity",
-    feature = "file-manager",
-    feature = "settings",
-    feature = "terminal",
-    feature = "wasm-engine-wasmi",
-    feature = "wasm-engine-wamr",
-    feature = "package-installer",
-    feature = "development_transfer",
-    feature = "storage-format",
-    feature = "native-linked"
-))]
 mod applications;
 #[cfg(feature = "display")]
 pub mod backlight;
@@ -927,18 +915,6 @@ async fn start(task_manager: &'static task::Manager) {
     if let Err(error) = mounted {
         log::error!("Xila: cannot mount the shells: {error}");
     }
-    #[cfg(any(
-        feature = "activity",
-        feature = "file-manager",
-        feature = "settings",
-        feature = "terminal",
-        feature = "wasm-engine-wasmi",
-        feature = "wasm-engine-wamr",
-        feature = "package-installer",
-        feature = "development_transfer",
-        feature = "storage-format",
-        feature = "native-linked"
-    ))]
     applications::mount(
         executable_context,
         task,

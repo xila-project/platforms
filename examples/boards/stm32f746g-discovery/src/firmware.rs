@@ -276,6 +276,23 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
     .await
     .expect("Failed to mount the executables");
 
+    // `sudo` starts programs of `/applications/executables` only, so the root
+    // shell is there too. That directory is persistent: a failure here does not
+    // stop the start-up.
+    let mounted = mount_executables!(
+        executable_context,
+        virtual_file_system,
+        task,
+        &[(
+            &"/applications/executables/command_line_shell",
+            command_line_shell::ShellExecutable
+        )]
+    )
+    .await;
+    if let Err(error) = mounted {
+        log::warning!("Xila: cannot mount the root shell: {error}");
+    }
+
     // `sudo` runs programs of `/applications/executables` only, so `transfer`
     // is mounted there.
     #[cfg(feature = "development_transfer")]

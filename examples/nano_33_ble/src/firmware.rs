@@ -73,6 +73,8 @@ fn entry() -> ! {
     // The state a reset leaves, whatever the bootloader left.
     board::quiesce();
     board::stop_clocks();
+    #[cfg(feature = "main-stack-report")]
+    board::paint_main_stack();
 
     let (start, size) = board::heap_region();
     // SAFETY: the linker reserves this RAM for the heap, and nothing has
@@ -402,6 +404,23 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     .await
     .expect("Failed to mount the executables");
 
+    // `sudo` starts programs of `/applications/executables` only, so the root
+    // shell is there too. That directory is persistent: a failure here does not
+    // stop the start-up.
+    let mounted = mount_executables!(
+        executable_context,
+        virtual_file_system,
+        task,
+        &[(
+            &"/applications/executables/command_line_shell",
+            command_line_shell::ShellExecutable
+        )]
+    )
+    .await;
+    if let Err(error) = mounted {
+        log::warning!("Xila: cannot mount the root shell: {error}");
+    }
+
     #[cfg(feature = "native-linked")]
     {
         mount_application_executable(
@@ -477,6 +496,8 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     // - The shell, again whenever a session ends, until a lifecycle request.
     let services = task_manager.get_children(task).unwrap_or_default();
     while xila::lifecycle::SYSTEM.is_running() {
+        #[cfg(feature = "main-stack-report")]
+        board::log_main_stack_high_water();
         let standard = Standard::open(
             &"/devices/standard_io/input",
             &"/devices/standard_io/output",

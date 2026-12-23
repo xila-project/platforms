@@ -21,10 +21,17 @@ The CI job of each board that has a release or flash image runs
 the build. It does not build the firmware again.
 
 The report has one table for each board. It lists the application image size
-against its partition, `.text`, `.rodata`, `.data`, `.bss`, and static RAM
-(`.data` + `.bss`) against the RAM of the board. It writes the table to the job
-summary and a JSON file with the same numbers to `target/size-report/`. The
+against its partition, `.text`, `.rodata`, `.data`, `.bss`, the code in data
+RAM, and static RAM against the RAM of the board. It writes the table to the
+job summary and a JSON file with the same numbers to `target/size-report/`. The
 JSON file has a `version` field, so that profiling tools can read it.
+
+Static RAM is `.data` + `.bss` + the code that takes data RAM. On the RISC-V
+boards this code is `.trap` and `.rwtext*` (platforms#472). On the ESP32-S3 it
+is `.vectors` and `.rwtext*`: the instruction RAM and the data RAM are the same
+memory, and the linker script reserves `.rwdata_dummy` in the data RAM for this
+code (added on 2026-12-22, core#1353). The ESP32 has a separate instruction
+RAM, so its `.rwtext*` stays in the `.text` row.
 
 Each push to `main` uploads the JSON file as the `size-report-BOARD` artifact.
 Other runs download the file of the latest run on the base branch with

@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BUDGETS = Path(__file__).with_name("size_budgets.toml")
 REPORT_VERSION = 1
 # The ELF section classes. A section belongs to the first prefix that matches.
-# `.rwtext` is the code that Xtensa chips run from internal RAM.
+# `.rwtext` is the code that the ESP32 runs from its separate instruction RAM.
 SECTION_PREFIXES = (
     (".text", "text"),
     (".rwtext", "text"),
@@ -41,6 +41,19 @@ RISCV_SECTION_PREFIXES = (
     (".data", "data"),
     (".bss", "bss"),
 )
+# The instruction RAM and the data RAM of the ESP32-S3 are the same memory. The
+# linker script reserves `.rwdata_dummy` in the data RAM with the size of
+# `.vectors` and `.rwtext*`, so this code takes RAM from the data and the stack.
+SHARED_RAM_SECTION_PREFIXES = (
+    (".vectors", "ram_code"),
+    (".text", "text"),
+    (".rwtext", "ram_code"),
+    (".rodata", "rodata"),
+    (".data", "data"),
+    (".bss", "bss"),
+)
+XTENSA = 94
+RISCV = 243
 SECTIONS = ("text", "rodata", "data", "bss", "ram_code")
 UNITS = {"KiB": 1024, "MiB": 1024 * 1024, "GiB": 1024 * 1024 * 1024}
 REQUIRED_KEYS = (
@@ -87,11 +100,18 @@ def elf_section_sizes(path):
         for index in range(count)
     ]
     names_offset = sections[names_index][4]
-    prefixes = RISCV_SECTION_PREFIXES if machine == 243 else SECTION_PREFIXES
-    sizes = dict.fromkeys(SECTIONS, 0)
+    named_sizes = []
     for name_index, _kind, _flags, _address, _offset, size in sections:
         start = names_offset + name_index
         name = data[start:data.index(b"\0", start)].decode("ascii", "replace")
+        named_sizes.append((name, size))
+    prefixes = SECTION_PREFIXES
+    if machine == RISCV:
+        prefixes = RISCV_SECTION_PREFIXES
+    elif machine == XTENSA and dict(named_sizes).get(".rwdata_dummy", 0) > 0:
+        prefixes = SHARED_RAM_SECTION_PREFIXES
+    sizes = dict.fromkeys(SECTIONS, 0)
+    for name, size in named_sizes:
         for prefix, section_class in prefixes:
             if name.startswith(prefix):
                 sizes[section_class] += size
