@@ -19,6 +19,23 @@
   </head>
   <body>
     <div id="sidebar">
+      <!-- First, so that Tab goes from the button into the open panel. -->
+      <button
+        id="sidebar-toggle"
+        type="button"
+        onclick="toggleSidebar()"
+        aria-label="Toggle Help Panel"
+        aria-controls="sidebar-content"
+        aria-expanded="false"
+      >
+        <img
+          id="sidebar-arrow"
+          src="images/chevron-right-solid-full.svg"
+          alt=""
+          style="width: 20px; height: 20px; transition: transform 0.2s"
+        />
+      </button>
+
       <div id="sidebar-content">
         <h2>Xila Help</h2>
         <label class="disk-persistence-setting">
@@ -106,6 +123,13 @@
           <strong>Login</strong>. For an account in the <code>sudo</code> group,
           the assistant also opens at that login until the user closes it once.
         </p>
+        <p>
+          With a keyboard, press <kbd>Page Down</kbd> to go to the next field
+          and <kbd>Page Up</kbd> to go to the previous one. Press
+          <kbd>Enter</kbd> to use a button. <kbd>Tab</kbd> leaves the screen of
+          Xila. On an Apple laptop, press <kbd>Fn</kbd> with the Down or Up
+          arrow key for Page Down or Page Up.
+        </p>
         <h3>Return to the desktop</h3>
         <p>
           To leave an application, drag the bar at the bottom of the screen up
@@ -123,26 +147,16 @@
           >
         </p>
       </div>
-
-      <button
-        id="sidebar-toggle"
-        onclick="toggleSidebar()"
-        aria-label="Toggle Help Panel"
-      >
-        <img
-          id="sidebar-arrow"
-          src="images/chevron-right-solid-full.svg"
-          alt="Toggle Sidebar"
-          style="width: 20px; height: 20px; transition: transform 0.2s"
-        />
-      </button>
     </div>
     <script>
       function toggleSidebar() {
         const sidebar = document.getElementById("sidebar");
         const arrow = document.getElementById("sidebar-arrow");
-        sidebar.classList.toggle("open");
-        if (sidebar.classList.contains("open")) {
+        const open = sidebar.classList.toggle("open");
+        document
+          .getElementById("sidebar-toggle")
+          .setAttribute("aria-expanded", String(open));
+        if (open) {
           arrow.src = "images/chevron-left-solid-full.svg";
         } else {
           arrow.src = "images/chevron-right-solid-full.svg";

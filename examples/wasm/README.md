@@ -37,6 +37,12 @@ start, an error of the page does not change the text.
 The text gives no size and no progress. The page does not know the size of the
 compressed download.
 
+## Keyboard and accessibility
+
+The canvas takes the focus and handles the keys of Xila: Page Down and Page Up
+move between fields. Tab leaves the canvas, so the page and a page that embeds it
+have no keyboard trap. The closed Help panel takes no focus.
+
 ## Running guest WebAssembly applications
 
 Calculator, Clock, Digits, Pixel Painter, Serpent, Story Writer, Synth, Text Editor,
@@ -315,11 +321,11 @@ npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 XILA_BROWSER_EXAMPLE_ADDRESS=http://localhost:8080 \
 node --test --test-concurrency=1 \
-  examples/wasm/tests/{browser_start_message,browser_disk_modes,browser_application_upload}.test.mjs
+  examples/wasm/tests/{browser_start_message,browser_keyboard,browser_disk_modes,browser_application_upload}.test.mjs
 ```
 
-The demonstration workflow runs the start and upload tests on the built English
-page before it publishes the page
+The demonstration workflow runs the start, keyboard and upload tests on the
+built English page before it publishes the page
 ([decision 0084](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)).
 After `mise -E ci run pages:build`, `mise -E ci run test:browser-smoke` runs the
 same tests, with the signed package path.

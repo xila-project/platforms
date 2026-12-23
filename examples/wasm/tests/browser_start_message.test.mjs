@@ -63,7 +63,9 @@ test(
         release();
         await page.locator("#canvas-screen").waitFor();
         assert.equal(await page.evaluate(statusIsShown), false);
-        await status.filter({ hasText: "Using Memory." }).waitFor();
+        await status
+          .filter({ hasText: "Using Memory." })
+          .waitFor({ state: "attached" });
 
         // The message of a failed start must not cover a running Xila.
         await page.evaluate(async () => {
@@ -118,7 +120,9 @@ test("a disk that another tab uses shows its error in the panel", options, () =>
     first.setDefaultTimeout(30_000);
     await first.goto(exampleAddress);
     const status = (page) => page.locator("#disk-status");
-    await status(first).filter({ hasText: "Using Memory." }).waitFor();
+    await status(first)
+      .filter({ hasText: "Using Memory." })
+      .waitFor({ state: "attached" });
     await first.getByRole("button", { name: "Toggle Help Panel" }).click();
     first.once("dialog", (dialog) => dialog.accept());
     await first
@@ -126,7 +130,7 @@ test("a disk that another tab uses shows its error in the panel", options, () =>
       .click();
     await status(first)
       .filter({ hasText: /^Using xila_/ })
-      .waitFor();
+      .waitFor({ state: "attached" });
 
     const second = await context.newPage();
     second.setDefaultTimeout(30_000);

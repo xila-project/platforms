@@ -46,13 +46,21 @@ a:active {
 a:hover {
   color: #eee;
 }
+/* The closed panel takes no focus and is not in the accessibility tree. It
+   stays visible until the end of the movement. */
 #sidebar-content {
   height: 100%;
   overflow-y: auto;
   padding-right: 10px;
+  visibility: hidden;
+  transition: visibility 0s 0.3s;
 }
 #sidebar.open {
   left: 0;
+}
+#sidebar.open #sidebar-content {
+  visibility: visible;
+  transition-delay: 0s;
 }
 /* The tab sits in the empty left end of the Xila status bar, so it covers no
    control. 24 px fits that bar and is the minimum size of a target. */
@@ -242,6 +250,7 @@ a:hover {
   body:not(:has(#canvas-screen)) #sidebar:not(.open) #disk-status,
   #sidebar:not(.open) #disk-status[data-error="true"]
 )[data-starting] {
+  visibility: visible;
   position: fixed;
   top: 40%;
   left: 0;
