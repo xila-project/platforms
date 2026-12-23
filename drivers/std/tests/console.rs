@@ -332,7 +332,8 @@ async fn foreground_interrupt_without_a_reader() {
         select(manager.authority(caller).unwrap().generation())
             .await
             .unwrap();
-        println!("send interrupt");
+        // A pending end of input must not block the next interrupt.
+        println!("send end of input and interrupt");
         let deadline = Instant::now() + Duration::from_secs(5);
         while !manager.termination_requested(caller) {
             assert!(Instant::now() < deadline);
@@ -365,7 +366,11 @@ async fn foreground_interrupt_without_a_reader() {
         .unwrap();
     let mut sent = 0;
     for line in BufReader::new(child.stdout.take().unwrap()).lines() {
-        if line.unwrap().contains("send ") {
+        let line = line.unwrap();
+        if line.contains("send end of input and interrupt") {
+            master.write_all(b"\x04\x03").unwrap();
+            sent += 1;
+        } else if line.contains("send raw") {
             master.write_all(b"\x03").unwrap();
             sent += 1;
         }
