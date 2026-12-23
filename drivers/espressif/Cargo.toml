@@ -100,6 +100,7 @@ embassy-usb-synopsys-otg = "=0.5.0"
 embassy-sync-otg = { package = "embassy-sync", version = "0.9" }
 
 [features]
+terminal-interrupt = ["drivers_shared/terminal-interrupt"]
 # Report the free blocks of each heap region (platforms#593).
 heap-statistics = ["memory/heap_statistics"]
 # Retain crash reports in RTC memory and capture registers on panic.
