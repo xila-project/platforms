@@ -12,11 +12,14 @@ build and flash steps and for the properties that every generic image has.
 | WebAssembly | WAMR classic (`wasm-engine-wamr`) and the package installer |
 | Wi-Fi | Opt-in (`wifi` feature, `mise run check:esp32-generic-wifi`): it does not link with the WebAssembly features, as on the WT32-SC01. The Wi-Fi ELF takes about 1.6 MB of flash and leaves a 64,256-byte main stack |
 | PSRAM | Not used. A WROVER module keeps its PSRAM unused (see below) |
-| Image | 1,233,104 bytes, 58.8 % of the firmware partition |
-| Static RAM | 107,152 bytes, including the 96 KiB heap reservation. The main stack has 89,456 bytes |
+| Release files | With the console file transfer (`development_transfer`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
+| Image | 1,266,608 bytes, 60.4 % of the firmware partition |
+| Static RAM | 107,156 bytes, including the 96 KiB heap reservation. The main stack has 89,452 bytes |
 
-Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-20. The board
-has not run the image yet. A person must check the first boot on a board.
+Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-23, with the
+features of the release files. A build without the console file transfer is
+49,584 bytes smaller. The board has not run the image yet. A person must check
+the first boot on a board.
 
 ## PSRAM
 

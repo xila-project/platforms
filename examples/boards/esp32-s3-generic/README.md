@@ -13,12 +13,17 @@ build and flash steps and for the properties that every generic image has.
 | Wi-Fi | Yes, with the `wifi` shell command (`wifi` feature, on by default) |
 | PSRAM | Not used by default. Opt-in `psram` feature, see below |
 | CPU clock | 240 MHz |
-| Image | 1,823,456 bytes, 58.0 % of the firmware partition |
-| Static RAM | 233,372 bytes, including the 188 KiB heap reservation. The main stack has 63,616 bytes |
+| Release files | With the console file transfer (`development_transfer`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
+| Image | 1,807,136 bytes, 57.4 % of the firmware partition |
+| Static RAM | 278,108 bytes: 233,340 bytes of data, including the 188 KiB heap reservation, and 44,768 bytes of code in the shared internal RAM. The main stack has 63,648 bytes |
 
-Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-21, with the
-default features. The earlier build with PSRAM detection on was 1,835,520 bytes
-(12,064 bytes larger) and left a main stack of 59,984 bytes.
+Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-23, with the
+features of the release files. A build without the console file transfer is
+49,296 bytes smaller and uses 240 bytes less static RAM.
+
+On 2026-12-21, with the default features, the image was 1,823,456 bytes and the
+main stack was 63,616 bytes. The build with PSRAM detection on was then
+1,835,520 bytes (12,064 bytes larger) and left a main stack of 59,984 bytes.
 
 ## Flash
 

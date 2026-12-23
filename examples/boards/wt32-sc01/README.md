@@ -9,6 +9,19 @@ The default firmware leaves the `network-settings` feature off. The Settings
 application omits the Network tab. The Wi-Fi-only check enables it together
 with the firmware Wi-Fi feature.
 
+## Release files
+
+The release files include the console file transfer (`development_transfer`,
+[decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)).
+The image has no Wi-Fi and mounts no microSD card, so this is the way to give
+the board a package. See
+[package installation](../README.md#install-a-package-without-a-network).
+
+With the feature, the application image is 2,045,296 bytes (62.4 % of the
+firmware partition) and static RAM is 108,812 bytes. A build without the feature
+is 48,880 bytes smaller and uses the same static RAM. Measured with
+`release-embedded` on 2026-12-23. The transfer has not run on this board.
+
 ## WAMR interpreter in instruction RAM
 
 The WT32-SC01 firmware build places WAMR's classic bytecode interpreter
