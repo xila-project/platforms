@@ -60,6 +60,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut native_runtime = None;
     let mut layout = None;
     let mut block_size = None;
+    let mut repositories = Vec::new();
+    let mut without_xila_repository = false;
     while let Some(flag) = arguments.next() {
         match flag.to_str() {
             Some("--root") => {
@@ -101,17 +103,25 @@ fn run() -> Result<(), Box<dyn Error>> {
                         .map_err(|_| "--block-size must be a positive integer")?,
                 )
             }
+            Some("--repository") => repositories.push(PathBuf::from(
+                arguments.next().ok_or("--repository requires a file")?,
+            )),
+            Some("--no-xila-repository") => without_xila_repository = true,
             _ => return Err("unknown argument".into()),
         }
     }
     let geometry = resolve_geometry(layout, block_size)?;
+    if bundle.is_none() && (without_xila_repository || !repositories.is_empty()) {
+        return Err("--repository and --no-xila-repository require --bundle".into());
+    }
     let output = match (bundle, bundles) {
         (Some(name), Some(directory)) if root.is_none() => {
             let name = name.to_str().ok_or("invalid bundle")?;
             if native_runtime.is_some() && name != "native" {
                 return Err("--native-runtime only applies to --bundle native".into());
             }
-            let profile = profile(name, native_runtime.unwrap_or_else(NativeRuntime::host))?;
+            let mut profile = profile(name, native_runtime.unwrap_or_else(NativeRuntime::host))?;
+            configure_repositories(&mut profile, &repositories, without_xila_repository)?;
             let staging = tools_image::stage(&profile, &directory)?;
             seed_configuration(staging.path(), name)?;
             if matches!(name, "native" | "wt32-sc01-plus" | "wt32-sc01-plus-clock")
@@ -127,7 +137,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         _ => {
             return Err(
-                "use --root or --bundle native|wasm|headless|nano-33-ble|wt32-sc01|wt32-sc01-plus|wt32-sc01-plus-clock --bundles-dir <directory> [--native-runtime unix|windows] [--layout mbr|raw] [--block-size <bytes>]"
+                "use --root or --bundle native|wasm|headless|nano-33-ble|wt32-sc01|wt32-sc01-plus|wt32-sc01-plus-clock --bundles-dir <directory> [--native-runtime unix|windows] [--layout mbr|raw] [--block-size <bytes>] [--repository <file>]... [--no-xila-repository]"
                     .into(),
             );
         }
@@ -249,6 +259,38 @@ fn profile(name: &str, native_runtime: NativeRuntime) -> Result<Profile, Box<dyn
             content: include_bytes!("../repositories/xila.json").to_vec(),
         }],
     })
+}
+
+/// Apply `--no-xila-repository` and `--repository` to the repositories of a
+/// profile. Each file is checked with the decoder of the installer, which also
+/// refuses a URL that is not HTTPS. The installer reads no repository at all if
+/// one file is invalid or if a file name does not agree with its `name`.
+fn configure_repositories(
+    profile: &mut Profile,
+    files: &[PathBuf],
+    without_xila_repository: bool,
+) -> Result<(), Box<dyn Error>> {
+    if without_xila_repository {
+        profile.repositories.retain(|file| file.name != "xila.json");
+    }
+    for path in files {
+        let content = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let repository = package_manifest::decode_repository(&content)
+            .map_err(|error| format!("invalid repository file {}: {error:?}", path.display()))?;
+        let name = format!("{}.json", repository.name);
+        if path.file_name() != Some(name.as_ref()) {
+            return Err(format!(
+                "repository file {} must have the name {name}",
+                path.display()
+            )
+            .into());
+        }
+        if profile.repositories.iter().any(|file| file.name == name) {
+            return Err(format!("two repository files have the name {name}").into());
+        }
+        profile.repositories.push(ProfileFile { name, content });
+    }
+    Ok(())
 }
 
 /// Write the UTC time zone setting into the profile's staging directory.

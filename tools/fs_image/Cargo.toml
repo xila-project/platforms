@@ -14,6 +14,8 @@ startup_application = { package = "xila-startup-application", path = "../../firm
 # The time zone setting path and serializer of Core, so that images seed a
 # setting that the firmware accepts.
 local_time = { workspace = true }
+# The decoder of a repository file, as the installer uses it.
+package_manifest = { workspace = true }
 tools_image = { workspace = true }
 
 [dev-dependencies]

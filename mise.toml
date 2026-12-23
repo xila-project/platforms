@@ -416,7 +416,10 @@ cargo run --locked -p xila-fs-image -- target/seed/browser/seed.img 16777216 --b
 [tasks."image:headless-seed"]
 extends = "espressif-riscv-rust"
 description = "Create the raw LittleFS storage image of a generic development board (argument: BOARD) with the official registry and no application"
-usage = 'arg "<board>" help="Board identifier, for example esp32-generic"'
+usage = '''
+arg "<board>" help="Board identifier, for example esp32-generic"
+arg "[fs_image_arguments]" var=#true help="More fs_image arguments, such as --repository <file> (see tools/fs_image)"
+'''
 run = '''
 set -eu
 board="${usage_board:?}"
@@ -429,8 +432,9 @@ fi
 mkdir -p "$output"
 staging=$(mktemp -d "$output/.image.XXXXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
+eval "set -- ${usage_fs_image_arguments:-}"
 cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
-  --layout raw --block-size 4096 --bundle headless --bundles-dir "$staging"
+  --layout raw --block-size 4096 --bundle headless --bundles-dir "$staging" "$@"
 python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''
@@ -438,6 +442,7 @@ python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
 [tasks."image:wt32-sc01"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 description = "Create a raw LittleFS storage image for the WT32-SC01 from signed bundles, or from XILA_BUNDLES_DIR"
+usage = 'arg "[fs_image_arguments]" var=#true help="More fs_image arguments, such as --repository <file> (see tools/fs_image)"'
 run = '''
 set -eu
 partition_size=$(nanoflash layout check examples/boards/wt32-sc01/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
@@ -457,14 +462,16 @@ else
   python3 tools/prepare_seed.py --profile wt32-sc01 --output "$bundles" \
     --tool "${CARGO_TARGET_DIR:-target}/debug/xila-prepare-applications"
 fi
+eval "set -- ${usage_fs_image_arguments:-}"
 cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
-  --layout raw --block-size 4096 --bundle wt32-sc01 --bundles-dir "$bundles"
+  --layout raw --block-size 4096 --bundle wt32-sc01 --bundles-dir "$bundles" "$@"
 python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''
 
 [tasks."image:wt32-sc01-plus"]
 description = "Create a raw 4096-byte LittleFS storage image for the WT32-SC01 Plus from bundles.lock.json, or from XILA_BUNDLES_DIR; XILA_IMAGE_PROFILE=wt32-sc01-plus-clock builds the Clock-only device"
+usage = 'arg "[fs_image_arguments]" var=#true help="More fs_image arguments, such as --repository <file> (see tools/fs_image)"'
 run = '''
 set -eu
 profile="${XILA_IMAGE_PROFILE:-wt32-sc01-plus}"
@@ -494,8 +501,9 @@ if [ -z "$bundles" ]; then
     exit 1
   fi
 fi
+eval "set -- ${usage_fs_image_arguments:-}"
 cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
-  --layout raw --block-size 4096 --bundle "$profile" --bundles-dir "$bundles"
+  --layout raw --block-size 4096 --bundle "$profile" --bundles-dir "$bundles" "$@"
 python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''
