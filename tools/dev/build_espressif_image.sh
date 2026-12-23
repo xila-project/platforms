@@ -100,13 +100,14 @@ c_path_flags() {
 }
 
 # Add the Rust mappings to the compiler flags of the build. `CARGO_ENCODED_RUSTFLAGS`
-# replaces the target flags of every configuration file, so extend it if the
-# board or the caller sets it.
+# and `RUSTFLAGS` replace the target flags of every configuration file, so extend
+# them if the board or the caller sets one. The `encoded` output starts with
+# those flags.
 remap_rust_paths() {
     local flags
-    if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
+    if [[ -n ${CARGO_ENCODED_RUSTFLAGS+set}${RUSTFLAGS+set} ]]; then
         flags=$(path_remapping encoded)
-        export CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS"$'\x1f'"$flags"
+        export CARGO_ENCODED_RUSTFLAGS=$flags
     else
         flags=$(path_remapping config)
         build_args+=(--config "$flags")
@@ -242,8 +243,9 @@ build_xtensa() {
         # lines of parallel codegen units do not mix (literal_loads.awk).
         # Cargo prints the stored output of crates that it does not compile
         # again, so a build that reuses compiled crates is checked too. Cargo
-        # takes the flags from the first of CARGO_ENCODED_RUSTFLAGS,
-        # RUSTFLAGS and the target configuration that is set, so add them there.
+        # takes the flags from CARGO_ENCODED_RUSTFLAGS, which holds the flags
+        # of RUSTFLAGS here (remap_rust_paths), or from the target
+        # configuration, so add them there.
         local check_flags=(-C llvm-args=-print-after=finalize-isel -Zunstable-options --jobs-backend=1)
         if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
             local flag
@@ -251,8 +253,6 @@ build_xtensa() {
                 CARGO_ENCODED_RUSTFLAGS+=$'\x1f'"$flag"
             done
             export CARGO_ENCODED_RUSTFLAGS
-        elif [[ -n ${RUSTFLAGS:-} ]]; then
-            export RUSTFLAGS="$RUSTFLAGS ${check_flags[*]}"
         else
             build_args+=(--config "target.$target.rustflags=[\"-C\",\"llvm-args=-print-after=finalize-isel\",\"-Zunstable-options\",\"--jobs-backend=1\"]")
         fi
