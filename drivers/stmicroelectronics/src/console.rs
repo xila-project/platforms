@@ -200,10 +200,10 @@ async fn receive_bytes(mut receive: impl Read) -> ! {
         let Ok(count) = receive.read(&mut buffer).await else {
             continue;
         };
-        let bytes = &buffer[..count];
         #[cfg(feature = "terminal-interrupt")]
-        let cancelled = INTERRUPT.receive(bytes);
+        let cancelled = INTERRUPT.receive(&buffer[..count]);
         with_input(|input| {
+            let bytes = &buffer[..count];
             #[cfg(feature = "terminal-interrupt")]
             let bytes = if let Some(rest) = cancelled {
                 input.queue.clear();
