@@ -104,3 +104,4 @@ draft waits for platforms#246.
 | [0083](0083-boot-development-releases-in-the-emulator.md) | Boot a development release commit in the emulator before publication | Accepted | 2026-12-22 |
 | [0084](0084-test-the-demonstration-before-publication.md) | Test the browser demonstration before publication | Accepted | 2026-12-22 |
 | [0085](0085-seed-package-origins.md) | Seed an origin record for each released application | Accepted | 2026-12-22 |
+| [0087](0087-restart-espressif-boards-after-a-panic.md) | Restart the Espressif boards by software after a panic | Accepted | 2026-12-22 |

@@ -276,9 +276,10 @@ Limits of both features:
   - With `crash`, it saves the report and resets without writing to USB
     Serial/JTAG. After startup, use `crash show latest` to read the report.
   - Without `crash`, it takes the physical layer back, writes the panic message
-    to USB Serial/JTAG and loops. It saves no report, and the image has no
-    `crash` command. Read the message with a terminal on the USB Serial/JTAG
-    port.
+    to USB Serial/JTAG and restarts the board after five seconds. It saves no
+    report, and the image has no `crash` command. Read the message with a
+    terminal on the USB Serial/JTAG port. The message is lost if the terminal
+    does not open the port in this time.
 - esp-hal forces VBUSVALID, so the `ENABLED` bit of `/devices/usb/usb0` is
   always set while the firmware runs. A removed cable shows as `SUSPENDED`.
 

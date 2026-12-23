@@ -27,6 +27,13 @@ fn main() -> ! {
 
     let system_timer = SystemTimer::new(peripherals.SYSTIMER);
     drivers_espressif::time::initialize(system_timer.alarm0);
+    #[cfg(feature = "panic-smoke-test")]
+    if matches!(
+        esp_hal::system::reset_reason(),
+        Some(esp_hal::rtc_cntl::SocResetReason::ChipPowerOn)
+    ) {
+        panic!("Panic restart test");
+    }
 
     let serial = Uart::new(peripherals.UART0, UartConfiguration::default())
         .expect("Failed to configure UART0")
@@ -80,8 +87,5 @@ fn main() -> ! {
 
 #[panic_handler]
 fn panic(information: &PanicInfo<'_>) -> ! {
-    esp_println::println!("Xila panic: {information}");
-    loop {
-        core::hint::spin_loop();
-    }
+    firmware::panic::restart(|| esp_println::println!("Xila panic: {information}"))
 }

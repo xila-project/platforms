@@ -135,6 +135,10 @@ console runs on UART0 through the USB-to-UART bridge of the development kit.
 See the
 [generic board instructions](examples/boards/README.md#generic-development-boards).
 
+Run `mise run test:esp32-c3-qemu-panic` to check the restart after a panic. The
+firmware of this test panics once after power on. The test checks that the
+panic message is complete and that the firmware then starts again.
+
 The `esp32-*-generic` boards build one headless image for each chip, for plain development boards that have only a serial console. See [generic development boards](examples/boards/README.md#generic-development-boards).
 
 Versions and SHA-256 digests of QEMU and espflash are pinned in `mise.toml` and `tools/dev/install_espressif_emulator.sh`.
