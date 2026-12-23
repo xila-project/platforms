@@ -21,6 +21,16 @@ def read(name):
     return (ROOT / name).read_text()
 
 
+# The jobs that the branch rule "Protect main" requires, with their job names.
+# The rule names the check of `quality` as `Quality / Rust / quality`.
+BRANCH_RULE_JOBS = {
+    'quality': 'Quality / Rust',
+    'native': 'Build & Test / Native platform',
+    'nano-33-ble': 'Build / Arduino Nano 33 BLE',
+    'browser': 'Build & Test / Browser platform',
+}
+
+
 class PlatformWorkflowPolicy(unittest.TestCase):
     def test_nanoflash_tasks_pass_an_unquoted_port_and_preserve_storage(self):
         tasks = tomllib.loads(read('mise.toml'))['tasks']
@@ -654,7 +664,14 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             if package['name'] == 'wasm-bindgen'
         }
         self.assertEqual(wasm_bindgen_versions, {mise_vars['wasm_bindgen_version']})
-        self.assertIn('needs: [quality, native, nano-33-ble, browser]', ci)
+
+    def test_branch_rule_jobs_keep_their_names_and_cannot_skip(self):
+        jobs = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']
+        for job, name in BRANCH_RULE_JOBS.items():
+            self.assertEqual(jobs[job]['name'], name)
+            # A skipped job counts as passed.
+            for key in ('if', 'needs', 'continue-on-error', 'strategy'):
+                self.assertNotIn(key, jobs[job], f'{job}: {key}')
 
     def test_host_test_suites_use_pinned_nextest_and_run_doctests(self):
         self.assertRegex(tomllib.loads(read('mise.toml'))['vars']['nextest_version'], r'^\d+\.\d+\.\d+$')
@@ -785,13 +802,11 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         ci = read('.github/workflows/ci.yml')
         self.assertIn('  quality:', ci)
         self.assertIn('xila-project/workspace/.github/workflows/quality.yml@', ci)
-        self.assertIn('needs: [quality, native, nano-33-ble, browser]', ci)
         quality = yaml.safe_load(ci)['jobs']['quality']
         self.assertRegex(quality['uses'], r'/quality\.yml@[0-9a-f]{40}$')
         self.assertEqual(quality['with']['extra-task'], 'ci:quality-extra')
         for line in ci.splitlines():
             self.assertNotRegex(line, r'^      - (uses|run|env):')
-        self.assertIn('name: "Gate | Verify mandatory checks"', ci)
 
     def test_ci_cache_and_toolchain_wrapping_are_scoped(self):
         tasks = tomllib.loads(read('mise.ci.toml'))
@@ -816,8 +831,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             'esp32c3': 'test:esp32-c3-qemu',
             'esp32c6': 'test:esp32-c6-qemu',
         })
-        # Advisory while the emulator check settles: it is not part of the gate.
-        self.assertNotIn('espressif-emulator', ci['jobs']['required']['needs'])
+        # Advisory while the emulator check settles: the branch rule does not name it.
+        self.assertNotIn('espressif-emulator', BRANCH_RULE_JOBS)
         self.assertIn('timeout-minutes', job)
         for step in job['steps']:
             self.assertRegex(step['name'], r'^(Setup|Test|Report) \| ')
@@ -898,8 +913,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         # Each board is checked in CI once: booted in an emulator or built.
         self.assertEqual(emulated | built | separate, boards)
         self.assertFalse(emulated & built)
-        self.assertNotIn('espressif-boards', ci['jobs']['required']['needs'])
-        self.assertNotIn('raspberry-pi-boards', ci['jobs']['required']['needs'])
+        self.assertNotIn('espressif-boards', BRANCH_RULE_JOBS)
+        self.assertNotIn('raspberry-pi-boards', BRANCH_RULE_JOBS)
 
     def test_raspberry_pi_tasks_share_one_rust_toolchain_request(self):
         mise = tomllib.loads(read('mise.toml'))

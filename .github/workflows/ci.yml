@@ -16,6 +16,10 @@ env:
   MISE_ENV: ci
   CARGO_TERM_COLOR: always
 jobs:
+  # The branch rule "Protect main" names the checks of `quality`, `native`,
+  # `nano-33-ble` and `browser`. Change the rule when you change one of these
+  # job names. GitHub counts a skipped job as passed: do not add `if:` or
+  # `needs:` to these jobs.
   quality:
     name: "Quality / Rust"
     uses: xila-project/workspace/.github/workflows/quality.yml@3b8f009688cb47f14a85048f8174f4cc225a47c5
@@ -151,8 +155,8 @@ jobs:
       - name: "Build | Arduino Nano 33 BLE with watchdog"
         run: mise run build:nano-33-ble -- --features watchdog
   stm32f746g-discovery:
-    # Advisory, like the other boards that no test on hardware covers yet: not
-    # in the `required` gate.
+    # Advisory, like the other boards that no test on hardware covers yet: the
+    # branch rule does not name it.
     name: "Test / STM32F746G-DISCO in Renode"
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -254,7 +258,7 @@ jobs:
   # the build cache, and rows with the same value share one entry. The
   # repository cache limit does not hold an entry for each row.
   espressif-emulator:
-    # Advisory while the emulator check settles: not in the `required` gate.
+    # Advisory while the emulator check settles: the branch rule does not name it.
     name: "Test / ${{ matrix.name }} emulator"
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -623,16 +627,3 @@ jobs:
           name: xila-nano-33-ble
           pattern: xila-board-*
           separate-directories: false
-  required:
-    if: always()
-    needs: [quality, native, nano-33-ble, browser]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: "Gate | Verify mandatory checks"
-        env:
-          QUALITY: ${{ needs.quality.result }}
-          NATIVE: ${{ needs.native.result }}
-          NANO_33_BLE: ${{ needs.nano-33-ble.result }}
-          BROWSER: ${{ needs.browser.result }}
-        run: test "$QUALITY" = success && test "$NATIVE" = success && test "$NANO_33_BLE" = success && test "$BROWSER" = success
