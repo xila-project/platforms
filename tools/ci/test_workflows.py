@@ -3,6 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 import re
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -46,6 +47,36 @@ BOARD_IGNORED_PATHS = [
 
 
 class PlatformWorkflowPolicy(unittest.TestCase):
+    def test_scripts_that_need_python_3_11_run_through_one_launcher(self):
+        # `tomllib` and `hashlib.file_digest` need Python 3.11, and a computer
+        # can have an older `python3` (platforms#688).
+        scripts = [
+            path.relative_to(ROOT).as_posix()
+            for directory in ('tools/ci', 'tools/dev')
+            for path in (ROOT / directory).glob('*.py')
+            if not path.name.startswith('test_')
+            and re.search(r'^import tomllib$|hashlib\.file_digest\(', path.read_text(), re.MULTILINE)
+        ]
+        self.assertIn('tools/ci/locked_revision.py', scripts)
+        option = r'(?: --with [\w-]+==\{\{ [\w.]+ \}\})?'
+        launched = re.compile(
+            r'tools/dev/uv_run\.sh"?' + option + r' python (?:-I )?"?(?:\$platforms/)?$')
+        installer = read('tools/dev/install_xila_package.sh')
+        sources = {'tools/dev/install_xila_package.sh': installer}
+        for name in ('mise.toml', 'mise.ci.toml'):
+            for task, configuration in tomllib.loads(read(name))['tasks'].items():
+                run = configuration.get('run', '')
+                sources[task] = run if isinstance(run, str) else '\n'.join(run)
+                if re.search(r'uv_run\.sh|install_xila_package|bundle_applications', sources[task]) \
+                        or task == 'setup:xila-package':
+                    self.assertIn('uv', configuration.get('tools', {}), task)
+        for source, text in sources.items():
+            for script in scripts:
+                for match in re.finditer(re.escape(script), text):
+                    before = text[:match.start()].rsplit('\n', 1)[-1]
+                    if not before.lstrip().startswith('#'):
+                        self.assertRegex(before, launched, f'{source}: {script}')
+
     def test_nanoflash_tasks_pass_an_unquoted_port_and_preserve_storage(self):
         tasks = tomllib.loads(read('mise.toml'))['tasks']
         with tempfile.TemporaryDirectory() as directory:
@@ -506,6 +537,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             tools = root / 'tools/ci'
             tools.mkdir(parents=True)
             (tools / 'locked_revision.py').write_text(read('tools/ci/locked_revision.py'))
+            (root / 'tools/dev').mkdir()
+            shutil.copy(ROOT / 'tools/dev/uv_run.sh', root / 'tools/dev')
             (root / 'Cargo.lock').write_text(
                 f'[[package]]\nsource = "git+https://github.com/xila-project/core?branch=main#{revision}"\n'
             )
@@ -607,9 +640,10 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         revision = 'a' * 40
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for path in ('tools/ci/locked_revision.py', 'tools/dev/install_xila_package.sh'):
+            for path in ('tools/ci/locked_revision.py', 'tools/dev/install_xila_package.sh',
+                         'tools/dev/uv_run.sh'):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
-                (root / path).write_text(read(path))
+                shutil.copy(ROOT / path, root / path)
             (root / 'Cargo.lock').write_text(
                 '[[package]]\nsource = "git+https://github.com/xila-project/'
                 f'package_manager?branch=main#{revision}"\n'
