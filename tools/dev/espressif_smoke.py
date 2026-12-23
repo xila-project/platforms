@@ -46,6 +46,7 @@ SHELL_TIMEOUT = 240
 COMMAND_TIMEOUT = 60
 RNG_MARKER = "Random generator works"
 NATIVE_MARKER = "Xila: native executable memory self-test passed"
+FORMAT_MARKER = "Xila: LVGL formatting works"
 LVGL_MARKER = "Xila: LVGL frame flushed"
 STACK_MARKER = "Xila: main stack high-water"
 LOGIN_MARKER = "User name:"
@@ -84,6 +85,7 @@ MARKERS = [
     NATIVE_MARKER,
     "Xila: LittleFS mounted",
     RNG_MARKER,
+    FORMAT_MARKER,
     LVGL_MARKER,
     "Xila heap: ",
     STACK_MARKER,
@@ -103,7 +105,7 @@ def check_markers(log, chip):
     lines = plain.splitlines()
     position = 0
     for marker in MARKERS:
-        if chip != "esp32s3" and marker in (RNG_MARKER, LVGL_MARKER):
+        if chip != "esp32s3" and marker in (RNG_MARKER, FORMAT_MARKER, LVGL_MARKER):
             continue
         if chip == "esp32c3" and marker == NATIVE_MARKER:
             continue
