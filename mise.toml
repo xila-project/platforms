@@ -764,7 +764,7 @@ description = "Check the firmware with the settings of the WT32-SC01 and with fe
 run = '''
 set -eu
 chip=drivers_espressif/esp32,drivers_espressif/gpio,drivers_espressif/spi-display,esp-bootloader-esp-idf/esp32,esp-hal/esp32
-board=first-boot-assistant,log-ring,wasm-engine-wamr,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog
+board=first-boot-assistant,heap-statistics,log-ring,wasm-engine-wamr,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog
 for features in \
   shell,activity,boot-splash,file-manager,graphical-shell,settings,wasm-graphics \
   display \
