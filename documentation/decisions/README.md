@@ -93,6 +93,7 @@ draft waits for platforms#246.
 | [0072](0072-build-esp-radio-without-wifi-softap.md) | Build esp-radio without Wi-Fi access point support | Accepted | 2026-12-18 |
 | [0073](0073-wt32-sc01-plus-two-firmware-slots.md) | Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus | Accepted (supersedes parts of 0023 and 0039) | 2026-12-19 |
 | [0074](0074-espressif-flash-access-through-esp-hal.md) | Access the Espressif flash through `esp_hal::flash` | Accepted (supersedes the `esp-storage` pin of 0052) | 2026-12-19 |
+| [0075](0075-verify-firmware-updates-in-the-kernel.md) | Verify firmware updates in the kernel against a pinned root key | Accepted | 2026-12-19 |
 | [0076](0076-use-one-transmit-buffer-for-nordic-uart.md) | Use one transmit buffer for Nordic UART | Accepted | 2026-12-15 |
 | [0077](0077-stage-browser-application-uploads.md) | Stage browser application uploads on the selected disk | Accepted | 2026-12-19 |
 | [0078](0078-receive-espressif-uart-console-input-in-the-interrupt.md) | Receive Espressif UART console input in the interrupt handler | Accepted | 2026-12-20 |

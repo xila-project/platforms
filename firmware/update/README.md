@@ -27,9 +27,19 @@ The floors are the lowest security version and the lowest `root.json` version
 that an update must have. The board stores them in flash. They rise to the
 versions of an update only after that update confirms itself.
 
+The `esp_idf` module implements `Slot` for the ESP-IDF bootloader with
+application rollback, on any flash that implements its `Flash` trait. It
+writes the entries of the `ota` data partition itself, so that one write
+selects the slot and sets the trial state. It keeps the floors in two copies
+in the `update-floors` partition (type `0x40`, subtype `0x00`, two sectors).
+Decision 0075 gives the order of the flash writes.
+
 The Cargo feature `slh-dsa-sha2-128s` accepts `root.json` signatures with the
 Ed25519 plus SLH-DSA-SHA2-128s hybrid suite.
 
 Run the host tests with `cargo test -p xila-firmware-update-backend`. They use
 a slot in memory that rejects writes to flash that is not erased and writes to
-a slot that the boot state selects.
+a slot that the boot state selects. The `esp_idf` tests cut the power after
+each flash operation and start the flash with a model of the bootloader.
+
+See [decision 0075](../../documentation/decisions/0075-verify-firmware-updates-in-the-kernel.md).
