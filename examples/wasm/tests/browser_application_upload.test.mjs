@@ -47,7 +47,7 @@ test(
       await page
         .locator("#disk-status")
         .filter({ hasText: "Using Memory." })
-        .waitFor();
+        .waitFor({ state: "attached" });
       const helpPanel = page.getByRole("button", { name: "Toggle Help Panel" });
       await helpPanel.click();
 
@@ -107,7 +107,9 @@ test(
       const skipIsVisible = (visible) =>
         page.waitForFunction((expected) => {
           const canvas = document.querySelector("#canvas-screen");
-          const [red] = canvas.getContext("2d").getImageData(965, 40, 1, 1).data;
+          const [red] = canvas
+            .getContext("2d")
+            .getImageData(965, 40, 1, 1).data;
           return red > 200 === expected;
         }, visible);
       await skipIsVisible(true);
@@ -215,7 +217,10 @@ test(
         await page.keyboard.press("End", { delay: 75 });
         await page.waitForTimeout(1500);
         await page.keyboard.press("Delete", { delay: 75 });
-        await status.filter({ hasText: "Application finished." }).waitFor();
+        // The Help panel is closed, so its status is hidden.
+        await status
+          .filter({ hasText: "Application finished." })
+          .waitFor({ state: "attached" });
         assert.equal(await status.getAttribute("data-error"), "false");
 
         // A second upload of the same archive reaches the installer, which

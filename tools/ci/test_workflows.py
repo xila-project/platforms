@@ -316,6 +316,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
 
         index_html = read('examples/wasm/index.html')
         self.assertIn('href="licenses/"', index_html)
+        # pages:build replaces this language with the one of each page.
+        self.assertIn('<html lang="en">', index_html)
         self.assertIn('href="licenses/THIRD_PARTY_NOTICES.txt"', index_html)
         notices = read('examples/wasm/licenses/THIRD_PARTY_NOTICES.txt')
         for token in (
@@ -384,6 +386,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                     fi
                     mkdir -p examples/wasm/dist
                     cp target/seed/wasm/seed.img examples/wasm/dist/seed.img
+                    printf '<html lang="en">' > examples/wasm/dist/index.html
                     ;;
                   *) exit 1 ;;
                 esac
@@ -399,6 +402,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 for bundle in ('wasm', 'native'):
                     self.assertEqual((root / 'target/reference-filesystem-images' / locale / f'{bundle}.img').read_text(), f'{locale}:{bundle}')
                 self.assertEqual((root / 'pages/demonstrations/wasm' / locale / 'seed.img').read_text(), f'{locale}:wasm')
+                self.assertEqual((root / 'pages/demonstrations/wasm' / locale / 'index.html').read_text(), f'<html lang="{locale}">')
                 self.assertEqual((root / 'pages/demonstrations/wasm' / locale / 'licenses/THIRD_PARTY_NOTICES.txt').read_text(), 'notices')
 
             # PR builds (en only) must not invoke ci:font-japanese, and bad explicit paths must fail early.
