@@ -9,7 +9,7 @@ use graphics::{
     input::{InputData, Key, State},
 };
 use shared::AnyByLayout;
-use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen::{JsCast, JsValue, prelude::*};
 use wasm_bindgen_test::*;
 use web_sys::{HtmlCanvasElement, KeyboardEvent, KeyboardEventInit, MouseEvent, MouseEventInit};
 
@@ -128,6 +128,92 @@ async fn unchanged_resize_preserves_the_canvas_bitmap() {
         )
         .unwrap();
     assert_eq!(resized, 0);
+    canvas.remove();
+}
+
+#[wasm_bindgen(inline_js = "
+export function duringNextUpload(context, callback) {
+    context.putImageData = function(...options) {
+        delete context.putImageData;
+        callback();
+        context.putImageData(...options);
+    };
+}
+")]
+extern "C" {
+    /// Runs `callback` inside the next `putImageData` of the context.
+    #[wasm_bindgen(js_name = duringNextUpload)]
+    fn during_next_upload(context: &web_sys::CanvasRenderingContext2d, callback: &js_sys::Function);
+}
+
+// The browser runs a listener inside a flush when the code that it calls dispatches an event.
+#[wasm_bindgen_test]
+async fn a_flush_continues_when_a_resize_and_pointer_moves_occur_inside_it() {
+    let canvas = canvas();
+    canvas.set_width(2);
+    canvas.set_height(1);
+    let screen: &CanvasScreenDevice = Box::leak(Box::new(
+        CanvasScreenDevice::new(canvas.clone()).await.unwrap(),
+    ));
+    let pointer = MouseDevice::new(&canvas).unwrap();
+    let context: web_sys::CanvasRenderingContext2d = canvas
+        .get_context("2d")
+        .unwrap()
+        .unwrap()
+        .dyn_into()
+        .unwrap();
+    let pixels = [ColorARGB8888::new(255, 1, 2, 3); 2];
+    // SAFETY: the pixels are plain bytes and live until the end of the test.
+    let bytes =
+        unsafe { core::slice::from_raw_parts(pixels.as_ptr().cast::<u8>(), size_of_val(&pixels)) }
+            .to_vec();
+    let flush = move || {
+        let mut area = Area::new(Point::new(0, 0), Point::new(1, 0));
+        screen.control_sync(
+            SET_DRAWING_AREA::IDENTIFIER,
+            AnyByLayout::from_mutable(&mut area),
+            AnyByLayout::NONE,
+        )?;
+        screen.write_sync(&bytes, 0)
+    };
+
+    let nested = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let result = nested.clone();
+    let event_canvas = canvas.clone();
+    let nested_flush = flush.clone();
+    let callback = Closure::<dyn FnMut()>::new(move || {
+        web_sys::window()
+            .unwrap()
+            .dispatch_event(&web_sys::Event::new("resize").unwrap())
+            .unwrap();
+        for x in 0..100 {
+            mouse(&event_canvas, "mousemove", x, 5, 0);
+        }
+        *result.borrow_mut() = Some(nested_flush());
+    });
+    during_next_upload(&context, callback.as_ref().unchecked_ref());
+    assert_eq!(flush(), Ok(2));
+
+    assert_eq!(
+        *nested.borrow(),
+        Some(Err(io_error::Kind::ResourceBusy)),
+        "the flush is not nested, or it did not fail"
+    );
+    let mut resized = 0u8;
+    screen
+        .control_sync(
+            WAS_RESIZED::IDENTIFIER,
+            AnyByLayout::NONE,
+            AnyByLayout::from_mutable(&mut resized),
+        )
+        .unwrap();
+    assert_eq!(resized, 1);
+    let last = core::iter::repeat_with(|| read_mouse(&pointer))
+        .find(|sample| !sample.get_continue())
+        .unwrap();
+    assert_eq!((last.point.get_x(), last.point.get_y()), (99, 5));
+    // The device is usable after the nested events.
+    assert_eq!(flush(), Ok(2));
     canvas.remove();
 }
 
@@ -810,5 +896,68 @@ fn lifting_the_first_finger_releases_even_while_another_stays_down() {
     );
     assert!(!release.get_continue());
     assert_eq!(read_mouse(&device).state, State::Released);
+    canvas.remove();
+}
+
+#[wasm_bindgen_test]
+fn a_cancelled_touch_releases_the_pointer() {
+    let canvas = canvas();
+    let device = MouseDevice::new(&canvas).unwrap();
+
+    let finger = touch_point(&canvas, 1, 10, 20);
+    touch(&canvas, "touchstart", &[&finger], &[&finger]);
+    touch(&canvas, "touchcancel", &[], &[&finger]);
+
+    assert_eq!(read_mouse(&device).state, State::Pressed);
+    assert_eq!(read_mouse(&device).state, State::Released);
+    canvas.remove();
+}
+
+#[wasm_bindgen_test]
+fn a_finger_presses_again_after_a_lost_touch_end() {
+    let canvas = canvas();
+    let device = MouseDevice::new(&canvas).unwrap();
+
+    let lost = touch_point(&canvas, 1, 10, 20);
+    touch(&canvas, "touchstart", &[&lost], &[&lost]);
+    let next = touch_point(&canvas, 2, 200, 210);
+    touch(&canvas, "touchstart", &[&next], &[&next]);
+
+    let samples = [(); 3].map(|_| {
+        let data = read_mouse(&device);
+        (data.state, data.point)
+    });
+    assert_eq!(
+        samples,
+        [
+            (State::Pressed, Point::new(10, 20)),
+            (State::Released, Point::new(10, 20)),
+            (State::Pressed, Point::new(200, 210)),
+        ]
+    );
+    touch(&canvas, "touchend", &[], &[&next]);
+    assert_eq!(read_mouse(&device).state, State::Released);
+    canvas.remove();
+}
+
+#[wasm_bindgen_test]
+fn a_click_on_another_part_of_the_page_does_not_move_the_pointer() {
+    let canvas = canvas();
+    let device = MouseDevice::new(&canvas).unwrap();
+
+    mouse(&canvas, "mousemove", 10, 20, 0);
+    let body = web_sys::window()
+        .unwrap()
+        .document()
+        .unwrap()
+        .body()
+        .unwrap();
+    mouse(&body, "mouseup", 300, 400, 0);
+
+    let data = read_mouse(&device);
+    assert_eq!(
+        (data.state, data.point, data.get_continue()),
+        (State::Released, Point::new(10, 20), false)
+    );
     canvas.remove();
 }

@@ -9,7 +9,7 @@ use portable_atomic_util::Arc;
 use wasm_bindgen::{JsCast, prelude::Closure};
 #[cfg(feature = "pointer_wheel")]
 use web_sys::WheelEvent;
-use web_sys::{HtmlCanvasElement, MouseEvent, TouchEvent};
+use web_sys::{HtmlCanvasElement, MouseEvent, PointerEvent, TouchEvent};
 
 /// Pointer events queue up between LVGL reads, so a press and its release that arrive within one
 /// frame both reach LVGL.
@@ -25,6 +25,10 @@ impl MouseDevice {
 
         let queue_clone = queue.clone();
         let closure = Closure::wrap(Box::new(move |event: MouseEvent| {
+            // The window also reports the clicks on the other parts of the page.
+            if event.type_() == "mouseup" && !queue_clone.latest().pressed {
+                return;
+            }
             queue_clone.update(
                 clamp_coordinate(event.client_x()),
                 clamp_coordinate(event.client_y()),
@@ -44,6 +48,21 @@ impl MouseDevice {
             .add_event_listener_with_callback("mouseup", closure.as_ref().unchecked_ref())
             .map_err(|_| "Failed to add mouseup event listener")?;
         closure.forget(); // Prevent memory leak by keeping the closure alive
+
+        // The canvas captures a pressed mouse, so a drag continues when the pointer leaves the
+        // canvas. The browser ends the capture with the release. A finger is always captured.
+        let capture_canvas = canvas.clone();
+        let capture_closure = Closure::wrap(Box::new(move |event: PointerEvent| {
+            // An error means that the button is already released.
+            let _ = capture_canvas.set_pointer_capture(event.pointer_id());
+        }) as Box<dyn FnMut(PointerEvent)>);
+        canvas
+            .add_event_listener_with_callback(
+                "pointerdown",
+                capture_closure.as_ref().unchecked_ref(),
+            )
+            .map_err(|_| "Failed to add pointerdown event listener")?;
+        capture_closure.forget();
 
         #[cfg(feature = "pointer_wheel")]
         {
@@ -107,6 +126,13 @@ impl MouseDevice {
 
             match event.type_().as_str() {
                 "touchstart" => {
+                    // The browser can lose the end of a touch, for example when it shows a dialog.
+                    // Release the lost finger, or no other finger can press again.
+                    if primary_touch.is_some_and(|id| find(event.touches(), id).is_none()) {
+                        primary_touch = None;
+                        let latest = queue_clone.latest();
+                        queue_clone.update(latest.x, latest.y, false);
+                    }
                     if primary_touch.is_none()
                         && let Some(touch) = event.changed_touches().get(0)
                     {
