@@ -118,6 +118,11 @@ WT32-SC01 Plus. It adds no static data. The SLH-DSA check needs a 19,904-byte
 stack frame
 ([package_manager#145](https://github.com/xila-project/package_manager/issues/145)).
 
+`package-updates` adds `package list --upgradable` and `package upgrade --all`
+([platforms#613](https://github.com/xila-project/platforms/issues/613)). It
+enables `package-installer`. The WT32-SC01 Plus and the ESP32-S3 generic board
+enable it by default. It adds 6 KiB of flash memory and 16 bytes of static RAM.
+
 `watchdog` enables the executor supervisor and mounts the read-only
 `/devices/watchdog` status node. Each board crate selects its timeout.
 The ESP32-P4 board leaves the feature off by default. The other Espressif
