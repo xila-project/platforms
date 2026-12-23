@@ -1,4 +1,6 @@
-# Host console
+# xila-drivers-std
+
+## Host console
 
 On Unix, enable `terminal-interrupt` and initialize `console::INTERRUPT`
 with the task manager. The input thread handles Control+C while a command

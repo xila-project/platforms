@@ -1,4 +1,4 @@
-# 0092. Interrupt a command at console input
+# 0093. Interrupt a command at console input
 
 - Status: Accepted
 - Date: 2026-12-23
@@ -18,8 +18,13 @@ path when the terminal has no foreground task or the command selects raw mode.
 
 In canonical mode, discard the cancelled line and keep the bytes after the
 last Control+C. End a blocked read once. The receiver must keep looking for
-Control+C even when a command does not drain its queue. Drop excess bytes
-from a full queue during a canonical foreground command.
+Control+C even when a command does not drain its queue.
+
+On Nordic, Raspberry Pi and Unix, wait up to 200 ms for room. If the
+queue remains full and a canonical command is active, drop excess bytes
+to keep receiving Control+C. Recheck the selection after each wait. This
+also covers a queue that filled before the command started. In raw mode
+or without a selection, keep waiting for room.
 
 Use the task manager to validate a selection and deliver the interrupt.
 The Espressif UART handler only flags the request and wakes the console task.
@@ -27,10 +32,21 @@ The same task handles USB. Clearing the selection discards a pending request.
 
 On Unix, use Control+C as a line delimiter while a foreground task runs.
 The host then releases the line to the input thread without sending a
-process signal. Restore the original settings after the command.
+process signal. Restore the original settings after the command
+and on shutdown, including SIGQUIT. [Decision 0090](0090-read-native-input-only-when-it-is-ready.md)
+keeps the host end-of-file key unchanged. Only the interrupt key needs
+a temporary delimiter, so the host can report it without ending Xila.
+
+Keep delivery and selection changes in the same critical section. Clearing
+the selection must finish after any signal to the previous selection.
 
 ## Consequences
 
 The feature needs no new task or input buffer. It adds one selection per
 console. Delivery remains cooperative. The graphical Terminal has its own
 input device and must provide its own control.
+
+A program with access to the terminal can clear the selection or replace
+it with a task that it can signal. It can already disable this behavior by
+setting raw mode. Core checks both registrations and signal permission at
+delivery.
