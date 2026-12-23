@@ -192,7 +192,6 @@ pub async fn load(
 
     let user = users_manager
         .get_user_identifier(&configuration.user)
-        .await
         .map_err(|_| Error::UnknownUser)?;
     let group = users_manager
         .get_user_primary_group(user)

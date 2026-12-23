@@ -30,7 +30,8 @@ a:active {
 }
 #sidebar {
   position: fixed;
-  left: 0;
+  /* No transform: it would keep #disk-status inside the closed panel. */
+  left: -310px;
   top: 0;
   box-sizing: border-box;
   width: 310px;
@@ -39,20 +40,27 @@ a:active {
   color: #fff;
   padding: 20px 10px 10px 20px;
   box-shadow: 2px 0 5px rgba(0, 0, 0, 0.2);
-  transform: translateX(-100%);
-  transition: transform 0.3s ease;
+  transition: left 0.3s ease;
   z-index: 1000;
 }
 a:hover {
   color: #eee;
 }
+/* The closed panel takes no focus and is not in the accessibility tree. It
+   stays visible until the end of the movement. */
 #sidebar-content {
   height: 100%;
   overflow-y: auto;
   padding-right: 10px;
+  visibility: hidden;
+  transition: visibility 0s 0.3s;
 }
 #sidebar.open {
-  transform: translateX(0);
+  left: 0;
+}
+#sidebar.open #sidebar-content {
+  visibility: visible;
+  transition-delay: 0s;
 }
 /* The tab sits in the empty left end of the Xila status bar, so it covers no
    control. 24 px fits that bar and is the minimum size of a target. */
@@ -235,6 +243,25 @@ a:hover {
 }
 #disk-status[data-error="true"] {
   color: #ffb6a9;
+}
+/* While the panel is closed, show the start in the middle of the page until the
+   canvas exists. A failed start stays readable above the bootsplash. */
+:is(
+  body:not(:has(#canvas-screen)) #sidebar:not(.open) #disk-status,
+  #sidebar:not(.open) #disk-status[data-error="true"]
+)[data-starting] {
+  visibility: visible;
+  position: fixed;
+  top: 40%;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 1rem;
+  background: #09090b;
+  font-size: 1rem;
+  text-align: center;
 }
 #sidebar ul {
   padding-left: 18px;

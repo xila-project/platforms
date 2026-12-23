@@ -26,6 +26,28 @@ Web Locks.
 The example enables `xila-drivers-wasm/task_metrics`. It reports task poll time
 and the time the browser executor waits between polls.
 
+## Start of the page
+
+The page shows one status text, `#disk-status`. It is in the middle of the page
+until Xila creates its canvas, then in the Help panel. When the start fails, the
+text gives the error. The error stays in the middle of the page, or in the panel
+when a saved disk fails, because the panel has the recovery controls. After the
+start, an error of the page does not change the text.
+
+The text gives no size and no progress. The page does not know the size of the
+compressed download.
+
+## Keyboard and accessibility
+
+The canvas takes the focus and handles the keys of Xila: Page Down and Page Up
+move between fields. Tab leaves the canvas, so the page and a page that embeds it
+have no keyboard trap. The closed Help panel takes no focus.
+
+The document has the language of its demonstration. The Help panel is in English
+on each page. The canvas has the role `application` and the name "Xila", so a
+screen reader passes the keys to it. A screen reader cannot read the content of
+the canvas.
+
 ## Running guest WebAssembly applications
 
 Calculator, Clock, Digits, Pixel Painter, Serpent, Story Writer, Synth, Text Editor,
@@ -303,14 +325,15 @@ browser regressions:
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 XILA_BROWSER_EXAMPLE_ADDRESS=http://localhost:8080 \
-node --test examples/wasm/tests/{browser_disk_modes,browser_application_upload}.test.mjs
+node --test --test-concurrency=1 \
+  examples/wasm/tests/{browser_start_message,browser_keyboard,browser_disk_modes,browser_application_upload}.test.mjs
 ```
 
-The demonstration workflow runs the upload test on the built English page
-before it publishes the page
+The demonstration workflow runs the start, keyboard and upload tests on the
+built English page before it publishes the page
 ([decision 0084](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)).
 After `mise -E ci run pages:build`, `mise -E ci run test:browser-smoke` runs the
-same test, with the signed package path.
+same tests, with the signed package path.
 
 To include the signed package path, set `XILA_BROWSER_PACKAGE_FILE` to an
 uninstalled graphical guest archive listed by the configured registry. This

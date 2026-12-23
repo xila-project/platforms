@@ -39,9 +39,9 @@ class DevelopmentTag(unittest.TestCase):
 
 
 class BoardBundle(unittest.TestCase):
-    def test_lists_the_48_board_files(self):
+    def test_lists_the_55_board_files(self):
         names = board_file_names()
-        self.assertEqual(len(names), 48)
+        self.assertEqual(len(names), 55)
         self.assertIn("nano-33-ble-install.json", names)
         self.assertIn("wt32-sc01-plus-bootloader.bin", names)
         self.assertNotIn("nano-33-ble-bootloader.bin", names)
@@ -53,7 +53,7 @@ class BoardBundle(unittest.TestCase):
             with self.subTest(board=board):
                 for suffix in (".bin", "-storage.img", "-layout.toml",
                                "-install.json", "-update.json", "-bootloader.bin",
-                               ".cdx.json"):
+                               ".cdx.json", ".licenses.txt"):
                     self.assertIn(f"{board}{suffix}", names)
 
     def test_accepts_exactly_the_board_files(self):

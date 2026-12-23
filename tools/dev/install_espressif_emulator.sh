@@ -29,7 +29,9 @@ esac
 
 download() {
     local url=$1 file=$2 sha=$3
-    curl --fail --location --retry 3 --silent --show-error --output "$file" "$url"
+    # GitHub sometimes refuses a download with 403 for a short time. Without
+    # `--retry-all-errors`, curl does not try again after this error.
+    curl --fail --location --retry 5 --retry-all-errors --silent --show-error --output "$file" "$url"
     printf '%s  %s\n' "$sha" "$file" | sha256sum --check --quiet
 }
 

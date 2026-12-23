@@ -18,7 +18,7 @@ io_error = { workspace = true, features = ["std"] }
 log = { workspace = true }
 memory = { workspace = true }
 time = { workspace = true }
-network = { workspace = true }
+network = { workspace = true, features = ["ip_medium"] }
 task = { workspace = true }
 users = { workspace = true }
 virtual_file_system = { workspace = true }

@@ -81,12 +81,12 @@ jobs:
         run: mise run release:browser-revision
       # The publication needs this job (decision 0084). The second attempt is
       # for a failure of a download, of the registry or of a slow runner.
-      - name: "Test | Upload an application to the built page"
+      - name: "Test | Start the built page and upload an application"
         id: smoke
         continue-on-error: true
         timeout-minutes: 10
         run: mise run test:browser-smoke
-      - name: "Test | Upload an application to the built page, second attempt"
+      - name: "Test | Start the built page and upload an application, second attempt"
         if: steps.smoke.outcome == 'failure'
         timeout-minutes: 10
         run: mise run test:browser-smoke

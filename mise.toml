@@ -16,7 +16,7 @@ cargo_cyclonedx_version = "0.5.10"
 # package_manager commit of the `xila-package` command line that checks the
 # trust anchors of the development releases (trust/README.md, decision 0081).
 # Cargo.lock locks the same commit.
-xila_package_revision = "23fc2cf38a05ca45b11ddfc9a2995a0e904553f7"
+xila_package_revision = "4e98729d46497552593280173819ea3e674ab2c2"
 node_version = "24.22.0"
 # Playwright of the browser smoke test (`test:browser-smoke` in mise.ci.toml).
 playwright_version = "1.66.1"
@@ -716,7 +716,7 @@ depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features development_transfer --config profile.release-embedded.debug=false"
 
 [tasks."release:inventory"]
-description = "Write the CycloneDX component inventory of a built board release (arguments: BOARD [--output DIRECTORY]; documentation/decisions/0082)"
+description = "Write the component inventory (CycloneDX) and the license texts of a built board release (arguments: BOARD [--output DIRECTORY]; documentation/decisions/0082)"
 tools."github:CycloneDX/cyclonedx-rust-cargo" = "cargo-cyclonedx-{{ vars.cargo_cyclonedx_version }}"
 run = "python3 tools/ci/inventory.py"
 

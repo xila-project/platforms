@@ -31,7 +31,7 @@ test('memory boots independently and the disk panel switches and rebuilds saved 
 
       await page.goto(exampleAddress);
       const status = page.locator('#disk-status');
-      await status.filter({ hasText: 'Using Memory.' }).waitFor();
+      await status.filter({ hasText: 'Using Memory.' }).waitFor({ state: 'attached' });
       assert.deepEqual(await page.evaluate(() => [window.storageRequests, window.lockRequests]), [0, 0]);
       assert.deepEqual(await page.evaluate(async () => {
         const root = await navigator.storage.getDirectory();
@@ -42,7 +42,7 @@ test('memory boots independently and the disk panel switches and rebuilds saved 
 
       const secondTab = await context.newPage();
       await secondTab.goto(exampleAddress);
-      await secondTab.locator('#disk-status').filter({ hasText: 'Using Memory.' }).waitFor();
+      await secondTab.locator('#disk-status').filter({ hasText: 'Using Memory.' }).waitFor({ state: 'attached' });
       await secondTab.close();
 
       const helpPanel = page.getByRole('button', { name: 'Toggle Help Panel' });
@@ -65,7 +65,7 @@ test('memory boots independently and the disk panel switches and rebuilds saved 
 
       page.once('dialog', (dialog) => dialog.accept());
       await persistence.click();
-      await status.filter({ hasText: /^Using xila_\d{4}-\d{2}-\d{2}.*\.img\.$/ }).waitFor();
+      await status.filter({ hasText: /^Using xila_\d{4}-\d{2}-\d{2}.*\.img\.$/ }).waitFor({ state: 'attached' });
       await helpPanel.click();
       assert.equal(await persistence.isChecked(), true);
       await diskList.getByRole('option', { name: /xila_drive\.img/ }).waitFor({ state: 'attached' });
@@ -73,7 +73,7 @@ test('memory boots independently and the disk panel switches and rebuilds saved 
 
       page.once('dialog', (dialog) => dialog.accept());
       await page.getByRole('button', { name: 'New disk' }).click();
-      await status.filter({ hasText: /^Using xila_.*-2\.img\.$/ }).waitFor();
+      await status.filter({ hasText: /^Using xila_.*-2\.img\.$/ }).waitFor({ state: 'attached' });
       const savedDisk = (await status.textContent()).slice('Using '.length, -1);
       const seedVersion = await page.evaluate((name) => localStorage.getItem(`xila.seedVersion.${name}`), savedDisk);
       assert.match(seedVersion, /^[0-9a-f]{64}$/);
@@ -81,7 +81,7 @@ test('memory boots independently and the disk panel switches and rebuilds saved 
       await helpPanel.click();
       page.once('dialog', (dialog) => dialog.accept());
       await persistence.click();
-      await status.filter({ hasText: 'Using Memory.' }).waitFor();
+      await status.filter({ hasText: 'Using Memory.' }).waitFor({ state: 'attached' });
       await helpPanel.click();
       assert.equal(await persistence.isChecked(), false);
       assert.equal(await diskList.isVisible(), false);
@@ -108,7 +108,7 @@ test('memory boots independently and the disk panel switches and rebuilds saved 
 
       page.once('dialog', (dialog) => dialog.accept());
       await rebuild.click();
-      await status.filter({ hasText: `Using ${savedDisk}.` }).waitFor();
+      await status.filter({ hasText: `Using ${savedDisk}.` }).waitFor({ state: 'attached' });
       assert.equal(await page.evaluate((name) => localStorage.getItem(`xila.seedVersion.${name}`), savedDisk), seedVersion);
 
       await helpPanel.click();
@@ -116,7 +116,7 @@ test('memory boots independently and the disk panel switches and rebuilds saved 
       await diskList.selectOption(legacyDisk);
       page.once('dialog', (dialog) => dialog.accept());
       await page.getByRole('button', { name: 'Use selected disk' }).click();
-      await status.filter({ hasText: `Using ${legacyDisk}.` }).waitFor();
+      await status.filter({ hasText: `Using ${legacyDisk}.` }).waitFor({ state: 'attached' });
 
       await helpPanel.click();
       await diskList.getByRole('option', { name: savedDisk }).waitFor({ state: 'attached' });

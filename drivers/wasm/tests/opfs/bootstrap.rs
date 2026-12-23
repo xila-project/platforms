@@ -151,7 +151,6 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
         .map_err(|e| e.to_string())?;
     let loaded = users_manager
         .get_user_name(users::UserIdentifier::new(42))
-        .await
         .map_err(|e| e.to_string())?;
     if loaded != "bob" {
         return Err("Saved non-administrator user was not loaded".into());
@@ -159,7 +158,6 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
     // The record predates recorded homes, so it keeps its numeric home.
     let home = users_manager
         .get_user_home(users::UserIdentifier::new(42))
-        .await
         .map_err(|e| e.to_string())?;
     if home != "/users/42" {
         return Err(format!("Saved user without a recorded home got {home}"));
