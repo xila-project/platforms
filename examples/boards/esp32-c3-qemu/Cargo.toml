@@ -3,6 +3,7 @@ name = "xila-board-esp32-c3-qemu"
 version.workspace = true
 edition = "2024"
 rust-version.workspace = true
+license.workspace = true
 description = "ESP32-C3 firmware for Espressif QEMU."
 
 [lints]

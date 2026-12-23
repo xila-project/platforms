@@ -122,6 +122,18 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(binding.get('branch'), 'main')
         self.assertNotIn('rev', binding)
 
+    def test_each_package_declares_the_licence_of_the_repository(self):
+        # The component inventory of a board image reads this field.
+        workspace = tomllib.loads(read('Cargo.toml'))['workspace']
+        self.assertEqual(workspace['package']['license'], 'Apache-2.0')
+        tracked = subprocess.check_output(
+            ['git', 'ls-files', '*/Cargo.toml'], cwd=ROOT, text=True).split()
+        self.assertTrue(tracked)
+        for path in tracked:
+            package = tomllib.loads(read(path)).get('package')
+            if package:
+                self.assertEqual(package.get('license'), {'workspace': True}, path)
+
     def test_xila_git_sources_track_main(self):
         # Cargo.lock holds the exact commit; every Xila repository must use the same
         # `branch = "main"` reference so Cargo unifies Core, Applications and

@@ -3,6 +3,7 @@ name = "xila-board-esp32-c6-qemu"
 version.workspace = true
 edition = "2024"
 rust-version.workspace = true
+license.workspace = true
 description = "Espressif QEMU's ESP32-C6 machine: the emulator smoke test."
 
 [lints]
