@@ -487,6 +487,8 @@ struct BackgroundState {
     lent: Option<LentPixels>,
     fail_start: bool,
     fail_wait: bool,
+    /// Runs once at the next start, while the screen holds its state.
+    on_start: Option<Box<dyn FnOnce() + Send>>,
 }
 
 #[derive(Clone, Default)]
@@ -524,6 +526,10 @@ impl NonBlockingInterface for BackgroundInterface {
     type Buffer = LentPixels;
 
     fn start_pixels(&mut self, buffer: LentPixels) -> Result<(), StartPixelsError<(), LentPixels>> {
+        let on_start = self.0.borrow_mut().on_start.take();
+        if let Some(on_start) = on_start {
+            on_start();
+        }
         let mut state = self.0.borrow_mut();
         if state.fail_start {
             return Err(StartPixelsError { error: (), buffer });
@@ -587,6 +593,29 @@ fn a_background_flush_returns_before_the_transfer_ends() {
         state.starts,
         buffers.map(|buffer| (buffer.as_ptr() as usize, buffer.len()))
     );
+}
+
+#[test]
+fn a_wait_on_a_busy_screen_waits_for_the_transfer() {
+    let interface = BackgroundInterface::default();
+    let screen = background_screen(&interface);
+    let buffer = vec![0; 10 * 10 * 2];
+    let area = Area::new(Point::new(0, 0), Point::new(9, 9));
+    let (entered, holds_state) = std::sync::mpsc::channel();
+    interface.0.borrow_mut().on_start = Some(Box::new(move || {
+        entered.send(()).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }));
+
+    std::thread::scope(|scope| {
+        // SAFETY: `buffer` outlives the wait below.
+        scope.spawn(|| assert!(unsafe { screen.start_flush(area, &buffer) }));
+        holds_state.recv().unwrap();
+        screen.wait_for_flush();
+        let state = interface.0.borrow();
+        assert_eq!(state.starts.len(), 1);
+        assert!(state.running.is_none() && state.lent.is_none());
+    });
 }
 
 #[test]

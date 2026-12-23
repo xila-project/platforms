@@ -168,17 +168,29 @@ where
     }
 
     /// Waits for the end of the transfer that
-    /// [`start_flush`](Self::start_flush) started.
+    /// [`start_flush`](Self::start_flush) started. While another caller uses
+    /// the screen, it first waits for that caller.
+    ///
+    /// Do not call it from an interrupt handler: it cannot end while it
+    /// preempts the holder of the screen.
     pub fn wait_for_flush(&self) {
-        if self.has_failed() {
-            return;
+        // The closure always succeeds, so an error means that the screen is
+        // busy. The wait cannot be for this caller: the holder calls nothing
+        // outside the panel driver, except the logger after `fail` set the
+        // flag that ends this loop.
+        while !self.has_failed()
+            && self
+                .state
+                .with(|state| {
+                    if let Err(error) = mipidsi::nb::block!(state.display.set_pixels_raw_wait()) {
+                        self.fail(error);
+                    }
+                    Ok(())
+                })
+                .is_err()
+        {
+            core::hint::spin_loop();
         }
-        let _ = self.state.with(|state| {
-            if let Err(error) = mipidsi::nb::block!(state.display.set_pixels_raw_wait()) {
-                self.fail(error);
-            }
-            Ok(())
-        });
     }
 }
 
