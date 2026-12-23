@@ -15,7 +15,10 @@ fn pend(context: *mut ()) {
     // SAFETY: start supplies a pointer to a static WakeContext and installs
     // its callback before it lets the spawner queue work.
     let context = unsafe { &*context.cast::<WakeContext>() };
-    let _ = context.promise.then(context.callback.get().unwrap());
+    // Only `start` gives out a spawner, after it installs the callback.
+    if let Some(callback) = context.callback.get() {
+        let _ = context.promise.then(callback);
+    }
 }
 
 /// Schedule executor polls as JavaScript promise microtasks.

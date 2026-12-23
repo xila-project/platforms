@@ -291,9 +291,7 @@ impl DirectCharacterDevice for CanvasScreenDevice {}
 #[cfg(test)]
 mod color_conversion_tests {
     use alloc::{vec, vec::Vec};
-    use wasm_bindgen_test::{wasm_bindgen_test, wasm_bindgen_test_configure};
-
-    wasm_bindgen_test_configure!(run_in_browser);
+    use wasm_bindgen_test::wasm_bindgen_test;
 
     fn scalar_swap(source: &[u8]) -> Vec<u8> {
         let (pixels, _) = source.as_chunks::<4>();
