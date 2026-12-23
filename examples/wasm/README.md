@@ -340,6 +340,22 @@ uninstalled graphical guest archive listed by the configured registry. This
 part of the test needs network access to the registry. It installs and starts
 the package, closes its window and uploads the archive again.
 
+To measure the display path, build the page in the release profile, serve it and
+run the measurement script. It writes a JSON report with the uploads, the main
+thread time by origin, the long tasks and the time from a press to the next
+upload:
+
+```sh
+node examples/wasm/tests/measure_graphics.mjs http://localhost:8080 \
+  --viewport 1280x720 --repeat 3
+```
+
+`--slowdown 4` makes the processor four times slower, `--saved-disk` uses a disk
+that the browser keeps, and `--desynchronized` asks for a low latency canvas.
+Compare reports only from the same computer and the same session. The first
+results are in
+[decision 0089](../../documentation/decisions/0089-keep-the-browser-display-path.md).
+
 See [Synth](../../executables/synth/README.md) for controls, silent mode,
 existing-disk behavior and the audio smoke-test procedure.
 
@@ -386,3 +402,4 @@ Design decisions that concern this crate:
 - [0064.  Seed Story Writer in the browser and native images](../../documentation/decisions/0064-seed-story-writer-in-browser-and-native-images.md)
 - [0077. Stage browser application uploads on the selected disk](../../documentation/decisions/0077-stage-browser-application-uploads.md)
 - [0084. Test the browser demonstration before publication](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)
+- [0089. Keep the browser display path after a measurement](../../documentation/decisions/0089-keep-the-browser-display-path.md)

@@ -13,3 +13,4 @@
 ## Design decisions
 
 - [0044. Normalize mouse wheel input in the pointer drivers](../../documentation/decisions/0044-pointer-wheel-steps.md)
+- [0089. Keep the browser display path after a measurement](../../documentation/decisions/0089-keep-the-browser-display-path.md)

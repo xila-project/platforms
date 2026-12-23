@@ -106,3 +106,4 @@ draft waits for platforms#246.
 | [0085](0085-seed-package-origins.md) | Seed an origin record for each released application | Accepted | 2026-12-22 |
 | [0087](0087-restart-espressif-boards-after-a-panic.md) | Restart the Espressif boards by software after a panic | Accepted | 2026-12-22 |
 | [0088](0088-console-file-transfer-in-releases-without-a-network-path.md) | Enable the console file transfer in the releases that have no other package path | Accepted (extends 0061) | 2026-12-23 |
+| [0089](0089-keep-the-browser-display-path.md) | Keep the browser display path after a measurement | Proposed | 2026-12-23 |
