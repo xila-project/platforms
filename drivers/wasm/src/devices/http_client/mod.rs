@@ -280,10 +280,6 @@ pub struct HttpClientDevice {
     timeout_ms: u32,
 }
 
-// SAFETY: plain data; see `HttpClientContext`.
-unsafe impl Send for HttpClientDevice {}
-unsafe impl Sync for HttpClientDevice {}
-
 impl HttpClientDevice {
     /// Device for `/devices/network/http_client`.
     pub const HTTP: Self = Self::new("http", IO_TIMEOUT_MS);

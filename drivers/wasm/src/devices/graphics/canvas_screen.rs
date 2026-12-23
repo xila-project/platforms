@@ -1,16 +1,17 @@
-use core::slice;
+use core::{
+    cell::{Cell, RefCell, RefMut},
+    slice,
+};
 
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
 use device::screen::{Area, GET_RESOLUTION, Point, SET_DRAWING_AREA, WAS_RESIZED};
 use drivers_shared::devices::screen::check_area;
-use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectCharacterDevice,
     MountOperations, Size,
 };
 use graphics::color::RenderingColor;
 use shared::{AnyByLayout, slice::align_slice_to};
-use task::block_on;
 use wasm_bindgen::{Clamped, JsCast, JsValue, prelude::Closure};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
@@ -64,7 +65,6 @@ struct Inner {
     context: CanvasRenderingContext2d,
     conversion_buffer: Vec<u8>,
     area: Area,
-    was_resized: bool,
 }
 
 impl Inner {
@@ -84,7 +84,6 @@ impl Inner {
             context,
             conversion_buffer: Vec::new(),
             area: Area::default(),
-            was_resized: false,
         };
 
         Ok(canvas_screen)
@@ -177,17 +176,35 @@ impl Inner {
     }
 }
 
-pub struct CanvasScreenDevice(Rc<RwLock<CriticalSectionRawMutex, Inner>>);
+pub struct CanvasScreenDevice {
+    /// Borrowed only inside one synchronous device operation.
+    inner: RefCell<Inner>,
+    /// The resize callback has its own cell, so it never needs `inner`.
+    was_resized: Rc<Cell<bool>>,
+}
 
+// SAFETY: this crate rejects WebAssembly with atomics (see `drive.rs`), so one
+// thread, the browser's, runs all device operations and all callbacks.
 unsafe impl Sync for CanvasScreenDevice {}
 unsafe impl Send for CanvasScreenDevice {}
 
 impl CanvasScreenDevice {
+    /// Fails instead of waiting: a nested operation on one thread can never
+    /// get the lock that its caller holds.
+    fn inner(&self) -> io_error::Result<RefMut<'_, Inner>> {
+        self.inner
+            .try_borrow_mut()
+            .map_err(|_| io_error::Kind::ResourceBusy)
+    }
+
     pub async fn new(canvas: HtmlCanvasElement) -> Result<Self, String> {
-        let device = Self(Rc::new(RwLock::new(Inner::new(canvas.clone())?)));
+        let device = Self {
+            inner: RefCell::new(Inner::new(canvas.clone())?),
+            was_resized: Rc::new(Cell::new(false)),
+        };
 
         let window = web_sys::window().ok_or("Failed to get window")?;
-        let device_clone = device.0.clone();
+        let was_resized = device.was_resized.clone();
         let window_clone = window.clone();
         let closure = Closure::wrap(Box::new(move |_: web_sys::Event| {
             if let Some((width, height)) = get_window_size(&window_clone) {
@@ -197,7 +214,7 @@ impl CanvasScreenDevice {
                 if canvas.width() != width || canvas.height() != height {
                     canvas.set_width(width);
                     canvas.set_height(height);
-                    block_on(device_clone.write()).was_resized = true;
+                    was_resized.set(true);
                 }
             } else {
                 log::error!("Failed to get window size");
@@ -234,9 +251,7 @@ impl DirectBaseOperations for CanvasScreenDevice {
             let buffer: &[RenderingColor] =
                 align_slice_to(buffer).ok_or(io_error::Kind::InvalidArgument)?;
 
-            let mut inner = block_on(self.0.write());
-
-            inner
+            self.inner()?
                 .draw_buffer(buffer)
                 .map_err(|_| io_error::Kind::InputOutput)?;
 
@@ -256,23 +271,19 @@ impl DirectBaseOperations for CanvasScreenDevice {
                 SET_DRAWING_AREA::IDENTIFIER => {
                     let area = SET_DRAWING_AREA::cast_input(input)?;
 
-                    let mut inner = block_on(self.0.write());
+                    let mut inner = self.inner()?;
                     check_area(area, &inner.get_resolution())?;
                     inner.area = *area;
                 }
                 GET_RESOLUTION::IDENTIFIER => {
                     let point = GET_RESOLUTION::cast_output(output)?;
 
-                    let inner = block_on(self.0.read());
-
-                    *point = inner.get_resolution();
+                    *point = self.inner()?.get_resolution();
                 }
                 WAS_RESIZED::IDENTIFIER => {
                     let was_resized = WAS_RESIZED::cast_output(output)?;
 
-                    let mut inner = block_on(self.0.write());
-                    *was_resized = inner.was_resized as u8;
-                    inner.was_resized = false;
+                    *was_resized = self.was_resized.take() as u8;
                 }
                 // Optional commands, such as brightness control, are
                 // reported as unsupported so that Settings can hide them.

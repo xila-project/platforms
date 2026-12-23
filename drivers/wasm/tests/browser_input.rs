@@ -812,3 +812,66 @@ fn lifting_the_first_finger_releases_even_while_another_stays_down() {
     assert_eq!(read_mouse(&device).state, State::Released);
     canvas.remove();
 }
+
+#[wasm_bindgen_test]
+fn a_cancelled_touch_releases_the_pointer() {
+    let canvas = canvas();
+    let device = MouseDevice::new(&canvas).unwrap();
+
+    let finger = touch_point(&canvas, 1, 10, 20);
+    touch(&canvas, "touchstart", &[&finger], &[&finger]);
+    touch(&canvas, "touchcancel", &[], &[&finger]);
+
+    assert_eq!(read_mouse(&device).state, State::Pressed);
+    assert_eq!(read_mouse(&device).state, State::Released);
+    canvas.remove();
+}
+
+#[wasm_bindgen_test]
+fn a_finger_presses_again_after_a_lost_touch_end() {
+    let canvas = canvas();
+    let device = MouseDevice::new(&canvas).unwrap();
+
+    let lost = touch_point(&canvas, 1, 10, 20);
+    touch(&canvas, "touchstart", &[&lost], &[&lost]);
+    let next = touch_point(&canvas, 2, 200, 210);
+    touch(&canvas, "touchstart", &[&next], &[&next]);
+
+    let samples = [(); 3].map(|_| {
+        let data = read_mouse(&device);
+        (data.state, data.point)
+    });
+    assert_eq!(
+        samples,
+        [
+            (State::Pressed, Point::new(10, 20)),
+            (State::Released, Point::new(10, 20)),
+            (State::Pressed, Point::new(200, 210)),
+        ]
+    );
+    touch(&canvas, "touchend", &[], &[&next]);
+    assert_eq!(read_mouse(&device).state, State::Released);
+    canvas.remove();
+}
+
+#[wasm_bindgen_test]
+fn a_click_on_another_part_of_the_page_does_not_move_the_pointer() {
+    let canvas = canvas();
+    let device = MouseDevice::new(&canvas).unwrap();
+
+    mouse(&canvas, "mousemove", 10, 20, 0);
+    let body = web_sys::window()
+        .unwrap()
+        .document()
+        .unwrap()
+        .body()
+        .unwrap();
+    mouse(&body, "mouseup", 300, 400, 0);
+
+    let data = read_mouse(&device);
+    assert_eq!(
+        (data.state, data.point, data.get_continue()),
+        (State::Released, Point::new(10, 20), false)
+    );
+    canvas.remove();
+}
