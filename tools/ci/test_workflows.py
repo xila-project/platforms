@@ -130,9 +130,12 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             ['git', 'ls-files', '*/Cargo.toml'], cwd=ROOT, text=True).split()
         self.assertTrue(tracked)
         for path in tracked:
-            package = tomllib.loads(read(path)).get('package')
+            manifest = tomllib.loads(read(path))
+            package = manifest.get('package')
             if package:
-                self.assertEqual(package.get('license'), {'workspace': True}, path)
+                # A separate workspace cannot inherit the field.
+                expected = 'Apache-2.0' if 'workspace' in manifest else {'workspace': True}
+                self.assertEqual(package.get('license'), expected, path)
 
     def test_xila_git_sources_track_main(self):
         # Cargo.lock holds the exact commit; every Xila repository must use the same
