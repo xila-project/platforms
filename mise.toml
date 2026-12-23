@@ -78,14 +78,16 @@ description = "Build the Arduino Nano 33 BLE firmware"
 run = """
 set -eu
 # Keep local source paths out of the image (workspace#59).
-path_config=$(python3 tools/dev/path_remapping.py config thumbv7em-none-eabihf)
+# Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
+remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
+eval "$remap"
 # LLVM warns about the registers that the `clobber_abi` of corosensei names but this FPU does not have
 # (platforms#430). No lint attribute reaches a code generation warning. Check the crate first, so that
 # compiler lints still fail a build that denies warnings, then build with warnings allowed.
 cargo check --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf --profile release-embedded \\
-  --config "$path_config"
+  "$@"
 CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-nano-33-ble-example --target thumbv7em-none-eabihf \\
-  --profile release-embedded --config "$path_config"
+  --profile release-embedded "$@"
 """
 extends = "cortex-m-rust"
 
@@ -145,11 +147,13 @@ description = "Build the STM32F746G-DISCO firmware"
 # of corosensei allowed.
 run = """
 set -eu
-path_config=$(python3 tools/dev/path_remapping.py config thumbv7em-none-eabihf)
+# Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
+remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
+eval "$remap"
 cargo check --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf --profile release-embedded \\
-  --config "$path_config"
+  "$@"
 CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf \\
-  --profile release-embedded --config "$path_config"
+  --profile release-embedded "$@"
 """
 extends = "cortex-m-rust"
 
@@ -196,9 +200,11 @@ tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://gi
 # target directory: only the board crate changes, so the build is short.
 run = """
 set -eu
-path_config=$(python3 tools/dev/path_remapping.py config thumbv7em-none-eabihf)
+# Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
+remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
+eval "$remap"
 CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf \\
-  --profile release-embedded --config "$path_config" --features test-stack-overflow
+  --profile release-embedded "$@" --features test-stack-overflow
 python3 tools/dev/renode_smoke.py --stack-overflow "$(command -v renode)" \\
   "${CARGO_TARGET_DIR:-target}/thumbv7em-none-eabihf/release-embedded/stm32f746g_discovery" \\
   target/renode/stm32f746g-discovery-stack-guard
@@ -289,14 +295,16 @@ description = "Build the Raspberry Pi Pico 2 W firmware"
 run = """
 set -eu
 # Keep local source paths out of the image (workspace#59).
-path_config=$(python3 tools/dev/path_remapping.py config thumbv8m.main-none-eabihf)
+# Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
+remap=$(python3 tools/dev/path_remapping.py shell thumbv8m.main-none-eabihf)
+eval "$remap"
 # As for the Nano 33 BLE (platforms#430): check first so that compiler lints fail
 # a build that denies warnings, then build with the code generation warning of
 # corosensei allowed.
 cargo check --locked -p xila-board-raspberry-pi-pico-2-w --target thumbv8m.main-none-eabihf \\
-  --profile release-embedded --config "$path_config"
+  --profile release-embedded "$@"
 CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-raspberry-pi-pico-2-w \\
-  --target thumbv8m.main-none-eabihf --profile release-embedded --config "$path_config"
+  --target thumbv8m.main-none-eabihf --profile release-embedded "$@"
 """
 extends = "cortex-m-rust"
 
@@ -305,12 +313,14 @@ description = "Check and link the Raspberry Pi Pico 2 W firmware with its option
 run = """
 set -eu
 features=uart-console,watchdog,crash-report
-path_config=$(python3 tools/dev/path_remapping.py config thumbv8m.main-none-eabihf)
+# Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
+remap=$(python3 tools/dev/path_remapping.py shell thumbv8m.main-none-eabihf)
+eval "$remap"
 cargo check --locked -p xila-board-raspberry-pi-pico-2-w --target thumbv8m.main-none-eabihf \\
-  --profile release-embedded --features "$features" --config "$path_config"
+  --profile release-embedded --features "$features" "$@"
 CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-raspberry-pi-pico-2-w \\
   --target thumbv8m.main-none-eabihf --profile release-embedded --features "$features" \\
-  --config "$path_config"
+  "$@"
 """
 extends = "cortex-m-rust"
 

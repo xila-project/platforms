@@ -6,6 +6,7 @@
 
 Each run gets its own directory under RUNS_DIRECTORY holding a private copy of the
 image (the firmware formats its LittleFS partition), `uart.log` and `qemu.log`.
+When all runs pass, the check removes the image copies and keeps the other files.
 The ESP32-S3 (Xtensa) run also logs in, checks hexdump output for a file in
 the user's home, opens a root shell with `sudo` for a Wi-Fi command, and keeps the LVGL frame in `screen.ppm` and `screen.png`.
 A second S3 run boots the image of the first run with worst-case hexdump
@@ -45,6 +46,7 @@ SHELL_TIMEOUT = 240
 COMMAND_TIMEOUT = 60
 RNG_MARKER = "Random generator works"
 NATIVE_MARKER = "Xila: native executable memory self-test passed"
+FORMAT_MARKER = "Xila: LVGL formatting works"
 LVGL_MARKER = "Xila: LVGL frame flushed"
 STACK_MARKER = "Xila: main stack high-water"
 LOGIN_MARKER = "User name:"
@@ -83,12 +85,15 @@ MARKERS = [
     NATIVE_MARKER,
     "Xila: LittleFS mounted",
     RNG_MARKER,
+    FORMAT_MARKER,
     LVGL_MARKER,
     "Xila heap: ",
     STACK_MARKER,
     LOGIN_MARKER,
 ]
 WIDTH, HEIGHT = 160, 120
+# The panel shows one centered line of dark text on a white screen.
+LABEL_ROWS = range(HEIGHT // 2 - 12, HEIGHT // 2 + 12)
 
 
 class SmokeError(Exception):
@@ -100,7 +105,7 @@ def check_markers(log, chip):
     lines = plain.splitlines()
     position = 0
     for marker in MARKERS:
-        if chip != "esp32s3" and marker in (RNG_MARKER, LVGL_MARKER):
+        if chip != "esp32s3" and marker in (RNG_MARKER, FORMAT_MARKER, LVGL_MARKER):
             continue
         if chip == "esp32c3" and marker == NATIVE_MARKER:
             continue
@@ -182,7 +187,7 @@ def png_chunk(kind, payload):
 
 
 def check_frame(screen):
-    """Reject a blank frame, and keep a PNG copy of the capture for viewers."""
+    """Reject a frame without the label, and keep a PNG copy for viewers."""
     with screen.open("rb") as ppm:
         magic, size, depth = (ppm.readline().split() for _ in range(3))
         pixels = ppm.read()
@@ -190,8 +195,15 @@ def check_frame(screen):
         raise SmokeError(f"expected a {WIDTH}x{HEIGHT} P6 frame, got {magic} {size} {depth}")
     if len(pixels) != WIDTH * HEIGHT * 3:
         raise SmokeError(f"truncated frame: {len(pixels)} bytes")
-    if len(set(pixels)) < 4:
-        raise SmokeError("the virtual panel is blank: LVGL's frame never reached it")
+    colors = [pixels[index:index + 3] for index in range(0, len(pixels), 3)]
+    white = sum(min(color) >= 224 for color in colors)
+    label = sum(max(colors[y * WIDTH + x]) < 128 for y in LABEL_ROWS for x in range(WIDTH))
+    # The text of the pinned LVGL font has about 300 dark pixels.
+    if white < len(colors) * 9 // 10 or label < 100:
+        raise SmokeError(
+            f"the virtual panel does not show LVGL's frame: {white} of {len(colors)} "
+            f"pixels are white and {label} are dark in the label rows"
+        )
     rows = b"".join(b"\0" + pixels[y * WIDTH * 3:(y + 1) * WIDTH * 3] for y in range(HEIGHT))
     png = (b"\x89PNG\r\n\x1a\n"
            + png_chunk(b"IHDR", struct.pack(">IIBBBBB", WIDTH, HEIGHT, 8, 2, 0, 0, 0))
@@ -507,6 +519,13 @@ def check_crash_import(log):
         raise SmokeError("the panic report was not imported after a software reset")
 
 
+def remove_flash_copies(directories):
+    """Remove the flash images of successful runs. The logs and frames stay."""
+    for directory in directories:
+        for image in directory.glob("flash*.bin"):
+            image.unlink()
+
+
 def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, battery=False,
         first_login=False, crash_elf=None, native_images=False, expect_existing_storage=False,
         panic_restart=False):
@@ -775,22 +794,28 @@ if __name__ == "__main__":
         flash = run(args.chip, qemu, args.image.resolve(), runs,
                     stack_limit=stack_limit, first_login=True, crash_elf=crash_elf,
                     panic_restart=args.panic_restart)
+        directories = {flash.parent}
         if args.chip == "esp32s3" and crash_elf is None:
             # The next runs boot the image of the first run, so it already
             # holds the administrator home: add the battery input files there.
             inject_stack_battery(flash)
-            run(args.chip, qemu, flash, runs, stack_limit=stack_limit, battery=True)
+            directories.add(
+                run(args.chip, qemu, flash, runs, stack_limit=stack_limit, battery=True).parent
+            )
             provisioned = add_wifi_profile(flash, flash.with_name("flash-with-wifi-profile.bin"))
-            run(args.chip, qemu, provisioned, runs, expect_wifi_profile=True)
+            directories.add(run(args.chip, qemu, provisioned, runs, expect_wifi_profile=True).parent)
         elif args.chip == "esp32c3" and not args.panic_restart:
-            run(args.chip, qemu, flash, runs, expect_existing_storage=True)
+            directories.add(
+                run(args.chip, qemu, flash, runs, expect_existing_storage=True).parent
+            )
         elif args.chip == "esp32c6":
             # The first run formats the file system but cannot create an
             # account: seed one with the two native SDK images, then boot again.
             provisioned = add_native_sdk_images(
                 flash, flash.with_name("flash-with-sdk-images.bin"), sdk_image, refused_image
             )
-            run(args.chip, qemu, provisioned, runs, native_images=True)
+            directories.add(run(args.chip, qemu, provisioned, runs, native_images=True).parent)
+        remove_flash_copies(directories)
     except SmokeError as error:
         print(f"{args.chip} smoke check failed: {error}", file=sys.stderr)
         sys.exit(1)

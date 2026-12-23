@@ -45,6 +45,34 @@ unsafe extern "C" fn flush(display: *mut lv_display_t, area: *const lv_area_t, p
     unsafe { lv_display_flush_ready(display) };
 }
 
+/// Check that LVGL formats text on this target. The path of the variable
+/// arguments of `lv_snprintf` runs only on a device (platforms#446).
+fn check_formatting() {
+    const EXPECTED: &[u8] = b"Xila 42% [7   ] 0a 1234567890123";
+    let format = |buffer: *mut u8, length: usize| {
+        // SAFETY: the conversions match the arguments, and `length` bounds the
+        // writes to `buffer`. A null buffer has the length 0.
+        unsafe {
+            lv_snprintf(
+                buffer.cast(),
+                length,
+                c"%s %d%% [%-4lu] %02x %llu".as_ptr(),
+                c"Xila".as_ptr(),
+                42_i32,
+                7_u32,
+                10_u32,
+                1_234_567_890_123_u64,
+            )
+        }
+    };
+    let mut buffer = [0_u8; 40];
+    let length = format(ptr::null_mut(), 0);
+    format(buffer.as_mut_ptr(), buffer.len());
+    assert_eq!(length as usize, EXPECTED.len(), "wrong formatted length");
+    assert_eq!(&buffer[..EXPECTED.len()], EXPECTED, "wrong formatted text");
+    xila::log::information!("Xila: LVGL formatting works");
+}
+
 pub(super) fn render() {
     // SAFETY: this is an aligned read inside the S3 SYSCON register range.
     assert_eq!(
@@ -59,6 +87,7 @@ pub(super) fn render() {
     // live for the rest of the firmware, and the callback completes each flush.
     unsafe {
         lv_init();
+        check_formatting();
         let display = lv_display_create(WIDTH as i32, HEIGHT as i32);
         assert!(!display.is_null());
         lv_display_set_color_format(display, lv_color_format_t_LV_COLOR_FORMAT_RGB565);

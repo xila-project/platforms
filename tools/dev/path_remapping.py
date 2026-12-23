@@ -6,6 +6,10 @@ memory and put the home directory of the person who builds into the image. This
 script is the one list of mappings of this repository, for the Rust and the C
 compiler. See xila-project/workspace#59.
 
+Cargo takes the Rust flags of `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS` in place
+of the flags of a configuration file (platforms#426). So when the caller sets
+one of them, the Rust mappings go after its flags in `CARGO_ENCODED_RUSTFLAGS`.
+
 Run it from the repository root. The mappings come from `cargo metadata`, so
 that a dependency keeps a short and stable name. The scope of the Rust flags is
 `macro`: debug information keeps the real paths for `addr2line` and GDB.
@@ -16,6 +20,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import subprocess
 
 
@@ -85,9 +90,42 @@ def rust_flags(pairs):
     return [*flags, "--remap-path-scope=macro"]
 
 
+def caller_flags(environment):
+    """Return the flags that Cargo takes before those of a configuration file,
+    or None when the caller sets none."""
+    encoded = environment.get("CARGO_ENCODED_RUSTFLAGS")
+    if encoded is not None:
+        return [flag for flag in encoded.split("\x1f") if flag]
+    flags = environment.get("RUSTFLAGS")
+    if flags is not None:
+        # Cargo splits on spaces.
+        return [flag.strip() for flag in flags.split(" ") if flag.strip()]
+    return None
+
+
+def output(format, target, pairs, environment):
+    if format == "c":
+        # One `directory=name` line for each `-ffile-prefix-map` flag.
+        return "\n".join(f"{directory}={name}" for directory, name in pairs)
+    flags = caller_flags(environment)
+    encoded = "\x1f".join([*(flags or []), *rust_flags(pairs)])
+    if format == "encoded":
+        # For `CARGO_ENCODED_RUSTFLAGS`.
+        return encoded
+    # For `cargo --config`. Cargo appends the array to the target flags.
+    array = json.dumps(rust_flags(pairs), ensure_ascii=False)
+    config = f"target.{target}.rustflags={array}"
+    if format == "config":
+        return config
+    # Shell commands that set the arguments "$@" of the next Cargo commands.
+    if flags is None:
+        return f"set -- --config {shlex.quote(config)}"
+    return f"export CARGO_ENCODED_RUSTFLAGS={shlex.quote(encoded)}; set --"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("format", choices=("c", "encoded", "config"))
+    parser.add_argument("format", choices=("c", "encoded", "config", "shell"))
     parser.add_argument("target")
     parser.add_argument("--compiler", default="rustc", help="the rustc of the build")
     parser.add_argument(
@@ -102,16 +140,7 @@ def main():
         arguments.target_directory,
         arguments.build_std,
     )
-    if arguments.format == "c":
-        # One `directory=name` line for each `-ffile-prefix-map` flag.
-        print("\n".join(f"{directory}={name}" for directory, name in pairs))
-    elif arguments.format == "encoded":
-        # For `CARGO_ENCODED_RUSTFLAGS`.
-        print("\x1f".join(rust_flags(pairs)))
-    else:
-        # For `cargo --config`. Cargo appends the array to the target flags.
-        flags = json.dumps(rust_flags(pairs), ensure_ascii=False)
-        print(f"target.{arguments.target}.rustflags={flags}")
+    print(output(arguments.format, arguments.target, pairs, os.environ))
 
 
 if __name__ == "__main__":

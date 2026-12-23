@@ -100,13 +100,14 @@ c_path_flags() {
 }
 
 # Add the Rust mappings to the compiler flags of the build. `CARGO_ENCODED_RUSTFLAGS`
-# replaces the target flags of every configuration file, so extend it if the
-# board or the caller sets it.
+# and `RUSTFLAGS` replace the target flags of every configuration file, so extend
+# them if the board or the caller sets one. The `encoded` output starts with
+# those flags.
 remap_rust_paths() {
     local flags
-    if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
+    if [[ -n ${CARGO_ENCODED_RUSTFLAGS+set}${RUSTFLAGS+set} ]]; then
         flags=$(path_remapping encoded)
-        export CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS"$'\x1f'"$flags"
+        export CARGO_ENCODED_RUSTFLAGS=$flags
     else
         flags=$(path_remapping config)
         build_args+=(--config "$flags")
@@ -168,6 +169,18 @@ esp32_radio_build() {
     disable_s32c1i_in_profile
 }
 
+# The directory of the Espressif clang in the toolchain ESP_ROOT. espup can keep
+# the clang of an older toolchain next to the current one: take the newest.
+esp_clang_directory() {
+    local directory
+    directory=$(printf '%s\n' "$1"/xtensa-esp32-elf-clang/*/esp-clang | sort -V | tail -n 1)
+    [[ -d $directory/lib ]] || {
+        echo "Expected the Espressif clang in $1/xtensa-esp32-elf-clang; run mise run setup:espressif-rust." >&2
+        return 1
+    }
+    printf '%s\n' "$directory"
+}
+
 build_xtensa() {
     local compiler esp_root gcc_bin target_environment source_path_flags
     local compiler_arguments=()
@@ -206,18 +219,18 @@ build_xtensa() {
     test -x "$gcc_bin/xtensa-$chip-elf-gcc" || {
         echo "Expected Xtensa GCC $esp_gcc_version in $gcc_bin." >&2; exit 1
     }
-    local clang_libraries=("$esp_root"/xtensa-esp32-elf-clang/*/esp-clang/lib)
+    local clang_directory
+    clang_directory=$(esp_clang_directory "$esp_root") || exit 1
     # The WAMR build needs Espressif's clang for Xtensa. Default to the clang of
     # the pinned esp toolchain when the caller did not set WAMR_ESP_CLANG.
     if [[ -z ${WAMR_ESP_CLANG:-} ]]; then
-        local esp_clang=("$esp_root"/xtensa-esp32-elf-clang/*/esp-clang/bin/clang)
-        export WAMR_ESP_CLANG="${esp_clang[0]}"
+        export WAMR_ESP_CLANG="$clang_directory/bin/clang"
     fi
 
     export PATH="$gcc_bin:$PATH"
     target_environment=${target//-/_}
     # Use Espressif's libclang and keep bindgen off the host's C library headers.
-    export LIBCLANG_PATH="${clang_libraries[0]}"
+    export LIBCLANG_PATH="$clang_directory/lib"
     export "CC_$target_environment=xtensa-$chip-elf-gcc"
     remap_arguments=(--compiler "$compiler" --build-std)
     source_path_flags=$(c_path_flags "$esp_root=/toolchain/esp")
@@ -242,8 +255,9 @@ build_xtensa() {
         # lines of parallel codegen units do not mix (literal_loads.awk).
         # Cargo prints the stored output of crates that it does not compile
         # again, so a build that reuses compiled crates is checked too. Cargo
-        # takes the flags from the first of CARGO_ENCODED_RUSTFLAGS,
-        # RUSTFLAGS and the target configuration that is set, so add them there.
+        # takes the flags from CARGO_ENCODED_RUSTFLAGS, which holds the flags
+        # of RUSTFLAGS here (remap_rust_paths), or from the target
+        # configuration, so add them there.
         local check_flags=(-C llvm-args=-print-after=finalize-isel -Zunstable-options --jobs-backend=1)
         if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
             local flag
@@ -251,8 +265,6 @@ build_xtensa() {
                 CARGO_ENCODED_RUSTFLAGS+=$'\x1f'"$flag"
             done
             export CARGO_ENCODED_RUSTFLAGS
-        elif [[ -n ${RUSTFLAGS:-} ]]; then
-            export RUSTFLAGS="$RUSTFLAGS ${check_flags[*]}"
         else
             build_args+=(--config "target.$target.rustflags=[\"-C\",\"llvm-args=-print-after=finalize-isel\",\"-Zunstable-options\",\"--jobs-backend=1\"]")
         fi

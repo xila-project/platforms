@@ -829,7 +829,10 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                      'build:esp32-s3-qemu', 'setup:espressif-riscv-emulator',
                      'build:esp32-c3-qemu', 'build:esp32-c6-qemu', *(row['task'] for row in matrix)):
             self.assertIn(task, mise['tasks'])
-        for pin in ('esp_qemu_version', 'espflash_version', 'espup_version'):
+        checkout = next(step for step in job['steps']
+                        if step.get('uses', '').startswith('actions/checkout@'))
+        self.assertIs(checkout['with'].get('persist-credentials'), False)
+        for pin in ('esp_qemu_version', 'espflash_version', 'espup_version', 'esp_gcc_version'):
             self.assertNotIn('latest', mise['vars'][pin])
 
     def test_feature_removal_check_follows_the_wt32_sc01_manifest(self):
