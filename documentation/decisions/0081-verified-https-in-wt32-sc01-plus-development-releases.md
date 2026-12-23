@@ -48,11 +48,13 @@ HTTPS, and keep every other build without the key:
   installer contacts: ISRG Root X1 and Sectigo Public Server Authentication
   Root E46, from the Mozilla root store. `trust/README.md` gives the hosts,
   the fingerprints and the reason for each root.
-- `check:trust-anchors` installs `xila-package` from package_manager
-  `xila_package_revision`, with the pinned Rust of `setup:xila-package`.
-  Platforms' `Cargo.lock` locked an older package_manager without the
-  `anchors` commands on the date of this record. It locks the same commit
-  since 2026-12-22, with root format 3.
+- `check:trust-anchors` installs `xila-package` from the package_manager
+  commit that `Cargo.lock` locks, with the pinned Rust of
+  `setup:xila-package`. On the date of this record, the task used a second
+  pin, `xila_package_revision`, because the locked package_manager had no
+  `anchors` commands. The lockfile has them since 2026-12-22, with root
+  format 3, and the second pin is removed
+  ([platforms#616](https://github.com/xila-project/platforms/issues/616)).
 - The `native` job of continuous integration runs `check:trust-anchors`, so
   a wrong anchor file fails the pull request that changes it. The task is
   offline.

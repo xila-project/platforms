@@ -553,6 +553,37 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         rows = {row['board']: row['task'] for row in rows['strategy']['matrix']['include']}
         self.assertEqual(rows['wt32-sc01-plus'], 'development-release:wt32-sc01-plus')
 
+    def test_xila_package_comes_from_the_locked_package_manager(self):
+        revision = 'a' * 40
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path in ('tools/ci/locked_revision.py', 'tools/dev/install_xila_package.sh'):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(read(path))
+            (root / 'Cargo.lock').write_text(
+                '[[package]]\nsource = "git+https://github.com/xila-project/'
+                f'package_manager?branch=main#{revision}"\n'
+            )
+            cargo = root / 'cargo'
+            cargo.write_text('#!/bin/sh\necho "$*" > "$CARGO_ARGUMENTS"\necho progress\n')
+            cargo.chmod(0o755)
+            program = subprocess.run(
+                ['bash', str(root / 'tools/dev/install_xila_package.sh')],
+                check=True, capture_output=True, text=True,
+                env=os.environ | {
+                    'PATH': f'{root}{os.pathsep}{os.environ["PATH"]}',
+                    'CARGO_ARGUMENTS': str(root / 'arguments'),
+                },
+            ).stdout
+            self.assertEqual(
+                program,
+                f'{root.resolve()}/target/tools/xila-package-{revision}/bin/xila-package\n')
+            self.assertIn(f' --rev {revision} ', (root / 'arguments').read_text())
+        mise = tomllib.loads(read('mise.toml'))
+        self.assertNotIn('xila_package_revision', mise['vars'])
+        for name in ('setup:xila-package', 'check:trust-anchors'):
+            self.assertIn('tools/dev/install_xila_package.sh', mise['tasks'][name]['run'])
+
     def test_ci_builds_the_console_transfer_of_the_releases(self):
         # CI must measure the features that the releases build (decisions 0061
         # and 0088).

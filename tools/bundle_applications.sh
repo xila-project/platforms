@@ -17,24 +17,7 @@ wasm_dir="$2"
 output="$3"
 platforms="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-builder="${XILA_PACKAGE:-}"
-if [[ -z "$builder" ]]; then
-  # Same package_manager commit as the one Platforms locks in Cargo.lock.
-  revision="$(python3 "$platforms/tools/ci/locked_revision.py" package_manager)"
-  revision="${revision#revision=}"
-  if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
-    echo "cannot determine the pinned package_manager revision" >&2
-    exit 1
-  fi
-  root="$platforms/target/tools/xila-package-$revision"
-  if [[ ! -x "$root/bin/xila-package" ]]; then
-    # Own target directory: a shared CARGO_TARGET_DIR/build.target-dir can hold
-    # stale artifacts from other package_manager revisions.
-    CARGO_TARGET_DIR="$root/target" cargo install --locked --quiet --root "$root" \
-      --git https://github.com/xila-project/package_manager --rev "$revision" xila-package-builder
-  fi
-  builder="$root/bin/xila-package"
-fi
+builder="${XILA_PACKAGE:-$("$platforms/tools/dev/install_xila_package.sh")}"
 
 # Refuse to mix new bundles into an existing directory.
 mkdir -p "$(dirname "$output")"

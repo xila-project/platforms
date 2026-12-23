@@ -68,8 +68,8 @@ anchor adds no `TLS:` line to the log.
 
 ## Update the anchors
 
-Build the `xila-package` command line of `xila_package_revision` (in
-`mise.toml`) with `mise run setup:xila-package`. It writes
+Build the `xila-package` command line of the package_manager commit that
+`Cargo.lock` locks with `mise run setup:xila-package`. It writes
 `target/tools/xila-package-<revision>/bin/xila-package`.
 
 1. Put the DER certificates of the roots in a new directory, one `.der`
