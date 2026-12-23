@@ -19,3 +19,9 @@ pub mod usb;
 
 #[cfg(any(feature = "usb-console", feature = "uart-console"))]
 pub use device::{LOGGER, Logger, StandardInDevice, StandardOutDevice, host_seen};
+
+#[cfg(all(
+    feature = "terminal-interrupt",
+    any(feature = "usb-console", feature = "uart-console")
+))]
+pub use device::INTERRUPT;

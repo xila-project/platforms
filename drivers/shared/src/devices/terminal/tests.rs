@@ -1446,3 +1446,57 @@ fn device_switch_to_raw_mode_during_the_inner_read_returns_the_partial_line() {
     assert_eq!(read_now(terminal, &mut buffer), Poll::Ready(Ok(4)));
     assert_eq!(&buffer[..4], b"part");
 }
+
+#[cfg(feature = "terminal-interrupt")]
+#[task::test]
+async fn consoles_filter_independently_before_a_read() {
+    use super::TerminalInterrupt;
+    use file_system::character_device::SET_FOREGROUND_TASK;
+    static FIRST: TerminalInterrupt = TerminalInterrupt::new();
+    static SECOND: TerminalInterrupt = TerminalInterrupt::new();
+    let manager = task::get_instance();
+    let caller = manager.get_current_task_identifier().await;
+    let generation = manager.authority(caller).unwrap().generation();
+    let mut terminal = TerminalInputDevice::new(
+        ScriptedInputDevice::new(vec![]),
+        RecordingOutputDevice::new(),
+    );
+    terminal.enable_interrupts(&FIRST, manager);
+    SECOND.initialize(manager);
+    let device = &terminal;
+    let select = |generation: u64| {
+        core::future::poll_fn(move |context| {
+            device.control(
+                context,
+                SET_FOREGROUND_TASK::IDENTIFIER,
+                AnyByLayout::from(&generation),
+                AnyByLayout::from_mutable(&mut ()),
+            )
+        })
+    };
+    select(generation).await.unwrap();
+    assert_eq!(SECOND.receive(b"\x03"), None);
+    assert_eq!(FIRST.receive(b"partial\x03next"), Some(&b"next"[..]));
+    assert!(manager.take_interrupt(caller).unwrap());
+    assert_eq!(
+        set_attributes(&terminal, TerminalAttributes::RAW),
+        Poll::Ready(Ok(()))
+    );
+    assert_eq!(FIRST.receive(b"\x03"), None);
+    terminal.inner_in().push_chunk(b"\x03");
+    let mut byte = [0];
+    assert_eq!(read_now(&terminal, &mut byte), Poll::Ready(Ok(1)));
+    assert_eq!(byte, [3]);
+    assert!(!manager.take_interrupt(caller).unwrap());
+    assert_eq!(
+        set_attributes(&terminal, TerminalAttributes::INTERACTIVE),
+        Poll::Ready(Ok(()))
+    );
+    assert!(FIRST.defer(b"\x03").is_some());
+    select(0).await.unwrap();
+    select(generation).await.unwrap();
+    FIRST.deliver();
+    assert!(!manager.take_interrupt(caller).unwrap());
+    select(0).await.unwrap();
+    assert_eq!(FIRST.receive(b"\x03"), None);
+}

@@ -70,6 +70,7 @@ getrandom = { version = "0.4.2" }
 getrandom = { version = "0.4.2", features = ["wasm_js"] }
 
 [features]
+terminal-interrupt = ["dep:task", "task/terminal_interrupt"]
 improv = []
 # The log ring of Core: recent log lines in RAM and `/devices/log`.
 log-ring = [

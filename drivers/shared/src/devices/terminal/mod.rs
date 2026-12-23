@@ -1,3 +1,7 @@
+#[cfg(feature = "terminal-interrupt")]
+mod interrupt;
+#[cfg(feature = "terminal-interrupt")]
+pub use interrupt::TerminalInterrupt;
 mod device;
 mod log_gate;
 mod logic;

@@ -26,3 +26,15 @@ Lab runs unchanged.
 - When nothing drives a wire, the pull resistors set the level, and a floating
   wire reads low. An open-drain output drives only the low level.
 - `pin3` is an input only.
+
+## Terminal interrupts
+
+Enable `terminal-interrupt` to recognize Control+C before a command reads
+input. Connect the console's `TerminalInterrupt` to its `TerminalInputDevice`
+with `enable_interrupts`. A receive task calls `receive`. An interrupt
+handler calls `defer` and wakes the console task to call `deliver`.
+
+Canonical input discards the cancelled line and keeps bytes after Control+C.
+While a foreground command runs, a full canonical input queue drops excess
+bytes so that the transport can still receive Control+C. Raw input keeps the
+usual flow control and passes every interrupt byte to the reader.

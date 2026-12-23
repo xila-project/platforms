@@ -19,6 +19,9 @@ use shared::AnyByLayout;
 use super::logic::RingBuffer;
 use super::output::{OutputQueue, packet::PacketOutput};
 
+#[cfg(feature = "terminal-interrupt")]
+pub static INTERRUPT: crate::devices::TerminalInterrupt = crate::devices::TerminalInterrupt::new();
+
 const INPUT_QUEUE_CAPACITY: usize = 128;
 const OUTPUT_QUEUE_CAPACITY: usize = 1024;
 
@@ -74,6 +77,17 @@ pub(super) fn set_host_connected(connected: bool) {
 
 /// Puts bytes from the host in the input queue, and waits while it is full.
 pub(super) async fn receive(bytes: &[u8]) {
+    #[cfg(feature = "terminal-interrupt")]
+    let bytes = if let Some(rest) = INTERRUPT.receive(bytes) {
+        critical_section::with(|section| {
+            let mut input = INPUT_QUEUE.borrow(section).borrow_mut();
+            input.queue.clear();
+            input.reader_waker.wake();
+        });
+        rest
+    } else {
+        bytes
+    };
     let mut offset = 0;
     while offset < bytes.len() {
         let written = critical_section::with(|cs| {
@@ -86,6 +100,12 @@ pub(super) async fn receive(bytes: &[u8]) {
         });
         offset += written;
         if offset < bytes.len() {
+            // Keep receiving the interrupt character even if the command
+            // never drains a full input queue. Raw transfers keep backpressure.
+            #[cfg(feature = "terminal-interrupt")]
+            if INTERRUPT.active() {
+                return;
+            }
             poll_fn(|cx| {
                 critical_section::with(|cs| {
                     let mut input = INPUT_QUEUE.borrow(cs).borrow_mut();
