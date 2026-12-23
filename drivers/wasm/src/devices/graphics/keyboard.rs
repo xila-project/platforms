@@ -54,6 +54,15 @@ impl KeyboardDevice {
         // A focusable canvas receives keyboard and clipboard input without
         // intercepting the surrounding page's controls.
         canvas.set_tab_index(0);
+        // The canvas handles letters, arrows, Home, End and Page keys itself and
+        // has no content for a screen reader to browse. The `application` role
+        // makes a screen reader pass these keys. Tab still leaves the canvas.
+        // The name is the same in each language.
+        for (name, value) in [("role", "application"), ("aria-label", "Xila")] {
+            canvas
+                .set_attribute(name, value)
+                .map_err(|_| "Failed to describe canvas")?;
+        }
         // Focus at startup only when the demonstration is the top-level page.
         // In a frame the canvas must not take the keyboard focus from the
         // embedding page; it still gets the focus on pointerdown or Tab.

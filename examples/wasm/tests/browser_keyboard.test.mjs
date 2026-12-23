@@ -84,6 +84,15 @@ test("the closed help panel takes no focus", options, () =>
   }),
 );
 
+test("the page has a language and the screen has a name", options, () =>
+  withPage(async (page) => {
+    assert.match(await page.locator("html").getAttribute("lang"), /^[a-z]{2}/);
+    assert.equal(await page.locator("#sidebar").getAttribute("lang"), "en");
+    const screen = page.getByRole("application", { name: "Xila", exact: true });
+    assert.equal(await screen.getAttribute("id"), "canvas-screen");
+  }),
+);
+
 test("the keys of the help panel create the first account", options, () =>
   withPage(async (page) => {
     await page.locator("#canvas-screen").focus();

@@ -43,6 +43,11 @@ The canvas takes the focus and handles the keys of Xila: Page Down and Page Up
 move between fields. Tab leaves the canvas, so the page and a page that embeds it
 have no keyboard trap. The closed Help panel takes no focus.
 
+The document has the language of its demonstration. The Help panel is in English
+on each page. The canvas has the role `application` and the name "Xila", so a
+screen reader passes the keys to it. A screen reader cannot read the content of
+the canvas.
+
 ## Running guest WebAssembly applications
 
 Calculator, Clock, Digits, Pixel Painter, Serpent, Story Writer, Synth, Text Editor,
