@@ -115,12 +115,13 @@ function instrument({ desynchronized }) {
     };
   }
 
-  // A save copies the disk, then writes and closes a stream.
+  // A save copies the changed blocks of 64 KiB, or the complete disk, then
+  // writes and closes a stream.
   const slice = Uint8Array.prototype.slice;
   Uint8Array.prototype.slice = function (...range) {
     const start = performance.now();
     const copy = slice.apply(this, range);
-    if (copy.length >= 1 << 20)
+    if (copy.length >= 1 << 16)
       window.measurement.snapshot.push(performance.now() - start);
     return copy;
   };
