@@ -43,10 +43,9 @@ async fn system() -> System {
     virtual_file_system::hierarchy::create_default_hierarchy(file_system, task)
         .await
         .unwrap();
-    users.add_group(KIOSK_GROUP, "kiosk", &[]).await.unwrap();
+    users.add_group(KIOSK_GROUP, "kiosk", &[]).unwrap();
     users
         .add_user(KIOSK, "kiosk", KIOSK_GROUP, "/users/kiosk")
-        .await
         .unwrap();
     let system = System {
         file_system,
