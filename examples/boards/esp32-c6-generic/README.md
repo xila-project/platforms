@@ -13,12 +13,12 @@ build and flash steps and for the properties that every generic image has.
 | Wi-Fi | Not available: the ESP32-C6 has no radio support in `drivers/espressif` yet |
 | PSRAM | None: the ESP32-C6 has no PSRAM interface |
 | Release files | With the console file transfer (`development_transfer`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
-| Image | 1,679,264 bytes, 64.1 % of the firmware partition |
-| Static RAM | 288,944 bytes, including the 256 KiB heap reservation |
+| Image | 1,662,944 bytes, 63.4 % of the firmware partition |
+| Static RAM | 288,952 bytes, including the 256 KiB heap reservation |
 
 Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-23, with the
 features of the release files. A build without the console file transfer is
-38,448 bytes smaller and uses 208 bytes less static RAM. The board has not run
+39,328 bytes smaller and uses 240 bytes less static RAM. The board has not run
 the image yet. A person must check the first boot on a board.
 
 To build without an optional feature, pass `--no-default-features` and name

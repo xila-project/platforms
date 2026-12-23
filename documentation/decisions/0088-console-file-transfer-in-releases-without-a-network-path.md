@@ -44,18 +44,18 @@ A program on the computer that holds the serial port can use a console session t
 
 ## Measured
 
-`release-embedded`, 2026-12-23, Platforms 4050d7e8, with the default features of each board.
+`release-embedded`, 2026-12-23, Platforms 56da38b2, with the default features of each board.
 
 | Board | Image off (bytes) | Image on (bytes) | Change | Image budget | Static RAM off | Static RAM on | Change | Static RAM budget |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ESP32 generic | 1,242,704 | 1,302,464 | +59,760 | 1,310,720 | 107,152 | 107,152 | 0 | 114,688 |
-| ESP32-S3 generic | 1,828,192 | 1,883,024 | +54,832 | 1,900,544 | 278,188 | 278,428 | +240 | 282,336 |
-| ESP32-C6 generic | 1,640,816 | 1,679,264 | +38,448 | 1,703,936 | 288,736 | 288,944 | +208 | 294,912 |
-| WT32-SC01 | 2,100,640 | 2,165,664 | +65,024 | 2,949,120 | 108,816 | 108,812 | -4 | 114,688 |
+| ESP32 generic | 1,217,024 | 1,266,608 | +49,584 | 1,310,720 | 107,156 | 107,156 | 0 | 114,688 |
+| ESP32-S3 generic | 1,757,840 | 1,807,136 | +49,296 | 1,900,544 | 277,868 | 278,108 | +240 | 282,336 |
+| ESP32-C6 generic | 1,623,616 | 1,662,944 | +39,328 | 1,703,936 | 288,712 | 288,952 | +240 | 294,912 |
+| WT32-SC01 | 1,996,416 | 2,045,296 | +48,880 | 2,949,120 | 108,812 | 108,812 | 0 | 114,688 |
 
 The static RAM of the ESP32-S3 includes 44,768 bytes of code in the internal RAM that instructions and data share (decision 0041).
 
-With the feature, each image uses this part of its firmware slot: ESP32 62.1 % of 2,097,152 bytes, ESP32-S3 59.9 % of 3,145,728 bytes, ESP32-C6 64.1 % of 2,621,440 bytes and WT32-SC01 66.1 % of 3,276,800 bytes. The main stack of the WT32-SC01 is 87,792 bytes.
+With the feature, each image uses this part of its firmware slot: ESP32 60.4 % of 2,097,152 bytes, ESP32-S3 57.4 % of 3,145,728 bytes, ESP32-C6 63.4 % of 2,621,440 bytes and WT32-SC01 62.4 % of 3,276,800 bytes. The main stack of the WT32-SC01 is 87,792 bytes.
 
 ## Alternatives that were rejected
 
