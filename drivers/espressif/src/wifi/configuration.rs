@@ -7,6 +7,7 @@ use network::{
     IpAddress, IpAddressAbi, IpCidr, IpCidrAbi, REMOVE_DNS_SERVER, REMOVE_IP_ADDRESS, REMOVE_ROUTE,
     Route, RouteAbi, SET_DHCP_STATE,
 };
+use shared::future::{SingleCopy, single_copy};
 use task::TaskIdentifier;
 use virtual_file_system::{File, VirtualFileSystem};
 
@@ -17,7 +18,17 @@ pub(super) const INTERFACE_PATH: &str = "/devices/network/wlan0";
 const PATH: &str = "/configuration/system/wifi";
 const TEMPORARY: &str = "/configuration/system/.wifi-new";
 
-pub(super) async fn load(file_system: &VirtualFileSystem, task: TaskIdentifier) -> Result<Profile> {
+// `load` and `apply_address` have several callers. `single_copy` keeps one copy of
+// each in the image (platforms#650).
+#[inline(never)]
+pub(super) fn load(
+    file_system: &VirtualFileSystem,
+    task: TaskIdentifier,
+) -> SingleCopy<impl Future<Output = Result<Profile>>> {
+    single_copy(load_body(file_system, task))
+}
+
+async fn load_body(file_system: &VirtualFileSystem, task: TaskIdentifier) -> Result<Profile> {
     let mut file = File::open(file_system, task, PATH, AccessFlags::Read.into()).await?;
     let mut contents = SecretBuffer([0; MAXIMUM_SIZE + 1]);
     let result = async {
@@ -91,7 +102,15 @@ pub(super) async fn save(
     result
 }
 
-pub(super) async fn apply_address(
+#[inline(never)]
+pub(super) fn apply_address(
+    address: Option<StaticAddress>,
+    interface: &mut File<'_>,
+) -> SingleCopy<impl Future<Output = Result<()>>> {
+    single_copy(apply_address_body(address, interface))
+}
+
+async fn apply_address_body(
     address: Option<StaticAddress>,
     interface: &mut File<'_>,
 ) -> Result<()> {
