@@ -7,7 +7,7 @@
 Each run gets its own directory under RUNS_DIRECTORY holding a private copy of the
 image (the firmware formats its LittleFS partition), `uart.log` and `qemu.log`.
 The ESP32-S3 (Xtensa) run also logs in, checks hexdump output for a file in
-the user's home, and keeps the LVGL frame in `screen.ppm` and `screen.png`.
+the user's home, opens a root shell with `sudo` for a Wi-Fi command, and keeps the LVGL frame in `screen.ppm` and `screen.png`.
 A second S3 run boots the image of the first run with worst-case hexdump
 inputs added, and fails when a logged linked stack high-water mark crosses
 the linked stack size of xila-hexdump. A third S3 run adds the Wi-Fi profile.
@@ -46,6 +46,7 @@ LVGL_MARKER = "Xila: LVGL frame flushed"
 STACK_MARKER = "Xila: main stack high-water"
 LOGIN_MARKER = "User name:"
 SHELL_PROMPT = re.compile(r"administrator@xila:[^\r\n]*\$ ")
+ROOT_PROMPT = re.compile(r"root@xila:[^\r\n]*\$ ")
 # Password of the smoke account: created interactively on the S3 (which has
 # an entropy source) and seeded into the image on the C6 (which has none).
 FIRST_PASSWORD = b"smoke-password"
@@ -364,12 +365,38 @@ def check_hexdump(emulator, uart, deadline, position):
     send_line(emulator, b"echo Xila > /users/administrator/hexdump.txt")
     _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
     send_line(emulator, b"hexdump -c 5 /hexdump.txt")
-    output, _ = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
+    output, end = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
     rows = [line for line in output[position:].splitlines() if line.startswith("000000")]
     expected = ["00000000  58 69 6c 61 0a  |Xila.|"]
     if rows != expected:
         raise SmokeError(f"hexdump returned {rows!r}, expected {expected!r}")
     print("Verified hexdump output for the file in the user's home", flush=True)
+    return end
+
+
+def check_root_shell(emulator, uart, deadline, position):
+    """A member of the sudo group opens a root shell and runs a Wi-Fi command.
+
+    The emulator has no radio, so the command stops at the missing interface.
+    The same command of the administrator stops at the root check.
+    """
+    def expect(pattern):
+        nonlocal position
+        _, position = wait_for_uart(emulator, uart, pattern, deadline, position)
+
+    send_paced(emulator, b"wifi forget smoke")
+    expect(re.compile("Only root can change the Wi-Fi network"))
+    expect(SHELL_PROMPT)
+    send_paced(emulator, b"sudo /applications/executables/command_line_shell")
+    expect(re.compile(r"\[sudo\] Password for administrator: "))
+    send_line(emulator, FIRST_PASSWORD)
+    expect(ROOT_PROMPT)
+    send_paced(emulator, b"wifi forget smoke")
+    expect(re.compile("No Wi-Fi interface is available"))
+    expect(ROOT_PROMPT)
+    send_line(emulator, b"exit")
+    expect(SHELL_PROMPT)
+    print("Verified a Wi-Fi command in the root shell of sudo", flush=True)
 
 
 def check_linked_stack(emulator, uart, deadline, position, stack_limit):
@@ -525,7 +552,8 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                 if battery:
                     check_linked_stack(emulator, uart, shell_deadline, position, stack_limit)
                 elif not expect_wifi_profile:
-                    check_hexdump(emulator, uart, shell_deadline, position)
+                    position = check_hexdump(emulator, uart, shell_deadline, position)
+                    check_root_shell(emulator, uart, shell_deadline, position)
             elif native_images:
                 # The seeded image boots to the login prompt; the shell checks
                 # can take longer than the boot on a loaded host.
