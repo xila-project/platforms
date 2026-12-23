@@ -1,17 +1,20 @@
 """Check which publisher key seed preparation passes to archive verification."""
 import base64
 import hashlib
+from http.client import IncompleteRead
+import io
 import json
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from prepare_seed import PROFILES, prepare
+from prepare_seed import PROFILES, RETRY_DELAYS, fetch, prepare
 
 
 class PrepareSeedTests(unittest.TestCase):
@@ -55,6 +58,21 @@ class PrepareSeedTests(unittest.TestCase):
         for name, item in lock["applications"].items():
             self.assertIn(item["repository"], repositories, name)
             self.assertGreaterEqual(item["key_generation"], 1, name)
+
+    @patch("prepare_seed.time.sleep")
+    @patch("prepare_seed.urllib.request.urlopen")
+    def test_a_refused_download_is_tried_again(self, urlopen, sleep):
+        item = {"url": "https://example.org/clock.xpk"}
+        destination = self.directory / "clock.xpk"
+        refused = HTTPError(item["url"], 403, "Forbidden", None, None)
+        urlopen.side_effect = [refused, IncompleteRead(b"arc"), io.BytesIO(b"archive")]
+        fetch(item, self.lockfile, destination)
+        self.assertEqual(destination.read_bytes(), b"archive")
+        self.assertEqual(sleep.call_count, 2)
+
+        urlopen.side_effect = [refused] * (len(RETRY_DELAYS) + 1)
+        with self.assertRaises(HTTPError):
+            fetch(item, self.lockfile, destination)
 
     @patch("prepare_seed.fetch")
     @patch("prepare_seed.subprocess.run")
