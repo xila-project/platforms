@@ -169,6 +169,18 @@ esp32_radio_build() {
     disable_s32c1i_in_profile
 }
 
+# The directory of the Espressif clang in the toolchain ESP_ROOT. espup can keep
+# the clang of an older toolchain next to the current one: take the newest.
+esp_clang_directory() {
+    local directory
+    directory=$(printf '%s\n' "$1"/xtensa-esp32-elf-clang/*/esp-clang | sort -V | tail -n 1)
+    [[ -d $directory/lib ]] || {
+        echo "Expected the Espressif clang in $1/xtensa-esp32-elf-clang; run mise run setup:espressif-rust." >&2
+        return 1
+    }
+    printf '%s\n' "$directory"
+}
+
 build_xtensa() {
     local compiler esp_root gcc_bin target_environment source_path_flags
     local compiler_arguments=()
@@ -207,18 +219,18 @@ build_xtensa() {
     test -x "$gcc_bin/xtensa-$chip-elf-gcc" || {
         echo "Expected Xtensa GCC $esp_gcc_version in $gcc_bin." >&2; exit 1
     }
-    local clang_libraries=("$esp_root"/xtensa-esp32-elf-clang/*/esp-clang/lib)
+    local clang_directory
+    clang_directory=$(esp_clang_directory "$esp_root") || exit 1
     # The WAMR build needs Espressif's clang for Xtensa. Default to the clang of
     # the pinned esp toolchain when the caller did not set WAMR_ESP_CLANG.
     if [[ -z ${WAMR_ESP_CLANG:-} ]]; then
-        local esp_clang=("$esp_root"/xtensa-esp32-elf-clang/*/esp-clang/bin/clang)
-        export WAMR_ESP_CLANG="${esp_clang[0]}"
+        export WAMR_ESP_CLANG="$clang_directory/bin/clang"
     fi
 
     export PATH="$gcc_bin:$PATH"
     target_environment=${target//-/_}
     # Use Espressif's libclang and keep bindgen off the host's C library headers.
-    export LIBCLANG_PATH="${clang_libraries[0]}"
+    export LIBCLANG_PATH="$clang_directory/lib"
     export "CC_$target_environment=xtensa-$chip-elf-gcc"
     remap_arguments=(--compiler "$compiler" --build-std)
     source_path_flags=$(c_path_flags "$esp_root=/toolchain/esp")

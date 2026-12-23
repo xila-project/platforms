@@ -11,6 +11,10 @@ espflash_version=$2
 root="$PWD/target/espressif-emulator/tools"
 mkdir -p "$root"
 
+# The directory of the download in progress. A failed run removes it.
+stage=
+trap '[[ -z $stage ]] || rm -rf -- "$stage"' EXIT
+
 case "$(uname -s)/$(uname -m)" in
     Linux/x86_64)
         host=x86_64
@@ -31,7 +35,9 @@ download() {
     local url=$1 file=$2 sha=$3
     # GitHub sometimes refuses a download with 403 for a short time. Without
     # `--retry-all-errors`, curl does not try again after this error.
-    curl --fail --location --retry 5 --retry-all-errors --silent --show-error --output "$file" "$url"
+    # `--max-time` limits each try, so a stalled transfer cannot hang the task.
+    curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --max-time 600 \
+        --silent --show-error --output "$file" "$url"
     printf '%s  %s\n' "$sha" "$file" | sha256sum --check --quiet
 }
 
@@ -53,7 +59,9 @@ if [[ $1 != --espflash-only ]]; then
         download "https://github.com/espressif/qemu/releases/download/$qemu_tag/$archive" \
             "$stage/$archive" "$qemu_sha"
         tar -xJf "$stage/$archive" -C "$stage"
+        rm -- "$stage/$archive"
         mv "$stage" "$qemu"
+        stage=
     fi
     "$qemu_bin" --version | head -n 1
 fi
@@ -65,6 +73,8 @@ if [[ ! -x $espflash/espflash ]]; then
     download "https://github.com/esp-rs/espflash/releases/download/v$espflash_version/$archive" \
         "$stage/$archive" "$espflash_sha"
     unzip -q "$stage/$archive" -d "$stage"
+    rm -- "$stage/$archive"
     mv "$stage" "$espflash"
+    stage=
 fi
 "$espflash/espflash" --version
