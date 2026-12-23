@@ -167,6 +167,55 @@ fn console_hidden_input_keys() {
 }
 
 #[test]
+fn console_end_of_file_applies_to_one_read() {
+    const CHILD: &str = "XILA_TEST_CONSOLE_END_OF_FILE";
+    // The child asks the parent to type each of these, in order.
+    const KEYS: [&str; 4] = ["\x04", "one\n", "\x04", "two\n"];
+
+    if env::var_os(CHILD).is_some() {
+        let mut keys = 0..;
+        let mut type_next = || println!("type {}", keys.next().unwrap());
+        let cooked = control(GET_TERMINAL_ATTRIBUTES, &()).unwrap();
+
+        // The line editor leaves a pending host read that started in raw mode.
+        control(SET_TERMINAL_ATTRIBUTES, &TerminalAttributes::RAW).unwrap();
+        assert!(poll_read(&mut [0; 1]).is_pending());
+        thread::sleep(Duration::from_millis(100));
+        control(SET_TERMINAL_ATTRIBUTES, &cooked).unwrap();
+
+        // The first end of file of a program reaches that read, and standard
+        // input does not end.
+        for expected in [b"".as_slice(), b"one\n", b"", b"two\n"] {
+            type_next();
+            assert_eq!(read(), expected);
+        }
+        return;
+    }
+
+    let (master, slave) = open_pseudo_terminal();
+    let mut master = File::from(master);
+    let mut child = Command::new(env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "console_end_of_file_applies_to_one_read",
+            "--nocapture",
+        ])
+        .env(CHILD, "")
+        .stdin(slave)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    for line in BufReader::new(child.stdout.take().unwrap()).lines() {
+        // The test harness writes the test name on the same line.
+        if let Some((_, index)) = line.unwrap().rsplit_once("type ") {
+            let keys = KEYS[index.parse::<usize>().unwrap()];
+            master.write_all(keys.as_bytes()).unwrap();
+        }
+    }
+    assert!(child.wait().unwrap().success());
+}
+
+#[test]
 fn console_password_prompt() {
     const CHILD: &str = "XILA_TEST_CONSOLE_PASSWORD_PROMPT";
     if let Some(expected) = env::var_os(CHILD) {

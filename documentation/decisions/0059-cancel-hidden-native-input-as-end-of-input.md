@@ -72,8 +72,9 @@ board image.
 - At the login prompts that hide input, the interrupt and end-of-file keys end
   the session, and Xila stops with status 0.
 - `SIGQUIT` from another process still ends Xila with echo off.
-- In canonical input that is not hidden, the end-of-file key is still lost when
-  the host read started in raw mode.
+- In canonical input that is not hidden, the end-of-file key was lost when the
+  host read started in raw mode.
+  [Decision 0089](0089-read-native-input-only-when-it-is-ready.md) corrects this.
 
 ## References
 
