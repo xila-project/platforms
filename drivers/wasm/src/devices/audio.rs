@@ -251,7 +251,7 @@ struct BridgeSlot {
     consumed: AtomicU64,
     ready: AtomicBool,
     closing: AtomicBool,
-    /// The worklet rejected a control after the caller got `Ok`: the next write or control fails.
+    /// The worklet rejected a control after the caller got `Ok`: the next write or START, SET_VOLUME or SET_CONFIGURATION fails.
     failed: AtomicBool,
 }
 
@@ -274,6 +274,17 @@ impl BridgeSlot {
             return Err(Kind::InputOutput);
         }
         Ok(())
+    }
+
+    /// Reports a rejected control to `command`. STOP must always reach the worklet, and a query does not
+    /// depend on it, so these commands leave the failure for the next operation.
+    fn check_control(&self, command: ControlCommandIdentifier) -> Result<()> {
+        match command {
+            SET_CONFIGURATION::IDENTIFIER | SET_VOLUME::IDENTIFIER | START::IDENTIFIER => {
+                self.take_failure()
+            }
+            _ => Ok(()),
+        }
     }
 
     fn writable(&self) -> usize {
@@ -697,7 +708,7 @@ impl BaseOperations for WebAudioDevice {
                 return Err(Kind::InvalidArgument);
             }
             let slot = &self.bridge.slots[proxy.slot];
-            slot.take_failure()?;
+            slot.check_control(command)?;
             match command {
                 SET_CONFIGURATION::IDENTIFIER => {
                     validate::<SET_CONFIGURATION>(input, output)?;
@@ -1098,7 +1109,8 @@ mod tests {
     use alloc::string::ToString;
     use core::sync::atomic::{AtomicBool, Ordering};
     use device::audio::{
-        Configuration, GET_VOLUME, SET_CONFIGURATION, SET_VOLUME, START, STOP, SampleFormat,
+        Configuration, GET_CONFIGURATION, GET_VOLUME, GET_WRITABLE, SET_CONFIGURATION, SET_VOLUME,
+        START, STOP, SampleFormat,
     };
     use js_sys::{Object, Uint8Array};
     use wasm_bindgen::JsValue;
@@ -1285,6 +1297,28 @@ mod tests {
         slot.failed.store(true, Ordering::Release);
         assert_eq!(slot.take_failure(), Err(Kind::InputOutput));
         assert_eq!(slot.take_failure(), Ok(()));
+    }
+
+    #[wasm_bindgen_test]
+    fn stop_and_the_queries_do_not_report_a_rejected_control() {
+        let slot = BridgeSlot::new();
+        for reporting in [
+            START::IDENTIFIER,
+            SET_VOLUME::IDENTIFIER,
+            SET_CONFIGURATION::IDENTIFIER,
+        ] {
+            slot.failed.store(true, Ordering::Release);
+            for command in [
+                STOP::IDENTIFIER,
+                GET_CONFIGURATION::IDENTIFIER,
+                GET_VOLUME::IDENTIFIER,
+                GET_WRITABLE::IDENTIFIER,
+            ] {
+                assert_eq!(slot.check_control(command), Ok(()));
+            }
+            assert_eq!(slot.check_control(reporting), Err(Kind::InputOutput));
+            assert_eq!(slot.check_control(reporting), Ok(()));
+        }
     }
 
     // The stream only plays after START: this is what made the browser silent.
