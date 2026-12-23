@@ -16,7 +16,7 @@ cargo_cyclonedx_version = "0.5.10"
 # package_manager commit of the `xila-package` command line that checks the
 # trust anchors of the development releases (trust/README.md, decision 0081).
 # Cargo.lock locks the same commit.
-xila_package_revision = "23fc2cf38a05ca45b11ddfc9a2995a0e904553f7"
+xila_package_revision = "4e98729d46497552593280173819ea3e674ab2c2"
 node_version = "24.22.0"
 # Playwright of the browser smoke test (`test:browser-smoke` in mise.ci.toml).
 playwright_version = "1.66.1"
