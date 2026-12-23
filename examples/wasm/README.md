@@ -122,14 +122,17 @@ packages and accounts. On a saved disk, installed packages and their data
 follow that disk's normal persistence. The browser accepts one upload at a
 time. Close a running guest before you upload another file.
 
-The upload cannot upgrade an installed package yet
-([#583](https://github.com/xila-project/platforms/issues/583)). Use the
-`package` command in the terminal for that.
+When the disk already has the package, the page shows the installed version and
+the version of the archive, and asks before the upgrade. The upgrade keeps the
+data of the application. The installer refuses a version that is not newer.
+Close the application before its upgrade.
 
-When an application or the installer fails, the status line shows the last 256
-bytes of its standard error. The signed-in user can write the capture file and
-cannot read it. The file has no size limit while the application runs
-([#584](https://github.com/xila-project/platforms/issues/584)).
+The Help panel shows the standard output and the standard error of the
+application while it runs. The panel keeps the last 16,384 characters. The
+output uses no space on the disk. When the application ends, the status line
+shows the exit status. When the application or the installer fails, the status
+line also shows the last 256 characters of its standard error. The application
+cannot read an input: its standard input is empty.
 
 The `application-upload` feature is on by default for this example. Omit it
 from the selected features in a `--no-default-features` build to remove the

@@ -34,6 +34,92 @@ export async function checkApplicationFile(files) {
   return extension;
 }
 
+// The panel shows this many characters from the end of the output. An
+// application can write without end, so the page never keeps more.
+export const MAXIMUM_OUTPUT_CHARACTERS = 16 * 1024;
+export const MAXIMUM_ERROR_CHARACTERS = 256;
+
+/** Text decoded from bytes. It keeps only its last `limit` characters. */
+export class TextTail {
+  constructor(limit) {
+    this.limit = limit;
+    this.clear();
+  }
+
+  clear() {
+    this.text = "";
+    this.truncated = false;
+    this.decoder = new TextDecoder();
+  }
+
+  append(bytes) {
+    const end = bytes.subarray(Math.max(0, bytes.length - 4 * this.limit));
+    const text = this.text + this.decoder.decode(end, { stream: true });
+    this.truncated ||= end.length < bytes.length || text.length > this.limit;
+    this.text = text.slice(-this.limit);
+  }
+}
+
+const output = new TextTail(MAXIMUM_OUTPUT_CHARACTERS);
+const errorOutput = new TextTail(MAXIMUM_ERROR_CHARACTERS);
+let outputVisible = false;
+let outputUpdate = false;
+
+function renderOutput() {
+  outputUpdate = false;
+  const element = document.getElementById("application-output");
+  element.hidden = !output.text;
+  element.textContent = (output.truncated ? "…" : "") + output.text;
+  element.scrollTop = element.scrollHeight;
+}
+
+function resetOutput(visible) {
+  outputVisible = visible;
+  output.clear();
+  errorOutput.clear();
+  renderOutput();
+}
+
+export function appendApplicationOutput(bytes, error) {
+  if (error) errorOutput.append(bytes);
+  // The status reports a failure of the installer.
+  if (!outputVisible) return;
+  output.append(bytes);
+  if (!outputUpdate) {
+    outputUpdate = true;
+    requestAnimationFrame(renderOutput);
+  }
+}
+
+export function takeErrorTail() {
+  const { text } = errorOutput;
+  errorOutput.clear();
+  return text;
+}
+
+/** Ask a question in the dialog. The result is true when the user agrees. */
+async function confirmInDialog(message, action) {
+  const dialog = document.getElementById("application-confirmation");
+  document.getElementById("application-warning").textContent = message;
+  document.getElementById("application-confirm").textContent = action;
+  dialog.returnValue = "";
+  const decision = new Promise((resolve) => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue), {
+      once: true,
+    });
+  });
+  dialog.showModal();
+  return (await decision) === "run";
+}
+
+export function confirmPackageUpgrade(name, installed, offered) {
+  const version = installed ? ` ${installed}` : "";
+  return confirmInDialog(
+    `"${name}"${version} is installed. Replace it with version ${offered}? The data of the application stays. Close the application first.`,
+    "Verify and upgrade",
+  );
+}
+
 export function connectApplicationUpload(run) {
   const panel = document.getElementById("application-upload");
   const button = document.getElementById("application-choose");
@@ -41,8 +127,6 @@ export function connectApplicationUpload(run) {
   const dropArea = document.getElementById("application-drop");
   const status = document.getElementById("application-status");
   const confirmation = document.getElementById("application-confirmation");
-  const warning = document.getElementById("application-warning");
-  const confirmButton = document.getElementById("application-confirm");
   const events = new AbortController();
   const options = { signal: events.signal };
 
@@ -57,22 +141,17 @@ export function connectApplicationUpload(run) {
     try {
       const extension = await checkApplicationFile(files);
       const [file] = files;
-      warning.textContent =
+      const confirmed =
         extension === "wasm"
-          ? `Xila cannot verify "${file.name}". Run it only if you trust its source.`
-          : `Install and run "${file.name}" on the selected Xila disk? Xila will verify it against a configured registry.`;
-      confirmButton.textContent =
-        extension === "wasm" ? "Run in developer mode" : "Verify and install";
-      confirmation.returnValue = "";
-      const decision = new Promise((resolve) => {
-        confirmation.addEventListener(
-          "close",
-          () => resolve(confirmation.returnValue),
-          { once: true },
-        );
-      });
-      confirmation.showModal();
-      if ((await decision) !== "run") {
+          ? await confirmInDialog(
+              `Xila cannot verify "${file.name}". Run it only if you trust its source.`,
+              "Run in developer mode",
+            )
+          : await confirmInDialog(
+              `Install and run "${file.name}" on the selected Xila disk? Xila will verify it against a configured registry.`,
+              "Verify and install",
+            );
+      if (!confirmed) {
         show("Application upload cancelled.");
         return;
       }
@@ -82,12 +161,20 @@ export function connectApplicationUpload(run) {
           ? "Starting application…"
           : "Verifying and installing package…",
       );
+      resetOutput(false);
       const bytes = new Uint8Array(await file.arrayBuffer());
-      await run(bytes, extension === "wasm", () =>
-        show("Starting application…"),
+      const finished = await run(bytes, extension === "wasm", () => {
+        resetOutput(true);
+        show("Starting application…");
+      });
+      renderOutput();
+      show(
+        finished
+          ? "Application finished (exit status 0)."
+          : "Application upload cancelled.",
       );
-      show("Application finished.");
     } catch (error) {
+      renderOutput();
       show(error instanceof Error ? error.message : String(error), true);
     } finally {
       button.disabled = false;

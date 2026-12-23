@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   MAXIMUM_UPLOAD_BYTES,
+  TextTail,
   checkApplicationFile,
 } from "../application_upload.mjs";
 
@@ -71,4 +72,22 @@ test("rejects a .wasm file with a bad magic number or version", async () => {
     () => checkApplicationFile([fileWithHeader("application.wasm", 3, short)]),
     /not a Wasm module/,
   );
+});
+
+test("keeps only the end of the output and joins split characters", () => {
+  const tail = new TextTail(8);
+  const bytes = new TextEncoder().encode("caf\u00e9");
+  tail.append(bytes.subarray(0, 4));
+  assert.equal(tail.text, "caf");
+  tail.append(bytes.subarray(4));
+  assert.equal(tail.text, "caf\u00e9");
+  assert.equal(tail.truncated, false);
+
+  tail.append(new TextEncoder().encode("x".repeat(1000) + "the end"));
+  assert.equal(tail.text, "xthe end");
+  assert.equal(tail.truncated, true);
+
+  tail.clear();
+  assert.equal(tail.text, "");
+  assert.equal(tail.truncated, false);
 });

@@ -421,6 +421,11 @@ async fn main(task_manager: &'static xila::task::Manager) {
     .await
     .unwrap();
 
+    #[cfg(feature = "application-upload")]
+    application_upload::mount_output(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the output of uploaded applications");
+
     #[cfg(feature = "transport_layer_security")]
     mount_static!(
         virtual_file_system,
