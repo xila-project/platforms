@@ -153,6 +153,21 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(binding.get('branch'), 'main')
         self.assertNotIn('rev', binding)
 
+    def test_each_package_declares_the_licence_of_the_repository(self):
+        # The component inventory of a board image reads this field.
+        workspace = tomllib.loads(read('Cargo.toml'))['workspace']
+        self.assertEqual(workspace['package']['license'], 'Apache-2.0')
+        tracked = subprocess.check_output(
+            ['git', 'ls-files', '*/Cargo.toml'], cwd=ROOT, text=True).split()
+        self.assertTrue(tracked)
+        for path in tracked:
+            manifest = tomllib.loads(read(path))
+            package = manifest.get('package')
+            if package:
+                # A separate workspace cannot inherit the field.
+                expected = 'Apache-2.0' if 'workspace' in manifest else {'workspace': True}
+                self.assertEqual(package.get('license'), expected, path)
+
     def test_xila_git_sources_track_main(self):
         # Cargo.lock holds the exact commit; every Xila repository must use the same
         # `branch = "main"` reference so Cargo unifies Core, Applications and
@@ -1015,6 +1030,12 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         jobs = ci_jobs()
         self.assertIn(task, [row['task'] for row in
                              jobs['espressif-boards']['strategy']['matrix']['include']])
+
+    def test_every_board_binary_warns_on_unused_public_items(self):
+        for manifest in sorted((ROOT / 'examples/boards').glob('*/Cargo.toml')):
+            source = manifest.parent / 'src/main.rs'
+            self.assertIn('#![warn(dead_code_pub_in_binary)]',
+                          source.read_text(encoding='utf-8').splitlines(), source.parent.parent.name)
 
     def test_every_board_has_a_build_task_and_a_ci_job(self):
         boards = {path.parent.name for path in (ROOT / 'examples/boards').glob('*/Cargo.toml')}

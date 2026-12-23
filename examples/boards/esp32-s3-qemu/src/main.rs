@@ -1,4 +1,6 @@
 //! Espressif QEMU's ESP32-S3 machine: the emulator smoke test.
+// Warn on public items of this binary that nothing uses (platforms#420).
+#![warn(dead_code_pub_in_binary)]
 #![cfg_attr(all(target_os = "none", target_arch = "xtensa"), no_std, no_main)]
 
 #[cfg(all(target_os = "none", target_arch = "xtensa"))]

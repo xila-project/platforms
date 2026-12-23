@@ -3,6 +3,7 @@ name = "xila-board-esp32-p4-function-ev-board"
 version.workspace = true
 edition = "2024"
 rust-version.workspace = true
+license.workspace = true
 description = "Espressif's ESP32-P4X-Function-EV-Board (chip revision v3.0 or later, 16 MB flash)."
 
 [lints]

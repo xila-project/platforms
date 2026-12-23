@@ -3,6 +3,7 @@ name = "xila-board-wt32-sc01"
 version.workspace = true
 edition = "2024"
 rust-version.workspace = true
+license.workspace = true
 description = "Wireless-Tag's WT32-SC01 (ESP32, 4 MB flash, 8 MB PSRAM)."
 
 [lints]

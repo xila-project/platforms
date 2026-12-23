@@ -43,6 +43,7 @@ opt-level = 3
 
 [workspace.package]
 version = "0.1.0"
+license = "Apache-2.0"
 rust-version = "1.100"
 
 # Fail every build on a dependency that no target uses (xila-project/workspace#60).

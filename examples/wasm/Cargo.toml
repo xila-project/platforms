@@ -5,6 +5,7 @@ version.workspace = true
 authors = ["Alix ANNERAUD <alix@anneraud.fr>"]
 edition = "2024"
 rust-version.workspace = true
+license.workspace = true
 
 [lints]
 workspace = true

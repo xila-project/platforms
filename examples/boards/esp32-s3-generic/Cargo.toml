@@ -3,6 +3,7 @@ name = "xila-board-esp32-s3-generic"
 version.workspace = true
 edition = "2024"
 rust-version.workspace = true
+license.workspace = true
 description = "ESP32-S3 firmware for development boards with a serial console only."
 
 [lints]
