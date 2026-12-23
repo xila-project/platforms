@@ -8,8 +8,7 @@ use esp_hal::system::{Cpu, software_reset};
 use xila::{
     crash::{
         BuildIdentifier, CRASH_LOOP_LIMIT, ESPRESSIF_RECORD_CAPACITY, Header, Limits, RawWriter,
-        RecordKind, ResetReason, SECONDARY_CORE_UNHALTED, Writer, complete_reset_reason,
-        invalidate,
+        RecordKind, ResetReason, Writer, complete_reset_reason, invalidate,
     },
     log, task,
 };
@@ -105,13 +104,6 @@ pub fn panic(information: &PanicInfo<'_>, metadata: Metadata, summary: impl FnOn
     let bounds = stack_bounds(core, registers.stack_pointer);
     let active_task = task::active_task::snapshot();
     let count = retention.record_crash();
-    // The secondary core only counts as unhalted when it really started (the
-    // Wi-Fi RTOS is what starts it) and is not the panicking core itself.
-    let flags = if core == 0 && retention::secondary_core_started() {
-        SECONDARY_CORE_UNHALTED
-    } else {
-        0
-    };
     let header = Header {
         program_counter: registers.link_register.saturating_sub(3) as u64,
         link_register: registers.link_register as u64,
@@ -128,7 +120,6 @@ pub fn panic(information: &PanicInfo<'_>, metadata: Metadata, summary: impl FnOn
             .map_or("", task::active_task::ActiveTask::name),
         uptime_microseconds: retention::uptime_microseconds(),
         consecutive_crashes: count,
-        flags,
         ..metadata.header(RecordKind::KernelPanic)
     };
     // Write the record directly into the retained slot in both cases: the
