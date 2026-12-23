@@ -13,3 +13,4 @@
 ## Design decisions
 
 - [0044. Normalize mouse wheel input in the pointer drivers](../../documentation/decisions/0044-pointer-wheel-steps.md)
+- [0091. Keep 16 KiB free in the browser heap](../../documentation/decisions/0091-keep-free-memory-in-the-browser-heap.md)
