@@ -20,8 +20,8 @@ machines (C3, C5, C6, C61, H2, H4, P4). The S3 machine has a virtual RGB panel.
 The C3 keeps DIO and verifies the LittleFS remount on a second boot. It leaves
 entropy disabled because the model uses a host pseudorandom generator
 ([platforms#455](https://github.com/xila-project/platforms/issues/455)). The job stays
-advisory, outside the `required` gate, while it settles. Hardware board builds
-have their own advisory matrix (platforms#175). The ESP32-C6 image is packed
+advisory while it settles: the branch rule does not require it. Hardware board
+builds have their own advisory matrix (platforms#175). The ESP32-C6 image is packed
 with `--flash-mode qio`. This QEMU release misreads DIO flash on the C6. The
 reads come back shifted by one byte per 16-byte chunk. LittleFS then fails to
 format. The S3 keeps DIO (platforms#140, issue #130). The `wokwi/` board files

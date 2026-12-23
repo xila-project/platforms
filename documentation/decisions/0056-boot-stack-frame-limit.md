@@ -80,7 +80,7 @@ stability of the boot.
   not follow. The function would then appear in the dynamic list and would not
   fail the check. Read this list after a toolchain update.
 - The check covers the default build of each board, not the other features.
-- The `Build / BOARD firmware` jobs are not part of the `required` job. A
+- The branch rule does not require the `Build / BOARD firmware` jobs. A
   failure is visible on the pull request but does not block the merge.
 - A function that runs on another stack can fail the check. Add an entry with
   this reason.
