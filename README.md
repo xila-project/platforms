@@ -96,13 +96,19 @@ A development pre-release also holds these files:
 | File | Contents |
 |---|---|
 | `BOARD.cdx.json` | CycloneDX 1.6 component inventory of the images of the board |
+| `BOARD.licenses.txt` | License and notice texts of the components of the inventory |
 | `SHA256SUMS` | SHA-256 digest of every other file of the pre-release |
 
 The inventory lists the Cargo packages of the firmware build, the native
 libraries, the Rust standard library, the bootloader and the application
 bundles of the storage image. To write it after a `release:BOARD` task, run
 `mise run release:inventory BOARD`. It does not list the dependencies of the
-application bundles. See
+application bundles.
+
+The same task writes `BOARD.licenses.txt`. The texts come from the sources of
+the components. The file names each component whose source holds no license
+text of its own. The task fails for such a component until a reviewer adds it,
+with the reason, to `EXCEPTIONS` in `tools/ci/license_texts.py`. See
 [decision 0082](documentation/decisions/0082-component-inventory-of-board-releases.md).
 
 The ESP32-P4X-Function-EV-Board is a build-only target. See the

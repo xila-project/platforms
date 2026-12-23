@@ -46,11 +46,33 @@ for each board. `tools/ci/inventory.py` writes it
 - The inventory holds the SHA-256 digest of each released image, so that a
   reader can tie the document to the files.
 
+`tools/ci/inventory.py` also writes `BOARD.licenses.txt` from the same
+component list (`tools/ci/license_texts.py`,
+[platforms#674](https://github.com/xila-project/platforms/issues/674)):
+
+- The texts are copies of files: license and notice files of the Cargo
+  registry and Git checkouts, of the C sources of LittleFS, LVGL and the
+  WebAssembly Micro Runtime, of the application bundles, and the notices that
+  the Rust toolchain ships for its standard library. The generator holds no
+  license text and does not select one from a license expression.
+- A file in a subdirectory of a source covers a part of it. The file holds
+  such a text, but the component still needs a text of its own.
+- A component without a text of its own stops the release, unless
+  `EXCEPTIONS` names it with the reason. The file lists these components.
+- The generator writes equal texts one time, with the components that use
+  them. It downloads each application bundle and checks its pinned SHA-256
+  digest.
+
+On 2026-12-23 the file of `wt32-sc01-plus` has 612 KB and names 52 of 237
+components without a text of their own. The file of `nano-33-ble` has 400 KB
+and names 20 of 114. Most of these are published packages without a license
+file.
+
 The publisher of the pre-release adds `SHA256SUMS`, the SHA-256 digest of
-every other file, including the inventories.
+every other file, including the inventories and the license texts.
 
 Continuous integration writes the inventory of each board whose release files
-it builds. It uploads the inventory outside the board release files, because
+it builds. It uploads the inventory and the license texts outside the board release files, because
 the workspace release refuses a file that it does not know.
 
 ## Impact on the design priorities
@@ -87,7 +109,8 @@ the code of a listed package.
 The inventory does not list the dependencies of the application bundles
 ([applications#579](https://github.com/xila-project/applications/issues/579)).
 Fonts and other data files are part of their package, not separate
-components. The Xtensa target specification and the build scripts add no
+components. The license texts file holds a text for a font only when the
+source holds a license file for it. The Xtensa target specification and the build scripts add no
 toolchain library to the link; no link map confirms this.
 
 Xila packages have no licence in the inventory until their manifests declare
