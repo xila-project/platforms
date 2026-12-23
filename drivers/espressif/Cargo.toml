@@ -10,7 +10,7 @@ workspace = true
 # Everything is target-gated: on host targets this crate is empty and builds
 # nothing, so the Platforms workspace stays checkable on x86_64.
 [target.'cfg(any(target_arch = "xtensa", target_arch = "riscv32"))'.dependencies]
-io_error.workspace = true
+io_error = { workspace = true, optional = true }
 aligned = { version = "0.4", optional = true }
 audio = { workspace = true, optional = true }
 block-device-driver = { version = "0.2", optional = true }
@@ -136,6 +136,7 @@ i2s = [
   "esp32s3",
   "dep:embassy-sync",
   "dep:embassy-time",
+  "dep:io_error",
   "dep:log",
   "dep:peripherals",
   "dep:task",
@@ -155,6 +156,7 @@ console = [
   "dep:embedded-io-async",
   "dep:embassy-sync",
   "dep:file_system",
+  "dep:io_error",
   "dep:log",
   "dep:shared",
 ]
@@ -168,6 +170,7 @@ speaker = [
   "dep:embassy-sync",
   "dep:embassy-time",
   "dep:file_system",
+  "dep:io_error",
   "dep:log",
   "dep:shared",
   "dep:task",
@@ -209,7 +212,7 @@ real-time-clock = [
   "dep:peripherals",
   "peripherals/real-time-clock",
 ]
-random = ["dep:file_system", "dep:static_cell"]
+random = ["dep:file_system", "dep:io_error", "dep:static_cell"]
 # Operating system watchdog on timer group 1.
 watchdog = [
   "dep:esp-hal",
@@ -226,6 +229,7 @@ sd-card = [
   "dep:embassy-futures",
   "dep:embedded-hal-async",
   "dep:file_system",
+  "dep:io_error",
   "dep:sdio",
   "dep:static_cell",
 ]
@@ -249,6 +253,7 @@ wifi = [
   "dep:esp-radio-rtos-driver",
   "dep:esp-rtos",
   "dep:file_system",
+  "dep:io_error",
   "dep:log",
   "dep:network",
   "dep:portable-atomic",

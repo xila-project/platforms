@@ -26,7 +26,6 @@ drivers_core = { workspace = true, features = ["hash"] }
 drivers_espressif = { package = "xila-drivers-espressif", path = "../../drivers/espressif", default-features = false, features = [
   "console",
   "executor",
-  "gpio",
   "power",
   "random",
   "real-time-clock",
@@ -95,6 +94,9 @@ crash = [
   "command_line_shell/crash-command",
 ]
 analog-input = ["drivers_espressif/adc", "drivers_peripherals/adc"]
+# The GPIO device nodes `/devices/gpio/pin<number>`. A board that exposes pins
+# enables it and sets `Board::gpio`.
+gpio = ["drivers_espressif/gpio"]
 can = ["drivers_espressif/can", "drivers_peripherals/can"]
 # Single-value DAC output on boards that reserve a compatible pin.
 dac = ["drivers_espressif/dac", "drivers_peripherals/dac"]
