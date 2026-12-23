@@ -1,13 +1,15 @@
 //! Main-thread browser disk with optional origin-private file storage.
 //!
 //! All reads and writes use a disk-sized memory cache. Persistent disks hold
-//! a Web Lock and save atomic snapshots through [`DriveDevice::sync`], with at
-//! most one extra snapshot in flight. Memory disks have no browser storage.
+//! a Web Lock and save through [`DriveDevice::sync`]. A save writes only the
+//! blocks that changed, and the browser replaces the file atomically. At most
+//! one save runs, with a copy of these blocks. Memory disks have no browser
+//! storage.
 
 #[cfg(target_feature = "atomics")]
 compile_error!("The browser drive requires a single browser thread");
 
-use alloc::sync::Arc;
+use alloc::{string::String, sync::Arc, vec, vec::Vec};
 use core::sync::atomic::{AtomicBool, Ordering};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex, signal::Signal};
 use file_system::{
@@ -22,8 +24,9 @@ use shared::AnyByLayout;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    DomException, File, FileSystemDirectoryHandle, FileSystemFileHandle, FileSystemGetFileOptions,
-    FileSystemWritableFileStream,
+    DomException, File, FileSystemCreateWritableOptions, FileSystemDirectoryHandle,
+    FileSystemFileHandle, FileSystemGetFileOptions, FileSystemWritableFileStream, WriteCommandType,
+    WriteParams,
 };
 
 const BLOCK_SIZE: u32 = 512;
@@ -94,7 +97,10 @@ extern "C" {
     type WritableFileHandle;
 
     #[wasm_bindgen(method, catch, js_name = createWritable)]
-    fn create_writable(this: &WritableFileHandle) -> Result<js_sys::Promise, JsValue>;
+    fn create_writable(
+        this: &WritableFileHandle,
+        options: &FileSystemCreateWritableOptions,
+    ) -> Result<js_sys::Promise, JsValue>;
 }
 
 #[wasm_bindgen(module = "/src/devices/seed.js")]
@@ -103,7 +109,7 @@ extern "C" {
     async fn import_seed(url: &str, data: &Uint8Array) -> Result<(), JsValue>;
 
     #[wasm_bindgen(catch, js_name = fingerprintSeed)]
-    async fn fingerprint_seed(data: &Uint8Array) -> Result<alloc::string::String, JsValue>;
+    async fn fingerprint_seed(data: &Uint8Array) -> Result<String, JsValue>;
 }
 
 struct Lease(Reservation);
@@ -130,10 +136,87 @@ fn map_error(value: JsValue) -> Kind {
     }
 }
 
+/// Size of a block in [`DirtyBlocks`]. Small file system changes touch a few
+/// blocks, and a complete 16 MiB disk needs at most 256 writes.
+const DIRTY_BLOCK_SIZE: usize = 64 * 1024;
+
+/// The blocks of the cache that differ from the saved file, one bit each.
+struct DirtyBlocks(Vec<u32>);
+
+impl DirtyBlocks {
+    /// No block of a disk of `size` bytes is dirty.
+    fn new(size: usize) -> Self {
+        Self(vec![0; size.div_ceil(DIRTY_BLOCK_SIZE).div_ceil(32)])
+    }
+
+    fn is_clean(&self) -> bool {
+        self.0.iter().all(|word| *word == 0)
+    }
+
+    fn contains(&self, block: usize) -> bool {
+        self.0
+            .get(block / 32)
+            .is_some_and(|word| word & (1 << (block % 32)) != 0)
+    }
+
+    /// Marks the blocks of a non-empty byte range.
+    fn mark(&mut self, position: usize, count: usize) {
+        for block in position / DIRTY_BLOCK_SIZE..=(position + count - 1) / DIRTY_BLOCK_SIZE {
+            self.0[block / 32] |= 1 << (block % 32);
+        }
+    }
+
+    /// Moves all the marks to `other`, which describes the same disk.
+    fn move_to(&mut self, other: &mut Self) {
+        for (word, other) in self.0.iter_mut().zip(&mut other.0) {
+            *other |= core::mem::take(word);
+        }
+    }
+
+    fn clear(&mut self) {
+        self.0.fill(0);
+    }
+
+    /// Returns the first byte range of adjacent dirty blocks at or after
+    /// `position`, a multiple of the block size.
+    fn next_range(&self, position: usize, size: usize) -> Option<(usize, usize)> {
+        let start =
+            (position / DIRTY_BLOCK_SIZE..self.0.len() * 32).find(|block| self.contains(*block))?;
+        let end = (start + 1..).find(|block| !self.contains(*block))?;
+        Some((start * DIRTY_BLOCK_SIZE, (end * DIRTY_BLOCK_SIZE).min(size)))
+    }
+}
+
+/// Opens a file of the browser storage, and creates an empty one if it is absent.
+async fn open_file(name: &str) -> io_error::Result<(FileSystemFileHandle, File)> {
+    let storage = web_sys::window()
+        .ok_or(Kind::Unsupported)?
+        .navigator()
+        .storage();
+    let directory = JsFuture::from(storage.get_directory())
+        .await
+        .map_err(map_error)?
+        .dyn_into::<FileSystemDirectoryHandle>()
+        .map_err(map_error)?;
+    let options = FileSystemGetFileOptions::new();
+    options.set_create(true);
+    let handle = JsFuture::from(directory.get_file_handle_with_options(name, &options))
+        .await
+        .map_err(map_error)?
+        .dyn_into::<FileSystemFileHandle>()
+        .map_err(map_error)?;
+    let file = JsFuture::from(handle.get_file())
+        .await
+        .map_err(map_error)?
+        .dyn_into::<File>()
+        .map_err(map_error)?;
+    Ok((handle, file))
+}
+
 struct Persistence {
-    handle: FileSystemFileHandle,
-    generation: u64,
-    saved_generation: u64,
+    name: String,
+    /// The changes since the start of the last save.
+    dirty: DirtyBlocks,
     _lease: Lease,
 }
 
@@ -149,31 +232,68 @@ unsafe impl Sync for Inner {}
 
 struct State {
     inner: MutexMountWrapper<CriticalSectionRawMutex, Inner>,
-    saving: Mutex<CriticalSectionRawMutex, ()>,
+    /// Locked during a save. The blocks of a running or a failed save.
+    unsaved: Mutex<CriticalSectionRawMutex, DirtyBlocks>,
     accepting_writes: AtomicBool,
 }
 
 impl State {
     async fn sync(&self) -> io_error::Result<()> {
-        let _save = self.saving.lock().await;
-        let (handle, snapshot, generation) = {
+        let mut unsaved = self.unsaved.lock().await;
+        let name = {
             let inner = self.inner.try_get()?;
             let Some(persistence) = &inner.persistence else {
                 return Ok(());
             };
-            if persistence.generation == persistence.saved_generation {
+            if persistence.dirty.is_clean() && unsaved.is_clean() {
                 return Ok(());
             }
-            (
-                persistence.handle.clone(),
-                inner.data.slice(0, inner.data.length()),
-                persistence.generation,
-            )
+            persistence.name.clone()
+        };
+        let (handle, file) = open_file(&name).await?;
+
+        let (changes, complete) = {
+            let mut inner = self.inner.try_get()?;
+            let Inner { data, persistence } = &mut *inner;
+            let persistence = persistence.as_mut().ok_or(Kind::InvalidState)?;
+            let size = data.length() as usize;
+            // Later writes mark their blocks again and need another save. Copy
+            // all the changes now, so that the file has one consistent state.
+            // A failed save keeps the marks in `unsaved`.
+            persistence.dirty.move_to(&mut unsaved);
+            // Something outside this page can remove or cut the file. The
+            // blocks that did not change are then only in the cache.
+            if file.size() != size as f64 {
+                unsaved.mark(0, size);
+            }
+            let mut changes = Vec::new();
+            let mut position = 0;
+            while let Some((start, end)) = unsaved.next_range(position, size) {
+                changes.push((start, data.slice(start as u32, end as u32)));
+                position = end.next_multiple_of(DIRTY_BLOCK_SIZE);
+            }
+            let complete =
+                matches!(changes.as_slice(), [(0, bytes)] if bytes.length() as usize == size);
+            (changes, complete)
         };
 
+        Self::write_changes(&handle, &changes, complete).await?;
+        unsaved.clear();
+        Ok(())
+    }
+
+    /// Writes the changes over a copy of the saved file, then replaces the file.
+    /// A `complete` disk needs no copy: a rebuilt disk can be smaller than the file.
+    async fn write_changes(
+        handle: &FileSystemFileHandle,
+        changes: &[(usize, Uint8Array)],
+        complete: bool,
+    ) -> io_error::Result<()> {
+        let options = FileSystemCreateWritableOptions::new();
+        options.set_keep_existing_data(!complete);
         let writable = handle
             .unchecked_ref::<WritableFileHandle>()
-            .create_writable()
+            .create_writable(&options)
             .map_err(map_error)?;
         let stream = JsFuture::from(writable)
             .await
@@ -182,13 +302,18 @@ impl State {
             .map_err(map_error)?;
 
         let result = async {
-            JsFuture::from(
-                stream
-                    .write_with_js_u8_array(&snapshot)
-                    .map_err(map_error)?,
-            )
-            .await
-            .map_err(map_error)?;
+            for (position, bytes) in changes {
+                let parameters = WriteParams::new(WriteCommandType::Write);
+                parameters.set_position(Some(*position as f64));
+                parameters.set_data(bytes);
+                JsFuture::from(
+                    stream
+                        .write_with_write_params(&parameters)
+                        .map_err(map_error)?,
+                )
+                .await
+                .map_err(map_error)?;
+            }
             // Closing, not writing, commits the replacement file atomically.
             JsFuture::from(stream.close()).await.map_err(map_error)?;
             Ok(())
@@ -197,14 +322,8 @@ impl State {
 
         if result.is_err() {
             let _ = JsFuture::from(stream.abort()).await;
-            return result;
         }
-
-        // Later writes have a different generation and still need a save.
-        if let Some(persistence) = &mut self.inner.try_get()?.persistence {
-            persistence.saved_generation = generation;
-        }
-        Ok(())
+        result
     }
 }
 
@@ -219,10 +338,11 @@ impl DriveDevice {
     }
 
     fn from_cache(data: Uint8Array, persistence: Option<Persistence>, is_new: bool) -> Self {
+        let size = data.length() as usize;
         Self(
             Arc::new(State {
                 inner: MutexMountWrapper::new_mounted(Inner { data, persistence }),
-                saving: Mutex::new(()),
+                unsaved: Mutex::new(DirtyBlocks::new(size)),
                 accepting_writes: AtomicBool::new(true),
             }),
             is_new,
@@ -239,7 +359,7 @@ impl DriveDevice {
     }
 
     /// Hash the bytes in a fresh memory drive before mounting or modifying it.
-    pub async fn seed_fingerprint(&self) -> io_error::Result<alloc::string::String> {
+    pub async fn seed_fingerprint(&self) -> io_error::Result<String> {
         let data = self.0.inner.try_get()?.data.clone();
         fingerprint_seed(&data).await.map_err(map_error)
     }
@@ -274,27 +394,7 @@ impl DriveDevice {
         let lease = Lease(reserve_drive(name).map_err(map_error)?);
         JsFuture::from(lease.0.ready()).await.map_err(map_error)?;
 
-        let storage = web_sys::window()
-            .ok_or(Kind::Unsupported)?
-            .navigator()
-            .storage();
-        let directory = JsFuture::from(storage.get_directory())
-            .await
-            .map_err(map_error)?
-            .dyn_into::<FileSystemDirectoryHandle>()
-            .map_err(map_error)?;
-        let options = FileSystemGetFileOptions::new();
-        options.set_create(true);
-        let handle = JsFuture::from(directory.get_file_handle_with_options(name, &options))
-            .await
-            .map_err(map_error)?
-            .dyn_into::<FileSystemFileHandle>()
-            .map_err(map_error)?;
-        let file = JsFuture::from(handle.get_file())
-            .await
-            .map_err(map_error)?
-            .dyn_into::<File>()
-            .map_err(map_error)?;
+        let (_, file) = open_file(name).await?;
         let is_new = rebuild || file.size() == 0.0;
         let data = if is_new {
             seed.unwrap_or_else(|| Uint8Array::new_with_length(size as u32))
@@ -309,12 +409,15 @@ impl DriveDevice {
             )
         };
 
+        let mut dirty = DirtyBlocks::new(size);
+        if is_new {
+            dirty.mark(0, size);
+        }
         Ok(Self::from_cache(
             data,
             Some(Persistence {
-                handle,
-                generation: u64::from(is_new),
-                saved_generation: 0,
+                name: name.into(),
+                dirty,
                 _lease: lease,
             }),
             is_new,
@@ -338,7 +441,7 @@ impl DriveDevice {
     /// Unlike `unmount`, this explicitly discards unsaved changes. A running
     /// save must finish first; this never races an OPFS commit.
     pub fn discard_unsaved(&self) -> io_error::Result<()> {
-        let _save = self.0.saving.try_lock().map_err(|_| Kind::ResourceBusy)?;
+        let _save = self.0.unsaved.try_lock().map_err(|_| Kind::ResourceBusy)?;
         self.0.inner.unmount()
     }
 
@@ -348,7 +451,8 @@ impl DriveDevice {
         self.1
     }
 
-    /// Commit a consistent cache snapshot to OPFS, or return a storage error.
+    /// Commit the changed blocks to OPFS, or return a storage error. The file
+    /// always holds one consistent state of the cache.
     /// Writes made during this save remain dirty for the next call. Saves keep
     /// running if the waiting future is cancelled, retaining the lease and save
     /// mutex until completion. Dropping the device does not save dirty data.
@@ -424,7 +528,7 @@ impl DirectBaseOperations for DriveDevice {
                     .subarray(position, position + count as u32)
                     .copy_from(&buffer[..count]);
                 if let Some(persistence) = &mut inner.persistence {
-                    persistence.generation = persistence.generation.wrapping_add(1);
+                    persistence.dirty.mark(position as usize, count);
                 }
             }
             Ok(count)
@@ -469,13 +573,14 @@ impl DirectBaseOperations for DriveDevice {
 impl MountOperations for DriveDevice {
     /// Unmount only a clean cache when no save is running. Await `sync()` first.
     fn unmount(&self) -> io_error::Result<()> {
-        let _save = self.0.saving.try_lock().map_err(|_| Kind::ResourceBusy)?;
+        let unsaved = self.0.unsaved.try_lock().map_err(|_| Kind::ResourceBusy)?;
         {
             let inner = self.0.inner.try_get()?;
-            if inner
-                .persistence
-                .as_ref()
-                .is_some_and(|persistence| persistence.generation != persistence.saved_generation)
+            if !unsaved.is_clean()
+                || inner
+                    .persistence
+                    .as_ref()
+                    .is_some_and(|persistence| !persistence.dirty.is_clean())
             {
                 return Err(Kind::ResourceBusy);
             }

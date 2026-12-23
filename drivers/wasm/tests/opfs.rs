@@ -210,6 +210,28 @@ export function hideCreateWritable() {
     prototype.createWritable = undefined;
     return () => { prototype.createWritable = original; };
 }
+export function recordWrites() {
+    const prototype = FileSystemWritableFileStream.prototype;
+    const original = prototype.write;
+    const writes = [];
+    prototype.write = function(chunk) {
+        writes.push(chunk.position, chunk.data.byteLength);
+        return original.call(this, chunk);
+    };
+    return () => { prototype.write = original; return new Float64Array(writes); };
+}
+export async function readFile(name) {
+    const directory = await navigator.storage.getDirectory();
+    const file = await (await directory.getFileHandle(name)).getFile();
+    return new Uint8Array(await file.arrayBuffer());
+}
+export async function cutFile(name, size) {
+    const directory = await navigator.storage.getDirectory();
+    const handle = await directory.getFileHandle(name);
+    const stream = await handle.createWritable({keepExistingData: true});
+    await stream.truncate(size);
+    await stream.close();
+}
 export function pauseNextSave() {
     return new Promise(started => {
         const prototype = FileSystemFileHandle.prototype;
@@ -247,6 +269,12 @@ extern "C" {
     fn fail_next_save();
     #[wasm_bindgen(js_name = hideCreateWritable)]
     fn hide_create_writable() -> js_sys::Function;
+    #[wasm_bindgen(js_name = recordWrites)]
+    fn record_writes() -> js_sys::Function;
+    #[wasm_bindgen(js_name = readFile)]
+    async fn read_file(name: &str) -> JsValue;
+    #[wasm_bindgen(js_name = cutFile)]
+    async fn cut_file(name: &str, size: u32);
     #[wasm_bindgen(js_name = pauseNextSave)]
     fn pause_next_save() -> js_sys::Promise;
     #[wasm_bindgen(js_name = failNextSaveStage)]
@@ -303,6 +331,92 @@ async fn failed_stream_save_preserves_disk_and_retries(stage: &str) {
     let mut buffer = [0; 3];
     drive.read_sync(&mut buffer, 0).unwrap();
     assert_eq!(&buffer, b"new");
+    drop(drive);
+    remove(&name).await;
+}
+
+#[wasm_bindgen_test]
+async fn a_save_writes_only_the_changed_blocks() {
+    const BLOCK: usize = 64 * 1024;
+    // The last block is not complete.
+    const SIZE: usize = 40 * BLOCK + 512;
+    let name = name();
+    let drive = DriveDevice::new(Path::from_str(&name), SIZE).await.unwrap();
+    let recorded = |stop: js_sys::Function| {
+        stop.call0(&JsValue::NULL)
+            .unwrap()
+            .unchecked_into::<js_sys::Float64Array>()
+            .to_vec()
+    };
+
+    // A new disk is complete in the first save.
+    let stop = record_writes();
+    drive.sync().await.unwrap();
+    assert_eq!(recorded(stop), [0.0, SIZE as f64]);
+
+    // Two adjacent blocks, one block after the first 32, and the last one.
+    let writes = [BLOCK - 1, 33 * BLOCK + 7, SIZE - 2];
+    for position in writes {
+        drive.write_sync(b"ab", position as u64).unwrap();
+    }
+    let stop = record_writes();
+    drive.sync().await.unwrap();
+    drive.sync().await.unwrap();
+    let block = BLOCK as f64;
+    assert_eq!(
+        recorded(stop),
+        [0.0, 2.0 * block, 33.0 * block, block, 40.0 * block, 512.0]
+    );
+
+    // A failed save keeps its blocks, and the next save adds the later ones.
+    drive.write_sync(b"cd", 5 * BLOCK as u64).unwrap();
+    fail_next_save();
+    assert_eq!(drive.sync().await, Err(Kind::NoSpace));
+    drive.write_sync(b"cd", 9 * BLOCK as u64).unwrap();
+    let stop = record_writes();
+    drive.sync().await.unwrap();
+    assert_eq!(recorded(stop), [5.0 * block, block, 9.0 * block, block]);
+    drop(drive);
+
+    let drive = DriveDevice::new(Path::from_str(&name), SIZE).await.unwrap();
+    let mut expected = vec![0; SIZE];
+    for position in writes {
+        expected[position..position + 2].copy_from_slice(b"ab");
+    }
+    for position in [5 * BLOCK, 9 * BLOCK] {
+        expected[position..position + 2].copy_from_slice(b"cd");
+    }
+    let mut saved = vec![1; SIZE];
+    drive.read_sync(&mut saved, 0).unwrap();
+    assert!(saved == expected, "the saved disk differs from the cache");
+    drop(drive);
+    remove(&name).await;
+}
+
+#[wasm_bindgen_test]
+async fn a_save_restores_a_file_that_changed_outside_the_page() {
+    const SIZE: usize = 4 * 64 * 1024;
+    let name = name();
+    let drive = DriveDevice::new(Path::from_str(&name), SIZE).await.unwrap();
+    let mut expected = vec![7; SIZE];
+    drive.write_sync(&expected, 0).unwrap();
+    drive.sync().await.unwrap();
+
+    for (position, removed) in [(0, true), (SIZE / 2, false)] {
+        if removed {
+            remove(&name).await;
+        } else {
+            cut_file(&name, 512).await;
+        }
+        drive.write_sync(b"new", position as u64).unwrap();
+        expected[position..position + 3].copy_from_slice(b"new");
+        drive.sync().await.unwrap();
+        let saved = js_sys::Uint8Array::from(read_file(&name).await).to_vec();
+        assert!(
+            saved == expected,
+            "removed: {removed}, the saved file differs from the cache"
+        );
+    }
     drop(drive);
     remove(&name).await;
 }
