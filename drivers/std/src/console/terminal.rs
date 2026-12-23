@@ -117,8 +117,8 @@ fn set_attributes(descriptor: BorrowedFd<'_>, requested: TerminalAttributes) -> 
                 updated.c_cc[libc::VINTR] = libc::_POSIX_VDISABLE;
                 updated.c_cc[libc::VEOF] = libc::_POSIX_VDISABLE;
             }
-            // The native example does not handle SIGQUIT, so its default
-            // action would end the process with echo off.
+            // Without `terminal-interrupt`, the native example does not handle
+            // SIGQUIT. The default action would end the process with echo off.
             updated.c_cc[libc::VQUIT] = libc::_POSIX_VDISABLE;
         }
     }

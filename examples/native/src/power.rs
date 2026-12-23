@@ -28,10 +28,16 @@ extern "C" fn on_signal(number: i32) {
     wasm::request_shutdown();
 }
 
-/// Route SIGINT, SIGQUIT and SIGTERM to a lifecycle request (exit status 128 + signal).
+/// Route SIGINT and SIGTERM to a lifecycle request (exit status 128 + signal).
+/// With `terminal-interrupt`, SIGQUIT does the same.
 pub fn install_signal_handlers() {
     #[cfg(unix)]
-    for number in [2, 3, 15] {
+    for number in [
+        2,
+        #[cfg(feature = "terminal-interrupt")]
+        3,
+        15,
+    ] {
         // SIG_ERR is (sighandler_t)-1.
         let previous = unsafe { signal(number, on_signal as *const () as usize) };
         assert_ne!(previous, usize::MAX, "failed to install signal {number}");
@@ -41,7 +47,7 @@ pub fn install_signal_handlers() {
 /// Run the shutdown pipeline, requesting power-off with `status` unless a
 /// request (command or signal) already won. On success the power device
 /// exits the process. Returns only if shutdown failed: the process then
-/// stays alive with every resource retained, and SIGINT, SIGQUIT or SIGTERM forces exit.
+/// stays alive with every resource retained, and SIGINT/SIGTERM forces exit.
 pub async fn finish(
     virtual_file_system: &'static xila::virtual_file_system::VirtualFileSystem,
     time_manager: &'static xila::time::Manager<'static>,
