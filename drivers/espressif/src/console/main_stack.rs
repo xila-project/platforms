@@ -1,16 +1,15 @@
 //! Main-core stack instrumentation for firmware using esp-hal's linker script.
 
-use core::{cell::Cell, ptr};
+use core::cell::Cell;
 
 use critical_section::Mutex;
+use drivers_shared::stack;
 
 unsafe extern "C" {
     static _stack_end_cpu0: u32;
     static _stack_start_cpu0: u32;
     static __stack_chk_guard: u32;
 }
-
-const PATTERN: u32 = 0xa5c3_9e71;
 
 // Leave room for the Xtensa register-window spill area below the live stack
 // pointer, and for any stack activity while painting.
@@ -44,13 +43,9 @@ pub(super) fn paint() {
             return;
         }
 
-        for address in (stack_bottom..limit).step_by(size_of::<u32>()) {
-            if address != guard {
-                // SAFETY: This aligned word is in unused main-core stack
-                // space, below the reserved margin, with interrupts masked.
-                unsafe { ptr::with_exposed_provenance_mut::<u32>(address).write_volatile(PATTERN) };
-            }
-        }
+        // SAFETY: These aligned words are unused main-core stack space, below
+        // the reserved margin, with interrupts masked.
+        unsafe { stack::paint(stack_bottom, limit, Some(guard)) };
         painted_end.set(limit);
     });
 }
@@ -65,16 +60,8 @@ pub(super) fn high_water() -> Option<(usize, usize)> {
         let bottom = (&raw const _stack_end_cpu0).addr();
         let top = (&raw const _stack_start_cpu0).addr();
         let guard = (&raw const __stack_chk_guard).addr();
-        let first_changed = (bottom..limit)
-            .step_by(size_of::<u32>())
-            .find(|&address| {
-                address != guard
-                    // SAFETY: This word was painted with a valid value. Read
-                    // without creating a reference to the stack.
-                    && unsafe { ptr::with_exposed_provenance::<u32>(address).read_volatile() }
-                        != PATTERN
-            })
-            .unwrap_or(limit);
+        // SAFETY: These aligned words of the main stack are always readable.
+        let first_changed = unsafe { stack::lowest_changed_word(bottom, limit, Some(guard)) };
         Some((top - first_changed, top - bottom))
     })
 }
