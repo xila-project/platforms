@@ -1500,3 +1500,38 @@ async fn consoles_filter_independently_before_a_read() {
     select(0).await.unwrap();
     assert_eq!(FIRST.receive(b"\x03"), None);
 }
+
+#[cfg(feature = "terminal-interrupt")]
+#[task::test]
+async fn no_late_interrupt_after_clearing_the_selection() {
+    use super::TerminalInterrupt;
+    use core::sync::atomic::{AtomicBool, Ordering};
+    let manager = task::get_instance();
+    let task = manager.get_current_task_identifier().await;
+    let generation = manager.authority(task).unwrap().generation();
+    let terminal = TerminalInterrupt::new();
+    terminal.initialize(manager);
+    let done = AtomicBool::new(false);
+    core::future::poll_fn(|context| {
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !done.load(Ordering::Acquire) {
+                    terminal.receive(b"\x03");
+                }
+            });
+            let mut late = 0;
+            for _ in 0..20000 {
+                terminal.select(context, generation).unwrap();
+                std::thread::yield_now();
+                terminal.select(context, 0).unwrap();
+                manager.take_interrupt(task).unwrap();
+                std::thread::yield_now();
+                late += usize::from(manager.take_interrupt(task).unwrap());
+            }
+            done.store(true, Ordering::Release);
+            assert_eq!(late, 0);
+        });
+        Poll::Ready(())
+    })
+    .await;
+}

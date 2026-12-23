@@ -91,14 +91,17 @@ impl TerminalInterrupt {
     }
 
     pub fn deliver(&self) {
-        let target = self.update(|state| {
-            core::mem::take(&mut state.pending)
-                .then_some(state.foreground)
-                .flatten()
+        // Clearing the selection must wait until the last signal is sent.
+        critical_section::with(|_| {
+            let target = self.update(|state| {
+                core::mem::take(&mut state.pending)
+                    .then_some(state.foreground)
+                    .flatten()
+            });
+            if let Some(target) = target {
+                let _ = target.interrupt();
+            }
         });
-        if let Some(target) = target {
-            let _ = target.interrupt();
-        }
     }
 
     /// Use from a receive task. None keeps the entire input.
