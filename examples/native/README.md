@@ -374,6 +374,34 @@ installation. The same local bundles work with `--bundle wasm` for the browser
 seed; copy that seed beside the browser runtime as described in its README.
 Local patches rewrite Cargo.lock; do not commit those source substitutions.
 
+## Install a package in the container image
+
+The container image contains the `package` command. Use it to test a package
+that you built and signed, without a board. Put the archive and its public key
+in one directory, and mount this directory in the container:
+
+```sh
+docker volume create xila-state
+xila() {
+  docker run --rm --mount type=volume,src=xila-state,dst=/var/lib/xila \
+    --mount "type=bind,src=$PWD/signed,dst=/mnt/xila/packages,readonly" \
+    IMAGE run --mount host=/mnt/xila/packages,xila=/packages,ro -- "$@"
+}
+xila /applications/executables/package install /packages/example.xpk \
+  --public-key /packages/package.pub
+xila /applications/executables/wasm \
+  /applications/bundles/PACKAGE/executables/EXECUTABLE.wasm
+```
+
+Replace `IMAGE`, `PACKAGE` and `EXECUTABLE`. The installed packages stay in the
+`xila-state` volume. `xila-package key generate` writes the public key file.
+
+- `run` starts the command as the Xila user `root`, so it needs no `sudo`.
+- The image has no network. Without `--public-key`, the installation fails,
+  because the command cannot read a repository.
+- The image has no graphics. A graphical application installs, but it cannot
+  start.
+
 ## Built-in native C sample
 
 The host runtime links `xila-c-demo` from Applications and mounts

@@ -144,6 +144,8 @@ jobs:
           docker rm xila-runtime-signal-test
           test "$signal_status" -eq 143
           run_guest verify
+      - name: Install a local package and run its guest
+        run: tests/container/package_smoke.sh xila-runtime:ci runtime-smoke.wasm
       - name: Exercise Xila CLI shell over stdin
         run: |
           set -eu
@@ -302,6 +304,8 @@ jobs:
           docker rm xila-runtime-signal-test
           test "$signal_status" -eq 143
           run_guest verify
+      - name: Install a local package and run its guest
+        run: tests/container/package_smoke.sh xila-runtime:ci runtime-smoke.wasm
       - name: Exercise Xila CLI shell over stdin
         if: github.event_name != 'pull_request'
         run: |
