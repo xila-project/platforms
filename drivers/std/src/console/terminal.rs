@@ -61,11 +61,27 @@ fn attributes(settings: &libc::termios) -> TerminalAttributes {
         .with_canonical(settings.c_lflag & libc::ICANON != 0)
 }
 
+#[cfg(feature = "terminal-interrupt")]
+pub(super) fn select(
+    descriptor: BorrowedFd<'_>,
+    context: &std::task::Context<'_>,
+    generation: u64,
+) -> Result<()> {
+    let current = attributes(&read_settings(descriptor)?);
+    super::INTERRUPT.select(context, generation)?;
+    if let Err(error) = set_attributes(descriptor, current) {
+        super::INTERRUPT.select(context, 0)?;
+        return Err(error);
+    }
+    Ok(())
+}
+
 fn set_attributes(descriptor: BorrowedFd<'_>, requested: TerminalAttributes) -> Result<()> {
     let mut saved = SAVED_SETTINGS
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let current = read_settings(descriptor)?;
+    #[cfg(not(feature = "terminal-interrupt"))]
     if attributes(&current) == requested {
         return Ok(());
     }
@@ -107,12 +123,28 @@ fn set_attributes(descriptor: BorrowedFd<'_>, requested: TerminalAttributes) -> 
         }
     }
 
+    #[cfg(feature = "terminal-interrupt")]
+    let foreground = super::INTERRUPT.selected();
+    #[cfg(not(feature = "terminal-interrupt"))]
+    let foreground = false;
+    if foreground && requested.is_canonical() {
+        // Make Control+C end a host read without sending SIGINT to Xila.
+        updated.c_cc[libc::VINTR] = libc::_POSIX_VDISABLE;
+        updated.c_cc[libc::VEOL] = 3;
+    }
     ORIGINAL_SETTINGS.get_or_init(|| (descriptor.as_raw_fd(), original));
     // SAFETY: The descriptor is borrowed and updated is initialized.
     if unsafe { libc::tcsetattr(descriptor.as_raw_fd(), libc::TCSANOW, &updated) } != 0 {
         return Err(terminal_error());
     }
-    *saved = (requested != original_attributes).then_some(original);
+    #[cfg(feature = "terminal-interrupt")]
+    {
+        if !requested.is_canonical() {
+            super::INTERRUPT.take_cancelled();
+        }
+        super::INTERRUPT.set_canonical(requested.is_canonical());
+    }
+    *saved = (foreground || requested != original_attributes).then_some(original);
     Ok(())
 }
 

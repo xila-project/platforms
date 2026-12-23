@@ -17,6 +17,10 @@ use std::io::Read;
 #[cfg(unix)]
 mod terminal;
 
+#[cfg(feature = "terminal-interrupt")]
+pub static INTERRUPT: drivers_shared::devices::TerminalInterrupt =
+    drivers_shared::devices::TerminalInterrupt::new();
+
 /// Restores the host terminal settings that the standard input device found
 /// before its first change. Does nothing if the device changed nothing or the
 /// host has no `termios`.
@@ -102,6 +106,12 @@ impl InputReader {
                 // Wait for the reader of a pending end of line too. A terminal
                 // that hung up reports an end of file at once, again and again.
                 while input.buffer.len() >= INPUT_CAPACITY || input.end_line {
+                    // A foreground command may never read. Keep looking for
+                    // Control+C when the input queue fills up.
+                    #[cfg(feature = "terminal-interrupt")]
+                    if !input.end_line && INTERRUPT.active() {
+                        break;
+                    }
                     input = self
                         .space
                         .wait(input)
@@ -117,12 +127,34 @@ impl InputReader {
             #[cfg(not(unix))]
             let hidden_key: Option<HiddenKey> = None;
             let mut input = self.lock();
+            #[cfg(feature = "terminal-interrupt")]
+            if let Ok(count) = result
+                && let Some(rest) = INTERRUPT.defer(&chunk[..count])
+            {
+                input.buffer.clear();
+                input.buffer.extend(rest);
+                let reader = input.waker.take();
+                drop(input);
+                INTERRUPT.deliver();
+                if let Some(reader) = reader {
+                    reader.wake();
+                }
+                continue;
+            }
             match result {
                 // On a terminal, an end of file applies to one read only.
                 Ok(0) if stdin().is_terminal() => input.end_line = true,
                 Ok(0) => input.end = true,
                 Ok(count) => match hidden_key {
-                    None => input.buffer.extend(&chunk[..count]),
+                    None => {
+                        #[cfg(feature = "terminal-interrupt")]
+                        let count = if INTERRUPT.active() {
+                            count.min(INPUT_CAPACITY.saturating_sub(input.buffer.len()))
+                        } else {
+                            count
+                        };
+                        input.buffer.extend(&chunk[..count]);
+                    }
                     // Drop every byte of the cancelled line.
                     Some(HiddenKey::Cancel) => {
                         input.buffer.clear();
@@ -154,6 +186,10 @@ impl InputReader {
             return core::task::Poll::Ready(Ok(0));
         }
         let mut input = self.lock();
+        #[cfg(feature = "terminal-interrupt")]
+        if INTERRUPT.take_cancelled() {
+            return core::task::Poll::Ready(Ok(0));
+        }
         if !input.buffer.is_empty() {
             let count = buffer.len().min(input.buffer.len());
             for (target, byte) in buffer.iter_mut().zip(input.buffer.drain(..count)) {
@@ -244,6 +280,16 @@ impl DirectBaseOperations for StandardInDevice {
             #[cfg(unix)]
             {
                 use std::os::fd::AsFd;
+                #[cfg(feature = "terminal-interrupt")]
+                if command == file_system::character_device::SET_FOREGROUND_TASK::IDENTIFIER {
+                    let generation =
+                        *file_system::character_device::SET_FOREGROUND_TASK::cast_input(_input)?;
+                    terminal::select(stdin().as_fd(), _cx, generation)?;
+                    let reader = InputReader::get();
+                    let _guard = reader.lock();
+                    reader.space.notify_one();
+                    return Ok(());
+                }
                 terminal::control(stdin().as_fd(), command, _input, output)
             }
             #[cfg(not(unix))]
