@@ -13,10 +13,6 @@ nanoflash_version = "0.1.2"
 # Writes the CycloneDX component inventory of the board releases
 # (documentation/decisions/0082).
 cargo_cyclonedx_version = "0.5.10"
-# package_manager commit of the `xila-package` command line that checks the
-# trust anchors of the development releases (trust/README.md, decision 0081).
-# Cargo.lock locks the same commit.
-xila_package_revision = "4e98729d46497552593280173819ea3e674ab2c2"
 node_version = "24.22.0"
 # Playwright of the browser smoke test (`test:browser-smoke` in mise.ci.toml).
 playwright_version = "1.66.1"
@@ -722,15 +718,8 @@ run = "python3 tools/ci/inventory.py"
 
 [tasks."setup:xila-package"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
-description = "Install the xila-package command line of package_manager at xila_package_revision in target/tools (trust/README.md)"
-run = '''
-set -eu
-root="target/tools/xila-package-{{ vars.xila_package_revision }}"
-if [ ! -x "$root/bin/xila-package" ]; then
-  cargo install --locked --git https://github.com/xila-project/package_manager \
-    --rev '{{ vars.xila_package_revision }}' --root "$root" xila-package-builder
-fi
-'''
+description = "Install the xila-package command line of the locked package_manager commit in target/tools (trust/README.md)"
+run = "bash tools/dev/install_xila_package.sh"
 
 [tasks."check:trust-anchors"]
 description = "Verify the signed anchor files of trust/anchors against the development trust store publisher key (decision 0081)"
@@ -741,8 +730,8 @@ if [ -z "$(find trust/anchors -maxdepth 1 -type f 2>/dev/null)" ]; then
   echo "trust/anchors has no signed anchor files: see trust/README.md" >&2
   exit 1
 fi
-"target/tools/xila-package-{{ vars.xila_package_revision }}/bin/xila-package" \
-  anchors verify trust/anchors --public-key trust/anchor-publisher.public
+builder="$(bash tools/dev/install_xila_package.sh)"
+"$builder" anchors verify trust/anchors --public-key trust/anchor-publisher.public
 '''
 
 [tasks."build:wt32-sc01-application"]
