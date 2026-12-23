@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs a local package with the runtime image, then runs its guest.
+# Signs a local package, installs it with the runtime image, then runs its guest.
 # Usage: package_smoke.sh <image> <runtime-smoke.wasm>
 set -euo pipefail
 
@@ -22,8 +22,37 @@ jq --null-input --compact-output --join-output \
     metadata: {summary: "Runtime image test.", license: "Apache-2.0",
       source: "https://github.com/xila-project/platforms", homepage: null, author: null}}' \
   >"$work/content/.xila/manifest.json"
-tar --directory="$work/content" --format=ustar --owner=0 --group=0 --numeric-owner \
-  --mtime=@0 --mode=0644 --create --file="$work/input/smoke.xpk" .xila/manifest.json "$guest"
+archive() {
+  tar --directory="$work/content" --format=ustar --owner=0 --group=0 --numeric-owner \
+    --mtime=@0 --mode=0644 --create --file="$work/input/$1" "${@:2}" "$guest"
+}
+archive unsigned.xpk .xila/manifest.json
+
+# A key file is one byte for the Ed25519 suite and the raw key. The private keys are new for each run.
+tagged_key() {
+  printf '\001'
+  openssl pkey -in "$1" -pubout -outform DER | tail --bytes=32
+}
+for name in developer other; do
+  openssl genpkey -algorithm ed25519 -out "$work/$name.pem"
+  tagged_key "$work/$name.pem" >"$work/input/$name.pub"
+done
+# The signature covers the domain, the tagged key, the 32-bit length and the manifest.
+manifest="$work/content/.xila/manifest.json"
+size="$(stat --format=%s "$manifest")"
+{
+  printf 'XILA-PACKAGE-MANIFEST-V2\0'
+  cat "$work/input/developer.pub"
+  # shellcheck disable=SC2059
+  printf "$(printf '\\x%02x\\x%02x\\x%02x\\x%02x' $((size & 255)) $((size >> 8 & 255)) \
+    $((size >> 16 & 255)) $((size >> 24 & 255)))"
+  cat "$manifest"
+} >"$work/message"
+{
+  printf '\001'
+  openssl pkeyutl -sign -rawin -inkey "$work/developer.pem" -in "$work/message"
+} >"$work/content/.xila/manifest.sig"
+archive signed.xpk .xila/manifest.json .xila/manifest.sig
 
 run_executable() {
   docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
@@ -34,11 +63,24 @@ run_executable() {
 }
 
 package=/applications/executables/package
-if run_executable "$package" install /packages/smoke.xpk; then
-  echo "the image installed an unsigned package without --allow-untrusted" >&2
-  exit 1
-fi
-run_executable "$package" install /packages/smoke.xpk --allow-untrusted
+must_refuse() {
+  local reason="$1" expected="$2" output
+  shift 2
+  if output="$(run_executable "$package" install "$@" 2>&1)"; then
+    echo "the image installed $reason" >&2
+    exit 1
+  fi
+  if ! grep -F "$expected" <<<"$output"; then
+    echo "the image refused $reason for another reason: $output" >&2
+    exit 1
+  fi
+}
+must_refuse "a signed package with another key" InvalidSignature \
+  /packages/signed.xpk --public-key /packages/other.pub
+must_refuse "an unsigned package with a key" MissingSignature \
+  /packages/unsigned.xpk --public-key /packages/developer.pub
+must_refuse "an unsigned package without a key" "package: " /packages/unsigned.xpk
+run_executable "$package" install /packages/signed.xpk --public-key /packages/developer.pub
 run_executable "$package" list | grep -F 'dev.xila.runtime-smoke'
 
 status=0
