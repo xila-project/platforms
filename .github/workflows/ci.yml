@@ -130,7 +130,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: inventory-nano-33-ble
-          path: target/inventory/nano-33-ble.cdx.json
+          path: |
+            target/inventory/nano-33-ble.cdx.json
+            target/inventory/nano-33-ble.licenses.txt
           if-no-files-found: error
       - name: "Report | Download the base branch size report"
         env:
@@ -518,7 +520,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: inventory-${{ matrix.board }}
-          path: target/inventory/${{ matrix.board }}.cdx.json
+          path: |
+            target/inventory/${{ matrix.board }}.cdx.json
+            target/inventory/${{ matrix.board }}.licenses.txt
           if-no-files-found: error
       - name: "Report | Download the base branch size report"
         if: matrix.size-report

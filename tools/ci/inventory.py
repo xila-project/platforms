@@ -5,7 +5,8 @@ in target/build-record/BOARD. Cargo resolves the packages of that build.
 cargo-cyclonedx describes them. It resolves features across the whole
 workspace, so its own list holds packages that the image does not contain.
 The script adds the native libraries, the Rust standard library, the
-bootloader and the application bundles of the storage image
+bootloader and the application bundles of the storage image. It also writes
+the license and notice texts of the same components
 (documentation/decisions/0082).
 """
 
@@ -17,6 +18,8 @@ from pathlib import Path
 import re
 import subprocess
 import uuid
+
+import license_texts
 
 REPOSITORY = "https://github.com/xila-project/platforms"
 # The boards whose storage image holds application bundles, and the seed
@@ -48,9 +51,12 @@ def header_version(path, names):
     return ".".join(parts)
 
 
+def littlefs_source(features):
+    return "littlefs-patched" if "unstable-littlefs-patched" in features else "littlefs"
+
+
 def littlefs_version(directory, features):
-    source = "littlefs-patched" if "unstable-littlefs-patched" in features else "littlefs"
-    path = directory / source / "lfs.h"
+    path = directory / littlefs_source(features) / "lfs.h"
     match = re.search(r"^#define LFS_VERSION (0x[0-9a-f]{8})", path.read_text(), re.MULTILINE)
     if not match:
         raise ValueError(f"{path}: no LFS_VERSION")
@@ -202,6 +208,41 @@ def native_components(packages, directories):
                 "PART_OF_PACKAGE in tools/ci/inventory.py"
             )
     return components
+
+
+def native_source(name, directory, features):
+    """The directory of the C sources of a package of NATIVE_LIBRARIES."""
+    sources = {"lvgl-rust-sys": "lvgl", "wamr-sys": "wasm-micro-runtime"}
+    return directory / (sources.get(name) or littlefs_source(features))
+
+
+def component_texts(
+    metadata, packages, directories, native, applications, system_root, root,
+):
+    """The license files of the source of each component, by `bom-ref`."""
+    described = {
+        (item["name"], item["version"], commit_of(item["source"])): item
+        for item in metadata["packages"]
+    }
+    sources, excluded = {}, set()
+    for key, component in native.items():
+        library = native_source(key[0], directories[key], packages[key]["features"])
+        sources[component["bom-ref"]] = license_texts.source_texts(library, library)
+        # The texts of a library belong to it, not to a package around it.
+        excluded.add(library)
+        # The patched and the released LittleFS are beside each other.
+        if key[0] == "littlefs2-sys":
+            excluded |= {directories[key] / "littlefs", directories[key] / "littlefs-patched"}
+    for key in packages:
+        item, directory = described[key], directories[key]
+        stop = license_texts.repository_root(directory, item["source"], root)
+        sources[package_reference(key)] = license_texts.source_texts(
+            directory, stop, item["license_file"], excluded,
+        )
+    sources["rust-standard-library"] = license_texts.standard_library_texts(system_root)
+    for component in applications:
+        sources[component["bom-ref"]] = license_texts.bundle_texts(component)
+    return sources
 
 
 def standard_library(version_output, toolchain):
@@ -417,18 +458,30 @@ def inventory(board, output, root):
     bootloader = release / f"{board}-bootloader.bin"
     if bootloader.is_file():
         additional.append(bootloader_component(bootloader))
-    additional += application_components(board, root, os.environ)
+    applications = application_components(board, root, os.environ)
+    additional += applications
 
     commit = run(["git", "-C", str(root), "rev-parse", "HEAD"]).strip()
     timestamp = run(["git", "-C", str(root), "show", "-s", "--format=%cI", "HEAD"]).strip()
+    native = native_components(packages, directories)
     result = compose(
         board, commit, timestamp, document["metadata"]["tools"], root_key, components, edges,
-        native_components(packages, directories), additional, images,
+        native, additional, images,
+    )
+    system_root = Path(run([rustc, "--print", "sysroot"]).strip())
+    texts = license_texts.render(
+        board, commit, result["components"],
+        component_texts(
+            metadata, packages, directories, native, applications, system_root, root,
+        ),
     )
     output.mkdir(parents=True, exist_ok=True)
     path = output / f"{board}.cdx.json"
     path.write_text(json.dumps(result, indent=2) + "\n")
     print(f"{path}: {len(result['components'])} components")
+    path = output / f"{board}.licenses.txt"
+    path.write_text(texts, encoding="utf-8")
+    print(f"{path}: {path.stat().st_size} bytes")
 
 
 def main():
