@@ -56,6 +56,16 @@ const fn get_heap_start() -> *mut u8 {
 
 const PAGE_SIZE: usize = 65536;
 
+/// The free bytes that the heap keeps after each allocation.
+///
+/// The browser gives more memory only when the heap asks for it, and
+/// [`ManagerTrait::get_free`] counts the memory that the heap already has. Core
+/// refuses a graphics call when less than 16 KiB is free (`RESERVED_BYTES` in
+/// its `graphics::call`), so a heap that grows only after a failed allocation
+/// stops applications while the browser still has memory
+/// (xila-project/applications#646).
+const FREE_RESERVE: usize = 16 * 1024;
+
 struct Inner {
     /// The linked list allocator heap
     heap: Heap,
@@ -73,6 +83,19 @@ impl Inner {
         }
 
         Some(new_size_rounded)
+    }
+
+    /// Allocates, then grows the heap when less than [`FREE_RESERVE`] is free.
+    unsafe fn allocate(&mut self, layout: Layout) -> Option<NonNull<u8>> {
+        let pointer = unsafe { self.allocate_first_fit(layout) }?;
+        // When the browser refuses, the allocation is still valid and
+        // `get_free` reports the low memory.
+        if self.heap.free() < FREE_RESERVE
+            && let Some(size) = unsafe { self.expand(FREE_RESERVE) }
+        {
+            unsafe { self.heap.extend(size) };
+        }
+        Some(pointer)
     }
 
     unsafe fn allocate_first_fit(&mut self, layout: Layout) -> Option<NonNull<u8>> {
@@ -132,7 +155,7 @@ impl ManagerTrait for MemoryManager {
         }
 
         self.0
-            .lock(|inner| unsafe { inner.borrow_mut().allocate_first_fit(layout) })
+            .lock(|inner| unsafe { inner.borrow_mut().allocate(layout) })
     }
 
     unsafe fn deallocate(&self, pointer: core::ptr::NonNull<u8>, layout: memory::Layout) {
@@ -183,6 +206,25 @@ mod tests {
             heap,
             is_initialized: true,
         })))
+    }
+
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn the_growing_heap_keeps_the_free_reserve() {
+        // The size of a small LVGL object. 1 MiB of them makes the heap grow
+        // several times.
+        const SIZE: usize = 200;
+        let manager = memory::global_manager();
+        let total = manager.get_total_size();
+        let mut blocks = alloc::vec::Vec::new();
+        for _ in 0..1024 * 1024 / SIZE {
+            blocks.push(Box::<[u8]>::new_uninit_slice(SIZE));
+            assert!(
+                manager.get_free() >= FREE_RESERVE,
+                "{} bytes free",
+                manager.get_free()
+            );
+        }
+        assert!(manager.get_total_size() > total);
     }
 
     testing_support::implement_memory_manager_tests!(
