@@ -298,9 +298,9 @@ Replace the two budgets and the two reasons with your measurements. Decision
 ### 1.9 Add the build to continuous integration
 
 Add a row to the matrix of the job `espressif-boards` in
-`.github/workflows/ci.yml`:
+`.github/workflows/boards.yml`:
 
-```diff .github/workflows/ci.yml
+```diff .github/workflows/boards.yml
 +          - board: my-panel
 +            name: My Panel
 +            xtensa: true
@@ -700,7 +700,7 @@ Before you send part 1 and part 2:
   the console and the installation;
 - [ ] the board is in the tables of
   [`examples/boards/README.md`](../examples/boards/README.md);
-- [ ] the size budget and the row in `.github/workflows/ci.yml` exist;
+- [ ] the size budget and the row in `.github/workflows/boards.yml` exist;
 - [ ] the description lists the tests that ran on the board, and the parts that
   no person tested.
 
@@ -855,7 +855,7 @@ Add the board to "Board release files" in the root
 stops on a file that this list does not have. Then let continuous integration
 build the release files:
 
-```diff .github/workflows/ci.yml
+```diff .github/workflows/boards.yml
 -            task: build:my-panel-application
 +            task: release:my-panel
              cache: esp32s3
@@ -918,7 +918,7 @@ mise -E ci run ci:quality-extra
 | `Cargo.toml`, `Cargo.lock` | Yes | | |
 | `tools/dev/build_espressif_image.sh` | Yes | | For verified HTTPS |
 | `mise.toml` | `build:`, `flash:` | Test features of a new driver | `image:` |
-| `.github/workflows/ci.yml`, `tools/ci/size_budgets.toml` | Yes | | For versioned releases |
+| `.github/workflows/boards.yml`, `tools/ci/size_budgets.toml` | Yes | | For versioned releases |
 | `examples/boards/README.md` | Yes | | |
 | `drivers/shared/`, `drivers/espressif/` | | For a new driver | |
 | `tools/ci/stack_frames.py`, `stack_frames.toml`, `test_workflows.py` | | | For versioned releases |

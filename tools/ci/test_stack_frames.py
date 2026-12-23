@@ -8,9 +8,8 @@ import textwrap
 import unittest
 from unittest import mock
 
-import yaml
-
 import stack_frames
+from workflow_jobs import ci_jobs
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -248,8 +247,7 @@ class Policy(unittest.TestCase):
                 self.assertRegex(entry["issue"], r"^https://github\.com/xila-project/\w+/issues/\d+$")
 
     def test_ci_checks_the_default_build_of_every_board(self):
-        workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
-        job = workflow["jobs"]["espressif-boards"]
+        job = ci_jobs()["espressif-boards"]
         rows = [row for row in job["strategy"]["matrix"]["include"] if row.get("stack-frames")]
         # A row with `stack-frames-elf` checks another build of the board. It
         # does not replace the check of the default build.

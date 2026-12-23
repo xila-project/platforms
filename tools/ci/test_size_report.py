@@ -10,9 +10,8 @@ import textwrap
 import unittest
 from unittest import mock
 
-import yaml
-
 import size_report
+from workflow_jobs import ci_jobs
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -259,7 +258,7 @@ class RepositoryBudgets(unittest.TestCase):
         self.assertTrue(self.boards)
 
     def test_the_budgets_cover_the_boards_that_ci_reports(self):
-        jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
+        jobs = ci_jobs()
         reported = {
             row["board"]
             for job in ("espressif-boards", "raspberry-pi-boards")
@@ -274,7 +273,7 @@ class RepositoryBudgets(unittest.TestCase):
         self.assertEqual(set(self.boards), reported)
 
     def test_the_ci_jobs_report_before_they_end(self):
-        jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
+        jobs = ci_jobs()
         for name in ("nano-33-ble", "stm32f746g-discovery", "espressif-boards", "espressif-emulator",
                      "raspberry-pi-boards"):
             job = jobs[name]
