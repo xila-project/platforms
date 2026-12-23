@@ -13,6 +13,8 @@ use core::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
+#[cfg(feature = "heap-statistics")]
+use memory::HeapRegionStatistics;
 use memory::{CapabilityFlags, Layout, ManagerTrait, RegionDescriptor, RegionManager, Statistics};
 
 /// Default threshold (in bytes) at or above which eligible allocations prefer PSRAM.
@@ -244,6 +246,11 @@ fn allocation_capabilities(capabilities: CapabilityFlags) -> CapabilityFlags {
 }
 
 impl ManagerTrait for MemoryManager {
+    #[cfg(feature = "heap-statistics")]
+    fn get_heap_region_statistics(&self, start_index: usize) -> Option<HeapRegionStatistics> {
+        self.inner.get_heap_region_statistics(start_index)
+    }
+
     unsafe fn allocate(
         &self,
         capabilities: CapabilityFlags,

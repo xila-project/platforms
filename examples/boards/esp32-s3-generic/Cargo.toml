@@ -31,6 +31,7 @@ default = [
   "log-ring",
   "package-installer",
   "package-slh-dsa-sha2-128s",
+  "package-updates",
   "wasm-engine-wamr",
   "watchdog",
   "wifi",
@@ -54,6 +55,8 @@ wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 # Install WebAssembly applications from packages.
 package-installer = ["firmware/package-installer"]
+# List and install the available package updates.
+package-updates = ["firmware/package-updates"]
 # Verify Ed25519 plus SLH-DSA-SHA2-128s hybrid signatures in the installer.
 # The official registry and the official packages need it (decision 0063).
 package-slh-dsa-sha2-128s = ["firmware/package-slh-dsa-sha2-128s"]

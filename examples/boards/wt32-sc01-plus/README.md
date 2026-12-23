@@ -351,11 +351,12 @@ applies the leased address, default route and DNS server. Saving credentials
 for the same network name on the device keeps the existing static IPv4
 settings. Joining a different network name removes them
 and switches to DHCP, so the saved profile has only the first two lines.
-Switching between different DHCP network names clears the previous address,
-route and DNS lease before reporting the new link up. Reconnecting to the
-same network name keeps the DHCP client and its lease. Only the name is
-compared, so moving between two access points that share a name but serve
-different subnets keeps the old lease until the board reboots.
+The station restarts DHCP when the lease can be wrong: it joins another network
+name, it joins another access point of the same network, or the radio was off.
+The restart clears the previous address, route and DNS server before the new
+link is reported up. A reconnection to the same access point keeps the lease.
+Roaming between access points of one network also restarts DHCP. An open
+connection can continue only when the server gives the same address again.
 
 To restore static addressing after switching networks, provision the
 five-line profile for the desired network and reboot. The firmware reads the

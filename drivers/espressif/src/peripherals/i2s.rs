@@ -22,6 +22,9 @@
 //! 64 bits. Other configurations return `Unsupported`. 24-bit samples need
 //! 32-bit slots.
 //!
+//! A started stream holds the audio sleep lock until its stop, so the system
+//! does not enter light sleep, also while the stream has no samples to send.
+//!
 //! The driver uses no DMA interrupt, so the transmitter stays in blocking mode
 //! and runs on any executor. While the DMA runs or a writer waits for space, a
 //! task checks the ring once for each descriptor period and signals readiness.
@@ -51,7 +54,10 @@ use esp_hal::{
 };
 pub use peripherals::i2s::Configuration;
 use peripherals::i2s::{Capabilities, Directions, Error, I2sController, Role, Standard, Status};
-use task::{Manager, TaskIdentifier};
+use task::{
+    Manager, TaskIdentifier,
+    power::{LockClass, SleepLock},
+};
 
 #[cfg(feature = "i2s-diagnostics")]
 pub mod diagnostics;
@@ -141,6 +147,9 @@ struct State {
     /// Set when the DMA stopped before full descriptors (`can_start`).
     resume: bool,
     callback: Option<fn()>,
+    /// Held from start to stop: light sleep stops the I2S clock and the DMA,
+    /// also between two starts of the DMA after an underrun.
+    sleep_lock: Option<SleepLock>,
 }
 
 impl State {
@@ -256,6 +265,7 @@ impl State {
             }
         };
         self.ring = Some(ring);
+        self.sleep_lock = Some(SleepLock::acquire(LockClass::Audio));
         self.transmit = Transmit::Idle(transmitter);
         self.underruns = 0;
         self.position = 0;
@@ -277,6 +287,7 @@ impl State {
             Transmit::Failed => Transmit::Failed,
         };
         self.ring = None;
+        self.sleep_lock = None;
     }
 }
 
@@ -347,6 +358,14 @@ pub fn hardware_configuration(configuration: &Configuration) -> Result<TdmConfig
 /// One I2S transmitter.
 pub struct EspI2s {
     shared: &'static Shared,
+}
+
+impl Drop for EspI2s {
+    /// The state outlives the controller, so a running stream would keep its
+    /// ring and its sleep lock with no way to stop it.
+    fn drop(&mut self) {
+        self.shared.with(State::stop);
+    }
 }
 
 impl I2sController for EspI2s {
@@ -528,6 +547,7 @@ impl EspI2s {
                 position: 0,
                 resume: false,
                 callback: None,
+                sleep_lock: None,
             })),
             waiting: Signal::new(),
             writer: AtomicBool::new(false),

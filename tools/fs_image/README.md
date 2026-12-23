@@ -42,6 +42,47 @@ The official package registry is seeded as the `xila` repository
 trust prompt. The firmware needs the feature `package-slh-dsa-sha2-128s` to
 verify this key.
 
+## Other registries
+
+A profile (`--bundle`) seeds the `xila` repository. Two options change this:
+
+- `--repository <file>` adds a repository file. Repeat the option for each
+  registry. The installer then needs no trust prompt for this registry.
+- `--no-xila-repository` leaves out the `xila` repository.
+
+```sh
+cargo run -p xila-fs-image -- headless.img --bundle headless --bundles-dir bundles \
+  --repository example.json --no-xila-repository
+```
+
+The file follows
+[`repository.schema.json`](https://github.com/xila-project/package_manager/blob/main/schemas/repository.schema.json),
+and its name is the field `name` with `.json`. For a registry that
+`xila-package registry` made, this command writes the file:
+
+```sh
+printf '{"format_version":2,"name":"example","url":"https://packages.example.com","root_key":"%s","root_version":0,"index_version":0}\n' "$(jq -r '.root_keys[0].public_key' registry/root.json)" > example.json
+```
+
+`fs_image` checks each file with the decoder of the installer, which accepts an
+HTTPS URL only. It refuses a file whose name does not agree with `name`, and two
+repositories with the same name. A file named `xila.json` needs
+`--no-xila-repository`. Both options need `--bundle`; with `--root`, put the
+files in the directory itself.
+
+The `image:headless-seed`, `image:wt32-sc01` and `image:wt32-sc01-plus` tasks
+pass these options on. Give them after `--`, with a path that is absolute or
+relative to the repository root:
+
+```sh
+mise run image:wt32-sc01-plus -- --repository example.json
+```
+
+Check that the firmware of the board supports the signature suite of the
+registry. The hybrid suite needs the Cargo feature `package-slh-dsa-sha2-128s`.
+
+## Profile contents
+
 Each application is seeded as a self-contained bundle at
 `/applications/bundles/<package-id>/` (`.xila/manifest.json`, `executables/`,
 `shortcuts/`, ...), exactly as an installed package. Bundle directories come

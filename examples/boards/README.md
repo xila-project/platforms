@@ -40,8 +40,11 @@ Each board crate:
 `target/espressif-emulator/BOARD.elf`. Emulator builds merge a flash image
 at `target/espressif-emulator/BOARD-flash.bin`. The generic board builds write
 an application image at `target/espressif-emulator/BOARD-application.bin`.
-To add a board, add its folder, a `build:BOARD` task in `mise.toml` and a
-CI matrix entry.
+To add a board, follow
+[Add a board with a screen](../../documentation/add-a-board-with-a-screen.md).
+The guide goes from the copy of a board folder to a pull request. It lists the
+supported displays and touch controllers, the bootloader and the files of a
+published image.
 
 To compile and copy only the ELF, run
 `bash tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD elf`

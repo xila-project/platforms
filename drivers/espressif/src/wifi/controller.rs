@@ -38,8 +38,8 @@ use virtual_file_system::VirtualFileSystem;
 use super::{
     INTERNAL_HEAP, MINIMUM_FREE_INTERNAL_HEAP, Peripherals, allocation, configuration,
     profile::{
-        Profile, StaticAddress, address_for_station, needs_dhcp_restart, retry_station,
-        validate_station,
+        Association, Profile, StaticAddress, address_for_station, forget_access_point,
+        needs_dhcp_restart, retry_station, validate_station,
     },
 };
 use crate::memory::MemoryManager;
@@ -289,7 +289,7 @@ pub(super) async fn run(
         file_system,
         task,
         address: profile.and_then(|profile| profile.address),
-        last_associated_network: None,
+        last_association: None,
     };
 
     let mut start_now = match file_system.get_statistics(&STARTUP_MARKER).await {
@@ -366,10 +366,6 @@ pub(super) async fn run(
             // The existing executor remains on the scheduler's main thread.
             allocation::internal(|| {
                 esp_rtos::start(timer);
-                // `esp_rtos::start` also starts the application core, which the
-                // crash report flags as unhalted only from now on.
-                #[cfg(all(feature = "crash", feature = "esp32s3"))]
-                crate::crash::mark_secondary_core_started();
                 allocation::record_main_task();
             });
         }
@@ -428,6 +424,7 @@ pub(super) async fn run(
         .await;
         // Deinitializing the controller shuts down Wi-Fi and the modem clocks.
         allocation::internal(|| drop(radio));
+        forget_access_point(&mut storage.last_association);
         #[cfg(all(feature = "power-management", feature = "esp32s3"))]
         drop(network_sleep_lock);
         update_state(|state| {
@@ -446,7 +443,7 @@ struct Storage {
     file_system: &'static VirtualFileSystem,
     task: TaskIdentifier,
     address: Option<StaticAddress>,
-    last_associated_network: Option<WifiSsid>,
+    last_association: Option<Association>,
 }
 
 impl Storage {
@@ -698,7 +695,12 @@ async fn try_connect(
                     .await
                     .map(|()| storage.address = None)
             }
-            None if needs_dhcp_restart(storage.last_associated_network, &station.ssid) => {
+            None if needs_dhcp_restart(
+                storage.last_association.as_ref(),
+                &station.ssid,
+                information.bssid,
+            ) =>
+            {
                 configuration::restart_dhcp(storage.file_system, storage.task).await
             }
             _ => Ok(()),
@@ -708,7 +710,7 @@ async fn try_connect(
             log::warning!("Wi-Fi: cannot update addressing ({error})");
             return Err(WifiConnectionErrorKind::DRIVER);
         }
-        storage.last_associated_network = Some(station.ssid);
+        storage.last_association = Some((station.ssid, information.bssid));
         Ok(information)
     }
     .await;

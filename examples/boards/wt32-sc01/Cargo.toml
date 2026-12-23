@@ -55,6 +55,7 @@ one_wire = ["firmware/one_wire"]
 # examples/boards/README.md for the flash cost of each.
 default = [
   "first-boot-assistant",
+  "heap-statistics",
   "log-ring",
   "wasm-engine-wamr",
   "neural-network",
@@ -78,6 +79,8 @@ wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
 # The on-device package installer. The seed contains extracted applications.
 # See examples/boards/README.md and platforms#375.
 package-installer = ["firmware/package-installer"]
+# The free blocks of each heap region in System activity.
+heap-statistics = ["firmware/heap-statistics"]
 # Verify Ed25519 plus SLH-DSA-SHA2-128s hybrid signatures in the installer.
 # The official registry and the official packages need it (decision 0063).
 package-slh-dsa-sha2-128s = ["firmware/package-slh-dsa-sha2-128s"]

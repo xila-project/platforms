@@ -26,8 +26,29 @@ pub(super) fn address_for_station(
     address.filter(|_| preferred.is_some_and(|preferred| preferred.ssid == station.ssid))
 }
 
-pub(super) fn needs_dhcp_restart(previous: Option<WifiSsid>, next: &WifiSsid) -> bool {
-    previous.is_some_and(|previous| previous.as_bytes() != next.as_bytes())
+/// The network name and the access point address of an association.
+pub(super) type Association = (WifiSsid, [u8; 6]);
+
+/// Whether the lease of the `previous` association can be wrong for the next
+/// one. Two networks can share a name, so another access point also restarts
+/// DHCP. A reconnection to the same access point keeps the lease, and with it
+/// the open connections. The first association has no lease to drop.
+pub(super) fn needs_dhcp_restart(
+    previous: Option<&Association>,
+    ssid: &WifiSsid,
+    bssid: [u8; 6],
+) -> bool {
+    previous.is_some_and(|(previous_ssid, previous_bssid)| {
+        *previous_bssid != bssid || previous_ssid.as_bytes() != ssid.as_bytes()
+    })
+}
+
+/// Makes the next association restart DHCP, for a radio that was off: the
+/// board can be in another place. No access point has the address zero.
+pub(super) fn forget_access_point(previous: &mut Option<Association>) {
+    if let Some((_, bssid)) = previous {
+        *bssid = [0; 6];
+    }
 }
 
 pub(super) fn retry_station(station: &WifiClientConfiguration) -> WifiClientConfiguration {
@@ -58,21 +79,27 @@ mod policy_tests {
     }
 
     #[test]
-    fn dhcp_restarts_only_after_changing_network_names() {
-        let home = Profile::parse(b"home\npassword").unwrap().station;
-        let mut other_access_point = home.clone();
-        other_access_point.bssid = [1, 2, 3, 4, 5, 6];
-        other_access_point.use_bssid = 1;
-        other_access_point.ssid.bytes[31] = 1;
-        let hotspot = Profile::parse(b"hotspot\npassword").unwrap().station;
+    fn dhcp_restarts_when_the_network_can_differ() {
+        let home = Profile::parse(b"home\npassword").unwrap().station.ssid;
+        let mut padded = home;
+        padded.bytes[31] = 1;
+        let hotspot = Profile::parse(b"hotspot\npassword").unwrap().station.ssid;
+        let first = [1; 6];
+        let second = [2; 6];
+        let mut previous = None;
 
-        assert!(!needs_dhcp_restart(None, &home.ssid));
-        assert!(!needs_dhcp_restart(
-            Some(home.ssid),
-            &other_access_point.ssid
-        ));
-        assert!(needs_dhcp_restart(Some(home.ssid), &hotspot.ssid));
-        assert!(needs_dhcp_restart(Some(hotspot.ssid), &home.ssid));
+        assert!(!needs_dhcp_restart(previous.as_ref(), &home, first));
+        forget_access_point(&mut previous);
+        assert!(!needs_dhcp_restart(previous.as_ref(), &home, first));
+
+        previous = Some((home, first));
+        assert!(!needs_dhcp_restart(previous.as_ref(), &padded, first));
+        // The same name on another access point.
+        assert!(needs_dhcp_restart(previous.as_ref(), &home, second));
+        assert!(needs_dhcp_restart(previous.as_ref(), &hotspot, first));
+        // The radio was off.
+        forget_access_point(&mut previous);
+        assert!(needs_dhcp_restart(previous.as_ref(), &home, first));
     }
 
     #[test]

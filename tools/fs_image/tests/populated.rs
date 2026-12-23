@@ -5,6 +5,9 @@ use std::{
     process::Command,
     sync::atomic::{AtomicU64, Ordering},
 };
+// The image is read back with the file system of the firmware.
+tools_image::instantiate_global_allocator!();
+
 static NEXT: AtomicU64 = AtomicU64::new(0);
 struct Fixture(PathBuf);
 impl Fixture {
@@ -345,4 +348,151 @@ fn both_profiles_require_the_digits_bundle() {
         assert!(String::from_utf8_lossy(&output.stderr).contains("missing bundle dev.xila.digits"));
         assert!(!image.exists());
     }
+}
+
+const EXAMPLE_REPOSITORY: &str = r#"{"format_version":2,"name":"example","url":"https://packages.example.com","root_key":"ed25519+slh-dsa-sha2-128s:g03hug8YWsYOhS9pogpnnsB58IOBHA0WAiygQxDNNB9BSetMbjvFESQI3nZr2nXZKAFaxScAfX3F0qLmjRTgAA==","root_version":0,"index_version":0}"#;
+
+fn build_with_repositories(f: &Fixture, image: &str, arguments: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_fs_image"))
+        .current_dir(&f.0)
+        .args([image, "1048576", "--layout", "raw"])
+        .args(["--bundle", "headless", "--bundles-dir", "root"])
+        .args(arguments)
+        .output()
+        .unwrap()
+}
+
+/// The content of a repository file of a raw image, if the image has it.
+fn repository(image: &std::path::Path, name: &str) -> Option<Vec<u8>> {
+    use file_system::{AccessFlags, BaseOperations, Context, FileSystemOperations};
+    let drive: &'static tools_image::FileDrive = Box::leak(Box::new(
+        tools_image::FileDrive::open_with_block_size(image, 4096)
+            .unwrap()
+            .with_flash_erase(),
+    ));
+    let file_system =
+        little_fs::FileSystem::new(drive, little_fs::Options::new(256).set_block_cycles(500))
+            .unwrap();
+    let path = format!("/configuration/system/packages/repositories/{name}.json");
+    let mut context = Context::new_empty();
+    let found = file_system.lookup_file(
+        &mut context,
+        path.as_str().as_ref(),
+        AccessFlags::Read.into(),
+    );
+    let content = found.is_ok().then(|| {
+        let mut content = vec![0; 1024];
+        let count = file_system
+            .read_sync(&mut context, &mut content, 0)
+            .unwrap();
+        file_system.close(&mut context).unwrap();
+        content.truncate(count);
+        content
+    });
+    drop(file_system);
+    drive.close();
+    content
+}
+
+#[test]
+fn repository_options_add_and_leave_out_registries() {
+    let f = Fixture::new();
+    fs::write(f.0.join("example.json"), EXAMPLE_REPOSITORY).unwrap();
+    let second = EXAMPLE_REPOSITORY.replace("\"example\"", "\"second\"");
+    fs::write(f.0.join("second.json"), &second).unwrap();
+    for (image, arguments, xila) in [
+        (
+            "added.img",
+            &[
+                "--repository",
+                "example.json",
+                "--repository",
+                "second.json",
+            ][..],
+            true,
+        ),
+        (
+            "alone.img",
+            &[
+                "--no-xila-repository",
+                "--repository",
+                "example.json",
+                "--repository",
+                "second.json",
+            ][..],
+            false,
+        ),
+    ] {
+        let output = build_with_repositories(&f, image, arguments);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let image = f.0.join(image);
+        assert_eq!(repository(&image, "xila").is_some(), xila);
+        assert_eq!(
+            repository(&image, "example").unwrap(),
+            EXAMPLE_REPOSITORY.as_bytes()
+        );
+        assert_eq!(repository(&image, "second").unwrap(), second.as_bytes());
+    }
+}
+
+#[test]
+fn repository_options_refuse_bad_files() {
+    let f = Fixture::new();
+    fs::create_dir(f.0.join("other")).unwrap();
+    fs::write(f.0.join("example.json"), EXAMPLE_REPOSITORY).unwrap();
+    fs::write(f.0.join("other/example.json"), EXAMPLE_REPOSITORY).unwrap();
+    fs::write(f.0.join("renamed.json"), EXAMPLE_REPOSITORY).unwrap();
+    fs::write(f.0.join("broken.json"), "{}").unwrap();
+    fs::write(
+        f.0.join("other/plain.json"),
+        EXAMPLE_REPOSITORY
+            .replace("\"example\"", "\"plain\"")
+            .replace("https://", "http://"),
+    )
+    .unwrap();
+    fs::write(
+        f.0.join("xila.json"),
+        EXAMPLE_REPOSITORY.replace("\"example\"", "\"xila\""),
+    )
+    .unwrap();
+    for (arguments, message) in [
+        (&["--repository", "absent.json"][..], "absent.json"),
+        (&["--repository", "broken.json"], "invalid repository file"),
+        (
+            &["--repository", "other/plain.json"],
+            "invalid repository file",
+        ),
+        (
+            &["--repository", "renamed.json"],
+            "must have the name example.json",
+        ),
+        (
+            &[
+                "--repository",
+                "example.json",
+                "--repository",
+                "other/example.json",
+            ],
+            "two repository files",
+        ),
+        (&["--repository", "xila.json"], "two repository files"),
+        (&["--repository"], "requires a file"),
+    ] {
+        let output = build_with_repositories(&f, "bad.img", arguments);
+        assert!(!output.status.success(), "{arguments:?}");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(error.contains(message), "{arguments:?}: {error}");
+        assert!(!f.0.join("bad.img").exists());
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_fs_image"))
+        .arg(f.0.join("bad.img"))
+        .arg("--no-xila-repository")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("require --bundle"));
 }

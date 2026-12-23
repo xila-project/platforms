@@ -8052,6 +8052,7 @@ dependencies = [
  "xila-file-system",
  "xila-little-fs",
  "xila-local-time",
+ "xila-package-manifest",
  "xila-startup-application",
  "xila-tools-image",
  "xila-users",

@@ -101,6 +101,7 @@ draft waits for platforms#246.
 | [0080](0080-generic-images-for-development-boards.md) | One generic headless image for each Espressif development board family | Accepted | 2026-12-20 |
 | [0081](0081-verified-https-in-wt32-sc01-plus-development-releases.md) | Build verified HTTPS into the WT32-SC01 Plus development releases | Proposed | 2026-12-21 |
 | [0082](0082-component-inventory-of-board-releases.md) | Publish a CycloneDX component inventory of each board image | Proposed | 2026-12-22 |
+| [0083](0083-boot-development-releases-in-the-emulator.md) | Boot a development release commit in the emulator before publication | Accepted | 2026-12-22 |
 | [0084](0084-test-the-demonstration-before-publication.md) | Test the browser demonstration before publication | Accepted | 2026-12-22 |
 | [0085](0085-seed-package-origins.md) | Seed an origin record for each released application | Accepted | 2026-12-22 |
 | [0087](0087-restart-espressif-boards-after-a-panic.md) | Restart the Espressif boards by software after a panic | Accepted | 2026-12-22 |
