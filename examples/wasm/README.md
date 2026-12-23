@@ -256,7 +256,9 @@ example before it offered this setting. Xila remembers explicit choices when
 browser preferences are available.
 
 Changing the switch or choosing another disk restarts Xila. Leaving a
-running saved disk saves pending changes first. A Web Lock allows only one
+running saved disk saves pending changes first. Xila gives the open
+applications 5 seconds to stop. After that time, it saves the disk again and
+restarts without them. A Web Lock allows only one
 tab to open a given saved disk at a time. Removing an inactive saved disk
 requires confirmation and permanently deletes its contents.
 
@@ -326,11 +328,11 @@ npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 XILA_BROWSER_EXAMPLE_ADDRESS=http://localhost:8080 \
 node --test --test-concurrency=1 \
-  examples/wasm/tests/{browser_start_message,browser_keyboard,browser_disk_modes,browser_application_upload}.test.mjs
+  examples/wasm/tests/{browser_start_message,browser_keyboard,browser_disk_modes,browser_disk_change,browser_application_upload}.test.mjs
 ```
 
-The demonstration workflow runs the start, keyboard and upload tests on the
-built English page before it publishes the page
+The demonstration workflow runs the start, keyboard, disk change and upload
+tests on the built English page before it publishes the page
 ([decision 0084](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)).
 After `mise -E ci run pages:build`, `mise -E ci run test:browser-smoke` runs the
 same tests, with the signed package path.

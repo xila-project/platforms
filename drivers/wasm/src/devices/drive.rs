@@ -87,7 +87,17 @@ extern "C" {
     fn release(this: &Reservation);
 }
 
-#[wasm_bindgen(module = "/src/devices/seed.mjs")]
+// The web-sys method does not catch an exception, so a browser without this
+// method would stop the save task and `sync` would never return.
+#[wasm_bindgen]
+extern "C" {
+    type WritableFileHandle;
+
+    #[wasm_bindgen(method, catch, js_name = createWritable)]
+    fn create_writable(this: &WritableFileHandle) -> Result<js_sys::Promise, JsValue>;
+}
+
+#[wasm_bindgen(module = "/src/devices/seed.js")]
 extern "C" {
     #[wasm_bindgen(catch, js_name = importSeed)]
     async fn import_seed(url: &str, data: &Uint8Array) -> Result<(), JsValue>;
@@ -161,7 +171,11 @@ impl State {
             )
         };
 
-        let stream = JsFuture::from(handle.create_writable())
+        let writable = handle
+            .unchecked_ref::<WritableFileHandle>()
+            .create_writable()
+            .map_err(map_error)?;
+        let stream = JsFuture::from(writable)
             .await
             .map_err(map_error)?
             .dyn_into::<FileSystemWritableFileStream>()

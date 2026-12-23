@@ -204,6 +204,12 @@ export function failNextSave() {
         return Promise.reject(new DOMException('Test quota exhaustion', 'QuotaExceededError'));
     };
 }
+export function hideCreateWritable() {
+    const prototype = FileSystemFileHandle.prototype;
+    const original = prototype.createWritable;
+    prototype.createWritable = undefined;
+    return () => { prototype.createWritable = original; };
+}
 export function pauseNextSave() {
     return new Promise(started => {
         const prototype = FileSystemFileHandle.prototype;
@@ -239,6 +245,8 @@ export async function failedStreamAcceptsWrites() {
 extern "C" {
     #[wasm_bindgen(js_name = failNextSave)]
     fn fail_next_save();
+    #[wasm_bindgen(js_name = hideCreateWritable)]
+    fn hide_create_writable() -> js_sys::Function;
     #[wasm_bindgen(js_name = pauseNextSave)]
     fn pause_next_save() -> js_sys::Promise;
     #[wasm_bindgen(js_name = failNextSaveStage)]
@@ -295,6 +303,22 @@ async fn failed_stream_save_preserves_disk_and_retries(stage: &str) {
     let mut buffer = [0; 3];
     drive.read_sync(&mut buffer, 0).unwrap();
     assert_eq!(&buffer, b"new");
+    drop(drive);
+    remove(&name).await;
+}
+
+#[wasm_bindgen_test]
+async fn a_browser_without_create_writable_reports_a_failed_save() {
+    let name = name();
+    let drive = DriveDevice::new(Path::from_str(&name), 512).await.unwrap();
+    drive.write_sync(b"new", 0).unwrap();
+    let restore = hide_create_writable();
+    let result = drive.sync().await;
+    restore.call0(&JsValue::UNDEFINED).unwrap();
+    assert_eq!(result, Err(Kind::InputOutput));
+    // The data is still unsaved, and the next save works.
+    assert_eq!(drive.unmount(), Err(Kind::ResourceBusy));
+    drive.sync().await.unwrap();
     drop(drive);
     remove(&name).await;
 }

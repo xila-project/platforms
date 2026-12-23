@@ -21,6 +21,7 @@ web-sys = { version = "0.3.64", features = [
   "Element",
   "EventTarget",
   "HtmlElement",
+  "Location",
   "MouseEvent",
   "Node",
   "Window",
