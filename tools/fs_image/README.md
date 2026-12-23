@@ -42,6 +42,11 @@ The official package registry is seeded as the `xila` repository
 trust prompt. The firmware needs the feature `package-slh-dsa-sha2-128s` to
 verify this key.
 
+`root_version` in this file is the version of `root.json` that the pinned key
+signed. A new device then follows the later versions, also after a change of
+the root key. When you change the pinned key, set the version that the new key
+signed.
+
 ## Other registries
 
 A profile (`--bundle`) seeds the `xila` repository. Two options change this:
