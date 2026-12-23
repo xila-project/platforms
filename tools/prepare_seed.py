@@ -9,6 +9,11 @@ canonical `<suite>:<base64>` text form of the package registry, for example
 version compatibility and signature,
 then extracts the complete bundle to <output>/<package-id>/ for
 `fs_image --bundles-dir`. Local test archives can omit the publisher key.
+
+Each entry for a released archive also names the `repository` that holds the
+package and the `key_generation` of its registry entry. The tool writes them
+to <output>/origins/<package-id>.json, the record that the package installer
+keeps for an installed package.
 """
 import argparse
 import json
@@ -25,6 +30,9 @@ SAFE = re.compile(r"^[a-z][a-z0-9_]*$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 # Only the shape: xila-prepare-applications decodes the suite and exact length.
 PUBLIC_KEY = re.compile(r"^[a-z0-9+-]+:[A-Za-z0-9+/]+={0,2}$")
+# Directory of the origin records. No package identifier can have this name,
+# because an identifier contains a dot.
+ORIGINS = "origins"
 
 
 def fetch(item: dict, lockfile: Path, destination: Path) -> Path:
@@ -51,6 +59,8 @@ def prepare(profile: str, lockfile: Path, output: Path, tool: Path) -> None:
         raise ValueError("output parent directory does not exist")
     with tempfile.TemporaryDirectory(prefix=".xila-seed-bundles-", dir=output.parent) as stage:
         stage = Path(stage)
+        origins = stage / ORIGINS
+        origins.mkdir()
         for name in names:
             item = applications[name]
             identifier = "dev.xila." + name.replace("_", "-")
@@ -58,23 +68,29 @@ def prepare(profile: str, lockfile: Path, output: Path, tool: Path) -> None:
                 raise ValueError(f"incorrect package identity for {name}")
             if not SHA256.fullmatch(item["sha256"]):
                 raise ValueError(f"invalid pinned checksum for {name}")
-            public_key = []
+            verification = []
             if "publisher_key" in item:
                 key = item["publisher_key"]
                 if not isinstance(key, str) or not PUBLIC_KEY.fullmatch(key):
                     raise ValueError(f"publisher_key must be <suite>:<base64> for {name}")
-                public_key = [key]
+                verification = [key]
+                if "archive" not in item or "repository" in item:
+                    repository, generation = item["repository"], item["key_generation"]
+                    if not isinstance(repository, str) or type(generation) is not int:
+                        raise ValueError(f"repository must be text and key_generation an integer for {name}")
+                    verification += [repository, str(generation), str(origins / f"{identifier}.json")]
             elif "archive" not in item or "url" in item:
                 raise ValueError(f"missing publisher_key for {name}")
             archive = fetch(item, lockfile, stage / f"{identifier}.xpk")
             subprocess.run([str(tool.resolve(strict=True)), str(archive), item["sha256"], item["name"],
-                            item["version"], str(stage / identifier), *public_key], check=True)
+                            item["version"], str(stage / identifier), *verification], check=True)
         # Creating the output directory first refuses to replace any existing files.
         output.mkdir()
         try:
             for name in names:
                 identifier = "dev.xila." + name.replace("_", "-")
                 (stage / identifier).rename(output / identifier)
+            origins.rename(output / ORIGINS)
         except Exception:
             shutil.rmtree(output)
             raise
