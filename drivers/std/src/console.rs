@@ -106,11 +106,17 @@ impl InputReader {
                 // Wait for the reader of a pending end of line too. A terminal
                 // that hung up reports an end of file at once, again and again.
                 while input.buffer.len() >= INPUT_CAPACITY || input.end_line {
-                    // A foreground command may never read. Keep looking for
-                    // Control+C when the input queue fills up.
                     #[cfg(feature = "terminal-interrupt")]
                     if !input.end_line && INTERRUPT.active() {
-                        break;
+                        let (guard, timeout) = self
+                            .space
+                            .wait_timeout(input, std::time::Duration::from_millis(200))
+                            .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        input = guard;
+                        if timeout.timed_out() && INTERRUPT.active() {
+                            break;
+                        }
+                        continue;
                     }
                     input = self
                         .space
@@ -148,11 +154,11 @@ impl InputReader {
                 Ok(count) => match hidden_key {
                     None => {
                         #[cfg(feature = "terminal-interrupt")]
-                        let count = if INTERRUPT.active() {
-                            count.min(INPUT_CAPACITY.saturating_sub(input.buffer.len()))
-                        } else {
-                            count
-                        };
+                        // Only discard a chunk after a full queue timed out.
+                        // A partial chunk can end in a newline the reader needs.
+                        if input.buffer.len() >= INPUT_CAPACITY && INTERRUPT.active() {
+                            continue;
+                        }
                         input.buffer.extend(&chunk[..count]);
                     }
                     // Drop every byte of the cancelled line.

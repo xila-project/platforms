@@ -35,6 +35,7 @@ with `enable_interrupts`. A receive task calls `receive`. An interrupt
 handler calls `defer` and wakes the console task to call `deliver`.
 
 Canonical input discards the cancelled line and keeps bytes after Control+C.
-While a foreground command runs, a full canonical input queue drops excess
-bytes so that the transport can still receive Control+C. Raw input keeps the
+While a foreground command runs, a full canonical queue waits up to 200 ms for
+room. If the command still does not read, the receiver drops excess bytes
+to keep checking for Control+C. Raw input keeps the
 usual flow control and passes every interrupt byte to the reader.

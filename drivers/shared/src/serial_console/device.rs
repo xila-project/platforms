@@ -100,13 +100,7 @@ pub(super) async fn receive(bytes: &[u8]) {
         });
         offset += written;
         if offset < bytes.len() {
-            // Keep receiving the interrupt character even if the command
-            // never drains a full input queue. Raw transfers keep backpressure.
-            #[cfg(feature = "terminal-interrupt")]
-            if INTERRUPT.active() {
-                return;
-            }
-            poll_fn(|cx| {
+            let room = poll_fn(|cx| {
                 critical_section::with(|cs| {
                     let mut input = INPUT_QUEUE.borrow(cs).borrow_mut();
                     if input.queue.available_space() > 0 {
@@ -116,8 +110,19 @@ pub(super) async fn receive(bytes: &[u8]) {
                         Poll::Pending
                     }
                 })
-            })
-            .await;
+            });
+            #[cfg(not(feature = "terminal-interrupt"))]
+            room.await;
+            // A selection can start while the receiver waits for room.
+            // Keep raw transfers lossless and let slow readers drain the queue.
+            #[cfg(feature = "terminal-interrupt")]
+            if embassy_time::with_timeout(embassy_time::Duration::from_millis(200), room)
+                .await
+                .is_err()
+                && INTERRUPT.active()
+            {
+                return;
+            }
         }
     }
 }
@@ -294,4 +299,66 @@ impl log::LoggerTrait for Logger {
     }
 
     fn flush(&self) {}
+}
+
+#[cfg(all(test, feature = "terminal-interrupt"))]
+mod interrupt_tests {
+    use super::*;
+    use embassy_futures::join::join;
+    use embassy_time::{Duration, Timer, with_timeout};
+
+    async fn select(generation: u64) {
+        poll_fn(|context| Poll::Ready(INTERRUPT.select(context, generation)))
+            .await
+            .unwrap();
+    }
+
+    #[task::test]
+    async fn a_slow_reader_keeps_the_whole_paste() {
+        let manager = task::get_instance();
+        INTERRUPT.initialize(manager);
+        let task = manager.get_current_task_identifier().await;
+        select(manager.authority(task).unwrap().generation()).await;
+        let mut received = [0; 640];
+        let paste = [b'x'; 640];
+        let read = async {
+            for part in received.chunks_mut(64) {
+                Timer::after_millis(2).await;
+                let count = poll_fn(|context| StandardInDevice.read(context, part, 0))
+                    .await
+                    .unwrap();
+                assert_eq!(count, part.len());
+            }
+        };
+        let result = with_timeout(Duration::from_secs(1), join(receive(&paste), read)).await;
+        select(0).await;
+        assert_eq!(
+            received.iter().filter(|byte| **byte == b'x').count(),
+            paste.len()
+        );
+        result.unwrap();
+    }
+
+    #[task::test]
+    async fn a_full_queue_before_selection_does_not_hide_the_interrupt() {
+        let manager = task::get_instance();
+        INTERRUPT.initialize(manager);
+        let task = manager.get_current_task_identifier().await;
+        let generation = manager.authority(task).unwrap().generation();
+        let receiver = async {
+            receive(&[b'x'; 200]).await;
+            receive(b"\x03").await;
+        };
+        let command = async {
+            Timer::after_millis(5).await;
+            select(generation).await;
+        };
+        let result = with_timeout(Duration::from_millis(600), join(receiver, command)).await;
+        select(0).await;
+        critical_section::with(|section| {
+            *INPUT_QUEUE.borrow(section).borrow_mut() = InputState::new()
+        });
+        result.unwrap();
+        assert!(manager.take_interrupt(task).unwrap());
+    }
 }
