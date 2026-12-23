@@ -118,6 +118,11 @@ WT32-SC01 Plus. It adds no static data. The SLH-DSA check needs a 19,904-byte
 stack frame
 ([package_manager#145](https://github.com/xila-project/package_manager/issues/145)).
 
+`heap-statistics` reports the free bytes, the largest free block and the number
+of free blocks of each heap region in System activity
+([platforms#593](https://github.com/xila-project/platforms/issues/593)). The
+WT32-SC01 and WT32-SC01 Plus enable it by default. It adds no static data.
+
 `watchdog` enables the executor supervisor and mounts the read-only
 `/devices/watchdog` status node. Each board crate selects its timeout.
 The ESP32-P4 board leaves the feature off by default. The other Espressif

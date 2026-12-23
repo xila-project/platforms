@@ -65,6 +65,7 @@ multicast-dns = ["firmware/multicast-dns"]
 # See examples/boards/README.md for the flash cost of each.
 default = [
   "first-boot-assistant",
+  "heap-statistics",
   "log-ring",
   "latin-glyphs",
   "multicast-dns",
@@ -100,6 +101,8 @@ latin-glyphs = [
 ]
 # Install WebAssembly applications from packages.
 package-installer = ["firmware/package-installer"]
+# The free blocks of each heap region in System activity.
+heap-statistics = ["firmware/heap-statistics"]
 # Verify Ed25519 plus SLH-DSA-SHA2-128s hybrid signatures in the installer.
 # The official registry and the official packages need it (decision 0063).
 package-slh-dsa-sha2-128s = ["firmware/package-slh-dsa-sha2-128s"]
