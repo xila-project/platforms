@@ -175,20 +175,6 @@ unsafe fn write_volatile_bytes(destination: *mut u8, source: &[u8]) {
     fence(Ordering::SeqCst);
 }
 
-/// Whether the secondary (application) core has been started. Only the Wi-Fi
-/// RTOS (`esp_rtos::start`) starts it on ESP32-S3.
-static SECONDARY_CORE_STARTED: AtomicBool = AtomicBool::new(false);
-
-/// Record that the secondary core started running.
-pub fn mark_secondary_core_started() {
-    SECONDARY_CORE_STARTED.store(true, Ordering::Release);
-}
-
-/// Whether the secondary core has started.
-pub fn secondary_core_started() -> bool {
-    SECONDARY_CORE_STARTED.load(Ordering::Acquire)
-}
-
 /// The architecture of the built chip, for the crash record header.
 pub fn architecture() -> ::crash::Architecture {
     #[cfg(feature = "esp32")]
