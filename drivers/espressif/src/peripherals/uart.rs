@@ -12,6 +12,8 @@
 //! `DRAIN` waits for an empty transmit FIFO and an idle transmitter, without a
 //! timeout. With XON/XOFF flow control, a peer can hold it indefinitely.
 
+mod logic;
+
 use core::task::{Context, Poll, Waker};
 use embedded_io::{ErrorType, Read, Write};
 use esp_hal::{
@@ -158,6 +160,22 @@ impl EspUart {
     }
 }
 
+impl logic::Transmitter for EspUart {
+    fn is_idle(&self) -> bool {
+        self.transmitter_idle()
+    }
+
+    fn has_queued_bytes(&self) -> bool {
+        self.transmit_fifo_count() != 0
+    }
+
+    fn wake_when_empty(&self, waker: &Waker) {
+        // TX_DONE is raised when the FIFO empties.
+        self.transmit_waker.register(waker);
+        self.set_transmit_interrupts(false, true);
+    }
+}
+
 impl ErrorType for EspUart {
     type Error = Error;
 }
@@ -235,26 +253,7 @@ impl UartControl for EspUart {
     }
 
     fn poll_drain(&mut self, context: &mut Context<'_>) -> Poll<Result<(), Error>> {
-        if self.transmitter_idle() {
-            return Poll::Ready(Ok(()));
-        }
-        if self.transmit_fifo_count() != 0 {
-            // TX_DONE is raised when the FIFO empties. Arming clears the old
-            // event, so the next event comes from the bytes that are queued now.
-            self.transmit_waker.register(context.waker());
-            self.set_transmit_interrupts(false, true);
-            if self.transmitter_idle() {
-                return Poll::Ready(Ok(()));
-            }
-            if self.transmit_fifo_count() != 0 {
-                return Poll::Pending;
-            }
-        }
-        // The FIFO is empty and the last frame is still in the shift register.
-        // On the ESP32, TX_DONE can precede the end of that frame and no later
-        // event reports it. Poll again at once. This lasts at most one frame.
-        context.waker().wake_by_ref();
-        Poll::Pending
+        logic::poll_drain(self, context).map(Ok)
     }
 
     fn cancel_read(&mut self) {
@@ -278,12 +277,8 @@ impl UartControl for EspUart {
     fn configure(&mut self, config: Config) -> Result<(), Error> {
         CAPABILITIES.check(&config)?;
         let hal_configuration = to_hal_config(&config)?;
-        if config == self.config {
+        if !logic::needs_apply(&self.config, &config, self)? {
             return Ok(());
-        }
-        if !self.transmitter_idle() {
-            // Applying a configuration resets the FIFOs and drops unsent bytes.
-            return Err(Error::WouldBlock);
         }
         self.uart
             .apply_config(&hal_configuration)
