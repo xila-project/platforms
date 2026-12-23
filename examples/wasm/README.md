@@ -275,10 +275,11 @@ retaining the older disk.
 
 Synchronous OPFS handles are available only in workers, while this example's
 UI and filesystem run on the browser main thread. The drive therefore keeps a
-16 MiB memory cache and asynchronously commits an atomic disk snapshot at boot,
-every second when dirty, and on normal shutdown. Saving temporarily needs
-another 16 MiB snapshot, plus browser-internal buffering. There is no growing
-queue of disk snapshots. Clean disks are not rewritten.
+16 MiB memory cache. It saves the changes at boot, every second when there are
+changes, and on normal shutdown. A save copies only the changed blocks of
+64 KiB. The browser applies them to a copy of the file, then replaces the file
+atomically. Only the first save of a new disk writes the complete 16 MiB. One
+save runs at a time.
 
 **Durability:** synchronous filesystem flushes update the cache, not OPFS.
 `DriveDevice::sync().await` waits for an OPFS commit and reports storage errors;

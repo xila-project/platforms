@@ -65,6 +65,8 @@ web-sys = { version = "0.3.64", features = [
   "FileSystemFileHandle",
   "FileSystemHandle",
   "FileSystemWritableFileStream",
+  "WriteCommandType",
+  "WriteParams",
   "WritableStream",
   "ReadableStream",
   "File",
