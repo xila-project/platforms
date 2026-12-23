@@ -28,14 +28,16 @@ archive() {
 }
 archive unsigned.xpk .xila/manifest.json
 
-# A key file is one byte for the Ed25519 suite and the raw key. The private keys are new for each run.
+# The private keys are new for each run. They stay outside the checkout and the container.
+keys="$(mktemp --directory "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/xila-package-smoke.XXXXXX")"
+# A public key file is one byte for the Ed25519 suite and the raw key.
 tagged_key() {
   printf '\001'
   openssl pkey -in "$1" -pubout -outform DER | tail --bytes=32
 }
 for name in developer other; do
-  openssl genpkey -algorithm ed25519 -out "$work/$name.pem"
-  tagged_key "$work/$name.pem" >"$work/input/$name.pub"
+  openssl genpkey -algorithm ed25519 -out "$keys/$name.pem"
+  tagged_key "$keys/$name.pem" >"$work/input/$name.pub"
 done
 # The signature covers the domain, the tagged key, the 32-bit length and the manifest.
 manifest="$work/content/.xila/manifest.json"
@@ -47,10 +49,10 @@ size="$(stat --format=%s "$manifest")"
   printf "$(printf '\\x%02x\\x%02x\\x%02x\\x%02x' $((size & 255)) $((size >> 8 & 255)) \
     $((size >> 16 & 255)) $((size >> 24 & 255)))"
   cat "$manifest"
-} >"$work/message"
+} >"$keys/message"
 {
   printf '\001'
-  openssl pkeyutl -sign -rawin -inkey "$work/developer.pem" -in "$work/message"
+  openssl pkeyutl -sign -rawin -inkey "$keys/developer.pem" -in "$keys/message"
 } >"$work/content/.xila/manifest.sig"
 archive signed.xpk .xila/manifest.json .xila/manifest.sig
 
@@ -79,7 +81,9 @@ must_refuse "a signed package with another key" InvalidSignature \
   /packages/signed.xpk --public-key /packages/other.pub
 must_refuse "an unsigned package with a key" MissingSignature \
   /packages/unsigned.xpk --public-key /packages/developer.pub
-must_refuse "an unsigned package without a key" "package: " /packages/unsigned.xpk
+# Without a key, the command asks the repository of the image, and `--network=none` leaves no client for it.
+must_refuse "an unsigned package without a key" \
+  "cannot open /devices/network/https_client: Not found" /packages/unsigned.xpk
 run_executable "$package" install /packages/signed.xpk --public-key /packages/developer.pub
 run_executable "$package" list | grep -F 'dev.xila.runtime-smoke'
 
