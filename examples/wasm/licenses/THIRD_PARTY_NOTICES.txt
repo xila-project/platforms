@@ -405,9 +405,9 @@ to represent the company, product, or service to which they refer.**
 ================================================================================
 
 The embedded terminal fonts at 8 and 16 pixels use the base Unscii 2.1
-(unscii-16.woff) from Viznut (Ville-Matias Heikkila). Unscii and its source
-font Fixedsys Excelsior are public domain (Public Domain / CC0 for Unscii).
-The base variant excludes the GNU Unifont fill.
+(unscii-16.woff) from Viznut (Ville-Matias Heikkila), which is public domain
+(Public Domain / CC0). Only the separate unscii-16-full variant adds glyphs of
+Fixedsys Excelsior and GNU Unifont. The demonstration does not contain it.
 
 Source and licensing:
 https://github.com/viznut/unscii/blob/257b4dfeb50651510fe8b9cf4f151a148a4490e4/README.md

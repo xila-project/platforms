@@ -430,16 +430,27 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             failed_setup = subprocess.run(
                 ['sh', '-c', script],
                 cwd=root,
-                env=env | {
-                    'XILA_DEMO_LOCALES': 'ja',
-                    'XILA_JAPANESE_FONT_PATH': str(jp_font),
-                    'FAIL_FONT_SETUP': '1',
-                },
+                env=env | {'XILA_DEMO_LOCALES': 'ja', 'FAIL_FONT_SETUP': '1'},
                 capture_output=True,
                 text=True,
             )
             self.assertNotEqual(failed_setup.returncode, 0)
             self.assertIn('mise -E ci run ci:font-japanese', failed_setup.stderr)
+
+            # An explicit font needs no font setup, so the build works offline.
+            explicit_font = subprocess.run(
+                ['sh', '-c', script],
+                cwd=root,
+                env=env | {
+                    'XILA_DEMO_LOCALES': 'ja',
+                    'XILA_JAPANESE_FONT_PATH': str(jp_font),
+                    'CARGO_TARGET_ROOT': str(root / 'explicit font targets'),
+                    'FAIL_FONT_SETUP': '1',
+                },
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(explicit_font.returncode, 0, explicit_font.stdout + explicit_font.stderr)
 
     def test_japanese_font_setup_recovers_from_interrupted_checkout(self):
         script = tomllib.loads(read('mise.ci.toml'))['tasks']['ci:font-japanese']['run']
@@ -484,6 +495,15 @@ class PlatformWorkflowPolicy(unittest.TestCase):
 
             assert_setup(env)
             assert_setup(env | {'GIT_ALLOW_PROTOCOL': ''})
+
+            # A checkout of another revision with the lock of a stopped Git
+            # process, and a repository without its metadata.
+            git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Other', '--allow-empty', cwd=checkout)
+            (checkout / '.git/index.lock').touch()
+            assert_setup(env)
+            (checkout / '.git/HEAD').unlink()
+            assert_setup(env)
 
     def test_wt32_sc01_plus_release_check_builds_the_release_without_a_key(self):
         # CI and the releases build the WT32-SC01 Plus without the HTTPS client
