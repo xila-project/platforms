@@ -29,7 +29,7 @@ build without speaker playback, disable the default features and name the
 other defaults:
 
 ```sh
-mise run build:wt32-sc01-plus -- --no-default-features --features latin-glyphs,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,screen-idle,storage-format,time-zone-names-all,watchdog,wasm-engine-wamr
+mise run build:wt32-sc01-plus -- --no-default-features --features first-boot-assistant,log-ring,latin-glyphs,multicast-dns,neural-network-language-model,package-installer,package-slh-dsa-sha2-128s,power-management,screen-idle,storage-format,time-zone-names-all,transport_layer_security,watchdog,wasm-engine-wamr
 ```
 
 The NS4168 mono amplifier drives the two-pin speaker connector. Connect a
@@ -78,12 +78,12 @@ the device report `DeviceUnavailable` until reboot.
    using the [WT32-SC01 Plus build and flash steps](../README.md#build-and-flash-the-wt32-sc01-plus-firmware).
 2. Boot with the full Plus storage image, which includes Synth. Sign in on
    the console. On an existing installation with the Xila package repository
-   and a network connection, install Synth with `sudo package install xila.synth`.
+   and a network connection, install Synth with `sudo package install dev.xila.synth`.
 3. Run these commands in the Xila shell.
 
    ```text
    ls /devices/audio
-   /applications/executables/wasm /applications/bundles/xila.synth/executables/synth.wasm
+   /applications/executables/wasm /applications/bundles/dev.xila.synth/executables/synth.wasm
    ```
 
 4. Check that `ls` lists `playback` and that Synth shows **Audio ready**.
@@ -271,9 +271,14 @@ Limits of both features:
 - The console transmits only while the host asserts DTR on the CDC-ACM port,
   that is, while a terminal program has the port open. Output queued before that
   is sent when the port opens.
-- USB OTG owns the physical layer while the feature is on, so the panic
-  handler saves the report and resets without writing to USB Serial/JTAG.
-  After startup, use `crash show latest` to read the report.
+- USB OTG owns the physical layer while the feature is on. The panic handler
+  depends on the `crash` Cargo feature, which is off by default:
+  - With `crash`, it saves the report and resets without writing to USB
+    Serial/JTAG. After startup, use `crash show latest` to read the report.
+  - Without `crash`, it takes the physical layer back, writes the panic message
+    to USB Serial/JTAG and loops. It saves no report, and the image has no
+    `crash` command. Read the message with a terminal on the USB Serial/JTAG
+    port.
 - esp-hal forces VBUSVALID, so the `ENABLED` bit of `/devices/usb/usb0` is
   always set while the firmware runs. A removed cable shows as `SUSPENDED`.
 
@@ -502,9 +507,10 @@ at run time. `SET_SLEEP_POLICY` requires write access and changes the policy
 until the next restart. `GET_WAKE` and `SET_WAKE` return `Unsupported`
 because the board has no configurable wake sources.
 
-The network stack still polls every 20 ms, even with Wi-Fi off. The poll
-timer prevents light sleep on the normal firmware until
-[Core issue 1307](https://github.com/xila-project/core/issues/1307) is fixed.
+Light sleep does not occur after the first Wi-Fi start, also when the radio is
+off again. The scheduler deadlines are not yet preserved across light sleep
+after Wi-Fi stops
+([platforms#564](https://github.com/xila-project/platforms/issues/564)).
 
 ## Hardware smoke test
 
@@ -549,7 +555,8 @@ Normal Xila thread allocations prefer the 2 MiB PSRAM when it is available.
 
 The linker enforces a 40 KiB minimum main stack. The Wi-Fi firmware reserves
 188 KiB (192,512 bytes) for the internal heap. When `usb-human-interface` and
-`transport_layer_security` are both enabled, the firmware reserves 184 KiB
+`transport_layer_security` are both enabled, and the build has a publisher key
+(`XILA_TLS_ANCHOR_PUBLIC_KEY`), the firmware reserves 184 KiB
 (188,416 bytes) for the internal heap to leave room for the stack. With the
 `speaker` feature, the speaker DMA buffer and its descriptors (8,288 bytes)
 come out of each of these heap reservations. LittleFS copies flash transfers

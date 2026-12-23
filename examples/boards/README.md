@@ -134,14 +134,15 @@ Every generic image has these properties:
   the package installer.
 
 To build and flash an image, connect the UART port and run these commands.
-Replace `CHIP` with the name of the board crate. The flash task writes the
+Replace `BOARD` with the name of the board crate, for example
+`esp32-c3-generic`. The flash task writes the
 bootloader, the partition table and the application. It keeps the storage
 partition at its offset when the layout does not change.
 
 ```sh
-mise run build:CHIP-generic
+mise run build:BOARD
 export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
-mise run flash:CHIP-generic
+mise run flash:BOARD
 ```
 
 ## ADC and PWM

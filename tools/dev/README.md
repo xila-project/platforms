@@ -6,12 +6,21 @@ directly; pass the board's serial device explicitly, for example
 `/dev/ttyUSB0`; none of them has a default device path.
 
 The build and flash helpers (`build_espressif_image.sh`,
-`build_esp32c6_sdk_images.sh`, `check_espressif.sh`,
-`install_espressif_emulator.sh`, `generate_espressif_pins.py`,
-`espressif_smoke.py`, `local_overrides.py`)
-are driven by the `mise` tasks documented in the
+`build_esp32c6_sdk_images.sh`, `install_espressif_emulator.sh`,
+`espressif_smoke.py`) are driven by the `mise` tasks documented in the
 [repository README](../../README.md); the board helpers below are run by
 hand against real hardware.
+
+The cross-repository integration workflow calls `local_overrides.py`, and the
+repository README shows how to run it by hand. No task or workflow calls the
+next two helpers. Run them from the repository root. The first one checks the
+Espressif drivers for each chip that you name, or for every chip. The second one
+writes the GPIO line tables of the drivers again:
+
+```sh
+tools/dev/check_espressif.sh esp32c3
+uv run --script tools/dev/generate_espressif_pins.py /path/to/esp-metadata-generated-X.Y.Z
+```
 
 `build_information.sh` is not run by hand: the `[env]` templates of
 `mise.toml` call it to export `XILA_BUILD_COMMIT` (the short commit of HEAD,
