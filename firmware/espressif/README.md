@@ -48,6 +48,10 @@ entries that refer to it from the board's seed profile.
 
 ## Other features
 
+`gpio` mounts the GPIO device nodes of `Board::gpio` at
+`/devices/gpio/pin<number>`. Without it, `Board` has no `gpio` field and the
+firmware has no GPIO code. The WT32-SC01 and WT32-SC01 Plus enable it.
+
 `network-settings` includes the Network tab when `settings` is enabled.
 Enable it on boards that provide network interfaces. The WT32-SC01 Plus
 enables it. The classic WT32-SC01 leaves it off.

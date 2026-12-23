@@ -8,7 +8,9 @@ use drivers_espressif::peripherals::adc::EspAdc;
 use drivers_espressif::peripherals::dac::EspDac;
 #[cfg(feature = "pwm")]
 use drivers_espressif::peripherals::pwm::EspPwm;
-use drivers_espressif::{console::ConsolePort, random::RandomDevice, shared::Gpio};
+#[cfg(feature = "gpio")]
+use drivers_espressif::shared::Gpio;
+use drivers_espressif::{console::ConsolePort, random::RandomDevice};
 use peripherals::real_time_clock::RealTimeClockController;
 use xila::file_system::DirectCharacterDevice;
 
@@ -62,6 +64,7 @@ pub struct Board {
     /// The GPIO controller, mounted at `/devices/gpio/pin<number>` for each
     /// line it exposes. The board decides which lines it exposes: it withholds
     /// every pin that its own drivers use. `None` mounts no GPIO device.
+    #[cfg(feature = "gpio")]
     pub gpio: Option<&'static Gpio>,
     /// The CAN controller mounted at `/devices/can/can0`.
     #[cfg(feature = "can")]

@@ -281,6 +281,7 @@ async fn start(task_manager: &'static task::Manager) {
         #[cfg(feature = "i2s")]
         i2s,
         display,
+        #[cfg(feature = "gpio")]
         gpio,
         #[cfg(feature = "can")]
         can,
@@ -582,6 +583,7 @@ async fn start(task_manager: &'static task::Manager) {
         task::yield_now().await;
     }
 
+    #[cfg(feature = "gpio")]
     if let Some(gpio) = gpio {
         drivers_espressif::shared::mount_pin_devices(virtual_file_system, task, gpio)
             .await

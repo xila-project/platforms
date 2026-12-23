@@ -999,7 +999,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 for feature in set(board[name].get('features', []))
                 - set(shared[name].get('features', []))}
         # A change of the features that the board selects needs a new list.
-        self.assertEqual(board['firmware']['features'], ['graphics'])
+        self.assertEqual(board['firmware']['features'], ['gpio', 'graphics'])
         combinations = []
         for call in calls:
             self.assertIn(' wt32-sc01 check --no-default-features --features ', call)
