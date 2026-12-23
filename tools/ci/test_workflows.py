@@ -549,6 +549,36 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         rows = {row['board']: row['task'] for row in rows['strategy']['matrix']['include']}
         self.assertEqual(rows['wt32-sc01-plus'], 'development-release:wt32-sc01-plus')
 
+    def test_ci_builds_the_console_transfer_of_the_releases(self):
+        # CI must measure the features that the releases build (decisions 0061
+        # and 0088).
+        ci = tomllib.loads(read('mise.ci.toml'))['tasks']
+        rows = yaml.safe_load(read('.github/workflows/ci.yml'))[
+            'jobs']['espressif-boards']['strategy']['matrix']['include']
+        for board in ('esp32-generic', 'esp32-s3-generic', 'esp32-c6-generic'):
+            with self.subTest(board=board):
+                build = f'build:{board}'
+                features = '--features development_transfer'
+                self.assertIn(f'{build} {features}', ci[f'release:{board}']['depends'])
+                self.assertEqual(
+                    [row['task'] for row in rows if row['task'].startswith(build)],
+                    [f'{build} -- {features}'],
+                )
+        # CI runs the WT32-SC01 release task itself. The literal load check
+        # builds the same code.
+        self.assertIn(
+            'build:wt32-sc01-application --features development_transfer',
+            ci['release:wt32-sc01']['depends'],
+        )
+        check = tomllib.loads(read('mise.toml'))['tasks']['check:wt32-sc01-literal-loads']
+        self.assertIn(' --features development_transfer ', check['run'])
+        # The ESP32-C3 development board has no package installer.
+        self.assertEqual(
+            ci['release:esp32-c3-generic']['depends'][0], 'build:esp32-c3-generic')
+        for board in ('esp32-generic', 'esp32-s3-generic', 'esp32-c6-generic', 'wt32-sc01'):
+            manifest = tomllib.loads(read(f'examples/boards/{board}/Cargo.toml'))
+            self.assertNotIn('development_transfer', manifest['features']['default'])
+
     def test_development_trust_store_has_a_public_key_and_anchor_files_only(self):
         # The image builder copies every file of trust/anchors to
         # /system/trust/anchors and refuses other names (decision 0081).

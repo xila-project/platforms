@@ -118,6 +118,9 @@ gives the reasons.
 Each generic board has a development release bundle (`release:<board>` task).
 The bundle holds the bootloader, the firmware, a storage image without
 applications, the layout, and the full install and firmware update manifests.
+The ESP32, ESP32-S3 and ESP32-C6 release files include the
+[console file transfer](#console-file-transfer). The ESP32-C3 release files do
+not: the image has no package installer.
 
 Every generic image has these properties:
 
@@ -131,13 +134,15 @@ Every generic image has these properties:
 - The ESP32-C3 has no atomic instructions. The WebAssembly engines do not
   build for it, so its image has no WebAssembly runtime and no package installer.
 - The image has no application bundles. Install WebAssembly applications with
-  the package installer.
+  the package installer. See
+  [package installation without a network](#install-a-package-without-a-network).
 
 To build and flash an image, connect the UART port and run these commands.
 Replace `BOARD` with the name of the board crate, for example
 `esp32-c3-generic`. The flash task writes the
 bootloader, the partition table and the application. It keeps the storage
-partition at its offset when the layout does not change.
+partition at its offset when the layout does not change. These tasks build
+without the console file transfer.
 
 ```sh
 mise run build:BOARD
@@ -1019,9 +1024,12 @@ The Cargo feature `development_transfer` adds the `transfer` executable to a
 board. A program on the computer then copies files to the board and runs
 programs over the serial console
 ([Core decision 0370](https://github.com/xila-project/core/blob/main/documentation/decisions/0370-share-the-console-protocol.md)).
-The feature is off by default. The WT32-SC01 Plus release files enable it for
-the package catalog of the website
-([decision 0061](../../documentation/decisions/0061-console-file-transfer-in-plus-images.md)).
+The feature is off by default. These release files enable it:
+
+| Release files | Reason |
+|---|---|
+| WT32-SC01 Plus | The package catalog of the website ([decision 0061](../../documentation/decisions/0061-console-file-transfer-in-plus-images.md)) |
+| WT32-SC01, ESP32 generic, ESP32-S3 generic, ESP32-C6 generic | The image has no other way to receive a package ([decision 0088](../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)) |
 
 The image with the feature still refuses a transfer until root enables it on
 the board:
@@ -1037,6 +1045,39 @@ again.
 
 The Espressif console holds 256 input bytes. A host therefore sends at most
 176 file bytes in one frame.
+
+A session reads with the file system permissions of the account that logged in
+on the console. It writes, removes and runs programs only when that account is
+root or a member of the `sudo` group. On a new file system, the first person at
+the console creates the first account, which is a member of that group.
+
+### Install a package without a network
+
+You need the package file (`.xpk`), the public key file of its publisher and
+the `xila` command line.
+
+1. Log in on the console of the board.
+2. Run `sudo transfer enable` one time.
+3. Close the terminal program on the computer. The `xila` command line needs
+   the serial port.
+4. Copy the two files to the board. Replace `PORT` with the serial port.
+
+   ```sh
+   xila device --port PORT push application.xpk /temporary/application.xpk
+   xila device --port PORT push publisher.pub /temporary/publisher.pub
+   ```
+
+5. Open the console again and install the package:
+
+   ```sh
+   sudo package install /temporary/application.xpk --public-key /temporary/publisher.pub
+   ```
+
+The board verifies the package signature with the key that you give. It does
+not check the file against a registry. Use a key that you got from the
+publisher through a channel that you trust. `/temporary` is on the storage
+partition, so the partition needs space for the package file and for the
+installed application. The firmware empties `/temporary` at each start.
 
 ## Flashing with nanoflash
 

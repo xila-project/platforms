@@ -58,9 +58,9 @@ the image does not depend on a board.
   workflow builds the four boards. The storage image comes from the `headless`
   profile of `tools/fs_image`, which seeds the official registry and the time
   zone and installs no application. The release firmware has the default
-  features of the board: unlike the WT32-SC01 Plus, no catalog needs the
-  console file transfer (decision 0061). The flash header of every image is
-  DIO, 4 MiB and 40 MHz. `package_board.py` checks it.
+  features of the board. The ESP32, ESP32-S3 and ESP32-C6 releases also
+  have the console file transfer (decision 0088). The flash header of every
+  image is DIO, 4 MiB and 40 MHz. `package_board.py` checks it.
 
 ## Impact on the design priorities
 

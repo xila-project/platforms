@@ -359,19 +359,22 @@ jobs:
             name: ESP32-C6 development board
             xtensa: false
             graphics: false
-            task: build:esp32-c6-generic
+            # The features of release:esp32-c6-generic (decision 0088).
+            task: build:esp32-c6-generic -- --features development_transfer
             size-report: true
           - board: esp32-s3-generic
             name: ESP32-S3 development board
             xtensa: true
             graphics: false
-            task: build:esp32-s3-generic
+            # The features of release:esp32-s3-generic (decision 0088).
+            task: build:esp32-s3-generic -- --features development_transfer
             size-report: true
           - board: esp32-generic
             name: ESP32 development board
             xtensa: true
             graphics: false
-            task: build:esp32-generic
+            # The features of release:esp32-generic (decision 0088).
+            task: build:esp32-generic -- --features development_transfer
             size-report: true
           - board: esp32-generic
             name: ESP32 development board (Wi-Fi only)

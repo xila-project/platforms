@@ -681,7 +681,7 @@ run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{
 env.XILA_CHECK_LITERAL_LOADS = "1"
 description = "Check the WT32-SC01 firmware for wrong literal loads of the Xtensa compiler (ELF only, without debug information)"
 depends = ["setup:espflash"]
-run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --config profile.release-embedded.debug=false"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --features development_transfer --config profile.release-embedded.debug=false"
 
 [tasks."check:wt32-sc01-plus-literal-loads"]
 # The firmware contains the HTTPS client only with a publisher key (decision

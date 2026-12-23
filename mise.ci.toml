@@ -243,7 +243,12 @@ run = "python3 tools/ci/package_board.py nano-33-ble"
 
 [tasks."release:wt32-sc01"]
 description = "Build and validate the WT32-SC01 release files"
-depends = ["build:wt32-sc01-application", "image:wt32-sc01"]
+# Without a network, `xila device` is the way to give the board a package
+# (documentation/decisions/0088).
+depends = [
+  "build:wt32-sc01-application --features development_transfer",
+  "image:wt32-sc01",
+]
 run = "python3 tools/ci/package_board.py wt32-sc01"
 
 [tasks."release:wt32-sc01-plus"]
@@ -258,12 +263,18 @@ run = "python3 tools/ci/package_board.py wt32-sc01-plus"
 
 [tasks."release:esp32-generic"]
 description = "Build and validate the ESP32 generic board release files"
-depends = ["build:esp32-generic", "image:headless-seed esp32-generic"]
+depends = [
+  "build:esp32-generic --features development_transfer",
+  "image:headless-seed esp32-generic",
+]
 run = "python3 tools/ci/package_board.py esp32-generic"
 
 [tasks."release:esp32-s3-generic"]
 description = "Build and validate the ESP32-S3 generic board release files"
-depends = ["build:esp32-s3-generic", "image:headless-seed esp32-s3-generic"]
+depends = [
+  "build:esp32-s3-generic --features development_transfer",
+  "image:headless-seed esp32-s3-generic",
+]
 run = "python3 tools/ci/package_board.py esp32-s3-generic"
 
 [tasks."release:esp32-c3-generic"]
@@ -273,7 +284,10 @@ run = "python3 tools/ci/package_board.py esp32-c3-generic"
 
 [tasks."release:esp32-c6-generic"]
 description = "Build and validate the ESP32-C6 generic board release files"
-depends = ["build:esp32-c6-generic", "image:headless-seed esp32-c6-generic"]
+depends = [
+  "build:esp32-c6-generic --features development_transfer",
+  "image:headless-seed esp32-c6-generic",
+]
 run = "python3 tools/ci/package_board.py esp32-c6-generic"
 
 [tasks."development-release:wt32-sc01-plus"]

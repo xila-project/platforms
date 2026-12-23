@@ -101,3 +101,4 @@ draft waits for platforms#246.
 | [0081](0081-verified-https-in-wt32-sc01-plus-development-releases.md) | Build verified HTTPS into the WT32-SC01 Plus development releases | Proposed | 2026-12-21 |
 | [0082](0082-component-inventory-of-board-releases.md) | Publish a CycloneDX component inventory of each board image | Proposed | 2026-12-22 |
 | [0084](0084-test-the-demonstration-before-publication.md) | Test the browser demonstration before publication | Accepted | 2026-12-22 |
+| [0088](0088-console-file-transfer-in-releases-without-a-network-path.md) | Enable the console file transfer in the releases that have no other package path | Accepted (extends 0061) | 2026-12-23 |
