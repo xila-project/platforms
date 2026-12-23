@@ -456,10 +456,16 @@ async fn run_runtime(
         context,
         vfs,
         task,
-        &[(&SHELL_EXECUTABLE, command_line_shell::ShellExecutable),]
+        &[
+            (&SHELL_EXECUTABLE, command_line_shell::ShellExecutable),
+            (
+                &"/applications/executables/package",
+                package::PackageExecutable
+            ),
+        ]
     )
     .await
-    .map_err(|error| format!("cannot mount shell executable: {error:?}"))?;
+    .map_err(|error| format!("cannot mount native executables: {error:?}"))?;
 
     if config.shell {
         let authentication_context = xila::authentication::Context {

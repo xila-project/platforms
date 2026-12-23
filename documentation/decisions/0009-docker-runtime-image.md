@@ -16,10 +16,13 @@ the native build tools. The runtime stage contains only the
 `/usr/bin/xila-runtime` executable. The image runs as user `10001:10001` with
 entrypoint `["/usr/bin/xila-runtime"]`. Application bundles arrive as a named
 BuildKit context (`--build-context applications=/path/to/bundles`), never baked
-into the repository or the image build context. The runtime workflow checks the
+into the repository or the image build context. The runtime contains three
+executables: `command_line_shell`, `wasm` and `package`. The `package` command
+installs a local archive from a host mount. It has no network, so it cannot use
+a repository. The runtime workflow checks the
 user and the entrypoint on every pull request. It also runs a smoke test. The
-test covers the read-only root, host mounts, state persistence and exit
-statuses.
+test covers the read-only root, host mounts, state persistence, exit statuses
+and the installation of a package.
 
 ## Impact on the design priorities
 Security: no compiler, no sources, and no root in the distributed image.
