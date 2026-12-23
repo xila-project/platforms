@@ -231,16 +231,22 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,829,232 bytes (6 MiB slot, 55.0 % free) |
-| `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,125,600 bytes (3.125 MiB, 35.1 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,795,312 bytes (6 MiB slot, 55.6 % free) |
+| `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,045,456 bytes (3.125 MiB, 37.6 % free) |
 | `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
-| `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 623,232 bytes (2 MiB, 70.3 % free) |
-| `esp32-s3-generic` | `time-zone-command`, `wasm-engine-wamr`, `package-installer`, `wifi-command` | 1,823,456 bytes (3 MiB, 42.0 % free) |
-| `esp32-generic` | `time-zone-command`, `wasm-engine-wamr`, `package-installer` | 1,233,104 bytes (2 MiB, 41.2 % free) |
-| `esp32-c3-generic` | `time-zone-command`, `wifi` (no WebAssembly engine) | 1,300,432 bytes (2 MiB, 38.0 % free) |
-| `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 811,888 bytes (2 MiB, 61.3 % free) |
-| `esp32-c6-generic` | `time-zone-command`, `wasm-engine-wasmi`, `package-installer` | 1,632,144 bytes (2.5 MiB, 37.7 % free) |
-| `esp32-p4-function-ev-board` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 709,776 bytes (3 MiB, 77.4 % free) |
+| `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 637,040 bytes (2 MiB, 69.6 % free) |
+| `esp32-s3-generic` | `time-zone-command`, `wasm-engine-wamr`, `package-installer`, `wifi-command` | 1,807,136 bytes (3 MiB, 42.6 % free) |
+| `esp32-generic` | `time-zone-command`, `wasm-engine-wamr`, `package-installer` | 1,266,608 bytes (2 MiB, 39.6 % free) |
+| `esp32-c3-generic` | `time-zone-command`, `wifi` (no WebAssembly engine) | 1,244,336 bytes (2 MiB, 40.7 % free) |
+| `esp32-c6-qemu` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 716,224 bytes (2 MiB, 65.8 % free) |
+| `esp32-c6-generic` | `time-zone-command`, `wasm-engine-wasmi`, `package-installer` | 1,662,736 bytes (2.5 MiB, 36.6 % free) |
+| `esp32-p4-function-ev-board` | `time-zone-command` (engine: `wasm-engine-wasmi`, opt-in) | 611,008 bytes (3 MiB, 80.6 % free) |
+
+The sizes are the application images that continuous integration built with
+the default features of each board, on `main` at `8a695e10` (2026-12-23,
+Rust 1.100). The `esp32-s3-qemu` size is a measurement of 2026-12-13:
+continuous integration builds that board with debug features. The job summary
+of each board build shows the current size.
 
 System changes such as the time zone need root. Settings shows the time zone
 read-only to a user that is not root. The boards with Settings leave the
