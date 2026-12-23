@@ -16,12 +16,14 @@ to <output>/origins/<package-id>.json, the record that the package installer
 keeps for an installed package.
 """
 import argparse
+import http.client
 import json
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +35,9 @@ PUBLIC_KEY = re.compile(r"^[a-z0-9+-]+:[A-Za-z0-9+/]+={0,2}$")
 # Directory of the origin records. No package identifier can have this name,
 # because an identifier contains a dot.
 ORIGINS = "origins"
+# Seconds between two attempts of a download. GitHub sometimes refuses a
+# download with 403 for a short time.
+RETRY_DELAYS = (1, 2, 4, 8, 16)
 
 
 def fetch(item: dict, lockfile: Path, destination: Path) -> Path:
@@ -41,9 +46,15 @@ def fetch(item: dict, lockfile: Path, destination: Path) -> Path:
     url = item["url"]
     if not url.startswith("https://"):
         raise ValueError(f"refusing non-HTTPS bundle URL: {url}")
-    with urllib.request.urlopen(url, timeout=60) as response, destination.open("xb") as output:
-        shutil.copyfileobj(response, output)
-    return destination
+    for delay in (*RETRY_DELAYS, None):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response, destination.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            return destination
+        except (OSError, http.client.HTTPException):
+            if delay is None:
+                raise
+            time.sleep(delay)
 
 
 def prepare(profile: str, lockfile: Path, output: Path, tool: Path) -> None:

@@ -123,7 +123,7 @@ test -f "$page/index.html"
 work="$PWD/target/browser-smoke"
 mkdir -p "$work"
 archive="$work/dashboard.xpk"
-curl -fsSL --retry 3 -o "$archive" \
+curl -fsSL --retry 5 --retry-all-errors -o "$archive" \
   https://github.com/xila-project/applications/releases/download/xila.dashboard-v0.4.1/dev.xila.dashboard-0.4.1-wasm32-wasip1.xpk
 echo "6c32ddddb0d1d0f3ef5ad44a144b78c278e523429c58c0df12ff834f17bcdf3b  $archive" | sha256sum -c -
 npm install --prefix "$work" --no-save --package-lock=false 'playwright@{{ vars.playwright_version }}'
