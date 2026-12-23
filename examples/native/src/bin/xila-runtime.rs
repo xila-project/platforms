@@ -353,7 +353,7 @@ async fn run_runtime(
         std::fs::metadata(&config.seed)
             .map_err(|error| {
                 format!(
-                    "cannot inspect seed {}: {error}; create it with `mise run prepare-native-image` or pass an existing image with --seed",
+                    "cannot inspect seed {}: {error}; create it with `mise run image:native` or pass an existing image with --seed",
                     config.seed.display()
                 )
             })?

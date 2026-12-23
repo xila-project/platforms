@@ -2,15 +2,37 @@
 use std::{
     io::{BufRead, BufReader, Write},
     os::unix::net::UnixListener,
+    path::{Path, PathBuf},
     process::Command,
     thread,
 };
 
+/// A socket path that stays below the `SUN_LEN` limit. It is relative to the
+/// package directory, which is the working directory of the test and of the
+/// client, so neither `TMPDIR` nor the checkout directory makes it longer.
+struct SocketPath(PathBuf);
+
+impl SocketPath {
+    fn new(name: &str) -> Self {
+        Self(format!(".xila-debug-{name}-{}.sock", std::process::id()).into())
+    }
+}
+
+impl AsRef<Path> for SocketPath {
+    fn as_ref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for SocketPath {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 #[test]
 fn text_retries_queue_full_and_unicode_prefixes() {
-    let dir = std::env::temp_dir().join(format!("xila-debug-text-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let socket = dir.join("control.sock");
+    let socket = SocketPath::new("text");
     let listener = UnixListener::bind(&socket).unwrap();
     let server = thread::spawn(move || {
         for (expected, response) in [
@@ -39,7 +61,7 @@ fn text_retries_queue_full_and_unicode_prefixes() {
     });
     let output = Command::new(env!("CARGO_BIN_EXE_xila-debug"))
         .arg("--endpoint")
-        .arg(&socket)
+        .arg(socket.as_ref())
         .args(["text", "é中"])
         .output()
         .unwrap();
@@ -54,14 +76,11 @@ fn text_retries_queue_full_and_unicode_prefixes() {
     assert_eq!(result["result"]["queued_events"], 4);
     assert_eq!(result["result"]["status"], "queued");
     assert_eq!(result["result"]["unicode_window_events"], "unsupported");
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn disconnected_response_reports_uncertain_last_request() {
-    let dir = std::env::temp_dir().join(format!("xila-debug-disconnect-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let socket = dir.join("control.sock");
+    let socket = SocketPath::new("disconnect");
     let listener = UnixListener::bind(&socket).unwrap();
     let server = thread::spawn(move || {
         let (stream, _) = listener.accept().unwrap();
@@ -70,7 +89,7 @@ fn disconnected_response_reports_uncertain_last_request() {
     });
     let output = Command::new(env!("CARGO_BIN_EXE_xila-debug"))
         .arg("--endpoint")
-        .arg(&socket)
+        .arg(socket.as_ref())
         .args(["text", "abc"])
         .output()
         .unwrap();
@@ -79,5 +98,4 @@ fn disconnected_response_reports_uncertain_last_request() {
     let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(result["error"]["confirmed_queued_bytes"], 0);
     assert_eq!(result["error"]["last_request_status"], "unknown");
-    std::fs::remove_dir_all(dir).unwrap();
 }
