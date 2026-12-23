@@ -4,7 +4,7 @@
 set -euo pipefail
 
 platforms="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-revision="$(python3 "$platforms/tools/ci/locked_revision.py" package_manager)"
+revision="$("$platforms/tools/dev/uv_run.sh" python "$platforms/tools/ci/locked_revision.py" package_manager)"
 revision="${revision#revision=}"
 if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
   echo "cannot determine the locked package_manager revision" >&2

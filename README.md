@@ -24,7 +24,7 @@ The browser example is published by this repository at [platforms.xila.dev](http
 For local integration against adjacent working copies, generate a Cargo patch file and use it explicitly:
 
 ```sh
-python3 tools/dev/local_overrides.py --core ../core --applications ../applications --platforms . --output /tmp/xila-platform-patches.toml
+tools/dev/uv_run.sh python tools/dev/local_overrides.py --core ../core --applications ../applications --platforms . --output /tmp/xila-platform-patches.toml
 cargo metadata --config /tmp/xila-platform-patches.toml --format-version 1
 cargo check --config /tmp/xila-platform-patches.toml -p xila-native-example
 ```

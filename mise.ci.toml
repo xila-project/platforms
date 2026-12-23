@@ -77,6 +77,7 @@ bash tools/optimize_wasm.sh "${CARGO_TARGET_DIR:-.application-src/target}/wasm32
 
 [tasks."ci:bundle-applications"]
 description = "Package the built Applications guests as unsigned bundles with their own manifests and shortcuts"
+tools.uv = "{{ vars.uv_version }}"
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 run = '''
 set -eu
@@ -148,7 +149,7 @@ description = "Install the verified Japanese font from the matching Core checkou
 tools.uv = "{{ vars.uv_version }}"
 run = '''
 set -eu
-core_rev="$(uv run --no-project --python '>=3.11' python tools/ci/locked_revision.py core)"
+core_rev="$(tools/dev/uv_run.sh python tools/ci/locked_revision.py core)"
 core_rev="${core_rev#revision=}"
 # Without its own repository, Git would answer for the Platforms checkout.
 if [ ! -e .ci-core-fonts/.git ] ||
@@ -247,57 +248,64 @@ python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
 
 [tasks."release:nano-33-ble"]
 description = "Build and validate the Arduino Nano 33 BLE release files"
+tools.uv = "{{ vars.uv_version }}"
 depends = ["release:nano-33-ble-image", "image:nano-33-ble-seed"]
-run = "python3 tools/ci/package_board.py nano-33-ble"
+run = "tools/dev/uv_run.sh python tools/ci/package_board.py nano-33-ble"
 
 [tasks."release:wt32-sc01"]
 description = "Build and validate the WT32-SC01 release files"
+tools.uv = "{{ vars.uv_version }}"
 # Without a network, `xila device` is the way to give the board a package
 # (documentation/decisions/0088).
 depends = [
   "build:wt32-sc01-application --features development_transfer",
   "image:wt32-sc01",
 ]
-run = "python3 tools/ci/package_board.py wt32-sc01"
+run = "tools/dev/uv_run.sh python tools/ci/package_board.py wt32-sc01"
 
 [tasks."release:wt32-sc01-plus"]
 description = "Build and validate the default WT32-SC01 Plus release files"
+tools.uv = "{{ vars.uv_version }}"
 # The package catalog of the website needs the console file transfer
 # (documentation/decisions/0061).
 depends = [
   "build:wt32-sc01-plus-application --features development_transfer",
   "image:wt32-sc01-plus",
 ]
-run = "python3 tools/ci/package_board.py wt32-sc01-plus"
+run = "tools/dev/uv_run.sh python tools/ci/package_board.py wt32-sc01-plus"
 
 [tasks."release:esp32-generic"]
 description = "Build and validate the ESP32 generic board release files"
+tools.uv = "{{ vars.uv_version }}"
 depends = [
   "build:esp32-generic --features development_transfer",
   "image:headless-seed esp32-generic",
 ]
-run = "python3 tools/ci/package_board.py esp32-generic"
+run = "tools/dev/uv_run.sh python tools/ci/package_board.py esp32-generic"
 
 [tasks."release:esp32-s3-generic"]
 description = "Build and validate the ESP32-S3 generic board release files"
+tools.uv = "{{ vars.uv_version }}"
 depends = [
   "build:esp32-s3-generic --features development_transfer",
   "image:headless-seed esp32-s3-generic",
 ]
-run = "python3 tools/ci/package_board.py esp32-s3-generic"
+run = "tools/dev/uv_run.sh python tools/ci/package_board.py esp32-s3-generic"
 
 [tasks."release:esp32-c3-generic"]
 description = "Build and validate the ESP32-C3 generic board release files"
+tools.uv = "{{ vars.uv_version }}"
 depends = ["build:esp32-c3-generic", "image:headless-seed esp32-c3-generic"]
-run = "python3 tools/ci/package_board.py esp32-c3-generic"
+run = "tools/dev/uv_run.sh python tools/ci/package_board.py esp32-c3-generic"
 
 [tasks."release:esp32-c6-generic"]
 description = "Build and validate the ESP32-C6 generic board release files"
+tools.uv = "{{ vars.uv_version }}"
 depends = [
   "build:esp32-c6-generic --features development_transfer",
   "image:headless-seed esp32-c6-generic",
 ]
-run = "python3 tools/ci/package_board.py esp32-c6-generic"
+run = "tools/dev/uv_run.sh python tools/ci/package_board.py esp32-c6-generic"
 
 [tasks."development-release:wt32-sc01-plus"]
 description = "Build and validate the WT32-SC01 Plus development release files with verified HTTPS: the publisher key of trust/anchor-publisher.public and the signed anchors of trust/anchors (decision 0081)"
@@ -314,19 +322,23 @@ mise run release:wt32-sc01-plus
 
 [tasks."release:development-publish"]
 description = "Publish the combined board bundle of XILA_DEVELOPMENT_DIRECTORY as an immutable development pre-release of XILA_DEVELOPMENT_COMMIT"
-run = "python3 tools/ci/publish_development.py --target \"$XILA_DEVELOPMENT_COMMIT\" --directory \"$XILA_DEVELOPMENT_DIRECTORY\""
+tools.uv = "{{ vars.uv_version }}"
+run = "tools/dev/uv_run.sh python tools/ci/publish_development.py --target \"$XILA_DEVELOPMENT_COMMIT\" --directory \"$XILA_DEVELOPMENT_DIRECTORY\""
 
 [tasks."ci:size-base"]
 description = "Download the size report of a board from the latest runs on the base branch (arguments: BOARD DIRECTORY); never fails"
-run = "python3 tools/ci/size_report.py fetch-base"
+tools.uv = "{{ vars.uv_version }}"
+run = "tools/dev/uv_run.sh python tools/ci/size_report.py fetch-base"
 
 [tasks."ci:size-report"]
 description = "Report the image and static RAM sizes of a board build against its budgets (arguments: BOARD [--base DIRECTORY]); fails when a budget is exceeded"
-run = "python3 tools/ci/size_report.py report"
+tools.uv = "{{ vars.uv_version }}"
+run = "tools/dev/uv_run.sh python tools/ci/size_report.py report"
 
 [tasks."ci:stack-frames"]
 description = "Fail when a function of a WT32 board firmware ELF has a stack frame above the limit (arguments: BOARD)"
-run = "python3 tools/ci/stack_frames.py --gcc-version '{{ vars.esp_gcc_version }}'"
+tools.uv = "{{ vars.uv_version }}"
+run = "tools/dev/uv_run.sh python tools/ci/stack_frames.py --gcc-version '{{ vars.esp_gcc_version }}'"
 
 [tasks."release:browser-revision"]
 description = "Record the Platforms commit used for the browser artifact"
@@ -434,7 +446,7 @@ extends = "ci:browser"
 [tasks."ci:quality-extra"]
 description = "Validate platform-specific CI workflow and source policies"
 tools.uv = "{{ vars.uv_version }}"
-run = "uv run --no-project --with pyyaml=={{ vars.pyyaml_version }} python -m unittest discover -s tools/ci -v"
+run = "tools/dev/uv_run.sh --with pyyaml=={{ vars.pyyaml_version }} python -m unittest discover -s tools/ci -v"
 
 [tasks."ci:deps-npm-applications"]
 description = "Install locked dependencies in the explicitly checked-out Applications repository"
@@ -447,7 +459,7 @@ tools.uv = "{{ vars.uv_version }}"
 run = """
 set -eu
 for repository in core applications package_manager; do
-  uv run --no-project --python '>=3.11' python tools/ci/locked_revision.py "$repository" "$repository" >> "$GITHUB_OUTPUT"
+  tools/dev/uv_run.sh python tools/ci/locked_revision.py "$repository" "$repository" >> "$GITHUB_OUTPUT"
 done
 """
 

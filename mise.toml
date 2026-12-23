@@ -590,7 +590,7 @@ run = "target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espf
 description = "Build the native SDK from the locked Core revision and print its directory"
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 tools.uv = "{{ vars.uv_version }}"
-run = "python3 tools/dev/build_native_sdk.py '{{ vars.rust_version }}'"
+run = "tools/dev/uv_run.sh python tools/dev/build_native_sdk.py '{{ vars.rust_version }}'"
 
 [tasks."build:esp32-s3-qemu"]
 description = "Build the ESP32-S3 QEMU board (examples/boards/esp32-s3-qemu) and merge it into a 4 MiB flash image"
@@ -723,16 +723,19 @@ run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{
 
 [tasks."release:inventory"]
 description = "Write the component inventory (CycloneDX) and the license texts of a built board release (arguments: BOARD [--output DIRECTORY]; documentation/decisions/0082)"
+tools.uv = "{{ vars.uv_version }}"
 tools."github:CycloneDX/cyclonedx-rust-cargo" = "cargo-cyclonedx-{{ vars.cargo_cyclonedx_version }}"
-run = "python3 tools/ci/inventory.py"
+run = "tools/dev/uv_run.sh python tools/ci/inventory.py"
 
 [tasks."setup:xila-package"]
+tools.uv = "{{ vars.uv_version }}"
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 description = "Install the xila-package command line of the locked package_manager commit in target/tools (trust/README.md)"
 run = "bash tools/dev/install_xila_package.sh"
 
 [tasks."check:trust-anchors"]
 description = "Verify the signed anchor files of trust/anchors against the development trust store publisher key (decision 0081)"
+tools.uv = "{{ vars.uv_version }}"
 depends = ["setup:xila-package"]
 run = '''
 set -eu
@@ -846,7 +849,7 @@ description = "Check ESP32-S3 QEMU boot, serial login, hexdump output, its stack
 depends = ["build:esp32-s3-qemu"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 tools.uv = "{{ vars.uv_version }}"
-run = "uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs"
+run = "tools/dev/uv_run.sh --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs"
 
 [tasks."test:wt32-sc01-plus-rollback"]
 description = "Boot the WT32-SC01 Plus flash image in QEMU and check the trial boot and the rollback of its bootloader on layout revision 2"
@@ -864,7 +867,7 @@ tools.node = "{{ vars.node_version }}"
 tools.uv = "{{ vars.uv_version }}"
 run = """
 bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-s3-qemu --features crash-smoke-test
-uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py --crash-elf target/espressif-emulator/esp32-s3-qemu.elf target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs
+tools/dev/uv_run.sh --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py --crash-elf target/espressif-emulator/esp32-s3-qemu.elf target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs
 """
 
 [tasks."build:esp32-c6-qemu-sdk-images"]
@@ -873,11 +876,13 @@ run = "bash tools/dev/build_esp32c6_sdk_images.sh"
 
 [tasks."test:esp32-c3-qemu"]
 description = "Check ESP32-C3 QEMU boot, LittleFS remount and the serial login prompt"
+tools.uv = "{{ vars.uv_version }}"
 depends = ["build:esp32-c3-qemu"]
-run = "python3 -I tools/dev/espressif_smoke.py --chip esp32c3 target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c3-qemu-flash.bin target/espressif-emulator/runs"
+run = "tools/dev/uv_run.sh python -I tools/dev/espressif_smoke.py --chip esp32c3 target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c3-qemu-flash.bin target/espressif-emulator/runs"
 
 [tasks."test:esp32-c3-qemu-panic"]
 description = "Panic once in the ESP32-C3 emulator, then check the complete message and the restart"
+tools.uv = "{{ vars.uv_version }}"
 depends = ["setup:espressif-riscv-emulator"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets = [
   "riscv32imc-unknown-none-elf",
@@ -886,11 +891,11 @@ env.XILA_FIRMWARE_NAME = "esp32-c3-qemu-panic"
 run = """
 set -eu
 bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-c3-qemu --features panic-smoke-test
-python3 -I tools/dev/espressif_smoke.py --chip esp32c3 --panic-restart target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c3-qemu-panic-flash.bin target/espressif-emulator/runs
+tools/dev/uv_run.sh python -I tools/dev/espressif_smoke.py --chip esp32c3 --panic-restart target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c3-qemu-panic-flash.bin target/espressif-emulator/runs
 """
 
 [tasks."test:esp32-c6-qemu"]
 description = "Boot the ESP32-C6 QEMU board headless in Espressif QEMU, check LittleFS, the heap, the shell login prompt and the native SDK images"
 depends = ["build:esp32-c6-qemu", "build:esp32-c6-qemu-sdk-images"]
 tools.uv = "{{ vars.uv_version }}"
-run = "uv run --no-project --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py --chip esp32c6 target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c6-qemu-flash.bin target/espressif-emulator/runs --sdk-image target/espressif-emulator/esp32-c6-qemu-sdk-images/hello.elf --refused-image target/espressif-emulator/esp32-c6-qemu-sdk-images/hello-zbb.elf"
+run = "tools/dev/uv_run.sh --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py --chip esp32c6 target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 target/espressif-emulator/esp32-c6-qemu-flash.bin target/espressif-emulator/runs --sdk-image target/espressif-emulator/esp32-c6-qemu-sdk-images/hello.elf --refused-image target/espressif-emulator/esp32-c6-qemu-sdk-images/hello-zbb.elf"
