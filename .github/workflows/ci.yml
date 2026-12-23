@@ -301,6 +301,9 @@ jobs:
         run: mise run ci:deps-npm
       - name: "Test | Boot in QEMU"
         run: mise run ${{ matrix.task }}
+      - name: "Test | Restart after a panic"
+        if: matrix.chip == 'esp32c3'
+        run: mise run test:esp32-c3-qemu-panic
       - name: "Test | Retain crash report across reset"
         if: matrix.chip == 'esp32s3'
         run: mise run test:esp32-s3-qemu-crash

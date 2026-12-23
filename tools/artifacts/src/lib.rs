@@ -1,6 +1,9 @@
 use tar_no_std::TarArchiveRef;
 use xila_package_manifest::SuitePublicKey;
-use xila_package_manifest::{MANIFEST_PATH, SIGNATURE_PATH, XilaVersion};
+use xila_package_manifest::{
+    MANIFEST_PATH, ORIGIN_FORMAT_VERSION, ORIGIN_SCHEMA_URL, Origin, PackageKey, SIGNATURE_PATH,
+    XilaVersion, encode_origin,
+};
 use xila_package_verification::ContentVerifier;
 
 /// The Xila version of the Core revision compiled into this tool.
@@ -92,9 +95,34 @@ pub fn prepare(
     Ok(files)
 }
 
+/// Encode the record that the package installer keeps for a package that it
+/// installed from `repository`: the archive and the pinned package key. The
+/// archive must be the one that [`prepare`] accepted with `publisher`.
+pub fn origin(
+    name: &str,
+    version: &str,
+    archive_sha256: &str,
+    publisher: &SuitePublicKey,
+    generation: u32,
+    repository: &str,
+) -> Result<String, &'static str> {
+    let package_key =
+        PackageKey::new(generation, publisher).map_err(|_| "invalid package key generation")?;
+    encode_origin(&Origin {
+        schema: Some(ORIGIN_SCHEMA_URL.into()),
+        format_version: ORIGIN_FORMAT_VERSION,
+        repository: Some(repository.into()),
+        name: name.into(),
+        version: version.into(),
+        archive_sha256: archive_sha256.into(),
+        package_key: Some(package_key),
+    })
+    .map_err(|_| "invalid package origin")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{RUNNING_XILA_VERSION, prepare};
+    use super::{RUNNING_XILA_VERSION, origin, prepare};
     use ed25519_dalek::{Signer, SigningKey};
     use xila_package_manifest::{
         FORMAT_VERSION, Manifest, ManifestFile, SCHEMA_URL, SIGNED_DOMAIN, Suite, SuitePublicKey,
@@ -267,6 +295,33 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn records_the_origin_that_the_installer_reads() {
+        let signer = SigningKey::from_bytes(&[7; 32]);
+        let archive = package("wasm32-wasip1", WASM, Some(&signer));
+        let record = |generation, repository| {
+            origin(
+                PACKAGE,
+                "1.0.0",
+                &hex(&archive),
+                &key(&signer),
+                generation,
+                repository,
+            )
+        };
+        let text = record(2, "xila").unwrap();
+        let decoded = xila_package_manifest::decode_origin(text.as_bytes()).unwrap();
+        assert_eq!(decoded.name, PACKAGE);
+        assert_eq!(decoded.version, "1.0.0");
+        assert_eq!(decoded.archive_sha256, hex(&archive));
+        assert_eq!(decoded.repository.as_deref(), Some("xila"));
+        let pinned = decoded.package_key.unwrap();
+        assert_eq!(pinned.generation, 2);
+        assert_eq!(pinned.public_key_bytes().unwrap(), key(&signer));
+        assert!(record(0, "xila").is_err());
+        assert!(record(1, "../xila").is_err());
     }
 
     #[test]

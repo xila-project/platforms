@@ -51,12 +51,16 @@ from either source:
   archives pinned in [`profiles/bundles.lock.json`](profiles/bundles.lock.json)
   (URL, version, SHA-256), verifies their identity, Xila version compatibility,
   file hashes and publisher signature against each entry's `publisher_key`,
-  and extracts complete bundles.
+  and extracts complete bundles. It also writes the origin record of each
+  package. The image holds it in `/configuration/system/packages/installed/`, so
+  `package upgrade --all` includes the seeded applications and accepts only their
+  pinned keys.
 - **Locally built guests** (Pages demos, Docker, development): translations are
   compiled into each guest, so locale-specific images bundle their own build with
   `tools/bundle_applications.sh <applications-source> <wasm-dir> <output>`, which
   runs `xila-package bundle build` (unsigned) with each application's
   `packaging/<app>.json` and descriptors under `executables/<app>/shortcuts/`.
+  These bundles have no origin record.
 
 Native applications are linked into the runtime; only their shortcuts
 ([`shortcuts/`](shortcuts)) are seeded, in
@@ -132,6 +136,7 @@ Design decisions that concern this crate:
 - [0007.  Seed images: raw MBR disk with one LittleFS partition](../../documentation/decisions/0007-seed-image-format.md)
 - [0010.  CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0010-ci-packages-and-nextest.md)
 - [0012.  Official seed images contain released, signed application bundles](../../documentation/decisions/0012-seed-signed-bundles.md)
+- [0085. Seed an origin record for each released application](../../documentation/decisions/0085-seed-package-origins.md)
 - [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0063.  Verify hybrid package signatures on the WT32 boards](../../documentation/decisions/0063-verify-hybrid-signatures-on-wt32-boards.md)

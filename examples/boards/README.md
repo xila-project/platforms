@@ -993,6 +993,21 @@ nanoglia 0.3. Its graph loader is larger, and its new hybrid fully connected
 kernel is not gated by a Cargo feature. This cost is accepted for now:
 [platforms#510](https://github.com/xila-project/platforms/issues/510).
 
+## Restart after a panic
+
+An Espressif board sends the panic message, waits five seconds and restarts by
+software
+([decision 0087](../../documentation/decisions/0087-restart-espressif-boards-after-a-panic.md)).
+The screen keeps its last frame during the wait. If each start panics, the
+board restarts again and again. Connect `espflash` during the wait, or hold
+the BOOT button during a reset to enter the download mode.
+
+A build with the `crash` feature saves a report and restarts at once. After
+three crashes in a row, it stops until the watchdog resets the board. Without
+the `watchdog` feature, it then stays stopped.
+
+The hardware watchdog still resets a board that stops without a panic.
+
 ## Crash reports
 
 The `crash` board feature retains crash reports across a reset

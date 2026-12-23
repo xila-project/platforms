@@ -28,6 +28,8 @@ class PrepareSeedTests(unittest.TestCase):
                 "url": f"https://example.org/{name}.xpk",
                 "sha256": hashlib.sha256(name.encode()).hexdigest(),
                 "publisher_key": "ed25519:" + base64.b64encode(bytes([index]) * 32).decode(),
+                "repository": "xila",
+                "key_generation": index,
             }
             for index, name in enumerate(
                 (ROOT / "tools/fs_image/profiles/native.txt").read_text().split(), start=1
@@ -47,6 +49,13 @@ class PrepareSeedTests(unittest.TestCase):
                 suite, key = item["publisher_key"].split(":")
                 self.assertEqual(len(base64.b64decode(key, validate=True)), sizes[suite], name)
 
+    def test_every_seeded_application_names_a_seeded_repository(self):
+        lock = json.loads((ROOT / "tools/fs_image/profiles/bundles.lock.json").read_text())
+        repositories = {path.stem for path in (ROOT / "tools/fs_image/repositories").glob("*.json")}
+        for name, item in lock["applications"].items():
+            self.assertIn(item["repository"], repositories, name)
+            self.assertGreaterEqual(item["key_generation"], 1, name)
+
     @patch("prepare_seed.fetch")
     @patch("prepare_seed.subprocess.run")
     def test_verifies_each_archive_with_its_own_pinned_key(self, run, fetch):
@@ -57,14 +66,30 @@ class PrepareSeedTests(unittest.TestCase):
             self.assertTrue(check)
             identifier = arguments[3]
             item = next(item for item in self.applications.values() if item["name"] == identifier)
-            self.assertEqual(arguments[6], item["publisher_key"])
+            self.assertEqual(arguments[6:9], [item["publisher_key"], "xila", str(item["key_generation"])])
             Path(arguments[5]).mkdir()
+            Path(arguments[9]).write_text(identifier)
 
         run.side_effect = verify
         prepare("native", self.lockfile, self.output, Path(sys.executable))
         self.assertEqual(run.call_count, len(self.applications))
-        self.assertEqual({path.name for path in self.output.iterdir()},
-                         {item["name"] for item in self.applications.values()})
+        identifiers = {item["name"] for item in self.applications.values()}
+        self.assertEqual({path.name for path in self.output.iterdir()}, identifiers | {"origins"})
+        # The record of each application, at the name that the installer reads.
+        self.assertEqual({path.name: path.read_text() for path in (self.output / "origins").iterdir()},
+                         {f"{identifier}.json": identifier for identifier in identifiers})
+
+    @patch("prepare_seed.fetch")
+    def test_remote_archive_requires_its_repository_and_generation(self, fetch):
+        for field in ("repository", "key_generation"):
+            with self.subTest(field=field):
+                value = self.applications["calculator"].pop(field)
+                self.write_lock()
+                with self.assertRaisesRegex(KeyError, field):
+                    prepare("native", self.lockfile, self.output, Path(sys.executable))
+                self.applications["calculator"][field] = value
+        fetch.assert_not_called()
+        self.assertFalse(self.output.exists())
 
     @patch("prepare_seed.fetch")
     def test_remote_archive_requires_its_own_pinned_key(self, fetch):

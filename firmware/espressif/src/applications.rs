@@ -1,14 +1,15 @@
-//! The optional native applications, the WebAssembly runtime
-//! (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package installer
-//! (`package-installer` feature), the console transfer responder
+//! The command-line shell, the optional native applications, the WebAssembly
+//! runtime (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package
+//! installer (`package-installer` feature), the console transfer responder
 //! (`development_transfer` feature) and statically linked C executables
 //! (`native-linked` feature) mounted under `/applications/executables/`.
 //!
 //! They are mounted at `/applications/executables/<name>`, where the seed
 //! image's shortcuts (`tools/fs_image/shortcuts`) and application bundles
-//! expect them; the terminal starts the command-line shell from there too. That
-//! directory is on the persistent LittleFS partition, so an entry may already
-//! be there:
+//! expect them. Every board has the command-line shell there too: `sudo` starts
+//! programs of this directory only, so this entry is the root shell, and the
+//! terminal starts its shell from it. That directory is on the persistent
+//! LittleFS partition, so an entry may already be there:
 //!
 //! - an executable entry, which an earlier boot mounted: it is replaced;
 //! - anything else (a file, a directory or a link): it is user data, so it is
@@ -31,7 +32,7 @@ use xila::{
     virtual_file_system::{ItemStatic, VirtualFileSystem},
 };
 
-/// Mounts the native applications and WebAssembly runtime.
+/// Mounts the shell, the native applications and the WebAssembly runtime.
 pub(crate) async fn mount(
     context: &'static ExecutableContext,
     task: task::TaskIdentifier,
@@ -39,7 +40,6 @@ pub(crate) async fn mount(
     wasm_runner: crate::WasmRunner,
 ) {
     let virtual_file_system = context.virtual_file_system;
-    #[cfg(feature = "terminal")]
     mount_one(
         context,
         virtual_file_system,
@@ -139,7 +139,6 @@ pub(crate) async fn mount(
     }
 }
 
-#[allow(dead_code, reason = "The WebAssembly runtime uses a static mount.")]
 async fn mount_one(
     context: &'static ExecutableContext,
     virtual_file_system: &'static VirtualFileSystem,

@@ -159,8 +159,5 @@ fn check_memory(report: &MemoryReport) {
 
 #[panic_handler]
 fn panic(information: &PanicInfo<'_>) -> ! {
-    esp_println::println!("Xila panic: {information}");
-    loop {
-        core::hint::spin_loop();
-    }
+    firmware::panic::restart(|| esp_println::println!("Xila panic: {information}"))
 }

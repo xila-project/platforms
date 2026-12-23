@@ -30,6 +30,9 @@ xila = { workspace = true, default-features = false }
 log-ring = ["firmware/log-ring"]
 default = ["log-ring", "watchdog"]
 watchdog = ["firmware/watchdog"]
+# Panic once after power on, for `mise run test:esp32-c3-qemu-panic`. Off by
+# default.
+panic-smoke-test = []
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
 development_transfer = ["firmware/development_transfer"]

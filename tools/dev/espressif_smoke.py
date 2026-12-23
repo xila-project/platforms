@@ -7,7 +7,7 @@
 Each run gets its own directory under RUNS_DIRECTORY holding a private copy of the
 image (the firmware formats its LittleFS partition), `uart.log` and `qemu.log`.
 The ESP32-S3 (Xtensa) run also logs in, checks hexdump output for a file in
-the user's home, and keeps the LVGL frame in `screen.ppm` and `screen.png`.
+the user's home, opens a root shell with `sudo` for a Wi-Fi command, and keeps the LVGL frame in `screen.ppm` and `screen.png`.
 A second S3 run boots the image of the first run with worst-case hexdump
 inputs added, and fails when a logged linked stack high-water mark crosses
 the linked stack size of xila-hexdump. A third S3 run adds the Wi-Fi profile.
@@ -19,6 +19,9 @@ two native SDK images installed: it logs in, runs the `riscv32imac` example
 from the shell and checks that the loader refuses the image that needs an
 absent extension.
 The crash test checks and keeps the report imported after the software reset.
+With --panic-restart, the firmware panics once after the emulator starts. The
+test checks that the message is complete and that the firmware then starts
+again.
 """
 
 import argparse
@@ -45,7 +48,10 @@ NATIVE_MARKER = "Xila: native executable memory self-test passed"
 LVGL_MARKER = "Xila: LVGL frame flushed"
 STACK_MARKER = "Xila: main stack high-water"
 LOGIN_MARKER = "User name:"
+# The boot ROM of the C3 prints this line at each start.
+C3_START_MARKER = "ESP-ROM:esp32c3"
 SHELL_PROMPT = re.compile(r"administrator@xila:[^\r\n]*\$ ")
+ROOT_PROMPT = re.compile(r"root@xila:[^\r\n]*\$ ")
 # Password of the smoke account: created interactively on the S3 (which has
 # an entropy source) and seeded into the image on the C6 (which has none).
 FIRST_PASSWORD = b"smoke-password"
@@ -364,12 +370,38 @@ def check_hexdump(emulator, uart, deadline, position):
     send_line(emulator, b"echo Xila > /users/administrator/hexdump.txt")
     _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
     send_line(emulator, b"hexdump -c 5 /hexdump.txt")
-    output, _ = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
+    output, end = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
     rows = [line for line in output[position:].splitlines() if line.startswith("000000")]
     expected = ["00000000  58 69 6c 61 0a  |Xila.|"]
     if rows != expected:
         raise SmokeError(f"hexdump returned {rows!r}, expected {expected!r}")
     print("Verified hexdump output for the file in the user's home", flush=True)
+    return end
+
+
+def check_root_shell(emulator, uart, deadline, position):
+    """A member of the sudo group opens a root shell and runs a Wi-Fi command.
+
+    The emulator has no radio, so the command stops at the missing interface.
+    The same command of the administrator stops at the root check.
+    """
+    def expect(pattern):
+        nonlocal position
+        _, position = wait_for_uart(emulator, uart, pattern, deadline, position)
+
+    send_paced(emulator, b"wifi forget smoke")
+    expect(re.compile("Only root can change the Wi-Fi network"))
+    expect(SHELL_PROMPT)
+    send_paced(emulator, b"sudo /applications/executables/command_line_shell")
+    expect(re.compile(r"\[sudo\] Password for administrator: "))
+    send_line(emulator, FIRST_PASSWORD)
+    expect(ROOT_PROMPT)
+    send_paced(emulator, b"wifi forget smoke")
+    expect(re.compile("No Wi-Fi interface is available"))
+    expect(ROOT_PROMPT)
+    send_line(emulator, b"exit")
+    expect(SHELL_PROMPT)
+    print("Verified a Wi-Fi command in the root shell of sudo", flush=True)
 
 
 def check_linked_stack(emulator, uart, deadline, position, stack_limit):
@@ -454,10 +486,34 @@ def check_native_images(emulator, uart, deadline, position):
         raise SmokeError(f"timed out waiting for {commands[index][1]!r} from {commands[index][0]}")
 
 
+def check_panic_restart(log):
+    """One complete panic message, then a second start that reaches the login."""
+    message = re.search(r"Xila panic: panicked at \S+:\d+:\d+:\s+Panic restart test\r?\n", log)
+    if message is None or log.count("Xila panic:") != 1:
+        raise SmokeError("the log does not hold one complete panic message")
+    if log.count(C3_START_MARKER) != 2:
+        raise SmokeError("the firmware did not start exactly two times")
+    if not message.end() <= log.rfind(C3_START_MARKER) < log.find(LOGIN_MARKER):
+        raise SmokeError("the firmware did not start again after the panic message")
+    print("Passed: the panic message is complete and the firmware starts again", flush=True)
+
+
+def check_crash_import(log):
+    """One captured panic, then its report imported before the login."""
+    panic_position = log.find("Xila panic: report captured")
+    import_position = log.find("Imported crash report 1-kernel.xcr: SoftwareReset")
+    login_position = log.find(LOGIN_MARKER)
+    if log.count("Xila panic:") != 1 or not 0 <= panic_position < import_position < login_position:
+        raise SmokeError("the panic report was not imported after a software reset")
+
+
 def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, battery=False,
-        first_login=False, crash_elf=None, native_images=False, expect_existing_storage=False):
+        first_login=False, crash_elf=None, native_images=False, expect_existing_storage=False,
+        panic_restart=False):
     # Espressif QEMU exposes the virtual RGB panel on the S3 machine.
     check_display = chip == "esp32s3"
+    # The firmware panics once on purpose and starts again.
+    restarts = crash_elf is not None or panic_restart
     runs.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix=f"{chip}.", dir=runs))
     print(f"Emulator artifacts: {directory}", flush=True)
@@ -467,12 +523,12 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
     os.chdir(directory)
     command = [
         qemu, "-M", chip, "-display", "none", "-monitor", "none", "-nic", "none",
-        "-serial", f"file:{uart}" if crash_elf is not None else "stdio",
+        "-serial", f"file:{uart}" if restarts else "stdio",
         # The flash copy is thrown away after the run, so QEMU never has to flush
         # it: an exit then does not wait on the disk when the machine is busy.
         "-drive", f"file={flash},if=mtd,format=raw,cache=unsafe",
     ]
-    if crash_elf is None:
+    if not restarts:
         command += ["-no-reboot"]
     if check_display:
         command += ["-qmp", "unix:qmp.sock,server=on,wait=off"]
@@ -482,9 +538,9 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                                     stderr=diagnostics)
         failed = True
         try:
-            if crash_elf is not None:
-                # The firmware panics once on purpose, the software reset boots
-                # again and imports the retained report before the login prompt.
+            if restarts:
+                # The software reset boots again. With a crash report, the boot
+                # imports the retained report before the login prompt.
                 log = ""
                 while LOGIN_MARKER not in log:
                     if emulator.poll() is not None:
@@ -496,11 +552,10 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                     time.sleep(0.2)
                     log = ANSI_ESCAPE.sub("", uart.read_text(errors="replace"))
                 check_markers(log, chip)
-                panic_position = log.find("Xila panic: report captured")
-                import_position = log.find("Imported crash report 1-kernel.xcr: SoftwareReset")
-                login_position = log.find(LOGIN_MARKER)
-                if log.count("Xila panic:") != 1 or not 0 <= panic_position < import_position < login_position:
-                    raise SmokeError("the panic report was not imported after a software reset")
+                if panic_restart:
+                    check_panic_restart(log)
+                else:
+                    check_crash_import(log)
             else:
                 before_login, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline)
                 log = before_login + LOGIN_MARKER
@@ -525,7 +580,8 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                 if battery:
                     check_linked_stack(emulator, uart, shell_deadline, position, stack_limit)
                 elif not expect_wifi_profile:
-                    check_hexdump(emulator, uart, shell_deadline, position)
+                    position = check_hexdump(emulator, uart, shell_deadline, position)
+                    check_root_shell(emulator, uart, shell_deadline, position)
             elif native_images:
                 # The seeded image boots to the login prompt; the shell checks
                 # can take longer than the boot on a loaded host.
@@ -690,6 +746,8 @@ def add_native_sdk_images(image, destination, sdk_image, refused_image):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--crash-elf", type=Path)
+    parser.add_argument("--panic-restart", action="store_true",
+                        help="check a firmware that panics once after power on (C3 only)")
     parser.add_argument("--chip", choices=("esp32s3", "esp32c3", "esp32c6"), default="esp32s3")
     parser.add_argument("--sdk-image", type=Path,
                         help="the riscv32imac SDK example image the C6 run loads and runs")
@@ -712,8 +770,11 @@ if __name__ == "__main__":
         crash_elf = args.crash_elf.resolve() if args.crash_elf is not None else None
         if crash_elf is not None and args.chip != "esp32s3":
             parser.error("--crash-elf requires the esp32s3 board")
+        if args.panic_restart and args.chip != "esp32c3":
+            parser.error("--panic-restart requires the esp32c3 board")
         flash = run(args.chip, qemu, args.image.resolve(), runs,
-                    stack_limit=stack_limit, first_login=True, crash_elf=crash_elf)
+                    stack_limit=stack_limit, first_login=True, crash_elf=crash_elf,
+                    panic_restart=args.panic_restart)
         if args.chip == "esp32s3" and crash_elf is None:
             # The next runs boot the image of the first run, so it already
             # holds the administrator home: add the battery input files there.
@@ -721,7 +782,7 @@ if __name__ == "__main__":
             run(args.chip, qemu, flash, runs, stack_limit=stack_limit, battery=True)
             provisioned = add_wifi_profile(flash, flash.with_name("flash-with-wifi-profile.bin"))
             run(args.chip, qemu, provisioned, runs, expect_wifi_profile=True)
-        elif args.chip == "esp32c3":
+        elif args.chip == "esp32c3" and not args.panic_restart:
             run(args.chip, qemu, flash, runs, expect_existing_storage=True)
         elif args.chip == "esp32c6":
             # The first run formats the file system but cannot create an
