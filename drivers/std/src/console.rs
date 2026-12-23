@@ -6,10 +6,13 @@ use file_system::{
 use shared::AnyByLayout;
 use std::{
     collections::VecDeque,
-    io::{self, IsTerminal, Read, Write, stderr, stdin, stdout},
+    io::{self, IsTerminal, Write, stderr, stdin, stdout},
     sync::{Condvar, Mutex, OnceLock},
     task::Waker,
 };
+
+#[cfg(not(unix))]
+use std::io::Read;
 
 #[cfg(unix)]
 mod terminal;
@@ -52,8 +55,9 @@ const INPUT_CAPACITY: usize = 4096;
 struct Input {
     buffer: VecDeque<u8>,
     end: bool,
-    /// A key ended hidden input: the next read returns zero bytes once.
-    end_hidden_line: bool,
+    /// The next read returns zero bytes once: a key ended hidden input, or the
+    /// terminal reported an end of file.
+    end_line: bool,
     error: Option<io::ErrorKind>,
     waker: Option<Waker>,
 }
@@ -95,14 +99,16 @@ impl InputReader {
         loop {
             {
                 let mut input = self.lock();
-                while input.buffer.len() >= INPUT_CAPACITY {
+                // Wait for the reader of a pending end of line too. A terminal
+                // that hung up reports an end of file at once, again and again.
+                while input.buffer.len() >= INPUT_CAPACITY || input.end_line {
                     input = self
                         .space
                         .wait(input)
                         .unwrap_or_else(|poisoned| poisoned.into_inner());
                 }
             }
-            let result = stdin().read(&mut chunk);
+            let result = read_host(&mut chunk);
             #[cfg(unix)]
             let hidden_key = result.as_ref().ok().and_then(|&count| {
                 use std::os::fd::AsFd;
@@ -112,15 +118,17 @@ impl InputReader {
             let hidden_key: Option<HiddenKey> = None;
             let mut input = self.lock();
             match result {
+                // On a terminal, an end of file applies to one read only.
+                Ok(0) if stdin().is_terminal() => input.end_line = true,
                 Ok(0) => input.end = true,
                 Ok(count) => match hidden_key {
                     None => input.buffer.extend(&chunk[..count]),
                     // Drop every byte of the cancelled line.
                     Some(HiddenKey::Cancel) => {
                         input.buffer.clear();
-                        input.end_hidden_line = true;
+                        input.end_line = true;
                     }
-                    Some(HiddenKey::EndOfInput) if count == 1 => input.end_hidden_line = true,
+                    Some(HiddenKey::EndOfInput) if count == 1 => input.end_line = true,
                     // As in an ordinary line, the key sends the bytes before it.
                     Some(HiddenKey::EndOfInput) => input.buffer.extend(&chunk[..count - 1]),
                 },
@@ -154,7 +162,8 @@ impl InputReader {
             self.space.notify_one();
             return core::task::Poll::Ready(Ok(count));
         }
-        if core::mem::take(&mut input.end_hidden_line) {
+        if core::mem::take(&mut input.end_line) {
+            self.space.notify_one();
             return core::task::Poll::Ready(Ok(0));
         }
         if let Some(kind) = input.error {
@@ -166,6 +175,32 @@ impl InputReader {
         input.waker = Some(cx.waker().clone());
         core::task::Poll::Pending
     }
+}
+
+/// Waits for host input, then reads it.
+///
+/// Linux keeps the mode that the terminal had when a read started. A read that
+/// started in raw mode gets no end of file after a change to canonical mode. So
+/// the read starts only when input is ready.
+#[cfg(unix)]
+fn read_host(chunk: &mut [u8]) -> io::Result<usize> {
+    let mut descriptor = libc::pollfd {
+        fd: libc::STDIN_FILENO,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    // SAFETY: The pointer refers to one initialized pollfd. A failure only
+    // makes the read below wait for the input.
+    unsafe { libc::poll(&mut descriptor, 1, -1) };
+    // `std::io::Stdin` has a buffer, which `poll` cannot see.
+    // SAFETY: The pointer and the length describe `chunk`.
+    let count = unsafe { libc::read(libc::STDIN_FILENO, chunk.as_mut_ptr().cast(), chunk.len()) };
+    usize::try_from(count).map_err(|_| io::Error::last_os_error())
+}
+
+#[cfg(not(unix))]
+fn read_host(chunk: &mut [u8]) -> io::Result<usize> {
+    stdin().read(chunk)
 }
 
 pub struct StandardInDevice;

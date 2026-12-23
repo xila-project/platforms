@@ -107,3 +107,4 @@ draft waits for platforms#246.
 | [0087](0087-restart-espressif-boards-after-a-panic.md) | Restart the Espressif boards by software after a panic | Accepted | 2026-12-22 |
 | [0088](0088-console-file-transfer-in-releases-without-a-network-path.md) | Enable the console file transfer in the releases that have no other package path | Accepted (extends 0061) | 2026-12-23 |
 | [0089](0089-build-the-other-boards-only-for-board-changes.md) | Build the boards that the branch rule does not require only when a board can change | Accepted | 2026-12-23 |
+| [0090](0090-read-native-input-only-when-it-is-ready.md) | Read native input only when it is ready | Accepted (extends 0059) | 2026-12-23 |
