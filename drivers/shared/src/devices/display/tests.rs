@@ -6,8 +6,8 @@ use core::cell::RefCell;
 use core::task::{Context, Poll, Waker};
 
 use device::screen::{
-    Area, BRIGHTNESS_FULL, BRIGHTNESS_OFF, GET_BRIGHTNESS, GET_RESOLUTION, Point, SET_BRIGHTNESS,
-    SET_DRAWING_AREA,
+    Area, BRIGHTNESS_FULL, BRIGHTNESS_OFF, GET_BRIGHTNESS, GET_DENSITY, GET_RESOLUTION, Point,
+    SET_BRIGHTNESS, SET_DRAWING_AREA,
 };
 use embedded_hal::delay::DelayNs;
 use file_system::{
@@ -421,6 +421,23 @@ fn screen_reports_its_resolution() {
         )
         .unwrap();
     assert_eq!(resolution, Point::new(480, 320));
+}
+
+#[test]
+fn screen_reports_only_a_density_that_the_board_gives() {
+    let density = |screen: &dyn DirectBaseOperations| {
+        let mut density = 0u16;
+        screen
+            .control_sync(
+                GET_DENSITY::IDENTIFIER,
+                AnyByLayout::NONE,
+                AnyByLayout::from_mutable(&mut density),
+            )
+            .map(|()| density)
+    };
+    let screen = screen(RecordingBus::default());
+    assert_eq!(density(&screen), Err(Kind::Unsupported));
+    assert_eq!(density(&screen.with_density(165)), Ok(165));
 }
 
 /// Fails every pixel write, as a bus whose DMA stopped would.

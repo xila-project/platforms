@@ -28,6 +28,8 @@ use mipidsi::{
 
 pub const WIDTH: u16 = 480;
 pub const HEIGHT: u16 = 320;
+/// The density of the 3.5 inch panel in dots per inch.
+const DENSITY: u16 = 165;
 
 const TOUCH_START_MILLISECONDS: u32 = 200;
 // Bound a stalled I²C transaction so touch polling cannot hang the graphics loop.
@@ -140,10 +142,10 @@ where
     let display = initialize_panel(interface, reset, inversion)?;
     let (touch, identifiers) = initialize_touch(i2c, touch_data, touch_clock)?;
 
-    let screen: &'static Screen<PanelInterface> = Box::leak(Box::new(MipidsiScreenDevice::new(
-        display,
-        Point::new(WIDTH as i16, HEIGHT as i16),
-    )));
+    let screen: &'static Screen<PanelInterface> = Box::leak(Box::new(
+        MipidsiScreenDevice::new(display, Point::new(WIDTH as i16, HEIGHT as i16))
+            .with_density(DENSITY),
+    ));
     Ok((
         Display {
             screen,

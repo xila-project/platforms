@@ -4,7 +4,7 @@ use core::{
     task::{Context, Poll},
 };
 
-use device::screen::{Area, GET_RESOLUTION, Point, SET_DRAWING_AREA, WAS_RESIZED};
+use device::screen::{Area, GET_DENSITY, GET_RESOLUTION, Point, SET_DRAWING_AREA, WAS_RESIZED};
 use embedded_hal::digital::OutputPin;
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectCharacterDevice,
@@ -78,6 +78,8 @@ where
     PanelModel::ColorFormat: InterfacePixelFormat<DisplayInterface::Word>,
 {
     resolution: Point,
+    /// Dots per inch, or zero when the board does not give it.
+    density: u16,
     state: Exclusive<State<DisplayInterface, PanelModel, ResetPin>>,
     /// Set after a transfer failed: later frames are dropped.
     failed: AtomicBool,
@@ -99,12 +101,20 @@ where
     ) -> Self {
         Self {
             resolution,
+            density: 0,
             state: Exclusive::new(State {
                 display,
                 area: Area::default(),
             }),
             failed: AtomicBool::new(false),
         }
+    }
+
+    /// Sets the pixel density of the panel in dots per inch. The user
+    /// interface scales the size of its controls with it.
+    pub fn with_density(mut self, density: u16) -> Self {
+        self.density = density;
+        self
     }
 
     /// Whether a transfer to the panel failed. The device then drops every
@@ -253,6 +263,10 @@ where
             }
             GET_RESOLUTION::IDENTIFIER => {
                 *GET_RESOLUTION::cast_output(output)? = self.resolution;
+                Ok(())
+            }
+            GET_DENSITY::IDENTIFIER if self.density > 0 => {
+                *GET_DENSITY::cast_output(output)? = self.density;
                 Ok(())
             }
             WAS_RESIZED::IDENTIFIER => {
