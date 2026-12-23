@@ -107,6 +107,11 @@ sorts each stop by the full descriptors that the DMA still owned. The board
 test logs these counters to show why the transmitter stopped. The driver
 compiles no counter code when the feature is off.
 
+`package-updates` adds `package list --upgradable` and `package upgrade --all`
+([platforms#613](https://github.com/xila-project/platforms/issues/613)). It
+enables `package-installer`. The WT32-SC01 Plus and the ESP32-S3 generic board
+enable it by default. It adds 6 KiB of flash memory and 16 bytes of static RAM.
+
 `package-slh-dsa-sha2-128s` lets the package installer verify packages signed
 with the Ed25519 plus SLH-DSA-SHA2-128s hybrid suite. It enables
 `package-installer`. Without it, the installer accepts only Ed25519 signatures,
@@ -117,11 +122,6 @@ It adds 8,640 bytes of flash memory on the WT32-SC01 and 12,912 bytes on the
 WT32-SC01 Plus. It adds no static data. The SLH-DSA check needs a 19,904-byte
 stack frame
 ([package_manager#145](https://github.com/xila-project/package_manager/issues/145)).
-
-`package-updates` adds `package list --upgradable` and `package upgrade --all`
-([platforms#613](https://github.com/xila-project/platforms/issues/613)). It
-enables `package-installer`. The WT32-SC01 Plus and the ESP32-S3 generic board
-enable it by default. It adds 6 KiB of flash memory and 16 bytes of static RAM.
 
 `watchdog` enables the executor supervisor and mounts the read-only
 `/devices/watchdog` status node. Each board crate selects its timeout.
