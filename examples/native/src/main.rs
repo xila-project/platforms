@@ -49,6 +49,8 @@ async fn main(task_manager: &'static xila::task::Manager) {
     use xila::virtual_file_system;
     use xila::virtual_file_system::File;
 
+    #[cfg(feature = "terminal-interrupt")]
+    drivers_std::console::INTERRUPT.initialize(task_manager);
     drivers_std::console::install_terminal_restore_hook();
     power::install_signal_handlers();
 

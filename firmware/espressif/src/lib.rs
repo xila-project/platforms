@@ -449,6 +449,8 @@ async fn start(task_manager: &'static task::Manager) {
         .expect("Failed to clear temporary storage");
 
     let terminal_input = Box::leak(Box::new(console::standard_input()));
+    #[cfg(feature = "terminal-interrupt")]
+    terminal_input.enable_interrupts(&console::INTERRUPT, task_manager);
     let terminal_output = Box::leak(Box::new(console::standard_output()));
     let random_device = Box::leak(Box::new(random_device));
     mount_static!(

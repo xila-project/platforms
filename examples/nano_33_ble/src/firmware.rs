@@ -272,13 +272,15 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
         .await
         .expect("Failed to clear temporary storage");
 
-    let terminal: &'static drivers_shared::devices::TerminalInputDevice<
+    let terminal: &'static mut drivers_shared::devices::TerminalInputDevice<
         usb_console::StandardInDevice,
         usb_console::StandardOutDevice,
     > = Box::leak(Box::new(drivers_shared::devices::TerminalInputDevice::new(
         usb_console::StandardInDevice,
         usb_console::StandardOutDevice,
     )));
+    #[cfg(feature = "terminal-interrupt")]
+    terminal.enable_interrupts(&drivers_shared::serial_console::INTERRUPT, task_manager);
     // The serial terminal needs `\r\n` to return to the first column.
     let output: &'static drivers_shared::devices::TerminalOutputDevice<
         usb_console::StandardOutDevice,
