@@ -176,7 +176,7 @@ description = "Build the STM32F746G-DISCO firmware with each optional feature ch
 extends = "cortex-m-rust"
 run = """
 set -eu
-for features in "--no-default-features" "--features watchdog"; do
+for features in "--no-default-features" "--features watchdog" "--features terminal-interrupt"; do
   cargo check --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf \\
     --profile release-embedded $features
 done
@@ -538,14 +538,14 @@ description = "Test native and common platform drivers"
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
 run = """
 set -eu
-cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console,xila-drivers-shared/root-file-system
-cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console,xila-drivers-shared/root-file-system,xila-drivers-shared/log-ring --doc
+cargo nextest run --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console,xila-drivers-shared/terminal-interrupt,xila-drivers-std/terminal-interrupt,xila-drivers-shared/root-file-system
+cargo test --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console,xila-drivers-shared/terminal-interrupt,xila-drivers-std/terminal-interrupt,xila-drivers-shared/root-file-system,xila-drivers-shared/log-ring --doc
 cargo test --locked -p xila-drivers-shared --features transport_layer_security --test https -- --ignored
 """
 
 [tasks."clippy:drivers"]
 description = "Lint native and common platform drivers"
-run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --all-targets --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console,xila-drivers-shared/root-file-system -- -D warnings"
+run = "cargo clippy --locked -p xila-drivers-espressif -p xila-drivers-native -p xila-drivers-std -p xila-drivers-shared -p xila-drivers-headless -p xila-drivers-nordic -p xila-drivers-stmicroelectronics -p xila-drivers-raspberry-pi --all-targets --features xila-drivers-native/audio,xila-drivers-shared/neural-network-cmsis-nn,xila-drivers-shared/display-mipidsi,xila-drivers-shared/touch-ft6336,xila-drivers-shared/improv,xila-drivers-shared/cortex-m-executor,xila-drivers-shared/cortex-m-heap,xila-drivers-shared/usb-console,xila-drivers-shared/uart-console,xila-drivers-shared/terminal-interrupt,xila-drivers-std/terminal-interrupt,xila-drivers-shared/root-file-system -- -D warnings"
 
 [tasks."clippy:browser"]
 description = "Lint browser drivers"
