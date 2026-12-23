@@ -32,10 +32,13 @@
 # it. In the WT32-SC01 firmware every skipped run was checked to hold only
 # pool data (the `sym_esp32_init` run covers about 11.8 KB).
 #
-# For a Rust symbol (a name that starts with `_R`, the v0 mangling) the
-# symbol table also gives the size of the function, so only instructions
-# inside that range count as code: bytes past the end belong to its pool or
-# its data. The range does not apply to the other symbols, such as Rust
+# For a Rust symbol (a v0 mangled name, `_R` and a path tag) the symbol table
+# also gives the size of the function, so only instructions inside that range
+# count as code: bytes past the end belong to its pool or its data, up to an
+# `entry a1` instruction. That instruction starts a windowed function without
+# a symbol, so the rest of the run is code again. Limit: such a function
+# without `entry a1` (hand-written assembly) is skipped there. The range does
+# not apply to the other symbols, such as Rust
 # functions without mangling (`__atomic_*`, `xila_*`) or C functions: their
 # trailing pools and data are checked. This is deliberate: a mis-decoded
 # constant there fails the build, which is the safe side. The precompiled C
@@ -45,12 +48,18 @@
 # (0 to 1020, in steps of 4), not a shift, so the operand value cannot tell a
 # real use from a mis-decoded pool constant.
 
+# A v0 mangled Rust name. A C symbol such as `_ResetVector` also starts with
+# `_R`, but no path tag follows.
+function is_rust_name(name) {
+    return name ~ /^_R[CMXYNI]/
+}
+
 # A run is data, and skipped, only when its label is known data: an object
 # symbol (the O flag), a `sym_*` literal marker, or one of the names below.
 # A function flag or a Rust name always wins, so code is never skipped.
 function is_data_label(name, address) {
     if (address in function_symbol) return 0
-    if (name ~ /^_R/) return 0
+    if (is_rust_name(name)) return 0
     if (address in object_symbol) return 1
     if (name ~ /^sym_/) return 1
     if (name in data_label) return 1
@@ -110,7 +119,7 @@ FNR == NR {
     if (skipping) skipped_bytes += hex_number($1) - previous_address
     name = substr($2, 2, length($2) - 3)
     start = hex_number($1)
-    rust = (name ~ /^_R/)
+    rust = is_rust_name(name)
     skipping = is_data_label(name, start)
     if (skipping) skipped_runs++
     previous_address = start
@@ -129,6 +138,9 @@ FNR == NR {
         previous_address = address
         next
     }
+    # A function without a symbol after a Rust function: scan it.
+    if (rust && $2 == "entry" && $3 == "a1," && (start in code_end) && address >= code_end[start])
+        rust = 0
     # Without a size, or for a symbol that is not Rust, every byte of the run
     # counts as code.
     in_code = (rust && (start in code_end)) ? address < code_end[start] : 1
@@ -143,7 +155,15 @@ END {
     print "esp32_atomics: skipped " (skipped_runs + 0) " data runs, " \
         (skipped_bytes + 0) " bytes (known data label)" > "/dev/stderr"
     if (!(allowed in count)) print "(no use in " allowed ")"
+    # `for (name in count)` has no defined order: sort the names, so that each
+    # awk prints the same output.
     for (name in count) {
+        for (position = ++names; position > 1 && sorted[position - 1] > name; position--)
+            sorted[position] = sorted[position - 1]
+        sorted[position] = name
+    }
+    for (position = 1; position <= names; position++) {
+        name = sorted[position]
         if (name == allowed) continue
         # Precompiled code: an interrupt that splits the
         # compare-and-set pair of any of these functions needs the

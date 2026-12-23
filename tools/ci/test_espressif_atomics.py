@@ -160,6 +160,15 @@ class Esp32Atomics(unittest.TestCase):
         self.assertIn("c_library_function", output.splitlines())
         self.assertNotIn(ALLOWED, output)
 
+    def test_a_function_without_a_symbol_after_a_rust_function_is_reported(self):
+        output, disassembly, _ = self.filter("static_function_after_rust")
+        # The static function follows a Rust symbol past its size. Its ENTRY
+        # instruction starts code again. `_ResetVector` is not a Rust name,
+        # so its size does not limit the check. The names come out sorted.
+        self.assertIn("s32c1i\ta4, a2, 8", disassembly)
+        self.assertIn("s32c1i\ta4, a2, 12", disassembly)
+        self.assertEqual(output.splitlines(), ["_RNvCs1_4pool5owner", "_ResetVector"])
+
     def test_a_function_without_a_size_is_reported(self):
         output, disassembly, _ = self.filter("size_zero")
         # The symbol table gives the size 0: the size is unknown, so every

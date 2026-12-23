@@ -1,0 +1,30 @@
+
+static_function_after_rust.o:     file format elf32-xtensa-le
+
+
+Disassembly of section .text:
+
+00000000 <xila_esp32_hardware_compare_and_set>:
+   0:	entry	a1, 32
+   3:	wsr.scompare1	a3
+   6:	s32c1i	a5, a3, 4
+   9:	ret.n
+	...
+
+0000000c <_RNvCs1_4pool5owner>:
+   c:	entry	a1, 32
+   f:	ret.n
+  11:	ill
+  14:	entry	a1, 32
+  17:	wsr.scompare1	a2
+  1a:	s32c1i	a4, a2, 8
+  1d:	ret.n
+	...
+
+00000020 <_ResetVector>:
+  20:	ret.n
+  22:	.byte	00
+  23:	.byte	00
+  24:	wsr.scompare1	a2
+  27:	s32c1i	a4, a2, 12
+  2a:	ret.n
