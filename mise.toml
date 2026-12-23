@@ -387,6 +387,14 @@ cargo clippy --locked -p xila-native-example --features development_transfer --a
 cargo test --locked -p xila-native-example --features development_transfer --test transfer
 """
 
+[tasks."network:setup"]
+description = "Prepare the TAP network of the native example on this host (runs sudo)"
+run = "bash tools/dev/tap_network.sh setup"
+
+[tasks."network:teardown"]
+description = "Remove the TAP network of the native example from this host (runs sudo)"
+run = "bash tools/dev/tap_network.sh teardown"
+
 [tasks."image:native"]
 description = "Create a native seed from the released bundles in bundles.lock.json, or from XILA_BUNDLES_DIR"
 run = '''

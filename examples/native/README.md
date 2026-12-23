@@ -64,6 +64,41 @@ PIPEWIRE_NODE=xila-test cargo run -p xila-native-example --bin native_example --
 ```
 See [Synth](https://github.com/xila-project/applications/blob/main/executables/synth/README.md) for controls, silent mode and checks.
 
+## Network
+
+Without `--no-network`, the example connects through the TAP interface `xila0`
+(`--interface-name` selects another one). Xila uses `192.168.69.1` and the host
+uses `192.168.69.100`. Prepare the host once after each start of the computer:
+
+```sh
+mise run network:setup
+```
+
+The task runs these commands with `sudo`, and can run again without adding a
+rule twice:
+
+```sh
+sudo ip tuntap add dev xila0 mode tap user "$USER"
+sudo ip address replace 192.168.69.100/24 dev xila0
+sudo ip address replace fe80::100/64 dev xila0
+sudo ip address replace fdaa::100/64 dev xila0
+sudo ip link set xila0 up
+sudo sysctl -w net.ipv4.ip_forward=1
+sudo iptables -t nat -A POSTROUTING -s 192.168.69.0/24 ! -o xila0 -j MASQUERADE
+sudo iptables -I FORWARD -i xila0 -j ACCEPT
+sudo iptables -I FORWARD -o xila0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+```
+
+The two `FORWARD` rules are necessary on a host with Docker, which sets the
+policy of that chain to `DROP`. Without them, requests of Xila to the internet
+fail. `mise run network:teardown` removes the rules and the interface. It leaves
+IPv4 forwarding enabled.
+
+When `xila0` does not exist, the example runs a similar setup itself with `sudo`.
+When it exists, the example changes nothing on the host. It logs a warning if
+the host address or IPv4 forwarding is missing. It cannot read the firewall
+rules without root.
+
 ## Inspecting the graphical UI
 
 The graphical interface uses the native window driver by default. Select the

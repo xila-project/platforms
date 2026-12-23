@@ -49,6 +49,39 @@ fn describe_command(arguments: &[&str]) -> String {
     description
 }
 
+/// Return what the host lacks to connect the existing interface `name`, from the
+/// content of `ip_forward` and the output of `ip address show`. The firewall
+/// rules need root to read, so this does not check them.
+fn missing_host_setup(ip_forward: &str, addresses: &str) -> Vec<&'static str> {
+    let mut missing = Vec::new();
+    if !addresses.contains("inet 192.168.69.100/") {
+        missing.push("the host address 192.168.69.100");
+    }
+    if ip_forward.trim() == "0" {
+        missing.push("IPv4 forwarding");
+    }
+    missing
+}
+
+fn warn_about_host_setup(name: &str) {
+    // Both reads need no privilege. A host where they fail gets no warning.
+    let (Ok(ip_forward), Ok(output)) = (
+        std::fs::read_to_string("/proc/sys/net/ipv4/ip_forward"),
+        Command::new("ip")
+            .args(["-4", "address", "show", "dev", name])
+            .output(),
+    ) else {
+        return;
+    };
+    let missing = missing_host_setup(&ip_forward, &String::from_utf8_lossy(&output.stdout));
+    if !missing.is_empty() {
+        log::warning!(
+            "TAP interface {name}: the host lacks {}. Run `mise run network:setup`.",
+            missing.join(" and ")
+        );
+    }
+}
+
 fn setup_tap_interface(name: &str) -> Result<(), String> {
     // Get the user from SUDO_USER environment variable
     log::information!(
@@ -167,6 +200,7 @@ pub fn new(name: &str, tun: bool, tap: bool) -> Option<(TunTapInterface, TunTapC
         }
     } else {
         log::information!("TAP interface {} already exists.", name);
+        warn_about_host_setup(name);
     }
 
     let tuntap_device = TunTapInterface::new(name, medium)
@@ -180,7 +214,18 @@ pub fn new(name: &str, tun: bool, tap: bool) -> Option<(TunTapInterface, TunTapC
 
 #[cfg(test)]
 mod tests {
-    use super::describe_command;
+    use super::{describe_command, missing_host_setup};
+
+    #[test]
+    fn an_interface_without_host_setup_is_reported() {
+        let ready = "    inet 192.168.69.100/24 scope global xila0\n";
+        assert!(missing_host_setup("1\n", ready).is_empty());
+        assert_eq!(missing_host_setup("0\n", ready), ["IPv4 forwarding"]);
+        assert_eq!(
+            missing_host_setup("0\n", ""),
+            ["the host address 192.168.69.100", "IPv4 forwarding"]
+        );
+    }
 
     #[test]
     fn command_description_hides_the_host_user() {
