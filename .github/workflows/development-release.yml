@@ -134,6 +134,77 @@ jobs:
           name: xila-board-${{ matrix.board }}
           path: target/board-release/${{ matrix.board }}/
           if-no-files-found: error
+  boot:
+    # Publication waits for this job (decision 0083). It boots the emulator
+    # board of the selected commit, not the board images.
+    name: "Test / ESP32-S3 emulator boot"
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - name: "Validate | The selected commit is a full commit SHA"
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -eu
+          if ! printf '%s\n' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "the commit input must be a 40 character lowercase hexadecimal SHA, got: $COMMIT" >&2
+            exit 1
+          fi
+      - name: "Setup | Checkout the selected commit"
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: "Validate | The selected commit is on main"
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -eu
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$COMMIT" FETCH_HEAD
+      # No cache and no action of the checkout: this job runs the selected
+      # commit in the cache scope of the default branch, so it must not write a
+      # cache that a later run restores.
+      - name: "Setup | Activate mise"
+        uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
+          cache: false
+      - name: "Setup | Native QEMU libraries"
+        run: mise run ci:packages-espressif
+      - name: "Setup | Native SDK packages"
+        run: mise run ci:packages-espressif-sdk
+      - name: "Setup | Espressif Rust and GCC toolchain"
+        run: mise run setup:espressif-rust
+      - name: "Setup | Locked npm dependencies"
+        run: mise run ci:deps-npm
+      # One retry, for a failure that does not come from the firmware, such as
+      # a download or a slow runner. A second failure blocks the publication.
+      - name: "Test | Boot in QEMU"
+        id: first-attempt
+        continue-on-error: true
+        timeout-minutes: 20
+        run: mise run test:esp32-s3-qemu
+      - name: "Test | Boot in QEMU, second attempt"
+        if: steps.first-attempt.outcome == 'failure'
+        timeout-minutes: 20
+        run: mise run test:esp32-s3-qemu
+      - name: "Report | Upload emulator logs and screenshot"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: development-release-emulator
+          path: |
+            target/espressif-emulator/runs/esp32s3.*/uart.log
+            target/espressif-emulator/runs/esp32s3.*/qemu.log
+            target/espressif-emulator/runs/esp32s3.*/screen.png
+          if-no-files-found: ignore
+          # A second run of the job replaces the logs of the first run.
+          overwrite: true
   combine:
     name: "Collect / Combined board bundle"
     needs: [build]
@@ -152,7 +223,7 @@ jobs:
           separate-directories: false
   publish:
     name: "Publish / Development pre-release"
-    needs: [combine]
+    needs: [combine, boot]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
