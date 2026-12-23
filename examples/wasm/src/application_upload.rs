@@ -5,25 +5,30 @@ use alloc::{
     vec,
     vec::Vec,
 };
+use core::task::{Context, Poll};
 
 use js_sys::{Function, Promise};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure, prelude::wasm_bindgen};
-use wasm_bindgen_futures::future_to_promise;
+use wasm_bindgen_futures::{JsFuture, future_to_promise};
 use xila::{
     executable::{self, ExecutableContext, ExecutableTrait, Standard},
-    file_system::{AccessFlags, CreateFlags, Flags, Permissions, Position},
+    file_system::{
+        CharacterDevice, DirectBaseOperations, MountOperations, Permissions, ReadyEvents, Size,
+    },
     task::{Manager, TaskIdentifier},
     users::{UserIdentifier, names::SUDO_GROUP_IDENTIFIER},
-    virtual_file_system::File,
+    virtual_file_system::{File, VirtualFileSystem, mount_static},
 };
-use xila_package_manifest::{MAX_SHORTCUT_BYTES, Manifest};
+use xila_package_manifest::{
+    self as package_manifest, MANIFEST_PATH, MAX_MANIFEST_BYTES, MAX_SHORTCUT_BYTES, Manifest,
+};
 use xila_package_reader::StreamingVerifier;
 
 const UPLOAD_DIRECTORY: &str = "/temporary/sessions/browser-application";
 const GUEST_PATH: &str = "/temporary/sessions/browser-application/guest.wasm";
 const ARCHIVE_PATH: &str = "/temporary/sessions/browser-application/package.xpk";
-const STANDARD_ERROR_PATH: &str = "/temporary/sessions/browser-application/stderr.log";
-const STANDARD_ERROR_TAIL_BYTES: usize = 256;
+const OUTPUT_PATH: &str = "/devices/standard_io/application_output";
+const ERROR_PATH: &str = "/devices/standard_io/application_error";
 const RUNNER: &str = "/applications/executables/wasm";
 const TOP_LEVEL_SHORTCUT: &str = "shortcuts/main.json";
 const MAXIMUM_UPLOAD_BYTES: usize = wasm::DEFAULT_SOURCE_LIMIT;
@@ -32,6 +37,69 @@ const MAXIMUM_UPLOAD_BYTES: usize = wasm::DEFAULT_SOURCE_LIMIT;
 extern "C" {
     #[wasm_bindgen(catch, js_name = connectApplicationUpload)]
     fn register(run: &Function) -> Result<Function, JsValue>;
+
+    /// Give output to the page. The page keeps only the end of it.
+    #[wasm_bindgen(js_name = appendApplicationOutput)]
+    fn append_output(bytes: &[u8], error: bool);
+
+    /// Return the end of the standard error, and clear it.
+    #[wasm_bindgen(js_name = takeErrorTail)]
+    fn take_error_tail() -> String;
+
+    /// Ask the user to replace an installed package.
+    #[wasm_bindgen(js_name = confirmPackageUpgrade)]
+    fn confirm_upgrade(name: &str, installed: Option<String>, offered: &str) -> Promise;
+}
+
+/// Standard output or standard error of the uploaded application. It sends the
+/// bytes to the page and uses no space on the disk.
+struct OutputDevice {
+    error: bool,
+}
+
+impl DirectBaseOperations for OutputDevice {
+    fn read(
+        &self,
+        _: &mut Context<'_>,
+        _: &mut [u8],
+        _: Size,
+    ) -> Poll<xila::io_error::Result<usize>> {
+        Poll::Ready(Ok(0))
+    }
+
+    fn write(
+        &self,
+        _: &mut Context<'_>,
+        bytes: &[u8],
+        _: Size,
+    ) -> Poll<xila::io_error::Result<usize>> {
+        append_output(bytes, self.error);
+        Poll::Ready(Ok(bytes.len()))
+    }
+}
+
+impl MountOperations for OutputDevice {}
+
+impl CharacterDevice for OutputDevice {
+    fn readiness(&self, interests: ReadyEvents) -> xila::io_error::Result<Option<ReadyEvents>> {
+        Ok(Some(interests))
+    }
+}
+
+/// Mount the devices that receive the output of uploaded applications.
+pub async fn mount_output(
+    file_system: &'static VirtualFileSystem,
+    task: TaskIdentifier,
+) -> xila::io_error::Result<()> {
+    mount_static!(
+        file_system,
+        task,
+        &[
+            (&OUTPUT_PATH, CharacterDevice, OutputDevice { error: false }),
+            (&ERROR_PATH, CharacterDevice, OutputDevice { error: true }),
+        ]
+    )
+    .await
 }
 
 pub struct BrowserShell;
@@ -50,7 +118,7 @@ impl ExecutableTrait for BrowserShell {
                         let outcome =
                             request(context, shell, bytes, developer_mode, starting).await;
                         outcome
-                            .map(|()| JsValue::UNDEFINED)
+                            .map(JsValue::from_bool)
                             .map_err(|error| JsValue::from_str(&error))
                     })
                 },
@@ -68,13 +136,15 @@ impl ExecutableTrait for BrowserShell {
     }
 }
 
+/// Run one upload. The result is `false` when the user kept the installed
+/// version of the package.
 async fn request(
     context: &'static ExecutableContext,
     shell: TaskIdentifier,
     bytes: Vec<u8>,
     developer_mode: bool,
     starting: Function,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let manager = context.task_manager;
     if !xila::lifecycle::SYSTEM.is_running() {
         return Err("Xila is shutting down.".into());
@@ -123,7 +193,7 @@ async fn upload(
     bytes: Vec<u8>,
     developer_mode: bool,
     starting: Function,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let filesystem = context.virtual_file_system;
     let path = if developer_mode {
         GUEST_PATH
@@ -156,20 +226,17 @@ async fn upload(
         } else {
             let manifest = read_archive_manifest(&bytes)?;
             drop(bytes);
-            install_package(context, task).await?;
+            if !install_package(context, task, &manifest).await? {
+                return Ok(false);
+            }
             package_arguments(context, task, &manifest).await?
         };
 
         let _ = starting.call0(&JsValue::UNDEFINED);
-        let user = context
-            .task_manager
-            .get_user(shell)
-            .map_err(|error| format!("Could not identify the signed-in user: {error}"))?;
-        create_error_capture(context, task, user).await?;
         let (guest, _) = context
             .task_manager
             .spawn(shell, "Uploaded application", None, async move |task| {
-                let standard = open_standard(context, task).await?;
+                let standard = open_standard(context, task, OUTPUT_PATH).await?;
                 let guest = executable::execute(context, RUNNER, arguments, standard, None)
                     .await
                     .map_err(|error| format!("Could not start the application: {error}"))?;
@@ -178,37 +245,36 @@ async fn upload(
             .await
             .map_err(|error| format!("Could not start the application: {error}"))?;
         match guest.join().await? {
-            0 => Ok(()),
+            0 => Ok(true),
             status => Err(failure(
                 format!(
                     "The application failed to start or run (exit status {})",
                     status.unsigned_abs()
                 ),
-                &read_error_tail(context, task).await,
+                &take_error_tail(),
             )),
         }
     }
     .await;
 
     let _ = filesystem.remove(task, &path).await;
-    // The capture file does not exist when the operation failed early.
-    let _ = filesystem.remove(task, &STANDARD_ERROR_PATH).await;
     let cleanup = filesystem.remove(task, &UPLOAD_DIRECTORY).await;
-    outcome.and(cleanup.map_err(|error| format!("Could not clear the uploaded file: {error}")))
+    let finished = outcome?;
+    cleanup.map_err(|error| format!("Could not clear the uploaded file: {error}"))?;
+    Ok(finished)
 }
 
-/// Open standard input, output and error for a child process. Standard error
-/// goes to a capture file so that a failure can report the real reason. The
-/// caller creates the capture file with [`create_error_capture`] first.
+/// Open standard input, output and error for a child process. The page keeps the
+/// end of standard error, so that a failure can report the reason.
 async fn open_standard(
     context: &'static ExecutableContext,
     task: TaskIdentifier,
+    output: &str,
 ) -> Result<Standard<'static>, String> {
-    let null = startup_application::NULL_DEVICE;
     Standard::open(
-        &null,
-        &null,
-        &STANDARD_ERROR_PATH,
+        &startup_application::NULL_DEVICE,
+        &output,
+        &ERROR_PATH,
         task,
         context.virtual_file_system,
         context,
@@ -217,83 +283,72 @@ async fn open_standard(
     .map_err(|error| format!("Could not open application input and output: {error}"))
 }
 
-/// Create an empty error capture file that only `owner` and the boot task can
-/// access. The owner can write to it, and only the boot task can read it.
-async fn create_error_capture(
+/// The version of the installed bundle at `bundle`, if its manifest is readable.
+async fn installed_version(
     context: &'static ExecutableContext,
     task: TaskIdentifier,
-    owner: UserIdentifier,
-) -> Result<(), String> {
+    bundle: &str,
+) -> Option<String> {
     let filesystem = context.virtual_file_system;
-    let error = |error| format!("Could not create the error capture file: {error}");
-    // Restrict the file from its creation on.
-    File::open_with_permissions(
-        filesystem,
-        task,
-        STANDARD_ERROR_PATH,
-        Flags::new(AccessFlags::Write, Some(CreateFlags::CREATE_TRUNCATE), None),
-        Permissions::from_octal(0o200).unwrap(),
-    )
-    .await
-    .map_err(error)?
-    .close(filesystem)
-    .await
-    .map_err(error)?;
-    filesystem
-        .set_ownership(task, STANDARD_ERROR_PATH, Some(owner), None)
+    let path = format!("{bundle}/{MANIFEST_PATH}");
+    let size = filesystem
+        .get_statistics_for_task(task, &path.as_str())
         .await
-        .map_err(error)
-}
-
-/// Read the last bytes of the error capture file for a failure message. The
-/// memory use does not depend on the size of the file.
-async fn read_error_tail(context: &'static ExecutableContext, task: TaskIdentifier) -> String {
-    let filesystem = context.virtual_file_system;
-    let mut tail = [0; STANDARD_ERROR_TAIL_BYTES];
-    let mut length = 0;
-    let flags = Flags::new(AccessFlags::Read, None, None);
-    if let Ok(mut file) = File::open(filesystem, task, STANDARD_ERROR_PATH, flags).await {
-        // A seek to the end gives the size of the capture.
-        if let Ok(size) = file.set_position(&Position::End(0)).await {
-            let start = size.saturating_sub(STANDARD_ERROR_TAIL_BYTES as u64);
-            if file.set_position(&Position::Start(start)).await.is_ok() {
-                while length < tail.len() {
-                    match file.read(&mut tail[length..]).await {
-                        Ok(0) | Err(_) => break,
-                        Ok(count) => length += count,
-                    }
-                }
-            }
-        }
-        let _ = file.close(filesystem).await;
+        .ok()?
+        .size as usize;
+    if size > MAX_MANIFEST_BYTES {
+        return None;
     }
-    String::from_utf8_lossy(&tail[..length]).into_owned()
+    let mut contents = vec![0; size];
+    File::read_slice_from_path(filesystem, task, path.as_str(), &mut contents)
+        .await
+        .ok()?;
+    Some(package_manifest::decode(&contents).ok()?.version)
 }
 
+/// Install the staged archive. When a bundle of that name exists, ask the user
+/// and upgrade it. The installer decides whether the archive is acceptable.
+/// The result is `false` when the user refuses.
 async fn install_package(
     context: &'static ExecutableContext,
     task: TaskIdentifier,
-) -> Result<(), String> {
-    create_error_capture(context, task, UserIdentifier::ROOT).await?;
-    let standard = open_standard(context, task).await?;
+    manifest: &Manifest,
+) -> Result<bool, String> {
+    let bundle = format!("{}/{}", startup_application::BUNDLES_PATH, manifest.name);
+    let installed = context
+        .virtual_file_system
+        .get_statistics_for_task(task, &bundle.as_str())
+        .await
+        .is_ok();
+    if installed {
+        let version = installed_version(context, task, &bundle).await;
+        let decision = JsFuture::from(confirm_upgrade(&manifest.name, version, &manifest.version));
+        if !decision.await.is_ok_and(|decision| decision.is_truthy()) {
+            return Ok(false);
+        }
+    }
+    let operation = if installed { "upgrade" } else { "install" };
+    let standard = open_standard(context, task, startup_application::NULL_DEVICE).await?;
     let installer = executable::execute(
         context,
         "/applications/executables/package",
-        vec!["install".into(), ARCHIVE_PATH.into()],
+        vec![operation.into(), ARCHIVE_PATH.into()],
         standard,
         None,
     )
     .await
     .map_err(|error| format!("Could not start the package installer: {error}"))?;
     if installer.join().await != 0 {
-        let detail = read_error_tail(context, task).await;
+        let detail = take_error_tail();
         return Err(if detail.trim().is_empty() {
             "Package installation failed. Use an installable archive published by a configured registry.".into()
         } else {
             failure("Package installation failed".into(), &detail)
         });
     }
-    Ok(())
+    // The next failure message is about the application only.
+    take_error_tail();
+    Ok(true)
 }
 
 /// Add the captured standard error, if any, to a failure message.

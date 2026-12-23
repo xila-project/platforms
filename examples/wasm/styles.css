@@ -213,6 +213,18 @@ a:hover {
 #application-status[data-error="true"] {
   color: #ffb6a9;
 }
+#application-output {
+  max-height: 14rem;
+  margin: 0 0 8px;
+  padding: 8px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: #09090b;
+  border: 1px solid #777;
+  border-radius: 4px;
+  font-size: 0.8em;
+}
 #application-choose,
 #audio-enable {
   width: 100%;
