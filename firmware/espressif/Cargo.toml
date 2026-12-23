@@ -171,6 +171,9 @@ package-installer = ["dep:package"]
 # (xila-project/package_manager#123). The WT32-SC01 and WT32-SC01 Plus enable
 # it by default (decision 0063).
 package-slh-dsa-sha2-128s = ["package-installer", "package/slh-dsa-sha2-128s"]
+# `package list --upgradable` and `package upgrade --all`. A board enables it
+# when it has a network connection.
+package-updates = ["package-installer", "package/package-updates"]
 # PCM playback over I2S at `/devices/audio/playback` (ESP32-S3).
 speaker = ["drivers_espressif/speaker"]
 # Raw I2S sample stream at `/devices/i2s/<name>` (ESP32-S3).
