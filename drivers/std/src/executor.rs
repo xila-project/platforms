@@ -223,7 +223,11 @@ mod tests {
 
         let idle_nanoseconds = || {
             let mut executors = [task::metrics::ExecutorMetricsSlot::default()];
-            MANAGER.sample_metrics(&mut executors, &mut []).unwrap();
+            // The executor thread can write its metrics at the same time.
+            while let Err(error) = MANAGER.sample_metrics(&mut executors, &mut []) {
+                assert_eq!(error, task::metrics::MetricsError::Busy);
+                std::thread::yield_now();
+            }
             executors[0].metrics().unwrap().idle_nanoseconds.unwrap()
         };
         let first = idle_nanoseconds();

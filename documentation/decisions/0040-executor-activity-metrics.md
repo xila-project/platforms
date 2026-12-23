@@ -47,4 +47,4 @@ time. Core removes the idle hook when task metrics are disabled. The Linux
 - [Browser executor idle time](https://github.com/xila-project/platforms/issues/317)
 
 - [Decision 0004](0004-profiling-opt-in.md)
-- [Core task metrics](https://github.com/xila-project/core/blob/e1611c3e6d3c3b6fb7c4dbf450bbad6635b8c684/subsystems/task/src/metrics.rs)
+- [Core task metrics](https://github.com/xila-project/core/blob/main/subsystems/task/src/metrics.rs)

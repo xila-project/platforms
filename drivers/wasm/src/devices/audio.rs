@@ -41,6 +41,13 @@ const MIX_BLOCK_BYTES: usize = MIX_FRAMES * FRAME_BYTES;
 const MAX_TRANSFER_BYTES: usize = MIX_BLOCK_BYTES;
 const MAX_CONTROL_BYTES: usize = 256;
 const MAX_CONTROL_MESSAGES: usize = 16;
+/// The controls that the worklet applies. The page answers the others.
+const FORWARDED_COMMANDS: [ControlCommandIdentifier; 4] = [
+    SET_CONFIGURATION::IDENTIFIER,
+    SET_VOLUME::IDENTIFIER,
+    START::IDENTIFIER,
+    STOP::IDENTIFIER,
+];
 const OUTPUT_CONFIGURATION: device::audio::Configuration =
     Configuration::new(48_000, 2, SampleFormat::F32);
 
@@ -244,6 +251,8 @@ struct BridgeSlot {
     consumed: AtomicU64,
     ready: AtomicBool,
     closing: AtomicBool,
+    /// The worklet rejected a control after the caller got `Ok`: the next write or control fails.
+    failed: AtomicBool,
 }
 
 impl BridgeSlot {
@@ -255,7 +264,16 @@ impl BridgeSlot {
             consumed: AtomicU64::new(0),
             ready: AtomicBool::new(false),
             closing: AtomicBool::new(false),
+            failed: AtomicBool::new(false),
         }
+    }
+
+    /// Reports a rejected control once.
+    fn take_failure(&self) -> Result<()> {
+        if self.failed.swap(false, Ordering::AcqRel) {
+            return Err(Kind::InputOutput);
+        }
+        Ok(())
     }
 
     fn writable(&self) -> usize {
@@ -314,11 +332,15 @@ struct Bridge {
     slots: [BridgeSlot; STREAMS],
     next_id: AtomicU32,
     pending_controls: AtomicUsize,
-    rejected_controls: AtomicU32,
+    /// Rejected controls for each command of [`FORWARDED_COMMANDS`].
+    rejected_controls: [AtomicU32; FORWARDED_COMMANDS.len()],
     output: Output,
 }
 
+// SAFETY: the JavaScript objects belong to the page thread. This crate runs on that thread only, and the
+// worklet has its own instance of the module, which never gets a `Bridge`.
 unsafe impl Send for Bridge {}
+// SAFETY: see above.
 unsafe impl Sync for Bridge {}
 
 impl Bridge {
@@ -348,6 +370,7 @@ impl Bridge {
         slot.consumed.store(0, Ordering::Relaxed);
         slot.ready.store(false, Ordering::Relaxed);
         slot.closing.store(false, Ordering::Relaxed);
+        slot.failed.store(false, Ordering::Relaxed);
         slot.id.store(id, Ordering::Release);
         Ok((index, id))
     }
@@ -380,21 +403,10 @@ impl Bridge {
             .map_err(|_| Kind::InputOutput)
     }
 
-    fn send_control(
-        &self,
-        id: u32,
-        command: ControlCommandIdentifier,
-        input: &[u8],
-        output_size: usize,
-    ) -> Result<()> {
+    fn send_control(&self, id: u32, command: ControlCommandIdentifier, input: &[u8]) -> Result<()> {
         let (bytes, buffer) = make_bytes(input);
         let packet = packet("control", id);
         set(&packet, "command", &JsValue::from_f64(command.raw() as f64))?;
-        set(
-            &packet,
-            "outputSize",
-            &JsValue::from_f64(output_size as f64),
-        )?;
         set(&packet, "bytes", bytes.as_ref())?;
         self.pending_controls
             .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
@@ -419,14 +431,22 @@ impl Bridge {
                         Some(count.saturating_sub(1))
                     });
             if let Some(rejection) = control_rejection(&value) {
-                // Controls are fire-and-forget: the caller already got `Ok`. A rejection is logged, with growing gaps so that a command repeated in a loop cannot flood the console.
-                let count = self
-                    .rejected_controls
-                    .fetch_add(1, Ordering::Relaxed)
-                    .saturating_add(1);
+                // The caller already got `Ok`, so the next operation on the stream reports the failure. The log has growing gaps for each command, so that a command repeated in a loop cannot flood the console.
+                if let Some(slot) = number_field(&value, "id").ok().and_then(|id| self.slot(id)) {
+                    slot.failed.store(true, Ordering::Release);
+                }
+                let command = number_field(&value, "command").ok();
+                let count = FORWARDED_COMMANDS
+                    .iter()
+                    .position(|forwarded| Some(forwarded.raw()) == command)
+                    .map_or(1, |index| {
+                        self.rejected_controls[index]
+                            .fetch_add(1, Ordering::Relaxed)
+                            .saturating_add(1)
+                    });
                 if count.is_power_of_two() {
                     log::error!(
-                        "Browser audio: the worklet rejected {rejection} ({count} rejected control(s) so far)"
+                        "Browser audio: the worklet rejected {rejection} (rejected {count} time(s) so far)"
                     );
                 }
             }
@@ -525,7 +545,7 @@ impl WebAudioDevice {
             slots: array::from_fn(|_| BridgeSlot::new()),
             next_id: AtomicU32::new(0),
             pending_controls: AtomicUsize::new(0),
-            rejected_controls: AtomicU32::new(0),
+            rejected_controls: array::from_fn(|_| AtomicU32::new(0)),
             output,
         });
         let bridge_ptr = (&*bridge) as *const Bridge;
@@ -627,6 +647,7 @@ impl BaseOperations for WebAudioDevice {
                 return Ok(0);
             }
             let slot = &self.bridge.slots[proxy.slot];
+            slot.take_failure()?;
             let count =
                 slot.reserve(bytes.len().min(MAX_TRANSFER_BYTES) / FRAME_BYTES * FRAME_BYTES);
             if count == 0 {
@@ -676,6 +697,7 @@ impl BaseOperations for WebAudioDevice {
                 return Err(Kind::InvalidArgument);
             }
             let slot = &self.bridge.slots[proxy.slot];
+            slot.take_failure()?;
             match command {
                 SET_CONFIGURATION::IDENTIFIER => {
                     validate::<SET_CONFIGURATION>(input, output)?;
@@ -684,34 +706,18 @@ impl BaseOperations for WebAudioDevice {
                     if value != OUTPUT_CONFIGURATION {
                         return Err(Kind::Unsupported);
                     }
-                    self.bridge.send_control(
-                        proxy.id,
-                        command,
-                        any_bytes(input),
-                        output.get_size(),
-                    )?;
+                    self.bridge
+                        .send_control(proxy.id, command, any_bytes(input))?;
                     proxy.configuration = value;
                 }
                 GET_CONFIGURATION::IDENTIFIER => {
                     validate::<GET_CONFIGURATION>(input, output)?;
                     *GET_CONFIGURATION::cast_output(output)? = proxy.configuration;
-                    self.bridge.send_control(
-                        proxy.id,
-                        command,
-                        any_bytes(input),
-                        output.get_size(),
-                    )?;
                 }
                 GET_WRITABLE::IDENTIFIER => {
                     validate::<GET_WRITABLE>(input, output)?;
                     *GET_WRITABLE::cast_output(output)? =
                         slot.writable().min(u32::MAX as usize) as u32;
-                    self.bridge.send_control(
-                        proxy.id,
-                        command,
-                        any_bytes(input),
-                        output.get_size(),
-                    )?;
                 }
                 SET_VOLUME::IDENTIFIER => {
                     validate::<SET_VOLUME>(input, output)?;
@@ -719,41 +725,23 @@ impl BaseOperations for WebAudioDevice {
                     if value > 100 {
                         return Err(Kind::InvalidArgument);
                     }
-                    self.bridge.send_control(
-                        proxy.id,
-                        command,
-                        any_bytes(input),
-                        output.get_size(),
-                    )?;
+                    self.bridge
+                        .send_control(proxy.id, command, any_bytes(input))?;
                     proxy.volume = value;
                 }
                 GET_VOLUME::IDENTIFIER => {
                     validate::<GET_VOLUME>(input, output)?;
                     *GET_VOLUME::cast_output(output)? = proxy.volume;
-                    self.bridge.send_control(
-                        proxy.id,
-                        command,
-                        any_bytes(input),
-                        output.get_size(),
-                    )?;
                 }
                 START::IDENTIFIER => {
                     validate::<START>(input, output)?;
-                    self.bridge.send_control(
-                        proxy.id,
-                        command,
-                        any_bytes(input),
-                        output.get_size(),
-                    )?;
+                    self.bridge
+                        .send_control(proxy.id, command, any_bytes(input))?;
                 }
                 STOP::IDENTIFIER => {
                     validate::<STOP>(input, output)?;
-                    self.bridge.send_control(
-                        proxy.id,
-                        command,
-                        any_bytes(input),
-                        output.get_size(),
-                    )?;
+                    self.bridge
+                        .send_control(proxy.id, command, any_bytes(input))?;
                 }
                 _ => return Err(Kind::Unsupported),
             }
@@ -779,7 +767,6 @@ struct WorkletSource {
     reported: [u64; STREAMS],
     scratch: [u8; MIX_BLOCK_BYTES],
     control_input: AlignedControl,
-    control_output: AlignedControl,
 }
 
 #[repr(align(16))]
@@ -805,7 +792,6 @@ impl WorkletSource {
             reported: [0; STREAMS],
             scratch: [0; MIX_BLOCK_BYTES],
             control_input: AlignedControl([0; MAX_CONTROL_BYTES]),
-            control_output: AlignedControl([0; MAX_CONTROL_BYTES]),
         }
     }
 
@@ -869,106 +855,82 @@ impl WorkletSource {
                     let _ = port.post(&packet.into());
                 }
             }
-            Some("control") => self.control(&value, id, port),
+            // Each control gets an answer, because the page counts the pending ones.
+            Some("control") => {
+                let _ = port.post(&self.control(&value, id).into());
+            }
             _ => {}
         }
     }
 
-    fn control(&mut self, value: &JsValue, id: u32, port: &Port) {
-        let Some(index) = self.ids.iter().position(|current| *current == id) else {
-            return;
+    /// Applies one control message and returns its `control_ack`.
+    fn control(&mut self, value: &JsValue, id: u32) -> Object {
+        let command = number_field(value, "command").ok();
+        let result = match command {
+            Some(command) => self.apply_control(value, id, command),
+            None => Err(Kind::InvalidArgument),
         };
-        let Ok(command_raw) = number_field(value, "command") else {
-            return;
-        };
-        let Ok(output_size) = number_field(value, "outputSize") else {
-            return;
-        };
-        let Ok(bytes_value) = field(value, "bytes") else {
-            return;
-        };
-        let Ok(bytes) = bounded_bytes(bytes_value, MAX_CONTROL_BYTES) else {
-            return;
-        };
+        control_acknowledgement(id, command, result)
+    }
+
+    fn apply_control(&mut self, value: &JsValue, id: u32, command: u32) -> Result<()> {
+        let index = self
+            .ids
+            .iter()
+            .position(|current| *current == id)
+            .ok_or(Kind::InvalidState)?;
+        let bytes = field(value, "bytes")
+            .and_then(|bytes| bounded_bytes(bytes, MAX_CONTROL_BYTES))
+            .map_err(|_| Kind::InvalidArgument)?;
         let mut input = [0; MAX_CONTROL_BYTES];
         let input_size = bytes.length() as usize;
         bytes.copy_to(&mut input[..input_size]);
-        let result = self.run_control(
+        self.run_control(
             index,
-            ControlCommandIdentifier::from_raw(command_raw),
+            ControlCommandIdentifier::from_raw(command),
             &input[..input_size],
-            output_size as usize,
-        );
-        let packet = packet("control_ack", id);
-        let _ = set(&packet, "ok", &JsValue::from_bool(result.is_ok()));
-        let _ = set(&packet, "command", &JsValue::from_f64(command_raw as f64));
-        if let Err(error) = result {
-            let _ = set(&packet, "error", &JsValue::from_str(&format!("{error:?}")));
-        }
-        let _ = port.post(&packet.into());
+        )
     }
 
-    /// Runs one control command on the stream in slot `index`, with `input` as the command's input bytes and `output_size` zeroed bytes of output left in `control_output`.
+    /// Runs one of [`FORWARDED_COMMANDS`] on the stream in slot `index`, with `input` as the command's input bytes.
     ///
-    /// Each command casts only the buffers it uses: the cast of a zero-sized input or output fails by design, and most commands have one.
+    /// No forwarded command has an output. Only the commands with an input cast it: the cast of a zero-sized input fails by design.
     fn run_control(
         &mut self,
         index: usize,
         command: ControlCommandIdentifier,
         input: &[u8],
-        output_size: usize,
     ) -> Result<()> {
-        if input.len() > MAX_CONTROL_BYTES || output_size > MAX_CONTROL_BYTES {
+        if input.len() > MAX_CONTROL_BYTES {
             return Err(Kind::InvalidArgument);
         }
         self.control_input.0[..input.len()].copy_from_slice(input);
-        self.control_output.0[..output_size].fill(0);
         let input_size = input.len();
         let input =
             unsafe { AnyByLayout::from_raw_parts(self.control_input.0.as_mut_ptr(), input_size) };
-        let output =
-            unsafe { AnyByLayout::from_raw_parts(self.control_output.0.as_mut_ptr(), output_size) };
-        let stream = &self.streams[index];
+        let stream = self.streams[index].as_ref().ok_or(Kind::InvalidState)?;
         match command {
             SET_CONFIGURATION::IDENTIFIER => {
-                apply::<SET_CONFIGURATION>(stream, input, output, |stream, input, _| {
-                    let config = SET_CONFIGURATION::cast_input(input)?;
-                    config.validate()?;
-                    if *config != OUTPUT_CONFIGURATION {
-                        return Err(Kind::Unsupported);
-                    }
-                    let _ = stream.configuration();
-                    Ok(())
-                })
-            }
-            GET_CONFIGURATION::IDENTIFIER => {
-                apply::<GET_CONFIGURATION>(stream, input, output, |stream, _, output| {
-                    *GET_CONFIGURATION::cast_output(output)? = stream.configuration();
-                    Ok(())
-                })
-            }
-            GET_WRITABLE::IDENTIFIER => {
-                apply::<GET_WRITABLE>(stream, input, output, |stream, _, output| {
-                    *GET_WRITABLE::cast_output(output)? =
-                        stream.writable().min(u32::MAX as usize) as u32;
-                    Ok(())
-                })
+                validate_input::<SET_CONFIGURATION>(input)?;
+                let configuration = SET_CONFIGURATION::cast_input(input)?;
+                configuration.validate()?;
+                if *configuration != OUTPUT_CONFIGURATION {
+                    return Err(Kind::Unsupported);
+                }
+                Ok(())
             }
             SET_VOLUME::IDENTIFIER => {
-                apply::<SET_VOLUME>(stream, input, output, |stream, input, _| {
-                    stream.set_volume(*SET_VOLUME::cast_input(input)?)
-                })
-            }
-            GET_VOLUME::IDENTIFIER => {
-                apply::<GET_VOLUME>(stream, input, output, |stream, _, output| {
-                    *GET_VOLUME::cast_output(output)? = stream.volume()?;
-                    Ok(())
-                })
+                validate_input::<SET_VOLUME>(input)?;
+                stream.set_volume(*SET_VOLUME::cast_input(input)?)
             }
             START::IDENTIFIER => {
-                apply::<START>(stream, input, output, |stream, _, _| stream.start())
+                validate_input::<START>(input)?;
+                stream.start()
             }
-            STOP::IDENTIFIER => apply::<STOP>(stream, input, output, |stream, _, _| stream.stop()),
+            STOP::IDENTIFIER => {
+                validate_input::<STOP>(input)?;
+                stream.stop()
+            }
             _ => Err(Kind::Unsupported),
         }
     }
@@ -1018,32 +980,38 @@ pub fn xila_audio_worklet() -> Worklet {
     Worklet::output(WorkletSource::new())
 }
 
-fn apply<C: ControlCommand>(
-    stream: &Option<StreamHandle<'static, STREAMS, STREAM_BYTES, MIX_FRAMES, OUTPUTS, SINK_BYTES>>,
-    input: &AnyByLayout,
-    output: &mut AnyByLayout,
-    operation: impl FnOnce(
-        &StreamHandle<'static, STREAMS, STREAM_BYTES, MIX_FRAMES, OUTPUTS, SINK_BYTES>,
-        &AnyByLayout,
-        &mut AnyByLayout,
-    ) -> Result<()>,
-) -> Result<()> {
-    validate::<C>(input, output)?;
-    let stream = stream.as_ref().ok_or(Kind::InvalidState)?;
-    operation(stream, input, output)
+fn validate_input<C: ControlCommand>(input: &AnyByLayout) -> Result<()> {
+    if input.get_size() != size_of::<C::Input>()
+        || !(core::ptr::from_ref(input).cast::<u8>() as usize)
+            .is_multiple_of(core::mem::align_of::<C::Input>())
+    {
+        return Err(Kind::InvalidArgument);
+    }
+    Ok(())
 }
 
 fn validate<C: ControlCommand>(input: &AnyByLayout, output: &AnyByLayout) -> Result<()> {
-    if input.get_size() != size_of::<C::Input>()
-        || output.get_size() != size_of::<C::Output>()
-        || !(core::ptr::from_ref(input).cast::<u8>() as usize)
-            .is_multiple_of(core::mem::align_of::<C::Input>())
+    validate_input::<C>(input)?;
+    if output.get_size() != size_of::<C::Output>()
         || !(core::ptr::from_ref(output).cast::<u8>() as usize)
             .is_multiple_of(core::mem::align_of::<C::Output>())
     {
         return Err(Kind::InvalidArgument);
     }
     Ok(())
+}
+
+/// Builds the answer of the worklet to a control message.
+fn control_acknowledgement(id: u32, command: Option<u32>, result: Result<()>) -> Object {
+    let packet = packet("control_ack", id);
+    let _ = set(&packet, "ok", &JsValue::from_bool(result.is_ok()));
+    if let Some(command) = command {
+        let _ = set(&packet, "command", &JsValue::from_f64(command as f64));
+    }
+    if let Err(error) = result {
+        let _ = set(&packet, "error", &JsValue::from_str(&error.to_string()));
+    }
+    packet
 }
 
 /// Describes a `control_ack` that reports a failure, or returns `None` for a successful or unrelated message.
@@ -1125,15 +1093,14 @@ mod tests {
     use super::{
         BridgeSlot, ControlCommand, FRAME_BYTES, Kind, MAX_SUMMARY_CHARACTERS,
         OUTPUT_CONFIGURATION, STREAM_BYTES, StartError, StartGuard, WorkletSource,
-        control_rejection, set, shorten,
+        control_acknowledgement, control_rejection, number_field, packet, set, shorten,
     };
     use alloc::string::ToString;
     use core::sync::atomic::{AtomicBool, Ordering};
     use device::audio::{
-        Configuration, GET_CONFIGURATION, GET_VOLUME, GET_WRITABLE, SET_CONFIGURATION, SET_VOLUME,
-        START, STOP, SampleFormat,
+        Configuration, GET_VOLUME, SET_CONFIGURATION, SET_VOLUME, START, STOP, SampleFormat,
     };
-    use js_sys::Object;
+    use js_sys::{Object, Uint8Array};
     use wasm_bindgen::JsValue;
     use wasm_bindgen_test::wasm_bindgen_test;
 
@@ -1224,23 +1191,17 @@ mod tests {
         unsafe { core::slice::from_raw_parts((value as *const T).cast(), size_of::<T>()) }
     }
 
-    /// Dispatches `C` as the page does: its input bytes and the output size of its output type.
-    fn dispatch<C: ControlCommand>(
-        source: &mut WorkletSource,
-        input: &[u8],
-    ) -> Result<C::Output, Kind> {
-        dispatch_sized::<C>(source, input, size_of::<C::Output>())
+    /// Runs `C` with its input bytes.
+    fn run<C: ControlCommand>(source: &mut WorkletSource, input: &[u8]) -> Result<(), Kind> {
+        source.run_control(0, C::IDENTIFIER, input)
     }
 
-    fn dispatch_sized<C: ControlCommand>(
-        source: &mut WorkletSource,
-        input: &[u8],
-        output_size: usize,
-    ) -> Result<C::Output, Kind> {
-        source.run_control(0, C::IDENTIFIER, input, output_size)?;
-        Ok(unsafe {
-            core::ptr::read_unaligned(source.control_output.0.as_ptr().cast::<C::Output>())
-        })
+    /// Builds the message that the page sends for `C`.
+    fn control_message<C: ControlCommand>(id: u32, input: &[u8]) -> Object {
+        let message = packet("control", id);
+        set(&message, "command", &(C::IDENTIFIER.raw() as f64).into()).unwrap();
+        set(&message, "bytes", &Uint8Array::from(input)).unwrap();
+        message
     }
 
     /// One block of constant stereo F32 frames, 0.25 on both channels.
@@ -1251,28 +1212,16 @@ mod tests {
             .collect()
     }
 
-    // Every audio command has `()` as its input or its output, and casting a zero-sized buffer fails: the commands must succeed all the same.
+    // Casting a zero-sized buffer fails: the commands without an input must succeed all the same.
     #[wasm_bindgen_test]
-    fn commands_without_input_or_output_succeed() {
+    fn commands_with_and_without_input_succeed() {
         let mut source = source_with_stream();
-        dispatch::<START>(&mut source, &[]).expect("START");
-        dispatch::<STOP>(&mut source, &[]).expect("STOP");
-        dispatch::<SET_VOLUME>(&mut source, &[40]).expect("SET_VOLUME");
-        dispatch::<SET_CONFIGURATION>(&mut source, bytes_of(&OUTPUT_CONFIGURATION))
+        run::<START>(&mut source, &[]).expect("START");
+        run::<STOP>(&mut source, &[]).expect("STOP");
+        run::<SET_CONFIGURATION>(&mut source, bytes_of(&OUTPUT_CONFIGURATION))
             .expect("SET_CONFIGURATION");
-    }
-
-    #[wasm_bindgen_test]
-    fn commands_return_their_output() {
-        let mut source = source_with_stream();
-        dispatch::<SET_VOLUME>(&mut source, &[40]).unwrap();
-        assert_eq!(dispatch::<GET_VOLUME>(&mut source, &[]).unwrap(), 40);
-        assert_eq!(
-            dispatch::<GET_WRITABLE>(&mut source, &[]).unwrap(),
-            STREAM_BYTES as u32
-        );
-        let configuration = dispatch::<GET_CONFIGURATION>(&mut source, &[]).unwrap();
-        assert_eq!(configuration, OUTPUT_CONFIGURATION);
+        run::<SET_VOLUME>(&mut source, &[40]).expect("SET_VOLUME");
+        assert_eq!(source.streams[0].as_ref().unwrap().volume(), Ok(40));
     }
 
     #[wasm_bindgen_test]
@@ -1280,33 +1229,62 @@ mod tests {
         let mut source = source_with_stream();
         let other = Configuration::new(44_100, 2, SampleFormat::F32);
         assert_eq!(
-            dispatch::<SET_CONFIGURATION>(&mut source, bytes_of(&other)).unwrap_err(),
-            Kind::Unsupported
+            run::<SET_CONFIGURATION>(&mut source, bytes_of(&other)),
+            Err(Kind::Unsupported)
         );
         assert_eq!(
-            dispatch::<SET_VOLUME>(&mut source, &[101]).unwrap_err(),
-            Kind::InvalidArgument
+            run::<SET_VOLUME>(&mut source, &[101]),
+            Err(Kind::InvalidArgument)
         );
+        assert_eq!(run::<START>(&mut source, &[1]), Err(Kind::InvalidArgument));
+        // The page answers this command, so the worklet does not have it.
+        assert_eq!(run::<GET_VOLUME>(&mut source, &[]), Err(Kind::Unsupported));
         assert_eq!(
-            dispatch::<START>(&mut source, &[1]).unwrap_err(),
-            Kind::InvalidArgument
+            source.run_control(1, START::IDENTIFIER, &[]),
+            Err(Kind::InvalidState)
         );
+    }
+
+    // The page counts the pending controls, so a control without an answer would block the others.
+    #[wasm_bindgen_test]
+    fn every_control_message_gets_an_answer() {
+        let mut source = source_with_stream();
+        let mut answer = |message: Object, id| -> JsValue { source.control(&message, id).into() };
+
+        let accepted = answer(control_message::<SET_VOLUME>(1, &[40]), 1);
+        assert_eq!(control_rejection(&accepted), None);
+        assert_eq!(number_field(&accepted, "id").unwrap(), 1);
         assert_eq!(
-            dispatch_sized::<GET_VOLUME>(&mut source, &[], 0).unwrap_err(),
-            Kind::InvalidArgument
+            number_field(&accepted, "command").unwrap(),
+            SET_VOLUME::IDENTIFIER.raw()
         );
-        assert_eq!(
-            source
-                .run_control(0, super::ControlCommandIdentifier::from_raw(0), &[], 0)
-                .unwrap_err(),
-            Kind::Unsupported
+
+        let unknown_stream = answer(control_message::<START>(7, &[]), 7);
+        let rejection = control_rejection(&unknown_stream).unwrap();
+        assert!(
+            rejection.contains(&Kind::InvalidState.to_string()),
+            "{rejection}"
         );
-        assert_eq!(
-            source
-                .run_control(1, START::IDENTIFIER, &[], 0)
-                .unwrap_err(),
-            Kind::InvalidState
-        );
+        assert!(rejection.contains("stream Some(7)"), "{rejection}");
+
+        let without_input = control_message::<START>(1, &[]);
+        set(&without_input, "bytes", &JsValue::NULL).unwrap();
+        for malformed in [without_input, packet("control", 1)] {
+            let rejection = control_rejection(&answer(malformed, 1)).unwrap();
+            assert!(
+                rejection.contains(&Kind::InvalidArgument.to_string()),
+                "{rejection}"
+            );
+        }
+    }
+
+    #[wasm_bindgen_test]
+    fn a_rejected_control_fails_the_next_operation_once() {
+        let slot = BridgeSlot::new();
+        assert_eq!(slot.take_failure(), Ok(()));
+        slot.failed.store(true, Ordering::Release);
+        assert_eq!(slot.take_failure(), Err(Kind::InputOutput));
+        assert_eq!(slot.take_failure(), Ok(()));
     }
 
     // The stream only plays after START: this is what made the browser silent.
@@ -1321,48 +1299,45 @@ mod tests {
         let count = source.render(usize::MAX);
         assert!(source.scratch[..count].iter().all(|byte| *byte == 0));
         assert_eq!(
-            dispatch::<GET_WRITABLE>(&mut source, &[]).unwrap() as usize,
+            source.streams[0].as_ref().unwrap().writable(),
             STREAM_BYTES - block.len(),
             "a stream that was never started keeps its queue"
         );
 
-        dispatch::<START>(&mut source, &[]).unwrap();
+        run::<START>(&mut source, &[]).unwrap();
         let count = source.render(usize::MAX);
         assert_eq!(count, block.len());
         let sample = f32::from_ne_bytes(source.scratch[..4].try_into().unwrap());
         assert!(sample > 0.0, "the started stream is mixed, got {sample}");
         assert_eq!(
-            dispatch::<GET_WRITABLE>(&mut source, &[]).unwrap(),
-            STREAM_BYTES as u32,
+            source.streams[0].as_ref().unwrap().writable(),
+            STREAM_BYTES,
             "the mixer drained the stream"
         );
 
-        dispatch::<STOP>(&mut source, &[]).unwrap();
+        run::<STOP>(&mut source, &[]).unwrap();
         source.streams[0].as_ref().unwrap().write(&block).unwrap();
         let count = source.render(usize::MAX);
         assert!(source.scratch[..count].iter().all(|byte| *byte == 0));
         assert_eq!(FRAME_BYTES * super::MIX_FRAMES, block.len());
     }
 
-    fn ack(ok: bool, error: Option<&str>) -> JsValue {
-        let packet = Object::new();
-        set(&packet, "op", &JsValue::from_str("control_ack")).unwrap();
-        set(&packet, "id", &JsValue::from_f64(3.0)).unwrap();
-        set(&packet, "ok", &JsValue::from_bool(ok)).unwrap();
-        set(&packet, "command", &JsValue::from_f64(1_074_282_754.0)).unwrap();
-        if let Some(error) = error {
-            set(&packet, "error", &JsValue::from_str(error)).unwrap();
-        }
-        packet.into()
-    }
-
     #[wasm_bindgen_test]
     fn only_a_failed_control_ack_is_reported() {
-        assert_eq!(control_rejection(&ack(true, None)), None);
-        let rejection = control_rejection(&ack(false, Some("InvalidParameter"))).unwrap();
+        assert_eq!(
+            control_rejection(&control_acknowledgement(3, Some(5), Ok(())).into()),
+            None
+        );
+        let rejection = control_rejection(
+            &control_acknowledgement(3, Some(1_074_282_754), Err(Kind::InvalidArgument)).into(),
+        )
+        .unwrap();
         assert!(rejection.contains("1074282754"), "{rejection}");
         assert!(rejection.contains("stream Some(3)"), "{rejection}");
-        assert!(rejection.contains("InvalidParameter"), "{rejection}");
+        assert!(
+            rejection.contains(&Kind::InvalidArgument.to_string()),
+            "{rejection}"
+        );
         let other = Object::new();
         set(&other, "op", &JsValue::from_str("consumed")).unwrap();
         set(&other, "ok", &JsValue::from_bool(false)).unwrap();
