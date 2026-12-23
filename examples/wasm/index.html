@@ -50,7 +50,11 @@
             </button>
           </div>
         </div>
-        <p id="disk-status" role="status" aria-live="polite">Starting Xila…</p>
+        <!-- In the middle of the page until Xila starts, then in this panel. -->
+        <p id="disk-status" role="status" aria-live="polite" data-starting>
+          Starting Xila… This can take some time on a slow network.
+          <noscript>This page needs JavaScript.</noscript>
+        </p>
         <button id="audio-enable" type="button" aria-live="polite">
           Enable audio before launching Synth
         </button>
@@ -144,6 +148,30 @@
           arrow.src = "images/chevron-right-solid-full.svg";
         }
       }
+
+      // A blocked file, a browser without WebAssembly and a panic all stop the
+      // start without a call to disk_manager.mjs. That module can be the
+      // blocked file, so this script does not use it.
+      function reportStartFailure(event) {
+        const status = document.getElementById("disk-status");
+        const fatal =
+          event.target === window ||
+          event.target.matches('script[type="module"]');
+        // Keep the first error, and never report an error of a running Xila.
+        if (
+          !fatal ||
+          !("starting" in status.dataset) ||
+          status.dataset.error === "true"
+        ) {
+          return;
+        }
+        status.textContent =
+          "Xila could not start. Perhaps this network blocks a file, or this browser does not support WebAssembly. Reload the page, or try another network or browser.";
+        status.dataset.error = "true";
+      }
+      // A script that does not load sends an event that does not bubble.
+      window.addEventListener("error", reportStartFailure, true);
+      window.addEventListener("unhandledrejection", reportStartFailure);
     </script>
     <script type="module" src="disk_manager.mjs"></script>
   </body>
