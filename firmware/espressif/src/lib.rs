@@ -140,6 +140,37 @@ const BOOT_REPORT_DRAIN_INTERVAL: Duration = Duration::from_millis(40);
 /// How often the startup task checks for a lifecycle request.
 const LIFECYCLE_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
+/// Uptime after a start of the packaged services, after which the start count
+/// is cleared (decision 0095).
+#[cfg(feature = "services")]
+const SERVICE_STABLE_TIME: Duration = Duration::from_secs(10 * 60);
+
+/// Start the packaged services, unless too many starts had no stable run.
+/// Returns `false` if the guard skipped them.
+#[cfg(feature = "services")]
+async fn start_packaged_services(
+    context: &'static executable::ExecutableContext,
+    task: task::TaskIdentifier,
+) -> bool {
+    use drivers_espressif::power::service_guard;
+
+    let limit = if cfg!(feature = "crash") {
+        service_guard::START_LIMIT_WITH_CRASH_REPORTS
+    } else {
+        service_guard::START_LIMIT
+    };
+    if !service_guard::allow_start(limit) {
+        log::warning!(
+            "Packaged services are off after repeated resets. Correct the files in /system/services. The board tries again after 10 minutes"
+        );
+        return false;
+    }
+    if let Err(error) = xila::services::start(context, task).await {
+        log::warning!("Failed to start packaged services ({error:?})");
+    }
+    true
+}
+
 static TASK_MANAGER: task::Manager = task::Manager::new();
 
 #[cfg(not(feature = "wifi"))]
@@ -1076,6 +1107,15 @@ async fn start(task_manager: &'static task::Manager) {
     // - Sessions. Everything already running is a runtime service; the
     // sessions and what they launch are stopped by the lifecycle pipeline.
     let services = task_manager.get_children(task).unwrap_or_default();
+    // Shutdown must stop packaged services before it commits storage. Keep
+    // them out of the runtime tasks captured above (platforms#554).
+    // The time of the last start attempt until its stable run, and whether
+    // the services started (decision 0095).
+    #[cfg(feature = "services")]
+    let mut services_unstable = Some((
+        time_manager.monotonic_now(),
+        start_packaged_services(executable_context, task).await,
+    ));
     // Let the boot report reach the console before the login prompt, unless
     // nobody reads the port yet (a USB host that has not opened it).
     for _ in 0..BOOT_REPORT_DRAIN_ATTEMPTS {
@@ -1125,6 +1165,21 @@ async fn start(task_manager: &'static task::Manager) {
         #[cfg(feature = "crash")]
         if !stable {
             stable = crash::mark_stable();
+        }
+        #[cfg(feature = "services")]
+        if let Some((since, started)) = services_unstable
+            && time_manager.monotonic_now().saturating_sub(since) >= SERVICE_STABLE_TIME
+        {
+            drivers_espressif::power::service_guard::clear();
+            // Skipped services start now, with a new stable time.
+            services_unstable = if started {
+                None
+            } else {
+                Some((
+                    time_manager.monotonic_now(),
+                    start_packaged_services(executable_context, task).await,
+                ))
+            };
         }
         task::Manager::sleep(LIFECYCLE_POLL_INTERVAL).await;
     }

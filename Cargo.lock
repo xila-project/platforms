@@ -7214,6 +7214,7 @@ dependencies = [
  "xila-memory",
  "xila-memory-file-system",
  "xila-network",
+ "xila-services",
  "xila-shared",
  "xila-task",
  "xila-time",
@@ -8482,6 +8483,23 @@ dependencies = [
  "xila-package-verification",
  "xila-package-writer",
  "xila-version",
+]
+
+[[package]]
+name = "xila-services"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/core?branch=main#47a180f07755141367909f10aa22ea8a691f61cf"
+dependencies = [
+ "miniserde",
+ "xila-executable",
+ "xila-file-system",
+ "xila-io-error",
+ "xila-lifecycle",
+ "xila-log",
+ "xila-shared",
+ "xila-task",
+ "xila-users",
+ "xila-virtual-file-system",
 ]
 
 [[package]]

@@ -1,5 +1,8 @@
 use peripherals::power::{Error, PowerController};
 
+#[cfg(feature = "service-guard")]
+pub mod service_guard;
+
 /// Board power controller supporting software restart.
 pub struct BoardPower;
 
@@ -16,6 +19,8 @@ impl PowerController for BoardPower {
     }
 
     fn restart(&mut self, _status: u8) -> Result<(), Error> {
+        #[cfg(feature = "service-guard")]
+        service_guard::clear();
         esp_hal::system::software_reset()
     }
 }

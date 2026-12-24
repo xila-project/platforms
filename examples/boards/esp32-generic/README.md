@@ -21,6 +21,13 @@ features of the release files. A build without the console file transfer is
 49,584 bytes smaller. The board has not run the image yet. A person must check
 the first boot on a board.
 
+## Packaged services
+
+The optional `services` feature starts [packaged services](../../../firmware/espressif/README.md#packaged-services)
+as root before login. It is off by default.
+Wi-Fi is off by default on this board and does not link with the WebAssembly
+engines. A service that uses the network must be a built-in or native program.
+
 ## PSRAM
 
 The classic ESP32 can use its PSRAM only with two workarounds: a fix for the
@@ -40,5 +47,6 @@ is 100), like the WT32-SC01.
 ## Wi-Fi
 
 Build the Wi-Fi firmware as an ELF with `mise run check:esp32-generic-wifi`. It
-leaves out WebAssembly and the package installer. A flash image of the
+leaves out WebAssembly and the package installer, and it includes the packaged
+services. A flash image of the
 Wi-Fi build is not part of the release files.

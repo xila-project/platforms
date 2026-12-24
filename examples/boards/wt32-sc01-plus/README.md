@@ -451,6 +451,14 @@ code: on 2026-12-20 its `.text` was 15,242 bytes smaller than in the released
 build. A check of the released build itself, with debug information, passed
 on the same day (decision 0079).
 
+## Packaged services
+
+The optional `services` feature starts [packaged services](../../../firmware/espressif/README.md#packaged-services)
+as root before login. It is off by default. For a service that reads
+Modbus TCP and publishes over MQTT, pass
+`--features services,tcp_client_device,mqtt`. Install the program and its
+service file and configure Wi-Fi before unattended use.
+
 ## TCP client
 
 Pass `--features tcp_client_device` to mount `/devices/network/tcp_client`

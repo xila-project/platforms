@@ -9,6 +9,13 @@ The default firmware leaves the `network-settings` feature off. The Settings
 application omits the Network tab. The Wi-Fi-only check enables it together
 with the firmware Wi-Fi feature.
 
+## Packaged services
+
+The optional `services` feature starts [packaged services](../../../firmware/espressif/README.md#packaged-services)
+as root before login. It is off by default.
+Wi-Fi is off by default on this board and does not link with the WebAssembly
+engines. A service that uses the network must be a built-in or native program.
+
 ## Release files
 
 The release files include the console file transfer (`development_transfer`,

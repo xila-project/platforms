@@ -583,6 +583,37 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             (checkout / '.git/HEAD').unlink()
             assert_setup(env)
 
+    def test_packaged_services_start_after_the_runtime_task_snapshot(self):
+        firmware = read('firmware/espressif/src/lib.rs')
+        self.assertLess(firmware.index('service_guard::allow_start('),
+                        firmware.index('xila::services::start(context, task)'))
+        snapshot = firmware.index('task_manager.get_children(task)')
+        start = firmware.index('start_packaged_services(executable_context, task)')
+        self.assertLess(firmware.index('"/devices/standard_io/null"'), snapshot)
+        self.assertLess(snapshot, start)
+        self.assertLess(start, firmware.index('session::spawn('))
+
+    def test_a_stable_run_clears_the_service_start_count(self):
+        firmware = read('firmware/espressif/src/lib.rs')
+        loop = firmware[firmware.index('while xila::lifecycle::SYSTEM.is_running()'):]
+        stable = loop.index('>= SERVICE_STABLE_TIME')
+        clear = loop.index('service_guard::clear()')
+        self.assertLess(stable, clear)
+        # Skipped services start after the count is clear.
+        self.assertLess(clear, loop.index('start_packaged_services('))
+
+    def test_an_orderly_restart_clears_the_service_start_count(self):
+        power = read('drivers/espressif/src/power.rs')
+        self.assertLess(power.index('service_guard::clear()'), power.index('software_reset()'))
+
+    def test_service_size_comparison_changes_only_the_services_feature(self):
+        task = tomllib.loads(read('mise.toml'))['tasks']['check:wt32-sc01-plus-services']
+        builds = [line.split(' bash ')[1] for line in task['run'].splitlines()
+                  if line.startswith('XILA_FIRMWARE_NAME=')]
+        self.assertEqual(len(builds), 2)
+        self.assertTrue(builds[0].endswith('--features mqtt,tcp_client_device'))
+        self.assertEqual(builds[1], builds[0] + ',services')
+
     def test_wt32_sc01_plus_release_check_builds_the_release_without_a_key(self):
         # CI and the releases build the WT32-SC01 Plus without the HTTPS client
         # because nothing sets the trust store publisher key (decision 0079).
@@ -630,7 +661,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(
             {name for name, task in tasks.items() if variable in repr(task)},
             {'check:wt32-sc01-plus-literal-loads', 'check:wt32-sc01-plus-release-literal-loads',
-             'check:wt32-sc01-plus-mqtt', 'development-release:wt32-sc01-plus'},
+             'check:wt32-sc01-plus-mqtt', 'check:wt32-sc01-plus-services',
+             'development-release:wt32-sc01-plus'},
         )
         self.assertEqual(
             {name for name, task in tasks.items() if publisher in repr(task)},

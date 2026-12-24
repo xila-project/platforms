@@ -28,3 +28,9 @@ To build without Wi-Fi, run:
 ```sh
 mise run build:esp32-c3-generic -- --no-default-features --features log-ring,watchdog
 ```
+
+## Packaged services
+
+The optional `services` feature starts [packaged services](../../../firmware/espressif/README.md#packaged-services)
+as root before login. It is off by default. This board can start built-in
+executables only. It has no WebAssembly runtime.
