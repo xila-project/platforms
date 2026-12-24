@@ -56,8 +56,8 @@ fn application_keys_cancel_browser_defaults_and_reach_xila() {
     // Browser quick-find, scrolling, history navigation, and cursor movement.
     for name in ["/", " ", "ArrowDown", "PageDown", "Home", "Backspace"] {
         assert!(key(&canvas, name, "").default_prevented(), "{name}");
-        assert_eq!(read(device).state, State::Pressed);
-        assert_eq!(read(device).state, State::Released);
+        assert_eq!(*read(device).get_touch(), State::Pressed);
+        assert_eq!(*read(device).get_touch(), State::Released);
     }
     canvas.remove();
 }
@@ -68,7 +68,7 @@ fn shortcuts_composition_and_external_controls_stay_with_browser() {
     let device = Box::leak(Box::new(KeyboardDevice::new(&canvas).unwrap()));
     for modifier in ["Control", "Meta", "Alt", "Composing"] {
         assert!(!key(&canvas, "f", modifier).default_prevented());
-        assert_eq!(read(device).key, Key::Character(0));
+        assert_eq!(read(device).get_key(), Key::Character(0));
     }
     let options = KeyboardEventInit::new();
     options.set_key("/");
@@ -77,7 +77,7 @@ fn shortcuts_composition_and_external_controls_stay_with_browser() {
         KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &options).unwrap();
     handled_key.prevent_default();
     canvas.dispatch_event(&handled_key).unwrap();
-    assert_eq!(read(device).key, Key::Character(0));
+    assert_eq!(read(device).get_key(), Key::Character(0));
     // Tab lets users leave the canvas using the keyboard.
     assert!(!key(&canvas, "Tab", "").default_prevented());
     let document = web_sys::window().unwrap().document().unwrap();
@@ -93,7 +93,7 @@ fn shortcuts_composition_and_external_controls_stay_with_browser() {
             .focus()
             .unwrap();
         assert!(!key(element.unchecked_ref(), " ", "").default_prevented());
-        assert_eq!(read(device).key, Key::Character(0));
+        assert_eq!(read(device).get_key(), Key::Character(0));
         element.remove();
     }
     canvas.remove();
@@ -238,25 +238,25 @@ fn paste_is_delivered_only_to_the_application_canvas() {
     let event = web_sys::ClipboardEvent::new_with_event_init_dict("paste", &options).unwrap();
     input.dispatch_event(&event).unwrap();
     assert!(!event.default_prevented());
-    assert_eq!(read(device).key, Key::Character(0));
+    assert_eq!(read(device).get_key(), Key::Character(0));
     assert!(!key(&canvas, " ", "").default_prevented());
     let unfocused_paste =
         web_sys::ClipboardEvent::new_with_event_init_dict("paste", &options).unwrap();
     canvas.dispatch_event(&unfocused_paste).unwrap();
     assert!(!unfocused_paste.default_prevented());
-    assert_eq!(read(device).key, Key::Character(0));
+    assert_eq!(read(device).get_key(), Key::Character(0));
     canvas.focus().unwrap();
     let handled_paste =
         web_sys::ClipboardEvent::new_with_event_init_dict("paste", &options).unwrap();
     handled_paste.prevent_default();
     canvas.dispatch_event(&handled_paste).unwrap();
-    assert_eq!(read(device).key, Key::Character(0));
+    assert_eq!(read(device).get_key(), Key::Character(0));
     let event = web_sys::ClipboardEvent::new_with_event_init_dict("paste", &options).unwrap();
     canvas.dispatch_event(&event).unwrap();
     assert!(event.default_prevented());
     for character in b"abc" {
-        assert_eq!(read(device).key, Key::Character(*character));
-        assert_eq!(read(device).state, State::Released);
+        assert_eq!(read(device).get_key(), Key::Character(*character));
+        assert_eq!(*read(device).get_touch(), State::Released);
     }
     input.remove();
     canvas.remove();
@@ -624,7 +624,7 @@ fn wheel_delivers_vertical_steps_and_keeps_the_button_state() {
     };
 
     mouse(&canvas, "mousedown", 120, 45, 1);
-    assert_eq!(read_mouse(&device).state, State::Pressed);
+    assert_eq!(*read_mouse(&device).get_touch(), State::Pressed);
 
     wheel(WheelEvent::DOM_DELTA_PIXEL, 0.0);
     wheel(WheelEvent::DOM_DELTA_PIXEL, 20.0);
@@ -637,13 +637,13 @@ fn wheel_delivers_vertical_steps_and_keeps_the_button_state() {
     for delta in [-1, 1, -1] {
         let data = read_mouse(&device);
         assert_eq!(data.point, Point::new(120, 45));
-        assert_eq!(data.state, State::Pressed);
+        assert_eq!(*data.get_touch(), State::Pressed);
         assert_eq!(data.wheel_delta, delta);
         assert!(data.get_continue());
     }
 
     let release = read_mouse(&device);
-    assert_eq!(release.state, State::Released);
+    assert_eq!(*release.get_touch(), State::Released);
     assert_eq!(release.wheel_delta, 0);
     assert!(!release.get_continue());
     assert_eq!(read_mouse(&device).wheel_delta, 0);
@@ -713,23 +713,23 @@ fn a_click_between_two_reads_delivers_the_press_and_the_release() {
 
     let moved = read_mouse(&device);
     assert_eq!(
-        (moved.state, moved.point),
+        (*moved.get_touch(), moved.point),
         (State::Released, Point::new(120, 45))
     );
     assert!(moved.get_continue());
     let press = read_mouse(&device);
     assert_eq!(
-        (press.state, press.point),
+        (*press.get_touch(), press.point),
         (State::Pressed, Point::new(120, 45))
     );
     assert!(press.get_continue());
     let release = read_mouse(&device);
-    assert_eq!(release.state, State::Released);
+    assert_eq!(*release.get_touch(), State::Released);
     assert!(!release.get_continue());
     // Idle reads keep reporting the last state without `continue`.
     let idle = read_mouse(&device);
     assert_eq!(
-        (idle.state, idle.point),
+        (*idle.get_touch(), idle.point),
         (State::Released, Point::new(120, 45))
     );
     assert!(!idle.get_continue());
@@ -745,7 +745,7 @@ fn a_held_press_stays_pressed_across_reads() {
     for _ in 0..3 {
         let data = read_mouse(&device);
         assert_eq!(
-            (data.state, data.point),
+            (*data.get_touch(), data.point),
             (State::Pressed, Point::new(10, 20))
         );
         assert!(!data.get_continue());
@@ -754,7 +754,7 @@ fn a_held_press_stays_pressed_across_reads() {
     mouse(&canvas, "mouseleave", 11, 21, 1);
     let data = read_mouse(&device);
     assert_eq!(
-        (data.state, data.point),
+        (*data.get_touch(), data.point),
         (State::Pressed, Point::new(11, 21))
     );
     canvas.remove();
@@ -778,18 +778,18 @@ fn a_release_outside_the_canvas_ends_the_press() {
 
     let press = read_mouse(&device);
     assert_eq!(
-        (press.state, press.point),
+        (*press.get_touch(), press.point),
         (State::Pressed, Point::new(10, 20))
     );
     assert!(press.get_continue());
     let moved = read_mouse(&device);
     assert_eq!(
-        (moved.state, moved.point),
+        (*moved.get_touch(), moved.point),
         (State::Pressed, Point::new(11, 21))
     );
     let release = read_mouse(&device);
     assert_eq!(
-        (release.state, release.point),
+        (*release.get_touch(), release.point),
         (State::Released, Point::new(300, 400))
     );
     assert!(!release.get_continue());
@@ -837,7 +837,7 @@ fn only_the_first_finger_drives_the_pointer() {
     touch(&canvas, "touchstart", &[&first, &second], &[&second]);
     let data = read_mouse(&device);
     assert_eq!(
-        (data.state, data.point),
+        (*data.get_touch(), data.point),
         (State::Pressed, Point::new(10, 20))
     );
 
@@ -852,7 +852,7 @@ fn only_the_first_finger_drives_the_pointer() {
     touch(&canvas, "touchend", &[&first], &[&second_moved]);
     let data = read_mouse(&device);
     assert_eq!(
-        (data.state, data.point),
+        (*data.get_touch(), data.point),
         (State::Pressed, Point::new(10, 20))
     );
     assert!(!data.get_continue());
@@ -863,12 +863,12 @@ fn only_the_first_finger_drives_the_pointer() {
     touch(&canvas, "touchend", &[], &[&first_moved]);
     let moved = read_mouse(&device);
     assert_eq!(
-        (moved.state, moved.point),
+        (*moved.get_touch(), moved.point),
         (State::Pressed, Point::new(15, 25))
     );
     let release = read_mouse(&device);
     assert_eq!(
-        (release.state, release.point),
+        (*release.get_touch(), release.point),
         (State::Released, Point::new(15, 25))
     );
     canvas.remove();
@@ -888,14 +888,14 @@ fn lifting_the_first_finger_releases_even_while_another_stays_down() {
     let second_moved = touch_point(&canvas, 2, 220, 230);
     touch(&canvas, "touchmove", &[&second_moved], &[&second_moved]);
 
-    assert_eq!(read_mouse(&device).state, State::Pressed);
+    assert_eq!(*read_mouse(&device).get_touch(), State::Pressed);
     let release = read_mouse(&device);
     assert_eq!(
-        (release.state, release.point),
+        (*release.get_touch(), release.point),
         (State::Released, Point::new(10, 20))
     );
     assert!(!release.get_continue());
-    assert_eq!(read_mouse(&device).state, State::Released);
+    assert_eq!(*read_mouse(&device).get_touch(), State::Released);
     canvas.remove();
 }
 
@@ -908,8 +908,8 @@ fn a_cancelled_touch_releases_the_pointer() {
     touch(&canvas, "touchstart", &[&finger], &[&finger]);
     touch(&canvas, "touchcancel", &[], &[&finger]);
 
-    assert_eq!(read_mouse(&device).state, State::Pressed);
-    assert_eq!(read_mouse(&device).state, State::Released);
+    assert_eq!(*read_mouse(&device).get_touch(), State::Pressed);
+    assert_eq!(*read_mouse(&device).get_touch(), State::Released);
     canvas.remove();
 }
 
@@ -925,7 +925,7 @@ fn a_finger_presses_again_after_a_lost_touch_end() {
 
     let samples = [(); 3].map(|_| {
         let data = read_mouse(&device);
-        (data.state, data.point)
+        (*data.get_touch(), data.point)
     });
     assert_eq!(
         samples,
@@ -936,7 +936,7 @@ fn a_finger_presses_again_after_a_lost_touch_end() {
         ]
     );
     touch(&canvas, "touchend", &[], &[&next]);
-    assert_eq!(read_mouse(&device).state, State::Released);
+    assert_eq!(*read_mouse(&device).get_touch(), State::Released);
     canvas.remove();
 }
 
@@ -956,7 +956,7 @@ fn a_click_on_another_part_of_the_page_does_not_move_the_pointer() {
 
     let data = read_mouse(&device);
     assert_eq!(
-        (data.state, data.point, data.get_continue()),
+        (*data.get_touch(), data.point, data.get_continue()),
         (State::Released, Point::new(10, 20), false)
     );
     canvas.remove();
