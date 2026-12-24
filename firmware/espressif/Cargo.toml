@@ -208,6 +208,7 @@ multicast-dns = ["wifi", "xila/multicast_dns"]
 improv = ["wifi", "drivers_espressif/improv"]
 wifi-command = ["wifi", "command_line_shell/wifi-command"]
 transport_layer_security = ["wifi", "drivers_shared/transport_layer_security"]
+tcp_client_device = ["wifi", "xila/tcp_client_device"]
 # The MQTT client device at `/devices/network/mqtt_client` (core#1258). It
 # connects over TLS when `transport_layer_security` is on as well.
 mqtt = ["wifi", "xila/mqtt"]

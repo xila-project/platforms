@@ -132,6 +132,12 @@ of free blocks of each heap region in System activity
 ([platforms#593](https://github.com/xila-project/platforms/issues/593)). The
 WT32-SC01 and WT32-SC01 Plus enable it by default. It adds no static data.
 
+`tcp_client_device` enables Wi-Fi and mounts `/devices/network/tcp_client`
+when the network starts. Each opening permits one outgoing plain TCP
+connection. Only the owner and group can read and write the node (mode
+`0660`). They can reach any host and port. The device does not support TLS.
+See [Core decision 0399](https://github.com/xila-project/core/blob/main/documentation/decisions/0399-add-a-tcp-client-device.md).
+
 `mqtt` mounts the MQTT client device at `/devices/network/mqtt_client`. It
 needs `wifi`. Each opening of the device is one MQTT session. Every user can
 read and write `/devices/network/mqtt_client`, as for the HTTP client. Network

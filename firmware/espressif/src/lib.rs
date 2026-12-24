@@ -831,6 +831,13 @@ async fn start(task_manager: &'static task::Manager) {
         .await
         .expect("Failed to mount HTTP client device");
 
+        // Core mounts the raw TCP client with mode 0660 (Core decision 0399).
+        #[cfg(feature = "tcp_client_device")]
+        xila::network::tcp_client::TcpClientDevice::new(manager, task_manager)
+            .mount(virtual_file_system, task)
+            .await
+            .expect("Failed to mount the TCP client device");
+
         #[cfg(all(xila_https_client, feature = "mqtt"))]
         let mut tls_service = None;
         // build.rs sets `xila_https_client` only with a publisher key.

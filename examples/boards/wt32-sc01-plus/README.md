@@ -451,6 +451,12 @@ code: on 2026-12-20 its `.text` was 15,242 bytes smaller than in the released
 build. A check of the released build itself, with debug information, passed
 on the same day (decision 0079).
 
+## TCP client
+
+Pass `--features tcp_client_device` to mount `/devices/network/tcp_client`
+for protocols such as Modbus TCP. The device is off by default. It permits
+the owner and group to open plain TCP connections to any host and port.
+
 ## MQTT client
 
 The MQTT client is off by default. To include it, pass `--features mqtt`. The
