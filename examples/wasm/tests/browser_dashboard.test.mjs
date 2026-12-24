@@ -62,6 +62,9 @@ test("?start=dashboard shows values without a login", options, () =>
   withPage({ width: 480, height: 320 }, async (page) => {
     await page.goto(new URL("?start=dashboard", exampleAddress).href);
     await waitForChart(page);
+    // The tab of the Help panel does not cover the title at the top.
+    const tab = await page.locator("#sidebar-toggle").boundingBox();
+    assert.equal(tab.y + tab.height, 320);
     // The values move at the next refresh, after ten seconds.
     const first = await screen(page);
     await page.waitForTimeout(12_000);

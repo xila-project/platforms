@@ -112,7 +112,7 @@ test('the start with Dashboard keeps the stored disk until a visitor chooses a d
     if (!elements.has(id)) {
       elements.set(id, Object.assign(new EventTarget(), {
         dataset: {},
-        classList: { contains: () => false },
+        classList: { contains: () => false, add() {} },
         replaceChildren() {},
         append() {},
       }));
