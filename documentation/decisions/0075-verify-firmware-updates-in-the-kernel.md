@@ -41,8 +41,10 @@ transfers bytes.
 3. Two floors stop a rollback to an older firmware or an older `root.json`:
    the lowest security version of the manifest and the lowest version of
    `root.json`. The board stores them in flash, in the `update-floors`
-   partition. The security version floor is the higher of the stored floor and
-   `XILA_FIRMWARE_SECURITY_VERSION` of the running firmware (0 by default).
+   partition. Each floor is the higher of the stored floor and the floor that
+   the running firmware was built with. The board gives both build floors to
+   the backend. `XILA_FIRMWARE_SECURITY_VERSION` sets the build security
+   version floor (0 by default).
    `ACTIVATE` records the versions of the authenticated manifest and
    `root.json` with the selected slot. The stored floors rise to them only
    after the new firmware confirms itself. A firmware that the bootloader
@@ -166,9 +168,8 @@ firmware, is not measured.
   its bytes in order, so that the CRC-32 is the last part of an entry to
   change.
 - When both copies of the floor record are damaged, the device reads no stored
-  floor: the stored floors are 0, the build security version still applies,
-  and nothing is logged. A power loss alone cannot damage both copies.
-  platforms#586 tracks a fallback to build floors with an error log.
+  floor: only the build floors apply, and nothing is logged. A power loss
+  alone cannot damage both copies. platforms#586 tracks an error log.
 - An interrupted erase of the sector of an `Aborted` entry can change its state
   word and keep its sequence number and CRC-32. The bootloader then starts the
   new, verified image without a trial boot. ESP-IDF has the same exposure.

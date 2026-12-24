@@ -34,6 +34,8 @@
 //! `root.json` version that an update must have. The board stores them in
 //! flash. `ACTIVATE` records the versions of the authenticated update, and the
 //! stored floors rise to them only after the new firmware confirms itself.
+//! The floors that the firmware was built with ([`Configuration`]) apply also
+//! when the stored floors are lower or lost.
 //!
 //! The caller supplies no trust key and no slot (Core decision 0332): the
 //! stream only carries documents that the pinned root key signs.
@@ -133,6 +135,9 @@ pub struct Configuration {
     /// Security version of the running firmware. The backend refuses a lower
     /// one, and a lower one than the floor stored in flash.
     pub security_version: u32,
+    /// Lowest `root.json` version that the firmware was built for. It applies
+    /// also when the board lost the stored floors (platforms#586).
+    pub root_version: u64,
 }
 
 /// Proof that the backend wrote and read back the image of this stream.
@@ -208,7 +213,7 @@ impl<S: Slot> Backend<S> {
     ) -> Result<(Manifest, Floors), Error> {
         let floors = self.slot.floors()?.max(Floors {
             security_version: self.configuration.security_version,
-            root_version: 0,
+            root_version: self.configuration.root_version,
         });
         let (root, rest) = bytes.split_at(root_length);
         let (signature, header) = rest.split_at(signature_length);

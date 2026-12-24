@@ -25,7 +25,10 @@ boot slot. After `ACTIVATE`, it refuses new streams until the next start.
 
 The floors are the lowest security version and the lowest `root.json` version
 that an update must have. The board stores them in flash. They rise to the
-versions of an update only after that update confirms itself.
+versions of an update only after that update confirms itself. The board also
+gives the security version and the lowest `root.json` version that its
+firmware was built for. These values apply also when the board lost the stored
+floors.
 
 The `esp_idf` module implements `Slot` for the ESP-IDF bootloader with
 application rollback, on any flash that implements its `Flash` trait. It
