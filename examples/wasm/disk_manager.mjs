@@ -260,6 +260,7 @@ export function diskManagerError(message) {
   updateControls();
 }
 
+if (requestedStart()) sidebar.classList.add('no-status-bar');
 document.getElementById('sidebar-toggle').addEventListener('click', () => {
   if (persistenceSwitch.checked && sidebar.classList.contains('open')) refresh();
 });
