@@ -3520,6 +3520,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 
 [[package]]
+name = "minimq"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d8606202542081e9abc53b8bc50a05805d7aac039aa4b65a9cbc6e40e720048"
+dependencies = [
+ "embassy-time",
+ "embedded-io-async 0.7.0",
+ "heapless",
+ "num_enum",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "miniserde"
 version = "0.1.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8304,6 +8318,7 @@ dependencies = [
  "embedded-io 0.7.1",
  "embedded-io-async 0.7.0",
  "hmac",
+ "minimq",
  "miniserde",
  "p256",
  "p384",
@@ -8324,6 +8339,7 @@ dependencies = [
  "xila-time",
  "xila-users",
  "xila-virtual-file-system",
+ "zeroize",
 ]
 
 [[package]]
