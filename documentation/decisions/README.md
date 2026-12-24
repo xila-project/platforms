@@ -110,3 +110,4 @@ draft waits for platforms#246.
 | [0090](0090-read-native-input-only-when-it-is-ready.md) | Read native input only when it is ready | Accepted (extends 0059) | 2026-12-23 |
 | [0091](0091-keep-free-memory-in-the-browser-heap.md) | Keep 16 KiB free in the browser heap | Accepted | 2026-12-23 |
 | [0092](0092-show-dashboard-with-simulated-data-in-the-browser.md) | Show Dashboard with simulated data in the browser demonstration | Accepted | 2026-12-24 |
+| [0093](0093-interrupt-a-command-at-console-input.md) | Interrupt a command at console input | Accepted | 2026-12-23 |

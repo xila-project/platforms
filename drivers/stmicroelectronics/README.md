@@ -15,3 +15,6 @@ and the clock tree. The only board is
 ## Design decisions
 
 - [0054. STM32F746G-DISCO: storage, memory and emulator](../../documentation/decisions/0054-stm32f746g-discovery.md)
+
+Enable `terminal-interrupt` to let the serial receive task send Control+C
+to the foreground command in canonical mode.

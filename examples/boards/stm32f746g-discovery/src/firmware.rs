@@ -160,13 +160,15 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
         .await
         .expect("Failed to clear temporary storage");
 
-    let terminal: &'static drivers_shared::devices::TerminalInputDevice<
+    let terminal: &'static mut drivers_shared::devices::TerminalInputDevice<
         console::StandardInputDevice,
         console::StandardOutputDevice,
     > = Box::leak(Box::new(drivers_shared::devices::TerminalInputDevice::new(
         console::StandardInputDevice,
         console::StandardOutputDevice,
     )));
+    #[cfg(feature = "terminal-interrupt")]
+    terminal.enable_interrupts(&console::INTERRUPT, task_manager);
     // The serial terminal needs `\r\n` to return to the first column.
     let output: &'static drivers_shared::devices::TerminalOutputDevice<
         console::StandardOutputDevice,

@@ -27,6 +27,7 @@ firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espr
 static_cell = "2"
 
 [features]
+terminal-interrupt = ["firmware/terminal-interrupt"]
 # Recent log lines in RAM (2 KiB), `/devices/log` and the `log` command.
 log-ring = ["firmware/log-ring"]
 default = [

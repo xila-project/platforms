@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [features]
+terminal-interrupt = ["drivers_shared/terminal-interrupt"]
 default = ["stm32f746ng"]
 stm32f746ng = ["embassy-stm32/stm32f746ng"]
 # External SDRAM on the FMC as a second heap region.

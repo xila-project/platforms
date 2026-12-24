@@ -36,6 +36,7 @@ xila = { workspace = true, default-features = false, features = [
 ] }
 
 [features]
+terminal-interrupt = ["firmware/terminal-interrupt"]
 # Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
 log-ring = ["firmware/log-ring"]
 # Retain crash reports in RTC slow memory across a reset and import them at

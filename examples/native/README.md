@@ -477,6 +477,8 @@ error; another SIGINT/SIGTERM then forces the exit, losing only data LittleFS
 had not committed. Runtime services (graphics, network, Debug) are not joined
 and end with the process.
 
+With `terminal-interrupt`, SIGQUIT (`Ctrl+\`) acts as SIGINT and SIGTERM do.
+
 ## Console file transfer
 
 The Cargo feature `development_transfer` adds the `transfer` executable. It is

@@ -308,3 +308,136 @@ fn console_password_prompt() {
         assert!(status.success());
     }
 }
+
+#[cfg(feature = "terminal-interrupt")]
+#[task::test]
+async fn foreground_interrupt_without_a_reader() {
+    use file_system::character_device::SET_FOREGROUND_TASK;
+    const CHILD: &str = "XILA_TEST_FOREGROUND_INTERRUPT";
+    if env::var_os(CHILD).is_some() {
+        let manager = task::get_instance();
+        let caller = manager.get_current_task_identifier().await;
+        drivers_std::console::INTERRUPT.initialize(manager);
+        let select = |generation: u64| {
+            core::future::poll_fn(move |context| {
+                StandardInDevice.control(
+                    context,
+                    SET_FOREGROUND_TASK::IDENTIFIER,
+                    AnyByLayout::from(&generation),
+                    AnyByLayout::from_mutable(&mut ()),
+                )
+            })
+        };
+        let saved = host_terminal_settings();
+        select(manager.authority(caller).unwrap().generation())
+            .await
+            .unwrap();
+        // A pending end of input must not block the next interrupt.
+        println!("send end of input and interrupt");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !manager.termination_requested(caller) {
+            assert!(Instant::now() < deadline);
+            task::yield_now().await;
+        }
+        assert!(manager.take_interrupt(caller).unwrap());
+        control(SET_TERMINAL_ATTRIBUTES, &TerminalAttributes::RAW).unwrap();
+        println!("send raw");
+        assert_eq!(read(), b"\x03");
+        assert!(!manager.termination_requested(caller));
+        control(SET_TERMINAL_ATTRIBUTES, &TerminalAttributes::INTERACTIVE).unwrap();
+        select(0).await.unwrap();
+        let restored = host_terminal_settings();
+        assert_eq!(restored.c_cc, saved.c_cc);
+        assert_eq!(restored.c_lflag, saved.c_lflag);
+        return;
+    }
+    let (master, slave) = open_pseudo_terminal();
+    let mut master = File::from(master);
+    let mut child = Command::new(env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "foreground_interrupt_without_a_reader",
+            "--nocapture",
+        ])
+        .env(CHILD, "")
+        .stdin(slave)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut sent = 0;
+    for line in BufReader::new(child.stdout.take().unwrap()).lines() {
+        let line = line.unwrap();
+        if line.contains("send end of input and interrupt") {
+            master.write_all(b"\x04\x03").unwrap();
+            sent += 1;
+        } else if line.contains("send raw") {
+            master.write_all(b"\x03").unwrap();
+            sent += 1;
+        }
+    }
+    assert!(child.wait().unwrap().success());
+    assert_eq!(sent, 2);
+}
+
+#[cfg(feature = "terminal-interrupt")]
+#[task::test]
+async fn foreground_paste_survives_a_slow_reader() {
+    use file_system::character_device::SET_FOREGROUND_TASK;
+    const CHILD: &str = "XILA_TEST_FOREGROUND_PASTE";
+    let line = [b"a".repeat(99), vec![b'\n']].concat();
+    let paste = line.repeat(200);
+    if env::var_os(CHILD).is_some() {
+        let manager = task::get_instance();
+        let caller = manager.get_current_task_identifier().await;
+        drivers_std::console::INTERRUPT.initialize(manager);
+        let generation = manager.authority(caller).unwrap().generation();
+        control(
+            SET_TERMINAL_ATTRIBUTES,
+            &TerminalAttributes::INTERACTIVE.with_echo(false),
+        )
+        .unwrap();
+        core::future::poll_fn(|context| {
+            StandardInDevice.control(
+                context,
+                SET_FOREGROUND_TASK::IDENTIFIER,
+                AnyByLayout::from(&generation),
+                AnyByLayout::from_mutable(&mut ()),
+            )
+        })
+        .await
+        .unwrap();
+        println!("send paste");
+        let mut received = Vec::new();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut bytes = [0; 100];
+        while received.len() < paste.len() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(2));
+            if let Poll::Ready(count) = poll_read(&mut bytes) {
+                received.extend_from_slice(&bytes[..count.unwrap()]);
+            }
+        }
+        restore_terminal();
+        assert_eq!(received.len(), paste.len());
+        assert_eq!(received, paste);
+        return;
+    }
+    let (master, slave) = open_pseudo_terminal();
+    let mut master = File::from(master);
+    let mut child = Command::new(env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "foreground_paste_survives_a_slow_reader",
+            "--nocapture",
+        ])
+        .env(CHILD, "")
+        .stdin(slave)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    for line in BufReader::new(child.stdout.take().unwrap()).lines() {
+        if line.unwrap().contains("send paste") {
+            master.write_all(&paste).unwrap();
+        }
+    }
+    assert!(child.wait().unwrap().success());
+}

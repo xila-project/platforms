@@ -28,6 +28,10 @@ use file_system::{
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
 
+#[cfg(feature = "terminal-interrupt")]
+pub static INTERRUPT: drivers_shared::devices::TerminalInterrupt =
+    drivers_shared::devices::TerminalInterrupt::new();
+
 const INPUT_CAPACITY: usize = 128;
 /// Room for the boot messages: at 115,200 baud, the port empties it in 90 ms.
 const OUTPUT_CAPACITY: usize = 1024;
@@ -196,9 +200,20 @@ async fn receive_bytes(mut receive: impl Read) -> ! {
         let Ok(count) = receive.read(&mut buffer).await else {
             continue;
         };
+        #[cfg(feature = "terminal-interrupt")]
+        let cancelled = INTERRUPT.receive(&buffer[..count]);
         with_input(|input| {
+            let bytes = &buffer[..count];
+            #[cfg(feature = "terminal-interrupt")]
+            let bytes = if let Some(rest) = cancelled {
+                input.queue.clear();
+                input.readers.wake();
+                rest
+            } else {
+                bytes
+            };
             // Keep the queued bytes and drop the new bytes that do not fit.
-            if input.queue.push_slice(&buffer[..count]) != 0 {
+            if input.queue.push_slice(bytes) != 0 {
                 input.readers.wake();
             }
         });

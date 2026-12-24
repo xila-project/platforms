@@ -29,9 +29,15 @@ extern "C" fn on_signal(number: i32) {
 }
 
 /// Route SIGINT and SIGTERM to a lifecycle request (exit status 128 + signal).
+/// With `terminal-interrupt`, SIGQUIT does the same.
 pub fn install_signal_handlers() {
     #[cfg(unix)]
-    for number in [2, 15] {
+    for number in [
+        2,
+        #[cfg(feature = "terminal-interrupt")]
+        3,
+        15,
+    ] {
         // SIG_ERR is (sighandler_t)-1.
         let previous = unsafe { signal(number, on_signal as *const () as usize) };
         assert_ne!(previous, usize::MAX, "failed to install signal {number}");

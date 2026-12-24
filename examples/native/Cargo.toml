@@ -56,6 +56,10 @@ getargs = { version = "0.5" }
 getargs-derive = { workspace = true }
 
 [features]
+terminal-interrupt = [
+  "drivers_std/terminal-interrupt",
+  "command_line_shell/terminal-interrupt",
+]
 # Recent log lines in RAM (64 KiB), `/devices/log` and the `log` command.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
 # Retain crash reports on the host: panic hook, pending host file and import

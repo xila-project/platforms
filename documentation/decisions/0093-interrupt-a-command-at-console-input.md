@@ -1,0 +1,64 @@
+# 0093. Interrupt a command at console input
+
+- Status: Accepted
+- Date: 2026-12-23
+- Issue: [Applications #572](https://github.com/xila-project/applications/issues/572)
+- Related: [UART reception](0078-receive-espressif-uart-console-input-in-the-interrupt.md)
+
+## Context
+
+A command can run without reading standard input. The line editor runs only
+on a read. A second reader in the shell could take password or transfer data.
+
+## Decision
+
+Enable `terminal-interrupt` per board. Share one selection and the canonical
+mode flag between a terminal and its receive path. Keep the existing input
+path when the terminal has no foreground task or the command selects raw mode.
+
+In canonical mode, discard the cancelled line and keep the bytes after the
+last Control+C. End a blocked read once. The receiver must keep looking for
+Control+C even when a command does not drain its queue.
+
+On Nordic, Raspberry Pi and Unix, wait up to 200 ms for room. If the
+queue remains full and a canonical command is active, drop excess bytes
+to keep receiving Control+C. Recheck the selection after each wait. This
+also covers a queue that filled before the command started. In raw mode
+or without a selection, keep waiting for room. Each packet, or each read of up
+to 256 bytes on Unix, waits again: a large paste delays the interrupt, and a
+command that pauses for more than 200 ms loses input. A pending end of input does not stop
+host reads while a command runs. An interrupt drops it.
+
+Only the tasks that join the shell's interrupt receive it. A process that a
+program starts itself, native or WebAssembly, does not receive it.
+
+Use the task manager to validate a selection and deliver the interrupt.
+The Espressif UART handler only flags the request and wakes the console task.
+The same task handles USB. Clearing the selection discards a pending request.
+
+On Unix, use Control+C as a line delimiter while a foreground task runs.
+The host then releases the line to the input thread without sending a
+process signal. Restore the original settings after the command
+and on shutdown. With `terminal-interrupt`, the native example also handles
+SIGQUIT this way. [Decision 0090](0090-read-native-input-only-when-it-is-ready.md)
+keeps the host end-of-file key unchanged. Only the interrupt key needs
+a temporary delimiter, so the host can report it without ending Xila.
+
+Keep delivery and selection changes in the same critical section. Clearing
+the selection must finish after any signal to the previous selection.
+
+## Consequences
+
+The feature needs no new task or input buffer. It adds one selection per
+console. Delivery remains cooperative. The graphical Terminal has its own
+input device and must provide its own control.
+
+A program with access to the terminal can clear the selection or replace
+it with a task that it can signal. It can already disable this behavior by
+setting raw mode. Core checks both registrations and signal permission at
+delivery.
+
+On Unix, the host interrupt key works again as soon as the shell clears the
+selection. A second Control+C before the line editor sets raw mode, for
+example from a key that repeats, sends SIGINT and stops Xila. Without the
+feature, each Control+C during a command does this.

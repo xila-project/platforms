@@ -72,6 +72,10 @@ transfer_application = { workspace = true, optional = true }
 storage_format = { workspace = true, optional = true }
 
 [features]
+terminal-interrupt = [
+  "drivers_espressif/terminal-interrupt",
+  "command_line_shell/terminal-interrupt",
+]
 default = ["shell"]
 # The console shell remains available with any of these features off.
 shell = [

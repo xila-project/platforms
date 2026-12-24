@@ -46,6 +46,10 @@ use file_system::{
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
 
+#[cfg(feature = "terminal-interrupt")]
+pub static INTERRUPT: drivers_shared::devices::TerminalInterrupt =
+    drivers_shared::devices::TerminalInterrupt::new();
+
 const INPUT_CAPACITY: usize = 256;
 /// Room for the whole boot report: a USB Serial/JTAG console only transmits
 /// once the host opens the port, which can be seconds after a reset.
@@ -315,7 +319,24 @@ pub(crate) fn accept_input(bytes: &mut [u8]) {
     queue_terminal_input(bytes);
 }
 
+#[cfg(feature = "terminal-interrupt")]
+static INTERRUPT_PENDING: embassy_sync::signal::Signal<
+    embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
+    (),
+> = embassy_sync::signal::Signal::new();
+
 fn queue_terminal_input(bytes: &[u8]) {
+    #[cfg(feature = "terminal-interrupt")]
+    let bytes = if let Some(rest) = INTERRUPT.defer(bytes) {
+        with_input(|input| {
+            input.queue.clear();
+            input.readers.wake();
+        });
+        INTERRUPT_PENDING.signal(());
+        rest
+    } else {
+        bytes
+    };
     with_input(|input| {
         // Preserve bytes already queued and drop any new bytes that do not fit.
         // The USB consoles could wait for room instead: xila-project/platforms#543.
@@ -498,13 +519,27 @@ impl ConsoleRunner {
 
     /// Pumps input and output until the firmware stops.
     pub async fn run(self) -> ! {
+        let transport = self.run_transport();
+        #[cfg(feature = "terminal-interrupt")]
+        let transport = async {
+            // The UART waker runs in the interrupt handler. Deliver from
+            // the existing console task, even while transmission waits.
+            let (never, _) = embassy_futures::join::join(transport, async {
+                loop {
+                    INTERRUPT_PENDING.wait().await;
+                    INTERRUPT.deliver();
+                }
+            })
+            .await;
+            never
+        };
         #[cfg(feature = "improv")]
         {
-            let (never, _) = embassy_futures::join::join(self.run_transport(), improv::run()).await;
+            let (never, _) = embassy_futures::join::join(transport, improv::run()).await;
             never
         }
         #[cfg(not(feature = "improv"))]
-        self.run_transport().await
+        transport.await
     }
 
     async fn run_transport(self) -> ! {
