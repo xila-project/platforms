@@ -176,7 +176,10 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
             return Err(format!("Saved account record {path} was overwritten"));
         }
     }
-    vfs.uninitialize().await;
+    // SAFETY: the only mounted file system is the root, which `initialize` owns.
+    // `write_to_path`, `read_from_path` and the account functions closed each
+    // file and directory that they opened, and `vfs` is dropped next.
+    unsafe { vfs.uninitialize().await };
     drop(vfs);
     drive.sync().await.map_err(|e| e.to_string())?;
     drive.unmount().map_err(|e| e.to_string())?;
