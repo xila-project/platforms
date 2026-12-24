@@ -410,13 +410,13 @@ mod usb_serial_jtag {
     /// Waits until the input queue has room for one packet. A USB receive loop
     /// that does not read makes the host wait, so no byte is lost.
     pub(crate) async fn wait_for_input_room() {
-        // Improv frames must arrive also while nothing reads the console.
-        #[cfg(feature = "improv")]
-        if super::improv::enabled() {
-            return;
-        }
         let room = poll_fn(|context| {
             RECEIVER.register(context.waker());
+            // Improv frames must arrive also while nothing reads the console.
+            #[cfg(feature = "improv")]
+            if super::improv::enabled() {
+                return Poll::Ready(());
+            }
             if with_input(|input| input.queue.available_space()) >= TRANSFER_SIZE {
                 Poll::Ready(())
             } else {

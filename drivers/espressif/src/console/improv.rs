@@ -92,6 +92,18 @@ pub(crate) async fn initialize(file_system: &VirtualFileSystem, task: TaskIdenti
     });
     let closed = file.close(file_system).await;
     ENABLED.store(allowed && closed.is_ok(), Ordering::Release);
+    // A USB receive loop can wait for room since before this call.
+    #[cfg(any(
+        feature = "esp32c3",
+        feature = "esp32c5",
+        feature = "esp32c6",
+        feature = "esp32c61",
+        feature = "esp32h2",
+        feature = "esp32p4",
+        feature = "esp32s3",
+        feature = "esp32s31",
+    ))]
+    super::usb_serial_jtag::RECEIVER.wake();
 }
 
 pub(super) fn accept_input(bytes: &mut [u8]) {
