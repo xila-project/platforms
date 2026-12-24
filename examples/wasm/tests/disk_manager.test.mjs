@@ -100,3 +100,79 @@ test('turning saved files back on reopens the last saved disk that started', asy
     delete globalThis.localStorage;
   }
 });
+
+test('the start with Dashboard keeps the stored disk until a visitor chooses a disk', async () => {
+  const makeStorage = (values) => ({
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  });
+  const elements = new Map();
+  const element = (id) => {
+    if (!elements.has(id)) {
+      elements.set(id, Object.assign(new EventTarget(), {
+        dataset: {},
+        classList: { contains: () => false },
+        replaceChildren() {},
+        append() {},
+      }));
+    }
+    return elements.get(id);
+  };
+  const location = { pathname: '/demonstration/', search: '?start=dashboard' };
+  const preferences = new Map([['xila.diskSelection', 'xila_drive.img']]);
+  const page = {
+    document: { getElementById: element, createElement: () => ({}) },
+    localStorage: makeStorage(preferences),
+    sessionStorage: makeStorage(new Map()),
+    location,
+    window: Object.assign(new EventTarget(), {
+      confirm: () => true,
+      location,
+      history: {
+        replaceState(state, title, address) {
+          const { pathname, search } = new URL(address, 'https://page.invalid');
+          Object.assign(location, { pathname, search });
+        },
+      },
+    }),
+  };
+  Object.assign(globalThis, page);
+  try {
+    const { diskManagerReady, takeDiskStartup } = await import('../disk_manager.mjs');
+    const { name } = takeDiskStartup();
+    assert.equal(name, 'memory');
+    diskManagerReady(name);
+    assert.equal(preferences.get('xila.diskSelection'), 'xila_drive.img');
+    assert.equal(location.search, '?start=dashboard');
+
+    let restarts = 0;
+    page.window.addEventListener('xila-disk-switch', () => { restarts += 1; });
+    element('disk-list').value = 'xila_2026-10-16.img';
+    element('disk-select').dispatchEvent(new Event('click'));
+    assert.equal(restarts, 1);
+    assert.deepEqual(location, { pathname: '/demonstration/', search: '' });
+    assert.deepEqual(takeDiskStartup(), { name: 'xila_2026-10-16.img', rebuild: false });
+  } finally {
+    for (const name of Object.keys(page)) delete globalThis[name];
+  }
+});
+
+test('the start with Dashboard uses memory and keeps the selected disk', async () => {
+  const { requestedStart, takeDiskStartup } = await import('../disk_preferences.mjs');
+  globalThis.localStorage = { getItem: () => 'xila_drive.img' };
+  try {
+    for (const [search, start, name] of [
+      ['?start=dashboard', 'dashboard', 'memory'],
+      ['?start=other', '', 'xila_drive.img'],
+      ['', '', 'xila_drive.img'],
+    ]) {
+      globalThis.location = { pathname: '/', search };
+      assert.equal(requestedStart(), start);
+      assert.deepEqual(takeDiskStartup(), { name, rebuild: false });
+    }
+  } finally {
+    delete globalThis.localStorage;
+    delete globalThis.location;
+  }
+});

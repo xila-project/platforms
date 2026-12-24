@@ -1130,7 +1130,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         native = (profiles / 'native.txt').read_text().splitlines()
         browser = (profiles / 'browser.txt').read_text().splitlines()
         self.assertEqual(native, ['calculator', 'clock', 'digits', 'pixel_painter', 'serpent', 'story_writer', 'synth', 'text_editor', 'tile_merge', 'weather'])
-        self.assertEqual(browser, native)
+        # The page of the browser demonstration answers the requests of Dashboard.
+        self.assertEqual(browser, sorted([*native, 'dashboard']))
 
 
 if __name__ == '__main__':

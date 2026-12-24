@@ -1,5 +1,6 @@
 calculator
 clock
+dashboard
 digits
 pixel_painter
 serpent

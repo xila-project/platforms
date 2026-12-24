@@ -281,7 +281,7 @@ test(
         await upload(signedPackage);
         assert.match(
           await dialog.textContent(),
-          /"dev\.xila\.dashboard" (\S+) is installed\. Replace it with version \1\?/,
+          /"dev\.xila\.home-assistant" (\S+) is installed\. Replace it with version \1\?/,
         );
         await dialog.getByRole("button", { name: "Cancel" }).click();
         await status

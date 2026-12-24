@@ -71,7 +71,7 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", compone
 tools."aqua:WebAssembly/binaryen" = "{{ vars.binaryen_version }}"
 run = '''
 set -eu
-cargo build --locked --manifest-path .application-src/Cargo.toml --target wasm32-wasip1 --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits -p xila-tile-merge -p xila-serpent -p xila-story-writer
+cargo build --locked --manifest-path .application-src/Cargo.toml --target wasm32-wasip1 --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits -p xila-tile-merge -p xila-serpent -p xila-story-writer -p xila-dashboard
 bash tools/optimize_wasm.sh "${CARGO_TARGET_DIR:-.application-src/target}/wasm32-wasip1/release-wasm"
 '''
 
@@ -113,7 +113,7 @@ tools."github:trunk-rs/trunk" = "0.21.14"
 run = "trunk build --release --public-url ./"
 
 [tasks."test:browser-smoke"]
-description = "Run the start, keyboard and upload tests on the English demonstration that pages:build wrote (decision 0084)"
+description = "Run the start, keyboard, disk change, Dashboard and upload tests on the English demonstration that pages:build wrote (decision 0084)"
 tools.node = "{{ vars.node_version }}"
 # The package is a published bundle that the browser image does not seed, so
 # the test installs it through the public registry.
@@ -123,10 +123,10 @@ page=pages/demonstrations/wasm/en
 test -f "$page/index.html"
 work="$PWD/target/browser-smoke"
 mkdir -p "$work"
-archive="$work/dashboard.xpk"
+archive="$work/home-assistant.xpk"
 curl -fsSL --retry 5 --retry-all-errors -o "$archive" \
-  https://github.com/xila-project/applications/releases/download/xila.dashboard-v0.4.1/dev.xila.dashboard-0.4.1-wasm32-wasip1.xpk
-echo "6c32ddddb0d1d0f3ef5ad44a144b78c278e523429c58c0df12ff834f17bcdf3b  $archive" | sha256sum -c -
+  https://github.com/xila-project/applications/releases/download/xila.home-assistant-v0.4.1/dev.xila.home-assistant-0.4.1-wasm32-wasip1.xpk
+echo "7ac6877f1e4a2fea2af7d336a314ce4a12d77bc2ba25f23e022805cbfa9ee81a  $archive" | sha256sum -c -
 npm install --prefix "$work" --no-save --package-lock=false 'playwright@{{ vars.playwright_version }}'
 node "$work/node_modules/playwright/cli.js" install chromium
 python3 -m http.server 8080 --bind 127.0.0.1 --directory "$page" >"$work/server.log" 2>&1 &
@@ -141,6 +141,7 @@ XILA_PLAYWRIGHT_MODULE="$work/node_modules/playwright/index.mjs" \
     examples/wasm/tests/browser_start_message.test.mjs \
     examples/wasm/tests/browser_keyboard.test.mjs \
     examples/wasm/tests/browser_disk_change.test.mjs \
+    examples/wasm/tests/browser_dashboard.test.mjs \
     examples/wasm/tests/browser_application_upload.test.mjs
 '''
 
@@ -435,7 +436,7 @@ run = "npm ci"
 [tasks."ci:browser-node-tests"]
 description = "Run Web runtime and disk manager JavaScript tests with pinned Node"
 tools.node = "{{ vars.node_version }}"
-run = "node --test drivers/wasm/tests/seed.test.mjs && node --test examples/wasm/tests/disk_manager.test.mjs examples/wasm/tests/application_upload.test.mjs"
+run = "node --test drivers/wasm/tests/seed.test.mjs && node --test examples/wasm/tests/disk_manager.test.mjs examples/wasm/tests/application_upload.test.mjs examples/wasm/tests/demonstration_server.test.mjs"
 
 [tasks."test:browser-http"]
 extends = "ci:browser"
@@ -485,7 +486,7 @@ tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets
 tools."aqua:WebAssembly/binaryen" = "{{ vars.binaryen_version }}"
 run = '''
 set -eu
-cargo build --manifest-path ../applications/Cargo.toml --config "$RUNNER_TEMP/xila-local.toml" --target wasm32-wasip1 --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits -p xila-tile-merge -p xila-serpent -p xila-story-writer
+cargo build --manifest-path ../applications/Cargo.toml --config "$RUNNER_TEMP/xila-local.toml" --target wasm32-wasip1 --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits -p xila-tile-merge -p xila-serpent -p xila-story-writer -p xila-dashboard
 bash tools/optimize_wasm.sh "${CARGO_TARGET_DIR:-../applications/target}/wasm32-wasip1/release-wasm"
 '''
 

@@ -21,7 +21,7 @@ uploads the page. The test creates an account, runs uploaded guests, rejects an
 altered package, installs a published package and starts it. A missing address
 or archive is a failure in this job.
 
-The package is `dev.xila.dashboard` 0.4.1, checked against its SHA-256. The
+The package is `dev.xila.home-assistant` 0.4.1, checked against its SHA-256. The
 browser image does not seed it, and the public registry lists it.
 
 The job makes a second attempt when the first one fails. A second failure

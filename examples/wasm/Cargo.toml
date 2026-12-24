@@ -81,6 +81,7 @@ log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
 default = [
   "first-boot-assistant",
   "application-upload",
+  "demonstration-dashboard",
   "log-ring",
   "neural-network",
   "transport_layer_security",
@@ -93,6 +94,9 @@ application-upload = [
   "dep:xila-package-manifest",
   "dep:xila-package-reader",
 ]
+# Simulated data for Dashboard, which the page serves, and the start with
+# `?start=dashboard` (decision 0092). Dashboard needs the HTTPS device.
+demonstration-dashboard = ["transport_layer_security"]
 transport_layer_security = []
 neural-network = ["drivers_shared/neural-network"]
 # Virtual GPIO lines at /devices/gpio, wired in pairs (drivers_shared::devices::virtual_gpio).
