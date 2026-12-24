@@ -330,6 +330,18 @@ impl<F: Flash> Slot for EspIdfSlot<F> {
         self.write_entry(sector, entry)
     }
 
+    fn raise_root_floor(&mut self, version: u64) -> Result<(), Error> {
+        let (_, record) = self.record()?;
+        if version <= record.floors.root_version {
+            return Ok(());
+        }
+        let floors = Floors {
+            root_version: version,
+            ..record.floors
+        };
+        self.write_record(floors, record.candidate)
+    }
+
     fn confirm(&mut self) -> Result<(), Error> {
         // Without an entry for the running slot (a board flashed with a
         // cable), the firmware is not on trial.

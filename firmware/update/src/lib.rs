@@ -37,6 +37,11 @@
 //! The floors that the firmware was built with ([`Configuration`]) apply also
 //! when the stored floors are lower or lost.
 //!
+//! A stream that ends after the signature of `root.json` holds no update. The
+//! backend then only raises the stored `root.json` floor, at `FINISH`
+//! (platforms#585). So a device can refuse a revoked firmware key before the
+//! next update. Such a stream never writes the slot or the boot state.
+//!
 //! The caller supplies no trust key and no slot (Core decision 0332): the
 //! stream only carries documents that the pinned root key signs.
 //!
@@ -103,6 +108,9 @@ pub trait Slot {
     /// [`Slot::activate`] selected the running firmware, raises the stored
     /// floors to the recorded versions.
     fn confirm(&mut self) -> Result<(), Error>;
+    /// Raises the stored `root.json` floor to `version`. A lower version
+    /// changes nothing, and so does a power loss before the write ends.
+    fn raise_root_floor(&mut self, version: u64) -> Result<(), Error>;
 }
 
 /// The lowest versions that an update must have.
@@ -154,8 +162,13 @@ enum Stream {
     Header {
         root_length: usize,
         signature_length: usize,
+        /// 0 for a stream that holds no update.
         image_size: u32,
         bytes: Vec<u8>,
+    },
+    /// An authenticated `root.json` without an update.
+    Root {
+        version: u64,
     },
     /// Writes the image to the slot.
     Image {
@@ -202,6 +215,46 @@ impl<S: Slot> Backend<S> {
         &mut self.slot
     }
 
+    /// The stored floors, raised to what the running firmware requires.
+    fn floors(&mut self) -> Result<Floors, Error> {
+        Ok(self.slot.floors()?.max(Floors {
+            security_version: self.configuration.security_version,
+            root_version: self.configuration.root_version,
+        }))
+    }
+
+    /// Verifies `root.json` with the pinned key.
+    fn trust(
+        &self,
+        root: &[u8],
+        signature: &[u8],
+        minimum_version: u64,
+    ) -> Result<TrustedRoot, Error> {
+        // Only a root that the pinned key signs gives firmware keys: the root
+        // of another repository never does.
+        TrustedRoot::bootstrap(
+            root,
+            signature,
+            &[self.configuration.root_key],
+            minimum_version,
+            PolicyFloor::default(),
+        )
+        .map_err(|error| match error {
+            package_manager::trust::Error::Rollback => Error::SecurityVersion,
+            _ => Error::Authentication,
+        })
+    }
+
+    /// Verifies a `root.json` without an update and returns its version.
+    fn authenticate_root(&mut self, root: &[u8], signature: &[u8]) -> Result<u64, Error> {
+        let floors = self.floors()?;
+        let trusted = self.trust(root, signature, floors.root_version)?;
+        // A root without a firmware key would raise the floor and then refuse
+        // every update.
+        trusted.firmware_keys().map_err(|_| Error::Authentication)?;
+        Ok(trusted.version())
+    }
+
     /// Verifies the header and returns the authenticated manifest and its
     /// versions.
     fn authenticate(
@@ -211,25 +264,10 @@ impl<S: Slot> Backend<S> {
         image_size: u32,
         bytes: &[u8],
     ) -> Result<(Manifest, Floors), Error> {
-        let floors = self.slot.floors()?.max(Floors {
-            security_version: self.configuration.security_version,
-            root_version: self.configuration.root_version,
-        });
+        let floors = self.floors()?;
         let (root, rest) = bytes.split_at(root_length);
         let (signature, header) = rest.split_at(signature_length);
-        // Only a root that the pinned key signs gives firmware keys: the root
-        // of another repository never does.
-        let trusted = TrustedRoot::bootstrap(
-            root,
-            signature,
-            &[self.configuration.root_key],
-            floors.root_version,
-            PolicyFloor::default(),
-        )
-        .map_err(|error| match error {
-            package_manager::trust::Error::Rollback => Error::SecurityVersion,
-            _ => Error::Authentication,
-        })?;
+        let trusted = self.trust(root, signature, floors.root_version)?;
         let keys = trusted.firmware_keys().map_err(|_| Error::Authentication)?;
         let requirements = Requirements {
             board: self.configuration.board,
@@ -403,15 +441,21 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
         {
             return Err(Error::Length);
         }
-        let header = root + signature + MANIFEST_LENGTH;
-        let image_size = size
-            .checked_sub(header as u64)
-            .filter(|size| {
-                *size != 0
-                    && *size <= u64::from(self.slot.capacity())
-                    && size.is_multiple_of(WORD as u64)
-            })
-            .ok_or(Error::Length)? as u32;
+        // A stream that ends here holds no update.
+        let (header, image_size) = if size == (root + signature) as u64 {
+            (root + signature, 0)
+        } else {
+            let header = root + signature + MANIFEST_LENGTH;
+            let image_size = size
+                .checked_sub(header as u64)
+                .filter(|size| {
+                    *size != 0
+                        && *size <= u64::from(self.slot.capacity())
+                        && size.is_multiple_of(WORD as u64)
+                })
+                .ok_or(Error::Length)? as u32;
+            (header, image_size)
+        };
         let mut bytes = Vec::new();
         bytes
             .try_reserve_exact(header)
@@ -436,7 +480,10 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
         else {
             return self.write_image(bytes).inspect_err(|_| _ = self.discard());
         };
-        let total = *root_length + *signature_length + MANIFEST_LENGTH;
+        let mut total = *root_length + *signature_length;
+        if *image_size != 0 {
+            total += MANIFEST_LENGTH;
+        }
         let count = bytes.len().min(total - header.len());
         header.extend_from_slice(&bytes[..count]);
         if header.len() < total {
@@ -446,6 +493,12 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
             (*root_length, *signature_length, *image_size);
         let header = core::mem::take(header);
         self.stream = Stream::Idle;
+        if image_size == 0 {
+            let (root, signature) = header.split_at(root_length);
+            let version = self.authenticate_root(root, signature)?;
+            self.stream = Stream::Root { version };
+            return Ok(count);
+        }
         let (manifest, floors) =
             self.authenticate(root_length, signature_length, image_size, &header)?;
         drop(header);
@@ -466,6 +519,14 @@ impl<S: Slot> FirmwareBackend for Backend<S> {
     }
 
     fn finish(&mut self) -> Result<Verified, Error> {
+        if let Stream::Root { version } = self.stream {
+            self.stream = Stream::Idle;
+            self.slot.raise_root_floor(version)?;
+            // `activate` refuses this proof: no image is written.
+            return Ok(Verified {
+                generation: self.generation,
+            });
+        }
         self.verify_image().inspect_err(|_| _ = self.discard())
     }
 

@@ -30,7 +30,8 @@ transfers bytes.
 
 1. The stream to `/devices/system/firmware` is `root.json`, its signature, the
    signed manifest (192 bytes) and the image. The 8 bytes of `BEGIN` metadata
-   hold the length of `root.json` and of its signature.
+   hold the length of `root.json` and of its signature. A stream can also end
+   after the signature ([decision 0099](0099-raise-the-root-floor-without-an-update.md)).
 2. The backend keeps the first three parts in memory. It verifies `root.json`
    with the root key pinned at build time (`XILA_FIRMWARE_ROOT_PUBLIC_KEY`, the
    text form of `root.pub`) and takes the firmware keys of that `root.json`
@@ -48,7 +49,8 @@ transfers bytes.
    `ACTIVATE` records the versions of the authenticated manifest and
    `root.json` with the selected slot. The stored floors rise to them only
    after the new firmware confirms itself. A firmware that the bootloader
-   rolls back raises nothing. The floors never use eFuses.
+   rolls back raises nothing. The floors never use eFuses. A stream without an
+   update raises the root floor at `FINISH` (decision 0099).
 4. Only a verified header lets the backend write the inactive slot. Before the
    first erase, the backend makes the boot state select the running slot if it
    selects the inactive one. It then hashes the image while it writes, reads
@@ -175,9 +177,9 @@ firmware, is not measured.
   new, verified image without a trial boot. ESP-IDF has the same exposure.
   platforms#587 tracks a fix.
 - A device accepts an update signed by a revoked firmware key until it
-  installs an update that carries the newer `root.json`, because only a
-  confirmed update raises the root version floor. platforms#585 tracks a
-  faster path.
+  receives the newer `root.json`. [Decision 0099](0099-raise-the-root-floor-without-an-update.md)
+  accepts it without an update. platforms#585 tracks the program that sends
+  it.
 - When the erase of the first sector of an image that was not activated
   fails, the boot state does not select the image (platforms#594). If the
   erase fails, `ABORT` returns the error, and the program that holds the
