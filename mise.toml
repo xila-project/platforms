@@ -210,6 +210,25 @@ python3 tools/dev/renode_smoke.py --stack-overflow "$(command -v renode)" \\
   target/renode/stm32f746g-discovery-stack-guard
 """
 
+[tasks."test:stm32f746g-discovery-code-store"]
+description = "Run a program from the QSPI flash of the STM32F746G-DISCO in Renode, after a reset during its installation"
+extends = "cortex-m-rust"
+tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://github.com/renode/renode/releases/download/v{{ vars.renode_version }}/renode-{{ vars.renode_version }}.linux-portable.tar.gz", checksum = "sha256:ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c", bin_path = "renode_{{ vars.renode_version }}-portable" }
+# As for the stack guard, this build replaces the firmware in the target directory.
+run = """
+set -eu
+export XILA_STORED_PROGRAM="$PWD/target/renode/stored_program.elf"
+tools/dev/build_stored_program.sh 0x90f02000 "$XILA_STORED_PROGRAM"
+# Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
+remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
+eval "$remap"
+CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf \\
+  --profile release-embedded "$@" --features test-code-store
+python3 tools/dev/renode_smoke.py --code-store "$(command -v renode)" \\
+  "${CARGO_TARGET_DIR:-target}/thumbv7em-none-eabihf/release-embedded/stm32f746g_discovery" \\
+  target/renode/stm32f746g-discovery-code-store
+"""
+
 [tasks."flash:esp32-c3-generic"]
 description = "Build and flash the ESP32-C3 generic development board firmware with nanoflash"
 depends = ["build:esp32-c3-generic"]

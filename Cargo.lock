@@ -7214,6 +7214,7 @@ dependencies = [
  "xila-log",
  "xila-memory",
  "xila-memory-file-system",
+ "xila-native-loader",
  "xila-network",
  "xila-services",
  "xila-shared",
@@ -7428,6 +7429,7 @@ dependencies = [
  "embassy-sync 0.8.0",
  "embassy-time",
  "nanoflash",
+ "sha2",
  "stm32-fmc",
  "xila",
  "xila-command-line-shell",
@@ -7436,6 +7438,7 @@ dependencies = [
  "xila-drivers-peripherals",
  "xila-drivers-shared",
  "xila-drivers-stmicroelectronics",
+ "xila-stackful",
  "xila-transfer-application",
 ]
 
@@ -8311,6 +8314,7 @@ version = "0.1.0"
 source = "git+https://github.com/xila-project/core?branch=main#d46ef0be065c2fc727adeab1bdc14f8df56c101e"
 dependencies = [
  "xila-abi-application",
+ "xila-code-store",
  "xila-stackful",
  "xila-task",
  "xila-version",

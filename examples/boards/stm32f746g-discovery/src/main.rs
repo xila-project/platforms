@@ -8,6 +8,8 @@
 mod board;
 #[cfg(all(feature = "code_store", target_arch = "arm", target_os = "none"))]
 mod code_store;
+#[cfg(all(feature = "test-code-store", target_arch = "arm", target_os = "none"))]
+mod code_store_test;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 mod firmware;
 

@@ -341,6 +341,12 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
         __DRIVERS_STMICROELECTRONICS_MEMORY_ALLOCATOR.get_free()
     );
 
+    #[cfg(feature = "test-code-store")]
+    if let Some(store) = _code_store {
+        let heap_used = || __DRIVERS_STMICROELECTRONICS_MEMORY_ALLOCATOR.get_used();
+        crate::code_store_test::run(store, virtual_file_system, task, heap_used).await;
+    }
+
     // - The shell, again whenever a session ends, until a lifecycle request.
     let services = task_manager.get_children(task).unwrap_or_default();
     // From now on a person may be typing on the console: keep the log quiet.
