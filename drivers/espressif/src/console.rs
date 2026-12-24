@@ -149,6 +149,19 @@ impl DirectBaseOperations for StandardInputDevice {
             (Poll::Ready(Ok(input.queue.pop_slice(buffer))), warning)
         });
         // Outside the critical section of `with_input`.
+        #[cfg(any(
+            feature = "esp32c3",
+            feature = "esp32c5",
+            feature = "esp32c6",
+            feature = "esp32c61",
+            feature = "esp32h2",
+            feature = "esp32p4",
+            feature = "esp32s3",
+            feature = "esp32s31",
+        ))]
+        if result.is_ready() {
+            usb_serial_jtag::RECEIVER.wake();
+        }
         if warning {
             warn_overflow();
         }
@@ -339,7 +352,7 @@ fn queue_terminal_input(bytes: &[u8]) {
     };
     with_input(|input| {
         // Preserve bytes already queued and drop any new bytes that do not fit.
-        // The USB consoles could wait for room instead: xila-project/platforms#543.
+        // The USB consoles wait for room before they read (platforms#543).
         let accepted = input.queue.push_slice(bytes);
         if accepted < bytes.len() {
             input.record_overflow();
@@ -378,17 +391,58 @@ pub(crate) fn finish_transmission() {
     feature = "esp32s31",
 ))]
 mod usb_serial_jtag {
+    use core::{future::poll_fn, task::Poll};
+
+    use embassy_sync::waitqueue::AtomicWaker;
     use embedded_io_async::Write;
     use esp_hal::{
         Async,
         usb::usb_serial_jtag::{UsbSerialJtagRx, UsbSerialJtagTx},
     };
 
-    use super::{TRANSFER_SIZE, accept_input, finish_transmission, next_output, output_is_empty};
+    use super::{
+        TRANSFER_SIZE, accept_input, finish_transmission, next_output, output_is_empty, with_input,
+    };
+
+    /// The USB receive loop, while the input queue has no room for a packet.
+    pub(super) static RECEIVER: AtomicWaker = AtomicWaker::new();
+
+    /// Waits until the input queue has room for one packet. A USB receive loop
+    /// that does not read makes the host wait, so no byte is lost.
+    pub(crate) async fn wait_for_input_room() {
+        // Improv frames must arrive also while nothing reads the console.
+        #[cfg(feature = "improv")]
+        if super::improv::enabled() {
+            return;
+        }
+        let room = poll_fn(|context| {
+            RECEIVER.register(context.waker());
+            if with_input(|input| input.queue.available_space()) >= TRANSFER_SIZE {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        });
+        #[cfg(not(feature = "terminal-interrupt"))]
+        room.await;
+        // A command that does not read must still receive Control+C: then read
+        // and drop what does not fit.
+        #[cfg(feature = "terminal-interrupt")]
+        {
+            let mut room = core::pin::pin!(room);
+            let limit = embassy_time::Duration::from_millis(200);
+            while embassy_time::with_timeout(limit, room.as_mut())
+                .await
+                .is_err()
+                && !super::INTERRUPT.active()
+            {}
+        }
+    }
 
     pub(super) async fn receive_bytes(mut receive: UsbSerialJtagRx<'static, Async>) -> ! {
         let mut buffer = [0; TRANSFER_SIZE];
         loop {
+            wait_for_input_room().await;
             // Reading the controller's FIFO cannot fail.
             let count = receive.read_async(&mut buffer).await.unwrap_or(0);
             accept_input(&mut buffer[..count]);
@@ -412,6 +466,9 @@ mod usb_serial_jtag {
         }
     }
 }
+
+#[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
+pub(crate) use usb_serial_jtag::wait_for_input_room;
 
 enum Transport {
     Uart(Uart<'static, Async>),
