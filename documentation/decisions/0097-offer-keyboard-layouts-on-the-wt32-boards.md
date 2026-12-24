@@ -40,8 +40,11 @@ and the two layouts of Settings on a 32-bit ARM target (Core issue 1293).
 | Accent page, AZERTY and QWERTZ | 2,928 |
 | Layout choice in Settings | 3,244 |
 
-The sum is 23,156 bytes on the WT32-SC01, and 6,172 bytes on the
-WT32-SC01 Plus, which has the glyphs. The images of 2026-12-23 were 903,664
+Core measured the glyph sets with the text sizes 10, 14, 18 and 28. The WT32
+boards use 12, 16, 20 and 28, so their glyph sets are larger. These sizes are
+not measured. With the sizes of Core, the sum is 23,156 bytes on the
+WT32-SC01. The sum is 6,172 bytes on the WT32-SC01 Plus, which has the
+glyphs. The images of 2026-12-23 were 903,664
 bytes (WT32-SC01) and 809,168 bytes (WT32-SC01 Plus) below their flash budgets.
 
 RAM: Core measured the same static RAM with and without the layouts.
