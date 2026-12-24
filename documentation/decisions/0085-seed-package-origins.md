@@ -25,8 +25,13 @@ repository and each key.
 - `tools/prepare_seed.py` puts the records in `origins/` of the bundles
   directory. `fs_image` copies the record of each application of the profile to
   `/configuration/system/packages/installed/`.
-- A locally built bundle has no signature and no record. The installer handles
-  it as before.
+- A locally built bundle has no signature and no record. The installer reads its
+  version from its manifest. A plain upgrade must offer a newer version.
+  `--allow-downgrade` also accepts an older version of a named package. The
+  bundle pins no repository and no key, so each repository and each key can
+  replace it
+  ([package_manager decision 0032](https://github.com/xila-project/package_manager/blob/main/documentation/decisions/0032-version-rule-without-origin.md)).
+  If the manifest is missing or invalid, the user must remove the package.
 
 The code is in Platforms, not in the `tools` repository. Platforms owns the seed
 data and already verifies the archives with package_manager. The image engine
@@ -53,5 +58,4 @@ does not read package formats, and this change gives it no new dependency.
 ## Consequences
 
 A wrong `key_generation` in the lockfile stops the upgrades of that application
-until the user removes and installs it. The installer still accepts any verified version for a
-bundle without a record.
+until the user removes and installs it.

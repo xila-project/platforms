@@ -91,12 +91,12 @@ mod tests {
         QUEUE.update(40, 50, false);
 
         let press = read(&device);
-        assert_eq!(press.state, State::Pressed);
+        assert_eq!(*press.get_touch(), State::Pressed);
         assert_eq!(press.point, Point::new(40, 50));
         assert!(press.get_continue());
 
         let release = read(&device);
-        assert_eq!(release.state, State::Released);
+        assert_eq!(*release.get_touch(), State::Released);
         assert!(!release.get_continue());
     }
 
@@ -125,7 +125,7 @@ mod tests {
             };
             device.read_sync(data.as_mut(), 0).unwrap();
             assert_eq!(
-                (data.point, data.state, data.wheel_delta),
+                (data.point, *data.get_touch(), data.wheel_delta),
                 (point, state, delta)
             );
             assert_eq!(data.get_continue(), more);
@@ -140,7 +140,7 @@ mod tests {
         QUEUE.update(7, 9, true);
         for _ in 0..3 {
             let data = read(&device);
-            assert_eq!(data.state, State::Pressed);
+            assert_eq!(*data.get_touch(), State::Pressed);
             assert_eq!(data.point, Point::new(7, 9));
             assert!(!data.get_continue());
         }
@@ -164,13 +164,13 @@ mod tests {
 
         let moved = read(&device);
         assert_eq!(
-            (moved.point, moved.state),
+            (moved.point, *moved.get_touch()),
             (Point::new(11, 12), State::Released)
         );
         let pressed = read(&device);
-        assert_eq!(pressed.state, State::Pressed);
+        assert_eq!(*pressed.get_touch(), State::Pressed);
         let released = read(&device);
-        assert_eq!(released.state, State::Released);
+        assert_eq!(*released.get_touch(), State::Released);
         assert!(!released.get_continue());
     }
 }
