@@ -27,8 +27,8 @@ browser page says that the lines are virtual and connected in pairs.
 ## Impact on the design priorities
 
 RAM and flash memory: no board image changes, and no runtime code changes. The
-browser and native seed images grow by one application. The release archive is
-69,120 bytes. RAM is in use only while the application runs. CPU time: none while
+seed images keep their size of 16 MiB. The application uses a part of the free
+space (release archive: 69,120 bytes). RAM is in use only while the application runs. CPU time: none while
 the application is closed. Security: the application has no extra capability. The
 GPIO nodes keep their permissions. Maintainability: one more entry in the bundle
 lock file, which changes with each release of the application.

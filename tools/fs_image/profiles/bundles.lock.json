@@ -38,15 +38,15 @@
       "key_generation": 1
     },
     "hardware_lab": {
-   "name": "dev.xila.hardware-lab",
-   "version": "0.1.1",
-   "url": "https://github.com/xila-project/applications/releases/download/xila.hardware-lab-v0.1.1/dev.xila.hardware-lab-0.1.1-wasm32-wasip1.xpk",
-   "sha256": "087f7b933a1153f10cc713274ea289f060dd1f297595bd5d470f3b1092e0ce5c",
-   "publisher_key": "ed25519+slh-dsa-sha2-128s:K4kxqqOc9d3JAUt/RXl+UrBWPXQ3VmLQcj6HyXjceckl/+D/SoCx5tUiimcMejaCf9cQwIxxsiZsMj2IHYxdTg==",
-   "repository": "xila",
-   "key_generation": 1
-  },
-  "pixel_painter": {
+      "name": "dev.xila.hardware-lab",
+      "version": "0.1.1",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.hardware-lab-v0.1.1/dev.xila.hardware-lab-0.1.1-wasm32-wasip1.xpk",
+      "sha256": "087f7b933a1153f10cc713274ea289f060dd1f297595bd5d470f3b1092e0ce5c",
+      "publisher_key": "ed25519+slh-dsa-sha2-128s:K4kxqqOc9d3JAUt/RXl+UrBWPXQ3VmLQcj6HyXjceckl/+D/SoCx5tUiimcMejaCf9cQwIxxsiZsMj2IHYxdTg==",
+      "repository": "xila",
+      "key_generation": 1
+    },
+    "pixel_painter": {
       "name": "dev.xila.pixel-painter",
       "version": "0.5.1",
       "url": "https://github.com/xila-project/applications/releases/download/xila.pixel-painter-v0.5.1/dev.xila.pixel-painter-0.5.1-wasm32-wasip1.xpk",
