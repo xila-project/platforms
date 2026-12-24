@@ -8,15 +8,21 @@
 extern crate alloc;
 
 pub mod block_device;
+#[cfg(feature = "code_store")]
+pub mod code_store;
 pub mod console;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub mod executor;
+#[cfg(all(feature = "code_store", target_arch = "arm", target_os = "none"))]
+pub mod mapped_flash;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub mod memory;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub mod memory_protection;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub mod n25q128a;
+#[cfg(feature = "code_store")]
+pub mod partition;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub mod power;
 #[cfg(all(target_arch = "arm", target_os = "none"))]

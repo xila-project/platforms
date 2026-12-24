@@ -126,10 +126,17 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
 
     // - Root file system, in the QSPI flash.
     let flash = N25q128a::new(board.flash).expect("No QSPI flash");
-    let drive: &'static NorFlashDevice<N25q128a> = Box::leak(Box::new(NorFlashDevice::new(flash)));
+    #[cfg(feature = "code_store")]
+    let (flash, mut code_region) = crate::code_store::split(flash);
+    let drive: &'static NorFlashDevice<_> = Box::leak(Box::new(NorFlashDevice::new(flash)));
+    #[cfg(feature = "code_store")]
+    crate::code_store::prepare(&mut code_region, drive);
     let little_file_system_options = little_fs::Options::new(CACHE_SIZE).set_block_cycles(500);
     let (file_system, formatted) =
         drivers_shared::root_file_system::mount(drive, little_file_system_options).await;
+    // The loader of the applications takes the store when it exists (core#689).
+    #[cfg(feature = "code_store")]
+    let _code_store = crate::code_store::open(code_region);
 
     let virtual_file_system: &'static virtual_file_system::VirtualFileSystem = Box::leak(Box::new(
         virtual_file_system::initialize_with_options(

@@ -31,6 +31,10 @@ watchdog = [
   "drivers_stmicroelectronics/watchdog",
   "drivers_peripherals/watchdog",
 ]
+# Code store in the last 1 MiB of the QSPI flash: programs run from the flash. Off
+# by default: the root file system then has 1 MiB less, so the firmware refuses a
+# file system that was formatted without this feature.
+code_store = ["drivers_stmicroelectronics/code_store", "xila/code_store"]
 # Test only: overflow the main stack at the start, to check that the overflow
 # faults at the stack guard instead of writing over the heap.
 test-stack-overflow = []

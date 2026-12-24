@@ -12,7 +12,7 @@ checks on a board.
 | Resource | Use |
 |---|---|
 | Internal flash, 1 MiB | Firmware |
-| QSPI flash, 16 MiB | Root file system (LittleFS) |
+| QSPI flash, 16 MiB | Root file system (LittleFS); the last 1 MiB is the code store with the `code_store` feature |
 | Internal SRAM, 320 KiB | A 32 KiB stack at the bottom, then static data and heap |
 | SDRAM, 8 MiB | Second heap region, for allocations of 4 KiB or more |
 | USART1, ST-LINK virtual serial port | Console and log, 115,200 baud, 8N1 |
@@ -82,6 +82,7 @@ rule is in
 |---|---|---|
 | `sdram` | On | Adds the SDRAM to the heap |
 | `watchdog` | Off | Starts the independent watchdog with a 30 s period |
+| `code_store` | Off | Keeps the last 1 MiB of the QSPI flash for programs that run from the flash |
 | `test-stack-overflow` | Off | Test only: overflows the main stack at the start |
 
 The watchdog runs from the internal low speed oscillator, so the real period is
@@ -90,6 +91,21 @@ between 20 s and 56 s. Build with it:
 ```sh
 mise run build:stm32f746g-discovery -- --features watchdog
 ```
+
+### Code store
+
+With `code_store`, the root file system has 15 MiB. The firmware does not change the
+size of an existing file system:
+
+- A board that started without this feature stops at the mount and keeps its files.
+  Write the firmware without the feature again to read them.
+- A board that started with this feature stops in the same way without it.
+
+To change the feature on a board, first copy the files to a computer. Then erase the
+QSPI flash, which deletes all files. There is no documented procedure for this erase
+yet ([Platforms #482](https://github.com/xila-project/platforms/issues/482)).
+
+The store holds no program yet: the package manager does not install native programs.
 
 ## Test in Renode
 
@@ -132,3 +148,4 @@ in Renode that the overflow faults in the guard. The logs are in
 ## Design decisions
 
 - [0054. STM32F746G-DISCO: storage, memory and emulator](../../../documentation/decisions/0054-stm32f746g-discovery.md)
+- [0096. Run programs from the QSPI flash of the STM32F746G-DISCO](../../../documentation/decisions/0096-run-programs-from-the-qspi-flash.md)

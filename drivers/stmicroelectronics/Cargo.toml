@@ -14,8 +14,13 @@ default = ["stm32f746ng"]
 stm32f746ng = ["embassy-stm32/stm32f746ng"]
 # External SDRAM on the FMC as a second heap region.
 sdram = ["dep:stm32-fmc"]
+# Map a part of the QSPI flash for the code store, to run programs in place.
+code_store = ["dep:code_store"]
 # Independent watchdog (IWDG).
 watchdog = ["peripherals/watchdog", "task/watchdog"]
+
+[dependencies]
+code_store = { workspace = true, optional = true }
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 embassy-sync = { workspace = true }

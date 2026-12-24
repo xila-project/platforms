@@ -57,7 +57,11 @@ pub fn mount_or_format_blank(
 }
 
 /// Whether block 0 or block 1, the LittleFS superblock pair, holds the magic.
-fn holds_magic(device: &dyn DirectBlockDevice) -> Result<bool> {
+///
+/// # Errors
+///
+/// Returns the error of a read of these blocks.
+pub fn holds_magic(device: &dyn DirectBlockDevice) -> Result<bool> {
     let block_size = Size::from(device.get_block_size()?);
     // The LittleFS read size: every flash device accepts this access.
     let mut start = [0; 16];

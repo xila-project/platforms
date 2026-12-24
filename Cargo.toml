@@ -77,6 +77,7 @@ nanoaudio = { version = "0.2.2", default-features = false }
 nanoaudio-cpal = { version = "0.1.1", default-features = false }
 nanoaudio-web = { version = "0.1.1", default-features = false }
 xila_version = { package = "xila-version", git = "https://github.com/xila-project/core", branch = "main" }
+code_store = { package = "xila-code-store", git = "https://github.com/xila-project/core", branch = "main" }
 native_loader = { package = "xila-native-loader", git = "https://github.com/xila-project/core", branch = "main" }
 stackful = { package = "xila-stackful", git = "https://github.com/xila-project/core", branch = "main" }
 little_fs = { package = "xila-little-fs", git = "https://github.com/xila-project/core", branch = "main" }
