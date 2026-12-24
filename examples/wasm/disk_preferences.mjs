@@ -82,6 +82,12 @@ export function clearDiskRestart() {
   }
 }
 
+/** The application that the address of the page starts without a login. */
+export function requestedStart() {
+  const start = new URLSearchParams(globalThis.location?.search).get('start');
+  return start === 'dashboard' ? start : '';
+}
+
 export function takeDiskStartup() {
   let requested;
   try {
@@ -91,6 +97,9 @@ export function takeDiskStartup() {
   } catch {
     // A normal startup only needs the shared preference.
   }
+
+  // This start has its own account, so it never uses a saved disk.
+  if (requestedStart()) return { name: MEMORY_DISK, rebuild: false };
 
   let name;
   try {

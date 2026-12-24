@@ -7,12 +7,13 @@ import {
   readLastSavedDisk,
   readSeedVersion,
   rememberSavedDisk,
+  requestedStart,
   takeDiskStartup,
   writeDiskSelection,
   writeSeedVersion,
 } from './disk_preferences.mjs';
 
-export { takeDiskStartup, writeSeedVersion };
+export { requestedStart, takeDiskStartup, writeSeedVersion };
 
 const DISK_LIST_LOCK = 'xila-opfs-disk-list';
 
@@ -128,6 +129,8 @@ function requestDiskSwitch(name, rebuild = false) {
     return;
   }
   restartSelection = name;
+  // The chosen disk opens with the desk, and not with `?start=dashboard`.
+  if (requestedStart()) window.history.replaceState(null, '', window.location.pathname);
   setStatus(`Restarting Xila using ${displayName(name)}…`);
   updateControls();
   if (startupFailedDisk !== null) window.location.reload();

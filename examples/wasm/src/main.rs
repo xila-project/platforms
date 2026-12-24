@@ -11,6 +11,9 @@ export async function selectedXilaDisk() {
     diskStartup = diskManager.takeDiskStartup();
     return diskStartup.name;
 }
+export function requestedXilaStart() {
+    return diskManager.requestedStart();
+}
 export function rebuildSelectedXilaDisk() {
     return diskStartup.rebuild;
 }
@@ -35,6 +38,10 @@ extern "C" {
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = selectedXilaDisk)]
     async fn selected_xila_disk() -> alloc::string::String;
 
+    #[cfg(feature = "demonstration-dashboard")]
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = requestedXilaStart)]
+    fn requested_xila_start() -> alloc::string::String;
+
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = rebuildSelectedXilaDisk)]
     fn rebuild_selected_xila_disk() -> bool;
 
@@ -58,6 +65,8 @@ extern "C" {
 mod application_upload;
 #[cfg(any(all(target_arch = "wasm32", feature = "application-upload"), test))]
 mod application_upload_select;
+#[cfg(all(target_arch = "wasm32", feature = "demonstration-dashboard"))]
+mod demonstration;
 #[cfg(target_arch = "wasm32")]
 mod power;
 #[cfg(target_arch = "wasm32")]
@@ -519,6 +528,23 @@ async fn main(task_manager: &'static xila::task::Manager) {
             persistent,
         );
         return;
+    }
+
+    #[cfg(feature = "demonstration-dashboard")]
+    {
+        demonstration::answer_requests();
+        if requested_xila_start() == "dashboard" {
+            if let Err(error) = demonstration::start_with_dashboard(&authentication_context).await {
+                log::error!("Failed to prepare the start with Dashboard: {error}");
+            }
+        } else {
+            task_manager
+                .spawn(task, "Demonstration", None, move |task| {
+                    demonstration::configure_first_account(virtual_file_system, users_manager, task)
+                })
+                .await
+                .unwrap();
+        }
     }
 
     #[cfg(feature = "log-ring")]
