@@ -50,7 +50,7 @@ the canvas.
 
 ## Running guest WebAssembly applications
 
-Calculator, Clock, Digits, Pixel Painter, Serpent, Story Writer, Synth, Text Editor,
+Calculator, Clock, Dashboard, Digits, Pixel Painter, Serpent, Story Writer, Synth, Text Editor,
 Tile Merge and Weather are provisioned in
 `seed.img` at build time, along with their shortcuts. Memory starts with that
 image on every page load. A new saved disk starts with the same image and
@@ -313,7 +313,8 @@ For a non-default browser binary, set `WASM_BINDGEN_TEST_WEBDRIVER_JSON` to a JS
 file containing `{"goog:chromeOptions":{"binary":"/path/to/chromium"}}`.
 These tests use real OPFS files, including MBR/LittleFS save/reopen coverage.
 The disk-name and collision rules can also be tested with
-`node --test examples/wasm/tests/disk_manager.test.mjs`.
+`node --test examples/wasm/tests/disk_manager.test.mjs`. The simulated server of Dashboard has its own
+tests in `examples/wasm/tests/demonstration_server.test.mjs`.
 
 The HTTP client device is tested with a replaced `fetch` and needs no network.
 Request translation and response framing also run as library tests in the
@@ -333,10 +334,10 @@ npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 XILA_BROWSER_EXAMPLE_ADDRESS=http://localhost:8080 \
 node --test --test-concurrency=1 \
-  examples/wasm/tests/{browser_start_message,browser_keyboard,browser_disk_modes,browser_disk_change,browser_application_upload}.test.mjs
+  examples/wasm/tests/{browser_start_message,browser_keyboard,browser_disk_modes,browser_disk_change,browser_dashboard,browser_application_upload}.test.mjs
 ```
 
-The demonstration workflow runs the start, keyboard, disk change and upload
+The demonstration workflow runs the start, keyboard, disk change, Dashboard and upload
 tests on the built English page before it publishes the page
 ([decision 0084](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)).
 After `mise -E ci run pages:build`, `mise -E ci run test:browser-smoke` runs the
@@ -361,6 +362,32 @@ guest build, follow the commands in `../native/README.md` and create a seed with
 those bundles. Serve it as `seed.img` beside the matching browser runtime. Reload in Memory
 or create a saved disk to use the new seed while retaining older saved disks. The guest uses Xila's VFS NN API inside the browser host,
 without WebGPU or a separate JavaScript inference engine.
+
+## Dashboard with simulated data
+
+Dashboard shows a simulated packaging line. The page answers the requests of
+Dashboard to the address `https://demonstration.invalid`
+(`demonstration_server.mjs`) in the same way as Grafana. No request to this
+address leaves the browser. To read a real server, change the address and the
+token in the settings of Dashboard. The server must accept requests from the
+origin of the page.
+
+The first account of a new disk gets this configuration. An account on a saved
+disk from an earlier version does not get it, because that disk does not contain
+Dashboard.
+
+Open the page with `?start=dashboard` to start Dashboard without a login, as a
+device with one application does
+([decision 0030](../../documentation/decisions/0030-startup-application.md)). This start uses
+the memory disk, and the Help panel has no application upload. The account of
+this start is `demonstration`, and its password is also `demonstration`.
+
+The default Cargo feature `demonstration-dashboard` contains the simulated
+server, the configuration of Dashboard and its start without a login. A build
+without this feature leaves them out. In such a build, the page still opens the
+memory disk for `?start=dashboard`, but it shows the usual first screen. The
+image still contains Dashboard, and the Help panel still describes the simulated
+data.
 
 ## Story Writer
 
@@ -393,3 +420,4 @@ Design decisions that concern this crate:
 - [0064.  Seed Story Writer in the browser and native images](../../documentation/decisions/0064-seed-story-writer-in-browser-and-native-images.md)
 - [0077. Stage browser application uploads on the selected disk](../../documentation/decisions/0077-stage-browser-application-uploads.md)
 - [0084. Test the browser demonstration before publication](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)
+- [0092. Show Dashboard with simulated data in the browser demonstration](../../documentation/decisions/0092-show-dashboard-with-simulated-data-in-the-browser.md)
