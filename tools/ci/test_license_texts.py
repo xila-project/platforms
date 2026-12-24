@@ -169,6 +169,12 @@ class Copies(unittest.TestCase):
         self.assertIn("copy of https://github.com/embassy-rs/embassy/blob/", output)
         self.assertIn("Components without a license text of their own (0)", output)
 
+    def test_another_version_of_a_crate_with_libraries_stops_the_release(self):
+        name, version = "esp-rom-sys", license_texts.CHECKED_VERSIONS["esp-rom-sys"]
+        render([component(name, version)], {}, {})
+        with self.assertRaisesRegex(ValueError, "checked for " + version):
+            render([component(name, "9.0.0")], {}, {})
+
     def test_each_copy_is_a_file_and_no_component_is_also_an_exception(self):
         excepted = {name for names in license_texts.EXCEPTIONS.values() for name in names}
         files = set()

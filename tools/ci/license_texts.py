@@ -168,6 +168,14 @@ COPIES = {
     ),
 }
 
+# The crates with compiled libraries, and the version whose libraries were
+# compared with the sources of their copies. Another version stops the release.
+CHECKED_VERSIONS = {
+    "esp-rom-sys": "0.1.6",
+    "esp-wifi-sys-esp32c3": "0.4.0",
+    "esp-wifi-sys-esp32s3": "0.4.0",
+}
+
 
 def copied_texts(name):
     """The (address, text) pairs of the copies for the component `name`."""
@@ -336,6 +344,13 @@ def render(board, commit, components, sources, exceptions=None):
     listed, missing, unknown, users = [], [], [], {}
     for component in sorted(components, key=lambda item: (item["name"], item["bom-ref"])):
         label = f"{component['name']} {component['version']}"
+        checked = CHECKED_VERSIONS.get(component["name"], component["version"])
+        if component["version"] != checked:
+            raise ValueError(
+                f"{label}: the copies of its license texts are checked for {checked}. "
+                "Check the libraries and the copies, then change CHECKED_VERSIONS in "
+                "tools/ci/license_texts.py"
+            )
         texts, complete, *declared = sources.get(component["bom-ref"], ([], False))
         copies = copied_texts(component["name"])
         texts, complete = texts + copies, complete or bool(copies)

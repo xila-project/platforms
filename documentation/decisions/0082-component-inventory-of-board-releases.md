@@ -61,7 +61,8 @@ component list (`tools/ci/license_texts.py`,
   ships, and the texts of the compiled Espressif libraries of `esp-wifi-sys`. `COPIES` in `tools/ci/license_texts.py` gives the address and
   the commit of each original, and its components. For a component with a
   choice of licenses, the copy is the MIT text. The maintainer checks an entry
-  when an update changes the license of its component
+  when an update changes the license of its component. For the crates with
+  compiled libraries, another version than the checked one stops the release
   ([platforms#675](https://github.com/xila-project/platforms/issues/675)).
 - A file in a subdirectory of a source covers a part of it. The file holds
   such a text, but the component still needs a text of its own.
