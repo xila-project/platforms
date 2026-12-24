@@ -247,6 +247,31 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .await
         .unwrap();
 
+    // Refresh the display and read the pointer each 16 ms, as the
+    // WT32-SC01 does. The LVGL default of 33 ms makes the browser slow to react
+    // (xila-project/core#358).
+    {
+        use xila::graphics::lvgl;
+        const PERIOD_MILLISECONDS: u32 = 16;
+        let _lock = graphics_manager.lock().await;
+        // SAFETY: the graphics lock is held, the default display is the one
+        // of the manager and each of them has its timer.
+        unsafe {
+            let refresh_timer = lvgl::lv_display_get_refr_timer(lvgl::lv_display_get_default());
+            lvgl::lv_timer_set_period(refresh_timer, PERIOD_MILLISECONDS);
+            let mut input_device = lvgl::lv_indev_get_next(core::ptr::null_mut());
+            while !input_device.is_null() {
+                if lvgl::lv_indev_get_type(input_device)
+                    == lvgl::lv_indev_type_t_LV_INDEV_TYPE_POINTER
+                {
+                    let read_timer = lvgl::lv_indev_get_read_timer(input_device);
+                    lvgl::lv_timer_set_period(read_timer, PERIOD_MILLISECONDS);
+                }
+                input_device = lvgl::lv_indev_get_next(input_device);
+            }
+        }
+    }
+
     // Touch screens get the system on-screen keyboard; Core opens it when a
     // text area is tapped.
     if drivers_wasm::devices::graphics::has_touch_screen().unwrap_or(false) {
