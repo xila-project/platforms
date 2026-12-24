@@ -237,9 +237,25 @@ pub async fn mount(
     tasks: &'static Manager,
     task: TaskIdentifier,
 ) -> Result<()> {
+    // A device that cannot play is not mounted.
+    let transmitter = transmitter.map_err(|error| {
+        log::error!("I2S configuration failed: {error:?}");
+        IoErrorKind::DeviceUnavailable
+    })?;
     let system = new_system()?;
     let output = system.open_output()?;
     static STATE: State = State::new();
+    // The task starts before the mount. It waits until the device signals it,
+    // so a mount that fails leaves no stream and no DMA buffer behind.
+    tasks
+        .spawn(task, "Speaker output", None, async move |_| {
+            if let Err(error) = transmit(transmitter, system, output, &STATE).await {
+                STATE.fail();
+                log::error!("I2S playback failed: {error}");
+            }
+        })
+        .await
+        .map_err(IoErrorKind::from)?;
     file_system
         .mount_character_device(
             task,
@@ -251,24 +267,6 @@ pub async fn mount(
             },
         )
         .await?;
-
-    let transmitter = transmitter.map_err(|error| {
-        STATE.fail();
-        log::error!("I2S configuration failed: {error:?}");
-        IoErrorKind::DeviceUnavailable
-    })?;
-    tasks
-        .spawn(task, "Speaker output", None, async move |_| {
-            if let Err(error) = transmit(transmitter, system, output, &STATE).await {
-                STATE.fail();
-                log::error!("I2S playback failed: {error}");
-            }
-        })
-        .await
-        .map_err(|error| {
-            STATE.fail();
-            IoErrorKind::from(error)
-        })?;
     Ok(())
 }
 
