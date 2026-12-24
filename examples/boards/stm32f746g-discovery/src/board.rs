@@ -420,18 +420,25 @@ unsafe extern "C" fn report_fault(stack_pointer: usize) -> ! {
         ) => "memory management fault",
         _ => "hard fault",
     };
-    if stack_pointer < (&raw const _stack_end) as usize {
-        // SAFETY: the fault handler only reads the fault status registers.
-        let control = unsafe { &*cortex_m::peripheral::SCB::PTR };
-        // The address of the access that hit the guard, if it is valid.
-        let address = if control.cfsr.read() & MEMORY_FAULT_ADDRESS_VALID != 0 {
-            control.mmfar.read()
-        } else {
-            0
-        };
-        fault(format_args!(
-            "Xila panic: {name}: main stack overflow (access at {address:#010x})"
-        ))
+    // SAFETY: the fault handler only reads the fault status registers.
+    let control = unsafe { &*cortex_m::peripheral::SCB::PTR };
+    // The address of the failed access, if the processor recorded it. It did
+    // not when only the stacking of an exception frame failed.
+    let address = (control.cfsr.read() & MEMORY_FAULT_ADDRESS_VALID != 0)
+        .then(|| control.mmfar.read() as usize);
+    // A push can fault in the guard while the exception frame still fits above
+    // it. The stack pointer then stays in the main stack.
+    let end = (&raw const _stack_end) as usize;
+    let guard = end - memory_protection::STACK_GUARD_SIZE..end;
+    if stack_pointer < end || address.is_some_and(|address| guard.contains(&address)) {
+        match address {
+            Some(address) => fault(format_args!(
+                "Xila panic: {name}: main stack overflow (access at {address:#010x})"
+            )),
+            None => fault(format_args!(
+                "Xila panic: {name}: main stack overflow (access address unknown)"
+            )),
+        }
     }
     // SAFETY: the stack pointer is in the main stack or in a coroutine stack in
     // the heap, and the processor stacked the frame there.
