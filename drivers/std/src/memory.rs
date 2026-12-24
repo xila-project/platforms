@@ -14,7 +14,16 @@ use linked_list_allocator::Heap;
 use memory::{CapabilityFlags, Layout, ManagerTrait};
 
 // Initial heap size and growth constants
-const INITIAL_HEAP_SIZE: usize = 64 * 1024 * 1024; // 256MB - larger to avoid frequent expansions
+const INITIAL_HEAP_SIZE: usize = 64 * 1024 * 1024; // 64 MiB, to avoid frequent expansions
+
+/// The free bytes that the heap keeps after each allocation.
+///
+/// The host gives more memory only when the heap asks for it, and
+/// [`ManagerTrait::get_free`] counts the memory that the heap already has. Core
+/// refuses a graphics call when less than 16 KiB is free (`RESERVED_BYTES` in
+/// its `graphics::call`), so a heap that grows only after a failed allocation
+/// refuses calls while the host still has memory.
+const FREE_RESERVE: usize = 16 * 1024;
 
 struct Region {
     pub heap: Heap,
@@ -77,36 +86,22 @@ impl ManagerTrait for MemoryManager {
             self.regions.lock(|regions| {
                 let mut regions = regions.try_borrow_mut().ok()?;
 
-                // Find the first region that can satisfy the allocation request
-                let capable_regions = regions
-                    .iter_mut()
-                    .filter(|region| region.capabilities.contains(capabilities));
+                let pointer = allocate_in(&mut *regions, capabilities, layout)?;
 
-                // Try to allocate from the first capable region
-                for region in capable_regions {
-                    let result = region.heap.allocate_first_fit(layout).ok();
-                    if result.is_some() {
-                        return result;
-                    }
+                // When the host refuses, the allocation is still valid and
+                // `get_free` reports the low memory.
+                if regions
+                    .iter()
+                    .map(|region| region.heap.free())
+                    .sum::<usize>()
+                    < FREE_RESERVE
+                {
+                    let _ = regions
+                        .iter_mut()
+                        .any(|region| expand(region, FREE_RESERVE));
                 }
 
-                let capable_regions = regions
-                    .iter_mut()
-                    .filter(|region| region.capabilities.contains(capabilities));
-
-                // If no region could satisfy the request, try to expand existing regions
-                for region in capable_regions {
-                    // Try to expand the region to fit the requested layout
-                    if expand(region, layout.size()) {
-                        // Try to allocate again after expanding
-                        let result = region.heap.allocate_first_fit(layout).ok();
-                        if result.is_some() {
-                            return result;
-                        }
-                    }
-                }
-
-                None
+                Some(pointer)
             })
         };
         // Never call profiler code while holding the region lock/RefCell borrow.
@@ -169,6 +164,43 @@ impl ManagerTrait for MemoryManager {
     }
 }
 
+unsafe fn allocate_in(
+    regions: &mut [Region],
+    capabilities: CapabilityFlags,
+    layout: Layout,
+) -> Option<NonNull<u8>> {
+    // Find the first region that can satisfy the allocation request
+    let capable_regions = regions
+        .iter_mut()
+        .filter(|region| region.capabilities.contains(capabilities));
+
+    // Try to allocate from the first capable region
+    for region in capable_regions {
+        let result = region.heap.allocate_first_fit(layout).ok();
+        if result.is_some() {
+            return result;
+        }
+    }
+
+    let capable_regions = regions
+        .iter_mut()
+        .filter(|region| region.capabilities.contains(capabilities));
+
+    // If no region could satisfy the request, try to expand existing regions
+    for region in capable_regions {
+        // Try to expand the region to fit the requested layout
+        if unsafe { expand(region, layout.size()) } {
+            // Try to allocate again after expanding
+            let result = region.heap.allocate_first_fit(layout).ok();
+            if result.is_some() {
+                return result;
+            }
+        }
+    }
+
+    None
+}
+
 unsafe fn is_slice_within_region(region: &Region, pointer: NonNull<u8>, layout: Layout) -> bool {
     let start = region.slice.as_ptr() as usize;
     let end = start + region.slice.len();
@@ -185,7 +217,9 @@ unsafe fn expand(region: &mut Region, tried_size: usize) -> bool {
         // If the region is empty, allocate a new one
         if region.slice.is_empty() {
             let size = round_page_size(tried_size.max(INITIAL_HEAP_SIZE), page_size);
-            let new_slice = map(size, region.capabilities);
+            let Some(new_slice) = map(size, region.capabilities) else {
+                return false;
+            };
             let new_size = new_slice.len();
             region
                 .heap
@@ -220,7 +254,10 @@ const fn round_page_size(size: usize, page_size: usize) -> usize {
     (size + page_size - 1) & !(page_size - 1) // Round up to the nearest page size
 }
 
-unsafe fn map(size: usize, capabilities: CapabilityFlags) -> &'static mut [MaybeUninit<u8>] {
+unsafe fn map(
+    size: usize,
+    capabilities: CapabilityFlags,
+) -> Option<&'static mut [MaybeUninit<u8>]> {
     unsafe {
         let page_size = get_page_size();
         let size = round_page_size(size, page_size);
@@ -243,10 +280,13 @@ unsafe fn map(size: usize, capabilities: CapabilityFlags) -> &'static mut [Maybe
         );
 
         if pointer == MAP_FAILED {
-            panic!("Failed to allocate memory");
+            return None;
         }
 
-        core::slice::from_raw_parts_mut(pointer as *mut MaybeUninit<u8>, size)
+        Some(core::slice::from_raw_parts_mut(
+            pointer as *mut MaybeUninit<u8>,
+            size,
+        ))
     }
 }
 
@@ -326,6 +366,33 @@ mod tests {
                 test_manager.deallocate(pointer, layout);
             }
         }
+    }
+
+    #[test]
+    fn the_heap_keeps_the_free_reserve() {
+        let manager = MemoryManager::new();
+        // Leave less than the reserve free in the first region.
+        let layout = Layout::from_size_align(INITIAL_HEAP_SIZE - 1024, 8).unwrap();
+        let pointer = unsafe { manager.allocate(CapabilityFlags::empty(), layout) }.unwrap();
+
+        assert!(
+            manager.get_free() >= FREE_RESERVE,
+            "{} bytes free",
+            manager.get_free()
+        );
+
+        unsafe { manager.deallocate(pointer, layout) };
+    }
+
+    #[test]
+    fn a_refused_mapping_fails_the_allocation() {
+        let manager = MemoryManager::new();
+        // More than the address space of a process.
+        let layout = Layout::from_size_align(1 << (usize::BITS - 2), 8).unwrap();
+
+        let allocation = unsafe { manager.allocate(CapabilityFlags::empty(), layout) };
+
+        assert!(allocation.is_none());
     }
 
     #[test]
