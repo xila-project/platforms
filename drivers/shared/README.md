@@ -48,7 +48,16 @@ Enable `touch-gt911` for the Goodix GT911 or `touch-ft6336` for the FocalTech
 FT6336U. Both features are off by default. Both drivers implement
 `devices::touch::TouchSensor` on a blocking `embedded_hal::i2c::I2c` bus.
 
-For the GT911, complete the reset sequence on the board. Pass the address
+For the GT911, complete the reset sequence on the board. The Linux driver
+`goodix.c` uses these steps:
+
+1. Hold reset low for more than 10 ms.
+2. Set the interrupt pin low for `0x5D` or high for `0x14`. Wait more than 100 us.
+3. Set reset high. Wait more than 5 ms.
+4. Hold the interrupt pin low for 50 ms.
+5. Change the interrupt pin to an input.
+
+Pass the address
 that the interrupt pin selected to `Gt911::new(i2c, address, transform)`.
 Use `Gt911Address::InterruptLow` for `0x5D` or `Gt911Address::InterruptHigh`
 for `0x14`. Set the width and height in `TouchTransform` to the screen

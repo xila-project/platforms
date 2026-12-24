@@ -19,7 +19,10 @@ address during reset. Read six bytes from register `0x814E` to get the
 status, track identifier and first pair of coordinates in one transaction.
 Return the last point when the ready bit is clear. Acknowledge each ready
 report, including a malformed one, so the controller can send the next one.
-Only a ready report with zero points clears the saved point.
+Each ready report replaces the saved point before the acknowledgement. A
+report with zero points and a malformed report both clear it. Otherwise,
+the next poll would repeat an old press, because the graphics loop already
+changed the error into a release.
 
 Reject counts above five and coordinates outside the native panel bounds.
 Otherwise, `TouchTransform` could clamp a bad coordinate to the screen edge.
@@ -36,7 +39,7 @@ address, transform and results pass through `core::hint::black_box`.
 | Program | Flash memory | Static RAM |
 |---|---:|---:|
 | Baseline | 24 bytes | 0 bytes |
-| Platforms driver | 556 bytes | 16 bytes |
+| Platforms driver | 552 bytes | 16 bytes |
 | Adapter for `gt911` 0.3.0 | 1232 bytes | 16 bytes |
 
 Flash memory includes code, read-only data and the Arm exception index.
@@ -60,7 +63,7 @@ and would add `heapless` 0.8.0 alongside 0.9.3.
 ## Consequences
 
 Platforms maintains the register access and decoding. The driver saves
-676 bytes of flash memory in the test program and adds no dependency.
+680 bytes of flash memory in the test program and adds no dependency.
 No board enables it yet. Issue 658 tracks the hardware tests.
 
 ## References

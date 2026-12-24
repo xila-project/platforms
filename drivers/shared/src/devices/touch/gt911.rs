@@ -79,13 +79,8 @@ impl<I2C: I2c> TouchSensor for Gt911<I2C> {
             return Ok(self.last_point);
         }
 
-        // Acknowledge even a malformed report so the controller can replace it.
-        self.i2c
-            .write(self.address as u8, &[register[0], register[1], 0])
-            .map_err(Gt911Error::Bus)?;
-
-        self.last_point = match status & 0x0F {
-            0 => None,
+        let point = match status & 0x0F {
+            0 => Ok(None),
             // Track 32 carries proximity data instead of a finger position.
             1..=MAXIMUM_POINTS if track != 32 => {
                 let x = u16::from_le_bytes([x_low, x_high]);
@@ -95,14 +90,23 @@ impl<I2C: I2c> TouchSensor for Gt911<I2C> {
                 } else {
                     (self.transform.width, self.transform.height)
                 };
-                if x >= width || y >= height {
-                    return Err(Gt911Error::InvalidReport);
+                if x < width && y < height {
+                    Ok(Some(self.transform.apply(x, y)))
+                } else {
+                    Err(Gt911Error::InvalidReport)
                 }
-                Some(self.transform.apply(x, y))
             }
-            _ => return Err(Gt911Error::InvalidReport),
+            _ => Err(Gt911Error::InvalidReport),
         };
-        Ok(self.last_point)
+        // Each ready report replaces the saved point, even if the report is malformed or the
+        // acknowledgement fails. Otherwise, the next poll could repeat an old press.
+        self.last_point = point.as_ref().ok().copied().flatten();
+
+        // Acknowledge even a malformed report so the controller can replace it.
+        self.i2c
+            .write(self.address as u8, &[register[0], register[1], 0])
+            .map_err(Gt911Error::Bus)?;
+        point
     }
 }
 
@@ -118,6 +122,7 @@ mod tests {
         report: [u8; 6],
         fail_read: bool,
         fail_clear: bool,
+        fail_after_clear: bool,
         clears: usize,
     }
 
@@ -129,6 +134,7 @@ mod tests {
                 report: [0; 6],
                 fail_read: false,
                 fail_clear: false,
+                fail_after_clear: false,
                 clears: 0,
             }
         }
@@ -164,6 +170,9 @@ mod tests {
                     }
                     self.report[0] = 0;
                     self.clears += 1;
+                    if self.fail_after_clear {
+                        return Err(ErrorKind::Bus);
+                    }
                 }
                 _ => panic!("unexpected transaction"),
             }
@@ -257,11 +266,9 @@ mod tests {
     }
 
     #[test]
-    fn clears_invalid_reports_without_replacing_the_last_point() {
+    fn an_invalid_report_clears_the_last_point() {
         let mut controller =
             Gt911::new(RegisterMap::new(0x5D), Gt911Address::InterruptLow, SCREEN).unwrap();
-        controller.i2c.report = [0x81, 0, 12, 0, 34, 0];
-        assert_eq!(controller.read(), Ok(Some((12, 34))));
         for report in [
             [0x86, 0, 0, 0, 0, 0],
             [0x81, 32, 0, 0, 0, 0],
@@ -269,11 +276,25 @@ mod tests {
             [0x81, 0, 0, 0, 0xE0, 1],
             [0x81, 0, 0xFF, 0xFF, 0, 0],
         ] {
+            controller.i2c.report = [0x81, 0, 12, 0, 34, 0];
+            assert_eq!(controller.read(), Ok(Some((12, 34))));
             controller.i2c.report = report;
             assert_eq!(controller.read(), Err(Gt911Error::InvalidReport));
-            assert_eq!(controller.read(), Ok(Some((12, 34))));
+            assert_eq!(controller.read(), Ok(None));
         }
-        assert_eq!(controller.release().clears, 6);
+        assert_eq!(controller.release().clears, 10);
+    }
+
+    #[test]
+    fn keeps_a_release_when_the_acknowledgement_fails_after_its_effect() {
+        let mut controller =
+            Gt911::new(RegisterMap::new(0x5D), Gt911Address::InterruptLow, SCREEN).unwrap();
+        controller.i2c.report = [0x81, 0, 7, 0, 8, 0];
+        assert_eq!(controller.read(), Ok(Some((7, 8))));
+        controller.i2c.report[0] = 0x80;
+        controller.i2c.fail_after_clear = true;
+        assert_eq!(controller.read(), Err(Gt911Error::Bus(ErrorKind::Bus)));
+        assert_eq!(controller.read(), Ok(None));
     }
 
     #[test]
