@@ -6,9 +6,9 @@ testing_support::instantiate_global_allocator!();
 use core::task::{Context, Poll};
 use std::sync::Mutex;
 
-use drivers_shared::root_file_system::mount_or_format_blank;
+use drivers_shared::root_file_system::{free_application_entry, mount_or_format_blank};
 use file_system::{
-    AccessFlags, Attributes, BaseOperations, ControlCommand, ControlCommandIdentifier,
+    AccessFlags, Attributes, BaseOperations, ControlCommand, ControlCommandIdentifier, CreateFlags,
     DirectBaseOperations, DirectBlockDevice, FileSystemOperations, Flags, MountOperations, Path,
     Size,
     block_device::{ERASE, GET_BLOCK_COUNT, GET_BLOCK_SIZE},
@@ -16,6 +16,7 @@ use file_system::{
 use io_error::{Kind, Result};
 use little_fs::{FileSystem, Options};
 use shared::AnyByLayout;
+use virtual_file_system::File;
 
 const BLOCK_SIZE: usize = 4096;
 const BLOCK_COUNT: usize = 64;
@@ -316,5 +317,53 @@ fn a_used_volume_with_an_expanded_superblock_is_kept() {
         flash.state().data[erased * BLOCK_SIZE..(erased + 1) * BLOCK_SIZE].fill(0xFF);
         corrupt_superblock(flash, corrupted);
         flash.assert_kept(Kind::CorruptData);
+    }
+}
+
+#[task::test]
+async fn only_an_entry_that_holds_no_data_is_freed() {
+    let tasks = Box::leak(Box::new(task::Manager::new()));
+    let users = Box::leak(Box::new(users::Manager::new()));
+    let time = Box::leak(Box::new(
+        time::Manager::new(&testing_support::TimeDevice).unwrap(),
+    ));
+    let task = tasks.get_current_task_identifier().await;
+    let file_system = FileSystem::new_format(Flash::erased(), OPTIONS).unwrap();
+    // What a power loss leaves, and entries that can be data of the user.
+    for (path, content) in [
+        ("/interrupted", Some(&b""[..])),
+        ("/data", Some(&b"data"[..])),
+        ("/directory", None),
+    ] {
+        file_system
+            .create_entry_without_attributes(Path::from_str(path), content)
+            .unwrap();
+    }
+    let virtual_file_system =
+        &virtual_file_system::initialize(tasks, users, time, file_system).unwrap();
+    File::open(
+        virtual_file_system,
+        task,
+        "/empty",
+        Flags::new(AccessFlags::Write, Some(CreateFlags::Create), None),
+    )
+    .await
+    .unwrap()
+    .close(virtual_file_system)
+    .await
+    .unwrap();
+
+    for (path, free) in [
+        ("/absent", true),
+        ("/interrupted", true),
+        ("/data", false),
+        ("/directory", false),
+        ("/empty", false),
+    ] {
+        assert_eq!(
+            free_application_entry(virtual_file_system, task, path).await,
+            free,
+            "{path}"
+        );
     }
 }
