@@ -45,9 +45,9 @@ EXCEPTIONS = {
         wasmi_ir wasmparser xarxa-driver xtensa-lx xtensa-lx-rt
     """.split(),
     "The application bundle holds no license file of its own.": """
-        dev.xila.calculator dev.xila.clock dev.xila.digits dev.xila.pixel-painter
-        dev.xila.serpent dev.xila.story-writer dev.xila.synth dev.xila.text-editor
-        dev.xila.tile-merge dev.xila.weather
+        dev.xila.calculator dev.xila.clock dev.xila.digits dev.xila.hardware-lab
+        dev.xila.pixel-painter dev.xila.serpent dev.xila.story-writer dev.xila.synth
+        dev.xila.text-editor dev.xila.tile-merge dev.xila.weather
     """.split(),
     "The bootloader is a binary file. The release has no ESP-IDF source to read.": [
         "esp-idf-bootloader",
