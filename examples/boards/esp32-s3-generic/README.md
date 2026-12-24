@@ -30,6 +30,26 @@ main stack was 63,616 bytes. The build with PSRAM detection on was then
 The optional `services` feature starts [packaged services](../../../firmware/espressif/README.md#packaged-services)
 before login, each package with its own user. It is off by default.
 
+## Sensor Node
+
+The features `gpio`, `mqtt` and `one_wire` are off by default. The image needs
+them, and `services`, to run the Sensor Node service without a screen:
+
+```sh
+mise run build:esp32-s3-generic -- --features services,gpio,mqtt,one_wire
+```
+
+| Feature | Adds |
+|---|---|
+| `gpio` | `/devices/gpio/pin<number>` for GPIO1, 2, 4 to 18 and 21 |
+| `one_wire` | `/devices/one_wire/one_wire0` on GPIO7, which is then not a GPIO device. The bus needs a pull-up resistor of 4.7 kΩ to 3.3 V |
+| `mqtt` | The MQTT client device. It also enables `wifi` |
+
+The controller does not expose the strapping pins, the pins of the flash and of
+the PSRAM, USB, JTAG, the console and the RGB LED. The continuous integration
+reports the flash and static RAM that these features add. Nothing has run on a
+board yet.
+
 ## Flash
 
 The image uses dual I/O flash at the speed that the bootloader sets. Modules

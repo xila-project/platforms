@@ -7383,6 +7383,7 @@ dependencies = [
  "esp-hal",
  "esp-println",
  "nanoflash",
+ "static_cell",
  "xila-drivers-espressif",
  "xila-firmware-espressif",
 ]

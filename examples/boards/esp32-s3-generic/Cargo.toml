@@ -24,9 +24,16 @@ esp-println = { version = "0.19", default-features = false, features = [
 firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
   "time-zone-command",
 ] }
+static_cell = { version = "2", optional = true }
 
 [features]
 services = ["firmware/services"]
+# GPIO devices for the free header pins.
+gpio = ["firmware/gpio"]
+# A 1-Wire bus on GPIO7, which is then not a GPIO device.
+one_wire = ["firmware/one_wire", "dep:static_cell"]
+# The MQTT client device. It needs the Wi-Fi radio.
+mqtt = ["wifi", "firmware/mqtt"]
 terminal-interrupt = ["firmware/terminal-interrupt"]
 # Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
 log-ring = ["firmware/log-ring"]
