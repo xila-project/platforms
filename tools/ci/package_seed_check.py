@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 
 PLATFORMS = Path(__file__).resolve().parents[2]
-APPS = ("calculator", "clock", "digits", "pixel_painter", "serpent", "story_writer", "synth", "text_editor", "tile_merge", "weather")
+APPS = ("calculator", "clock", "dashboard", "digits", "pixel_painter", "serpent", "story_writer", "synth", "text_editor", "tile_merge", "weather")
 
 
 def main() -> None:

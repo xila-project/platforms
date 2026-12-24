@@ -392,7 +392,7 @@ cd repositories/applications
 cargo build --config /tmp/xila-local.toml --target wasm32-wasip1 \
   --profile release-wasm -p xila-calculator -p xila-clock -p xila-weather \
   -p xila-pixel-painter -p xila-text-editor -p xila-synth -p xila-digits \
-  -p xila-tile-merge -p xila-serpent -p xila-story-writer
+  -p xila-tile-merge -p xila-serpent -p xila-story-writer -p xila-dashboard
 cd ../platforms
 tools/bundle_applications.sh ../applications \
   ../applications/target/wasm32-wasip1/release-wasm target/digits-bundles

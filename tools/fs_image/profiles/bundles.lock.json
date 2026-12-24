@@ -19,6 +19,15 @@
       "repository": "xila",
       "key_generation": 1
     },
+    "dashboard": {
+      "name": "dev.xila.dashboard",
+      "version": "0.4.1",
+      "url": "https://github.com/xila-project/applications/releases/download/xila.dashboard-v0.4.1/dev.xila.dashboard-0.4.1-wasm32-wasip1.xpk",
+      "sha256": "6c32ddddb0d1d0f3ef5ad44a144b78c278e523429c58c0df12ff834f17bcdf3b",
+      "publisher_key": "ed25519+slh-dsa-sha2-128s:O7nzf1AkaROIrJWVlHsIqr2KqwVDlqx9XGGmUzM8mDq6uW7UK9Te7f03zgzzpZ/Or4IFuImUkvVigP7IP9WzXQ==",
+      "repository": "xila",
+      "key_generation": 1
+    },
     "digits": {
       "name": "dev.xila.digits",
       "version": "0.5.1",
