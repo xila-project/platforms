@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-portable-atomic-util = { workspace = true }
+portable-atomic-util = { workspace = true, optional = true }
 embassy-sync = { workspace = true }
 io_error.workspace = true
 neural_network = { workspace = true, optional = true }
@@ -83,6 +83,7 @@ log-ring = [
 root-file-system = ["dep:little_fs", "dep:log", "dep:task"]
 default = ["network"]
 network = [
+  "dep:portable-atomic-util",
   "dep:network",
   "dep:xila_http",
   "dep:embedded-io",
@@ -95,6 +96,7 @@ transport_layer_security = ["network", "network/transport_layer_security"]
 input-queue = ["dep:log"]
 pointer_wheel = []
 neural-network-core = [
+  "dep:portable-atomic-util",
   "dep:neural_network",
   "dep:drivers_neural_network",
   "dep:nanoglia",
@@ -178,6 +180,8 @@ virtual-gpio = [
 ]
 # FocalTech FT6336U capacitive touch controller on I²C.
 touch-ft6336 = ["dep:embedded-hal"]
+# Goodix GT911 capacitive touch controller on I2C.
+touch-gt911 = ["dep:embedded-hal"]
 # Thread-mode executor of the bare-metal Cortex-M drivers.
 cortex-m-executor = ["dep:cortex-m", "dep:embassy-executor", "dep:task"]
 

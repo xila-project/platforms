@@ -41,3 +41,26 @@ to keep checking for Control+C. Each further packet waits up to 200 ms before
 the drop, so a large paste delays the interrupt. A command that pauses for more
 than 200 ms with a full queue loses input. Raw input keeps the
 usual flow control and passes every interrupt byte to the reader.
+
+## Capacitive touch controllers
+
+Enable `touch-gt911` for the Goodix GT911 or `touch-ft6336` for the FocalTech
+FT6336U. Both features are off by default. Both drivers implement
+`devices::touch::TouchSensor` on a blocking `embedded_hal::i2c::I2c` bus.
+
+For the GT911, complete the reset sequence on the board. Pass the address
+that the interrupt pin selected to `Gt911::new(i2c, address, transform)`.
+Use `Gt911Address::InterruptLow` for `0x5D` or `Gt911Address::InterruptHigh`
+for `0x14`. Set the width and height in `TouchTransform` to the screen
+dimensions after rotation. The controller must report one coordinate unit
+per pixel.
+
+The driver accepts the product identifier `911` followed by a zero byte.
+It polls the first point and keeps it until the controller reports a move
+or a release. A bus failure, a proximity record or an invalid report
+returns an error. No board in this repository uses the GT911 yet.
+The driver is untested on hardware.
+
+## Design decisions
+
+- [0094. Read one point from the Goodix GT911](../../documentation/decisions/0094-read-one-point-from-the-goodix-gt911.md)
