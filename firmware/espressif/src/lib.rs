@@ -223,8 +223,10 @@ fn initialize_reclaimed_heap(heap: &MemoryManager) {
     if RECLAIMED_HEAP_SIZE != 0 {
         // SAFETY: The linker reserves this exclusive range in reclaimed SRAM.
         // Each caller initializes the main region first, which rejects a second call.
+        // So this is the only reference to the static.
+        let region = unsafe { (&raw mut RECLAIMED_HEAP).as_mut_unchecked() };
         assert!(
-            unsafe { heap.init_reclaimed_internal(&mut *(&raw mut RECLAIMED_HEAP)) },
+            unsafe { heap.init_reclaimed_internal(region) },
             "Could not register reclaimed internal SRAM"
         );
     }

@@ -4,13 +4,16 @@
 # target/espressif-emulator/BOARD-flash.bin, next to a copy of the firmware,
 # target/espressif-emulator/BOARD.elf, for `espflash flash`.
 #
-#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|application|check] [CARGO_ARGUMENTS...]
+#   tools/dev/build_espressif_image.sh ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|application|check|clippy] [CARGO_ARGUMENTS...]
 #
 # BOARD is a folder in examples/boards.
 #
 # `check` runs `cargo check` on the shared firmware package with the build
 # settings of BOARD, and makes no firmware. The caller selects the features of
 # the firmware and of its chip dependencies.
+#
+# `clippy` is `check` with Clippy, and with warnings denied, for the shared
+# firmware package only. It works for the RISC-V boards only.
 #
 # Xtensa boards need the `esp` toolchain from `mise run setup:espressif-rust`.
 # RISC-V boards need the stable RISC-V targets and Clang for LittleFS.
@@ -26,7 +29,7 @@
 set -euo pipefail
 
 if (( $# < 4 )); then
-    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image|application|check] [CARGO_ARGUMENTS...]" >&2
+    echo "Usage: $0 ESPFLASH_VERSION RUST_VERSION ESP_GCC_VERSION BOARD [elf|image|application|check|clippy] [CARGO_ARGUMENTS...]" >&2
     exit 2
 fi
 
@@ -35,10 +38,10 @@ rust_version=$2
 esp_gcc_version=$3
 board=$4
 # An optional fifth argument `elf` stops after the firmware ELF, without the
-# flash image, and `check` stops after `cargo check`. Every argument after it
+# flash image, and `check` and `clippy` stop after their Cargo command. Every argument after it
 # (or after BOARD) goes to Cargo.
 output=image
-if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application || ${5:-} == check ]]; then
+if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application || ${5:-} == check || ${5:-} == clippy ]]; then
     output=$5
     shift 5
 else
@@ -49,9 +52,9 @@ directory="examples/boards/$board"
 test -f "$directory/Cargo.toml" || { echo "Unknown Espressif board: $board" >&2; exit 2; }
 package="xila-board-$board"
 cargo_command=build
-if [[ "$output" == check ]]; then
+if [[ "$output" == check || "$output" == clippy ]]; then
     package=xila-firmware-espressif
-    cargo_command=check
+    cargo_command=$output
 fi
 binary=${board//-/_}
 root="$PWD/target/espressif-emulator"
@@ -289,8 +292,14 @@ build_riscv() {
     source_path_flags=$(c_path_flags)
     export "$c_flags_variable=${!c_flags_variable-}$source_path_flags"
     remap_rust_paths
-    CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo "$toolchain" "${build_args[@]}" --target "$target"
-    [[ "$output" != check ]] || exit 0
+    local lint_arguments=()
+    if [[ "$output" == clippy ]]; then
+        # Without `--no-deps`, Clippy also lints each workspace dependency.
+        lint_arguments=(-- --no-deps -D warnings)
+    fi
+    CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo "$toolchain" "${build_args[@]}" --target "$target" \
+        "${lint_arguments[@]}"
+    [[ "$output" != check && "$output" != clippy ]] || exit 0
 }
 
 # The ESP32 compare-and-set instruction (S32C1I) must not access PSRAM.
