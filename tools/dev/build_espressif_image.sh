@@ -346,6 +346,9 @@ check_wamr_instruction_ram() {
 
 # Extra C compiler flags of an Xtensa board.
 c_flags=
+# The Montserrat sizes of the 3.5 inch panel of the WT32 boards (165 dots per
+# inch). The default sizes of Core, 10, 14, 18 and 28, are for a lower density.
+wt32_font_sizes=12,16,20,28
 # rustup selects the toolchain (toolchain_cargo): the mise Cargo wrapper is
 # host-only.
 build_args=("$cargo_command" --locked -p "$package" --profile release-embedded "$@")
@@ -369,6 +372,7 @@ case "$board" in
         export ESP_HAL_CONFIG_MIN_CHIP_REVISION=100
         # Include the board's instruction RAM placement for WAMR.
         export ESP_HAL_CONFIG_USE_RWTEXT_LD_HOOK=true
+        export XILA_FONT_SIZES="${XILA_FONT_SIZES:-$wt32_font_sizes}"
         # xila-project/platforms#359: RAM is the first design priority and this
         # board has the least of it, so keep the switch tables and the merged
         # constants in flash. Code that runs while the flash cache is off must
@@ -437,6 +441,7 @@ case "$board" in
         flash_mode=qio
         flash_frequency_arguments=(--flash-freq 80mhz)
         flash_size=16mb
+        export XILA_FONT_SIZES="${XILA_FONT_SIZES:-$wt32_font_sizes}"
         # The board adds its PSRAM to the heap, so no atomic operation may use
         # the compare-and-set instruction on it. Apply -s32c1i through the
         # profile so xtensa-lx-rt can preserve SCOMPARE1 for the precompiled

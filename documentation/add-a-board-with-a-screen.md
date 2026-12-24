@@ -376,7 +376,11 @@ for example the ST7789 or the ILI9341. The controllers are in
 at the revision that the root `Cargo.toml` pins.
 
 `firmware::panel` is for one panel, so give the board its own panel module. This
-example is for an ST7789 panel of 320 x 240 pixels in landscape. Create the
+example is for an ST7789 panel of 320 x 240 pixels in landscape. Set `DENSITY`
+for your panel: the user interface scales its controls with it, and assumes 130
+dots per inch without it. The fonts do not scale. If the text is too small, set
+`XILA_FONT_SIZES` in `tools/dev/build_espressif_image.sh`, as for the WT32
+boards. Create the
 file `src/firmware/panel.rs` in the board folder:
 
 ```rust examples/boards/my-panel/src/firmware/panel.rs
@@ -399,6 +403,8 @@ use mipidsi::{
 /// The size of the screen in landscape, after the rotation.
 pub const WIDTH: u16 = 320;
 pub const HEIGHT: u16 = 240;
+/// Dots per inch of a 2.8 inch panel: the diagonal in pixels, 400, divided by 2.8.
+const DENSITY: u16 = 143;
 
 /// Rows of the draw buffer: 25,600 bytes of internal SRAM.
 const DRAW_BUFFER_ROWS: usize = 40;
@@ -432,10 +438,10 @@ where
     }
 
     Ok(Display {
-        screen: Box::leak(Box::new(MipidsiScreenDevice::new(
-            display,
-            Point::new(WIDTH as i16, HEIGHT as i16),
-        ))),
+        screen: Box::leak(Box::new(
+            MipidsiScreenDevice::new(display, Point::new(WIDTH as i16, HEIGHT as i16))
+                .with_density(DENSITY),
+        )),
         pointer: Some(Box::leak(Box::new(TouchInputDevice::new(touch)))),
         draw_buffer_pixels: WIDTH as usize * DRAW_BUFFER_ROWS,
         double_buffered: false,
