@@ -133,16 +133,20 @@ fn set_attributes(descriptor: BorrowedFd<'_>, requested: TerminalAttributes) -> 
         updated.c_cc[libc::VEOL] = 3;
     }
     ORIGINAL_SETTINGS.get_or_init(|| (descriptor.as_raw_fd(), original));
+    // Change the flag before the host mode. The input thread must not handle a
+    // Control+C that it reads in the new mode by the rules of the old mode.
+    #[cfg(feature = "terminal-interrupt")]
+    super::INTERRUPT.set_canonical(requested.is_canonical());
     // SAFETY: The descriptor is borrowed and updated is initialized.
     if unsafe { libc::tcsetattr(descriptor.as_raw_fd(), libc::TCSANOW, &updated) } != 0 {
-        return Err(terminal_error());
+        let error = terminal_error();
+        #[cfg(feature = "terminal-interrupt")]
+        super::INTERRUPT.set_canonical(attributes(&current).is_canonical());
+        return Err(error);
     }
     #[cfg(feature = "terminal-interrupt")]
-    {
-        if !requested.is_canonical() {
-            super::INTERRUPT.take_cancelled();
-        }
-        super::INTERRUPT.set_canonical(requested.is_canonical());
+    if !requested.is_canonical() {
+        super::INTERRUPT.take_cancelled();
     }
     *saved = (foreground || requested != original_attributes).then_some(original);
     Ok(())
