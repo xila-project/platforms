@@ -201,6 +201,7 @@ usb-human-interface = ["usb-serial", "peripherals/human-interface"]
 executable-memory = ["dep:native_loader"]
 executor = ["dep:embassy-executor", "dep:static_cell", "dep:task"]
 power = ["dep:peripherals", "peripherals/power"]
+service-guard = ["power", "dep:portable-atomic"]
 power-management = [
   "console",
   "executor",

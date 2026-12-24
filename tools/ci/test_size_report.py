@@ -10,6 +10,7 @@ import textwrap
 import unittest
 from unittest import mock
 
+import feature_size
 import size_report
 from workflow_jobs import ci_jobs
 
@@ -79,6 +80,19 @@ class ElfSections(unittest.TestCase):
             self.assertEqual(size_report.elf_section_sizes(path), {
                 "text": 100, "rodata": 50, "data": 60, "bss": 70, "ram_code": 90,
             })
+
+    def test_feature_comparison_counts_retained_ram_separately(self):
+        sections = [
+            (".text", 100), (".rodata", 10), (".data", 20), (".bss", 30),
+            (".rwtext", 40), (".rwdata_dummy", 40),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "firmware.elf"
+            path.write_bytes(build_elf(sections, machine=size_report.XTENSA))
+            self.assertEqual(feature_size.sizes(path), (170, 90, 0))
+            sections.append((".rtc_fast.persistent", 4))
+            path.write_bytes(build_elf(sections, machine=size_report.XTENSA))
+            self.assertEqual(feature_size.sizes(path), (170, 90, 4))
 
     def test_keeps_the_rwtext_classification_of_separate_xtensa_ram(self):
         sections = [

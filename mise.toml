@@ -643,9 +643,9 @@ run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{
 
 [tasks."check:esp32-generic-wifi"]
 env.XILA_ESP32_RADIO_BUILD = "1"
-description = "Check the ESP32 generic development board firmware with Wi-Fi and without WebAssembly (ELF only, no flash image)"
+description = "Check the ESP32 generic development board firmware with Wi-Fi and packaged services and without WebAssembly (ELF only, no flash image)"
 depends = ["setup:espflash"]
-run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-generic elf --no-default-features --features log-ring,watchdog,wifi"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-generic elf --no-default-features --features log-ring,watchdog,wifi,services"
 
 [tasks."build:esp32-s3-generic"]
 description = "Build the ESP32-S3 firmware for development boards with a serial console only, as an application image"
@@ -852,7 +852,19 @@ PYTHON
 fi
 XILA_FIRMWARE_NAME=wt32-sc01-plus-mqtt-baseline bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf
 XILA_FIRMWARE_NAME=wt32-sc01-plus-mqtt-enabled bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features mqtt
-tools/dev/uv_run.sh python tools/ci/mqtt_size.py
+tools/dev/uv_run.sh python tools/ci/feature_size.py mqtt
+'''
+
+[tasks."check:wt32-sc01-plus-services"]
+description = "Compare WT32-SC01 Plus flash and static RAM with packaged services disabled and enabled"
+tools.uv = "{{ vars.uv_version }}"
+tools.node = "{{ vars.node_version }}"
+env.XILA_TLS_ANCHOR_PUBLIC_KEY = ""
+run = '''
+set -eu
+XILA_FIRMWARE_NAME=wt32-sc01-plus-services-baseline bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features mqtt,tcp_client_device
+XILA_FIRMWARE_NAME=wt32-sc01-plus-services-enabled bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01-plus elf --features mqtt,tcp_client_device,services
+tools/dev/uv_run.sh python tools/ci/feature_size.py services
 '''
 
 [tasks."check:wt32-sc01-plus-usb-serial"]

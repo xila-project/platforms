@@ -25,6 +25,11 @@ On 2026-12-21, with the default features, the image was 1,823,456 bytes and the
 main stack was 63,616 bytes. The build with PSRAM detection on was then
 1,835,520 bytes (12,064 bytes larger) and left a main stack of 59,984 bytes.
 
+## Packaged services
+
+The optional `services` feature starts [packaged services](../../../firmware/espressif/README.md#packaged-services)
+as root before login. It is off by default.
+
 ## Flash
 
 The image uses dual I/O flash at the speed that the bootloader sets. Modules

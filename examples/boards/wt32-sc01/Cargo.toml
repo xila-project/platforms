@@ -31,6 +31,7 @@ static_cell = "2"
 xila = { workspace = true, default-features = false }
 
 [features]
+services = ["firmware/services"]
 terminal-interrupt = ["firmware/terminal-interrupt"]
 # Recent log lines in RAM (2 KiB), `/devices/log` and the `log` command.
 log-ring = ["firmware/log-ring"]

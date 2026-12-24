@@ -46,6 +46,67 @@ shell session for a board with a screen.
 When you omit an application, remove shortcuts and startup configuration
 entries that refer to it from the board's seed profile.
 
+## Packaged services
+
+Enable the board feature `services` to start programs before login.
+The feature is off by default. It enables `xila/services` and the Espressif
+`service-guard`. It does not select a WebAssembly runtime or a radio.
+
+**Services run as root** ([Core #1304](https://github.com/xila-project/core/issues/1304)).
+Only root must be able to write the service file, the program and the
+directories in the program path. Do not use symbolic links in that path.
+A service can use every device, including the network devices, the power device
+and the storage. The `network` field limits only the socket calls of a native
+program.
+
+For example, after installing a program at `/applications/executables/sensor`,
+place the following file at `/system/services/sensor.json` and run `reboot`.
+
+```json
+{
+  "executable": "/applications/executables/sensor",
+  "restart": "on_failure",
+  "network": ["connect", "resolve"]
+}
+```
+
+The supervisor accepts up to eight files of at most 512 bytes each at boot.
+Standard input is `/devices/standard_io/null`. Output and errors go to the
+console. See the
+[Core service file format](https://github.com/xila-project/core/blob/main/subsystems/services/README.md).
+
+Wi-Fi connects after the services start. Until then, a connection fails at once.
+A service must retry the connection itself and must not end. The supervisor
+restarts a service at most 5 times, after 1, 2, 4, 8 and 16 seconds, then leaves
+it stopped until the next boot. A service that ends on a failed connection stops
+after about 31 seconds without a network
+([core#1434](https://github.com/xila-project/core/issues/1434)).
+
+A service must end within 5 seconds after the termination signal. Otherwise
+`reboot` fails and the board needs a power cycle.
+
+The board counts the starts of the services. After 3 starts that no stable run
+follows, it skips all packaged services. With `crash` on, the limit is 2 starts,
+because the third panic in a row stops the board. After 10 minutes of uptime,
+the board clears the count. If it skipped the services, it then starts them and
+begins a new count. The guard works with crash reports on or off.
+
+To recover, log in, correct or remove the faulty files in `/system/services` and
+run `reboot`. The board writes one warning to the console for each skip. Later,
+run `log` to read it, if newer lines did not replace it. The screen does not
+show it.
+
+The count stays after a panic, a watchdog reset, a brownout that the chip
+reports as a system brownout and a reset from the USB Serial/JTAG controller,
+for example after flashing. `reboot` and a power-up clear it. On the ESP32-S3
+and the ESP32-C3, the chip can report a brownout as a power-up. This clears the
+count, so the guard cannot stop a service that causes such a brownout.
+
+The guard does not help when a service blocks the console without a reset: a
+power cycle starts the service again. A faulty service gets new starts after
+each 10 minutes of uptime. A service that resets the board after more than 10
+minutes restarts it without end. The console is usable in each period.
+
 ## Other features
 
 `gpio` mounts the GPIO device nodes of `Board::gpio` at
@@ -230,6 +291,7 @@ entry when the report says that no frame matches it.
 - [0063. Verify hybrid package signatures on the WT32 boards](../../documentation/decisions/0063-verify-hybrid-signatures-on-wt32-boards.md)
 - [0071. Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host](../../documentation/decisions/0071-answer-multicast-dns-on-network-boards.md)
 - [0087. Restart the Espressif boards by software after a panic](../../documentation/decisions/0087-restart-espressif-boards-after-a-panic.md)
+- [0095. Guard packaged services after a reset](../../documentation/decisions/0095-guard-packaged-services-after-a-reset.md)
 
 ## Serial Wi-Fi provisioning
 

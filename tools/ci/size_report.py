@@ -77,7 +77,7 @@ def parse_size(value):
     return int(match[1], 0) * UNITS.get(match[2], 1)
 
 
-def elf_section_sizes(path):
+def elf_section_sizes(path, *, extra_sections=()):
     """Return the section sizes of a little-endian ELF."""
     data = Path(path).read_bytes()
     if data[:4] != b"\x7fELF" or len(data) < 64 or data[5] != 1:
@@ -118,6 +118,9 @@ def elf_section_sizes(path):
                 break
     if sizes["text"] == 0:
         raise BudgetError(f"{path}: no executable code sections")
+    if extra_sections:
+        by_name = dict(named_sizes)
+        sizes.update((name, by_name.get(name, 0)) for name in extra_sections)
     return sizes
 
 
