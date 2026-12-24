@@ -79,6 +79,14 @@ WT32-SC01 settings and three feature selections: graphics without Terminal,
 `display` alone, and `graphics` without the shell features. It runs `cargo check`
 only. It does not compile the board crate, link firmware or measure sizes.
 
+## Control+C at the console
+
+The `terminal-interrupt` feature of a board stops the foreground command when
+the serial console receives Control+C, also when the command does not read its
+input. It is off on each board. Add `--features terminal-interrupt` to the
+build of the board. [Decision 0093](../../documentation/decisions/0093-interrupt-a-command-at-console-input.md)
+gives the limits.
+
 ## Log ring
 
 The `log-ring` feature of a board keeps the recent log lines in a static ring

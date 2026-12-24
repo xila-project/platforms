@@ -24,9 +24,9 @@ On Nordic, Raspberry Pi and Unix, wait up to 200 ms for room. If the
 queue remains full and a canonical command is active, drop excess bytes
 to keep receiving Control+C. Recheck the selection after each wait. This
 also covers a queue that filled before the command started. In raw mode
-or without a selection, keep waiting for room. Each packet, or each host line
-on Unix, waits again: a large paste delays the interrupt, and a command that
-pauses for more than 200 ms loses input. A pending end of input does not stop
+or without a selection, keep waiting for room. Each packet, or each read of up
+to 256 bytes on Unix, waits again: a large paste delays the interrupt, and a
+command that pauses for more than 200 ms loses input. A pending end of input does not stop
 host reads while a command runs. An interrupt drops it.
 
 Only the tasks that join the shell's interrupt receive it. A process that a
@@ -57,3 +57,8 @@ A program with access to the terminal can clear the selection or replace
 it with a task that it can signal. It can already disable this behavior by
 setting raw mode. Core checks both registrations and signal permission at
 delivery.
+
+On Unix, the host interrupt key works again as soon as the shell clears the
+selection. A second Control+C before the line editor sets raw mode, for
+example from a key that repeats, sends SIGINT and stops Xila. Without the
+feature, each Control+C during a command does this.
