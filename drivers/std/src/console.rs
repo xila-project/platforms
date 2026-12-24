@@ -278,9 +278,12 @@ fn read_host(chunk: &mut [u8]) -> io::Result<usize> {
         events: libc::POLLIN,
         revents: 0,
     };
-    // SAFETY: The pointer refers to one initialized pollfd. A failure only
-    // makes the read below wait for the input.
-    unsafe { libc::poll(&mut descriptor, 1, -1) };
+    // A signal interrupts `poll` before input is ready: wait again. Another
+    // failure only makes the read below wait for the input.
+    // SAFETY: The pointer refers to one initialized pollfd.
+    while unsafe { libc::poll(&mut descriptor, 1, -1) } < 0
+        && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted
+    {}
     // `std::io::Stdin` has a buffer, which `poll` cannot see.
     // SAFETY: The pointer and the length describe `chunk`.
     let count = unsafe { libc::read(libc::STDIN_FILENO, chunk.as_mut_ptr().cast(), chunk.len()) };

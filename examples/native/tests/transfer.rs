@@ -253,7 +253,7 @@ fn a_host_copies_a_file_over_the_console() {
     seed(&seed_path);
 
     let (controller, terminal) = pseudo_terminal();
-    let _runtime = Runtime(
+    let runtime = Runtime(
         Command::new(env!("CARGO_BIN_EXE_native_example"))
             .args(["--terminal", "--no-network", "--disk-size"])
             .arg(DISK_SIZE.to_string())
@@ -278,6 +278,16 @@ fn a_host_copies_a_file_over_the_console() {
     console.wait_for("Confirm the new password: ");
     console.type_line(PASSWORD);
     console.wait_for("$ ");
+
+    // With `terminal-interrupt`, a Control+C that reaches Xila as a signal does
+    // not power it off. The commands below then still get an answer.
+    if cfg!(feature = "terminal-interrupt") {
+        for _ in 0..2 {
+            // SAFETY: the process is a child that `runtime` still owns.
+            let result = unsafe { libc::kill(runtime.0.id() as libc::pid_t, libc::SIGINT) };
+            assert_eq!(result, 0, "{}", std::io::Error::last_os_error());
+        }
+    }
 
     // The run-time gate is closed until root opens it.
     console.sudo("transfer serve");

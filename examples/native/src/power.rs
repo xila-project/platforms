@@ -64,7 +64,7 @@ pub fn install_signal_handlers() {
 /// Run the shutdown pipeline, requesting power-off with `status` unless a
 /// request (command or signal) already won. On success the power device
 /// exits the process. Returns only if shutdown failed: the process then
-/// stays alive with every resource retained, and SIGINT/SIGTERM forces exit.
+/// stays alive with every resource retained, and SIGTERM forces exit.
 pub async fn finish(
     virtual_file_system: &'static xila::virtual_file_system::VirtualFileSystem,
     time_manager: &'static xila::time::Manager<'static>,

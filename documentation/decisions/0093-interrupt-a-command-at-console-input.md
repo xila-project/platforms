@@ -61,7 +61,9 @@ delivery.
 On Unix, the host interrupt key sends SIGINT again as soon as the shell clears
 the selection. A key that repeats can send it before the line editor sets raw
 mode. So the native example ignores SIGINT when standard input is a terminal.
-`Ctrl+\`, SIGTERM and the power device still power Xila off. Without the
+SIGTERM and the power device (the `poweroff` command) still power Xila off.
+`Ctrl+\` does so only while the terminal sends signals: not in the raw mode of
+the shell prompt and not at a password prompt. Without the
 feature, each Control+C during a command powers Xila off.
 
 Two alternatives were rejected. To ignore SIGINT only for a short time after a
