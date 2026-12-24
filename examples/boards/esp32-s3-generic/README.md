@@ -33,14 +33,30 @@ before login, each package with its own user. It is off by default.
 ## Sensor Node
 
 The features `gpio`, `mqtt` and `one_wire` are off by default. The image needs
-them, and `services`, to run the Sensor Node service without a screen:
+them, and `services`, to run the Sensor Node service without a screen.
+`development_transfer` lets `xila device push` send the package to the board
+(see [package installation](../README.md#install-a-package-without-a-network)).
+Build with the five features:
 
 ```sh
-mise run build:esp32-s3-generic -- --features services,gpio,mqtt,one_wire
+mise run build:esp32-s3-generic -- --features development_transfer,services,gpio,mqtt,one_wire
 ```
+
+Flash this image with the command below. Do not use
+`mise run flash:esp32-s3-generic`: it builds the default image again and
+replaces this one.
+
+```sh
+nanoflash flash --board examples/boards/esp32-s3-generic/manifest.toml --port "$FLASH_PORT"
+```
+
+This image has no `transport_layer_security` feature, so the MQTT password
+crosses the network in clear text.
 
 | Feature | Adds |
 |---|---|
+| `development_transfer` | The `transfer` executable of the console file transfer |
+| `services` | [Packaged services](#packaged-services) |
 | `gpio` | `/devices/gpio/pin<number>` for GPIO1, 2, 4 to 18 and 21 |
 | `one_wire` | `/devices/one_wire/one_wire0` on GPIO7, which is then not a GPIO device. The bus needs a pull-up resistor of 4.7 kΩ to 3.3 V |
 | `mqtt` | The MQTT client device. It also enables `wifi` |
