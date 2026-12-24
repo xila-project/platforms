@@ -811,7 +811,7 @@ The build compiles WAMR with Espressif Clang: `tools/dev/build_espressif_image.s
 defaults `WAMR_ESP_CLANG` to the clang of the pinned `esp` toolchain. To build
 the same profile with Wasmi instead, disable the default features and name
 the default ones again with the engine swapped:
-`mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog`.
+`mise run build:wt32-sc01-elf -- --no-default-features --features keyboard-azerty,keyboard-qwertz,wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog`.
 When both engine features are enabled, the build selects WAMR.
 The `host.xila_task_metrics` guest import exists on the Wasmi host only: the
 WAMR host registers just `host.xila_graphics_call_retry` and `host.hello`
