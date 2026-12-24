@@ -8,12 +8,12 @@ const chromiumExecutable = process.env.XILA_CHROMIUM_EXECUTABLE;
 const required = process.env.XILA_BROWSER_REQUIRED === "1";
 
 // The centers of the icons on the desk of the English image, at the viewport
-// of this test. The first four applications are native, Clock is a guest.
+// of this test. The icons are in alphabetical order. Clock is a guest.
 const applications = {
   activity: [80, 66],
-  "file manager": [464, 66],
-  settings: [752, 66],
-  terminal: [80, 146],
+  "file manager": [560, 66],
+  settings: [848, 66],
+  terminal: [176, 146],
   clock: [272, 66],
 };
 
