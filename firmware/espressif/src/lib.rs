@@ -831,6 +831,8 @@ async fn start(task_manager: &'static task::Manager) {
         .await
         .expect("Failed to mount HTTP client device");
 
+        #[cfg(all(xila_https_client, feature = "mqtt"))]
+        let mut tls_service = None;
         // build.rs sets `xila_https_client` only with a publisher key.
         #[cfg(xila_https_client)]
         {
@@ -842,6 +844,10 @@ async fn start(task_manager: &'static task::Manager) {
                 core::num::NonZeroUsize::new(2).unwrap(),
             ) {
                 Ok(device) => {
+                    #[cfg(feature = "mqtt")]
+                    {
+                        tls_service = Some(device.service());
+                    }
                     let device = Box::leak(Box::new(device));
                     mount_static!(
                         virtual_file_system,
@@ -853,6 +859,28 @@ async fn start(task_manager: &'static task::Manager) {
                 }
                 Err(error) => log::warning!("HTTPS: cannot configure the trust store ({error})"),
             }
+        }
+
+        #[cfg(feature = "mqtt")]
+        {
+            let device = xila::network::mqtt::MqttClientDevice::new(
+                manager,
+                task_manager,
+                xila::network::mqtt::Configuration::DEFAULT,
+            );
+            #[cfg(xila_https_client)]
+            let device = match tls_service {
+                Some(service) => device.with_tls(service),
+                None => device,
+            };
+            let device = Box::leak(Box::new(device));
+            mount_static!(
+                virtual_file_system,
+                task,
+                &[(&"/devices/network/mqtt_client", CharacterDevice, *device)]
+            )
+            .await
+            .expect("Failed to mount the MQTT client device");
         }
 
         // Set UTC from the network once Wi-Fi is up. The build date stays the

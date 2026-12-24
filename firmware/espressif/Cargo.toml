@@ -208,6 +208,9 @@ multicast-dns = ["wifi", "xila/multicast_dns"]
 improv = ["wifi", "drivers_espressif/improv"]
 wifi-command = ["wifi", "command_line_shell/wifi-command"]
 transport_layer_security = ["wifi", "drivers_shared/transport_layer_security"]
+# The MQTT client device at `/devices/network/mqtt_client` (core#1258). It
+# connects over TLS when `transport_layer_security` is on as well.
+mqtt = ["wifi", "xila/mqtt"]
 # Operating system watchdog over the `TIMG1` main watchdog timer: resets the
 # board when an executor stalls, and mounts `/devices/watchdog`.
 watchdog = ["drivers_espressif/watchdog", "drivers_peripherals/watchdog"]

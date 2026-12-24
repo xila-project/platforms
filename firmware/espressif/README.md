@@ -132,6 +132,31 @@ of free blocks of each heap region in System activity
 ([platforms#593](https://github.com/xila-project/platforms/issues/593)). The
 WT32-SC01 and WT32-SC01 Plus enable it by default. It adds no static data.
 
+`mqtt` mounts the MQTT client device at `/devices/network/mqtt_client`. It
+needs `wifi`. Each opening of the device is one MQTT session. Every user can
+read and write `/devices/network/mqtt_client`, as for the HTTP client. Network
+launch rights do not apply to device nodes. The [frame
+layouts](https://github.com/xila-project/core/blob/main/devices/src/mqtt.rs)
+and the
+[limits](https://github.com/xila-project/core/blob/main/subsystems/network/src/mqtt.rs)
+are in Core. The WT32-SC01 Plus builds of 2026-12-16 measured 44,648 extra
+bytes of flash memory without TLS, 47,336 extra bytes with TLS and 72 extra
+bytes of static RAM with either configuration ([Core
+#1278](https://github.com/xila-project/core/pull/1278)).
+
+A session allocates its memory when it starts. An idle plain TCP session holds
+about 7.2 KiB of heap. The largest case, with queued messages and commands, is
+about 12.5 KiB. A TLS session holds the same, without the TCP socket buffers,
+plus one TLS slot of about 28 KiB.
+
+The device connects over TLS only when the `transport_layer_security` feature is
+on and the firmware has a trust store publisher key. TLS needs synchronized
+network time. Before the first synchronization, a TLS session ends with the
+error `InvalidState`. The MQTT device shares the TLS slots of the HTTPS client
+(two on the WT32-SC01 Plus). A TLS MQTT session keeps its slot while it is
+open. Two long TLS MQTT sessions block every HTTPS request until one session
+ends.
+
 `watchdog` enables the executor supervisor and mounts the read-only
 `/devices/watchdog` status node. Each board crate selects its timeout.
 The ESP32-P4 board leaves the feature off by default. The other Espressif
