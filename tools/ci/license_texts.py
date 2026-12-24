@@ -31,8 +31,14 @@ SOURCE_SUFFIXES = {".c", ".h", ".py", ".rs", ".sh"}
 # or notice file. The output lists these components with their reason.
 EXCEPTIONS = {
     "The published package and its repository hold no license or notice file.": """
-        nrf-pac portable_atomic_enum riscv riscv-pac riscv-rt sdio
+        portable_atomic_enum sdio
     """.split(),
+    "The license text is in the package, but not as a license file. It is not attached yet.": """
+        nrf-pac riscv riscv-pac riscv-rt
+    """.split(),
+    "The package holds compiled Espressif libraries. Their license texts are not attached yet.": [
+        "esp-wifi-sys-esp32c3", "esp-wifi-sys-esp32s3",
+    ],
     "The application bundle holds no license file of its own.": """
         dev.xila.calculator dev.xila.clock dev.xila.digits dev.xila.pixel-painter
         dev.xila.serpent dev.xila.story-writer dev.xila.synth dev.xila.text-editor
@@ -43,11 +49,13 @@ EXCEPTIONS = {
     ],
 }
 
-# The license files that a component needs and its sources do not hold. Each
-# file in `licenses` is an unchanged copy. The entry gives the address of the
-# original at its commit, and the components that the copy goes with. Where a
-# component offers a choice of licenses, one copy is enough. Check an entry
-# when an update changes the license of its component.
+# The license texts that a component needs and its sources do not hold as a
+# license file. Each file in `licenses` is an unchanged copy of a file, or of
+# the lines that the address gives. The entry gives the address of the original
+# at its commit, and the components that the copy goes with. Where a component
+# offers a choice of licenses, one copy is enough. Check an entry when an
+# update changes the license of its component.
+
 COPIES_DIRECTORY = Path(__file__).parent / "licenses"
 COPIES = {
     "cortex-m-MIT.txt": (
@@ -75,10 +83,6 @@ COPIES = {
         "esp-bootloader-esp-idf esp-config esp-hal esp-metadata-generated esp-phy "
         "esp-println esp-radio esp-radio-rtos-driver esp-riscv-rt esp-rom-sys "
         "esp-rtos esp-sync xtensa-lx xtensa-lx-rt"
-    ),
-    "esp-wifi-sys-MIT.txt": (
-        "https://github.com/esp-rs/esp-wifi-sys/blob/5bd8857ccc0e385629aaff0e60d447a594ecfa0c/LICENSE-MIT",
-        "esp-wifi-sys-esp32c3 esp-wifi-sys-esp32s3"
     ),
     "esp-pacs-MIT.txt": (
         "https://github.com/esp-rs/esp-pacs/blob/98ed50c73b229aa665bf332cd44fea0cd6736415/LICENSE-MIT",
@@ -117,7 +121,11 @@ COPIES = {
         "xarxa-driver"
     ),
     "montserrat-OFL-1.1.txt": (
-        "https://github.com/JulietaUla/Montserrat/blob/555facfb2a18c72c3c0380f0d9c0f060453a9058/OFL.txt",
+        "https://github.com/lvgl/lvgl/blob/a57f5f6880774798fed780267f0c7f7ed28e4973/scripts/generators/built_in_font/font_license/Montserrat/OFL.txt",
+        "lvgl"
+    ),
+    "fontawesome-LICENSE.txt": (
+        "https://github.com/lvgl/lvgl/blob/a57f5f6880774798fed780267f0c7f7ed28e4973/scripts/generators/built_in_font/font_license/FontAwesome5/LICENSE.txt",
         "lvgl"
     ),
 }
