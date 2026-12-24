@@ -144,6 +144,17 @@ boot-splash = ["graphical-runtime", "xila/bootsplash"]
 file-manager = ["graphical-runtime", "dep:file_manager"]
 graphical-shell = ["graphical-runtime", "dep:graphical_shell"]
 settings = ["graphical-runtime", "dep:settings"]
+# AZERTY and QWERTZ pages of the on-screen keyboard, with the layout choice in
+# Settings. Each one adds the French or the German alphabet to the fonts, and
+# AZERTY adds the page of accented letters.
+keyboard-azerty = [
+  "xila/graphics_keyboard_azerty",
+  "settings?/keyboard-azerty",
+]
+keyboard-qwertz = [
+  "xila/graphics_keyboard_qwertz",
+  "settings?/keyboard-qwertz",
+]
 terminal = ["graphical-runtime", "dep:terminal"]
 wasm-graphics = ["graphical-runtime", "wasm?/graphics"]
 screen-idle = ["xila/screen_idle", "settings?/screen_idle"]

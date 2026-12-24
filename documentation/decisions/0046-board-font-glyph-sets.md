@@ -1,6 +1,7 @@
 # 0046. Each board chooses its font glyph sets
 
-- Status: Accepted
+- Status: Accepted. [0097](0097-offer-keyboard-layouts-on-the-wt32-boards.md)
+  adds the French and German sets to `wt32-sc01`.
 - Date: 2026-12-08
 - Source: Recorded (https://github.com/xila-project/platforms/issues/366)
 - Crates: `xila-board-wt32-sc01-plus`, `xila-native-example`, `xila-wasm-example`

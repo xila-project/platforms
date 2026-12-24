@@ -69,6 +69,8 @@ multicast-dns = ["firmware/multicast-dns"]
 default = [
   "first-boot-assistant",
   "heap-statistics",
+  "keyboard-azerty",
+  "keyboard-qwertz",
   "log-ring",
   "latin-glyphs",
   "multicast-dns",
@@ -89,6 +91,10 @@ default = [
 # input, which does not reach the application (core#1095, platforms#358).
 # The timeouts are in the Settings appearance section.
 screen-idle = ["firmware/screen-idle"]
+# AZERTY and QWERTZ on-screen keyboard layouts, selected in Settings
+# (decision 0097).
+keyboard-azerty = ["firmware/keyboard-azerty"]
+keyboard-qwertz = ["firmware/keyboard-qwertz"]
 # A sudo login asks for Wi-Fi and the time zone until the user closes the assistant once.
 first-boot-assistant = ["firmware/first-boot-assistant"]
 power-management = ["firmware/power-management"]
