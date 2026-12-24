@@ -1148,10 +1148,10 @@
 #define LV_USE_CUSTOM_FONT_DEFAULT 1
 
 /* Core generates its fonts with the glyph set of the build. The default font
- * is the generated Montserrat 14, so LVGL does not link its built-in copy
+ * is the generated medium font, so LVGL does not link its built-in Montserrat
  * (platforms#366). */
-#define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(font_montserrat_14)
-#define LV_FONT_DEFAULT &font_montserrat_14
+#define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(xila_font_medium)
+#define LV_FONT_DEFAULT &xila_font_medium
 
 #if !LV_USE_CUSTOM_FONT_DEFAULT
 /** Font used by the themes and by widgets that do not set one explicitly.

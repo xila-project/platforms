@@ -512,7 +512,13 @@ async fn run_runtime(
     };
     let result = executable.join().await;
     let signal = SHUTDOWN_SIGNAL.load(Ordering::Relaxed);
-    vfs.uninitialize().await;
+    // Commit and unmount the storage before the process exits. This runner does
+    // not call `VirtualFileSystem::uninitialize`: that requires that no file is
+    // open, and a program that still runs in the background can hold one.
+    // `shutdown_storage` checks this itself and frees nothing.
+    if let Err(error) = vfs.shutdown_storage().await {
+        eprintln!("xila-runtime: cannot unmount the storage: {error:?}");
+    }
     Ok(if signal != 0 {
         128 + signal
     } else if result == 0 {
