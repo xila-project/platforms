@@ -326,7 +326,12 @@ mod tests {
         for _ in 0..3 {
             for manager in &managers {
                 let pointer = unsafe { manager.allocate(CapabilityFlags::empty(), layout) };
-                assert!(pointer.is_some());
+                let pointer = pointer.unwrap();
+                // The system ends the test if it did not give this memory.
+                unsafe {
+                    pointer.write(1);
+                    pointer.add(layout.size() - 1).write(1);
+                }
             }
         }
     }

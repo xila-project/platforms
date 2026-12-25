@@ -8,6 +8,7 @@ on:
       - "config/lvgl/**"
       - "drivers/shared/**"
       - "drivers/std/**"
+      - "mise.toml"
   schedule:
     - cron: "23 4 * * *"
   workflow_dispatch:
@@ -42,7 +43,6 @@ jobs:
         system: [windows, macos]
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
-      XILA_FONT_CATALOG_ROOTS: ${{ github.workspace }}/.application-catalogs
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
@@ -52,17 +52,5 @@ jobs:
         uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
         with:
           cache-enabled: "false"
-      - name: "Setup | Resolve locked Xila revisions"
-        id: locked
-        run: mise run ci:locked-revisions
-      - name: "Setup | Checkout application catalogs"
-        uses: actions/checkout@v7
-        with:
-          repository: xila-project/applications
-          ref: ${{ steps.locked.outputs.applications }}
-          path: .application-catalogs
-          persist-credentials: false
-      - name: "Setup | Locked npm dependencies"
-        run: mise run ci:deps-npm
       - name: "Test | Standard drivers"
         run: mise run test:desktop
