@@ -3,7 +3,10 @@
 extern crate critical_section;
 testing_support::instantiate_global_allocator!();
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use drivers_shared::devices::{SECTOR_SIZE, SectorBlockDevice, SectorStorage};
 use io_error::{Kind, Result};
@@ -92,4 +95,71 @@ fn metadata_of_many_files_needs_few_sector_reads() {
     let count = reads.load(Ordering::SeqCst) - before;
     // Without a kept sector, this needs 9,486 reads.
     assert!(count < 2500, "{count} sector reads");
+}
+
+/// The sectors, the number of writes, and the number of the write to lose.
+type LosingState = Arc<Mutex<(Vec<u8>, usize, Option<usize>)>>;
+
+/// Storage that accepts each write, but does not store one of them.
+struct LosingStorage(LosingState);
+
+impl SectorStorage for LosingStorage {
+    fn sector_count(&self) -> u32 {
+        (self.0.lock().unwrap().0.len() / SECTOR_SIZE) as u32
+    }
+
+    fn read_sector(&mut self, index: u32, sector: &mut [u8; SECTOR_SIZE]) -> Result<()> {
+        let start = index as usize * SECTOR_SIZE;
+        sector.copy_from_slice(&self.0.lock().unwrap().0[start..start + SECTOR_SIZE]);
+        Ok(())
+    }
+
+    fn write_sector(&mut self, index: u32, sector: &[u8; SECTOR_SIZE]) -> Result<()> {
+        let mut state = self.0.lock().unwrap();
+        let number = state.1;
+        state.1 += 1;
+        if state.2 != Some(number) {
+            let start = index as usize * SECTOR_SIZE;
+            state.0[start..start + SECTOR_SIZE].copy_from_slice(sector);
+        }
+        Ok(())
+    }
+}
+
+/// LittleFS reads each commit again and writes it to another block if it is wrong.
+/// This read must come from the storage and not from the buffer of the device.
+#[test]
+fn littlefs_repairs_a_write_that_the_storage_lost() {
+    use file_system::{AttributeFlags, Attributes, FileSystemOperations, Path};
+
+    let state = LosingState::default();
+    state.lock().unwrap().0 = vec![0; 2048 * SECTOR_SIZE];
+    let open = || -> &'static SectorBlockDevice<LosingStorage> {
+        Box::leak(Box::new(SectorBlockDevice::new(LosingStorage(
+            state.clone(),
+        ))))
+    };
+    let options = || little_fs::Options::new(SECTOR_SIZE);
+    drop(little_fs::FileSystem::new_format(open(), options()).unwrap());
+    let empty = state.lock().unwrap().0.clone();
+    let paths: Vec<String> = (0..20).map(|index| format!("/file_{index}")).collect();
+
+    for lost in 0..40 {
+        *state.lock().unwrap() = (empty.clone(), 0, Some(lost));
+        let files = little_fs::FileSystem::new(open(), options()).unwrap();
+        for path in &paths {
+            files
+                .create_file(Path::from_str(path), &Attributes::new())
+                .unwrap();
+        }
+        drop(files);
+        assert!(state.lock().unwrap().1 > lost, "write {lost} did not occur");
+
+        let files = little_fs::FileSystem::new(open(), options()).unwrap();
+        for path in &paths {
+            let mut attributes = Attributes::new().set_mask(AttributeFlags::all());
+            FileSystemOperations::get_attributes(&files, Path::from_str(path), &mut attributes)
+                .unwrap_or_else(|error| panic!("{path}, lost write {lost}: {error:?}"));
+        }
+    }
 }

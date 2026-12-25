@@ -8,9 +8,10 @@
 //!
 //! - **Bounded memory.** The device holds one 512-byte sector buffer. No
 //!   transfer allocates memory, whatever its length.
-//! - **Last sector.** The buffer keeps the sector of the last partial transfer.
-//!   The next partial transfer in the same sector does not read the storage
-//!   again. LittleFS reads a directory in many small steps.
+//! - **Last sector.** The buffer keeps the sector of the last partial read. The
+//!   next partial transfer in the same sector does not read the storage again.
+//!   LittleFS reads a directory in many small steps. A write to this sector makes
+//!   the buffer invalid, because LittleFS reads each commit again to check it.
 //! - **Blocking calls.** Every operation finishes before it returns, as in the
 //!   flash partition device of the firmware. Core's LittleFS calls the device
 //!   from C callbacks that cannot suspend.
@@ -186,14 +187,14 @@ impl<S: SectorStorage> SectorBlockDevice<S> {
                 state.storage.write_sector(sector, source)?;
             } else {
                 state.load(sector)?;
-                // The buffer is valid again only after a successful write.
+                // LittleFS reads each commit again to check it. This read must
+                // come from the storage, so a write never leaves a valid buffer.
                 state.scratch_sector = NO_SECTOR;
                 let State {
                     storage, scratch, ..
                 } = &mut *state;
                 scratch[offset..offset + count].copy_from_slice(&buffer[done..done + count]);
                 storage.write_sector(sector, scratch)?;
-                state.scratch_sector = sector;
             }
             done += count;
         }
@@ -365,21 +366,22 @@ mod tests {
         }
         assert_eq!(reads.load(Ordering::SeqCst), 1);
 
-        // A small write goes to the storage and to the buffer.
+        // A small write uses the buffer. The next read comes from the storage.
         device.write_sync(&[1; 8], 4).unwrap();
         expected[4..12].fill(1);
         assert_eq!(writes.load(Ordering::SeqCst), 1);
-        assert_eq!(read(0), expected[..16]);
         assert_eq!(reads.load(Ordering::SeqCst), 1);
+        assert_eq!(read(0), expected[..16]);
+        assert_eq!(reads.load(Ordering::SeqCst), 2);
 
-        // A write of the whole sector replaces the buffer.
+        // A write of the whole sector makes the buffer invalid.
         device.write_sync(&[2; SECTOR_SIZE], 0).unwrap();
         assert_eq!(read(0), [2; 16]);
-        assert_eq!(reads.load(Ordering::SeqCst), 2);
+        assert_eq!(reads.load(Ordering::SeqCst), 3);
         // Another whole sector does not.
         device.write_sync(&[3; SECTOR_SIZE], 512).unwrap();
         assert_eq!(read(0), [2; 16]);
-        assert_eq!(reads.load(Ordering::SeqCst), 2);
+        assert_eq!(reads.load(Ordering::SeqCst), 3);
     }
 
     #[test]
