@@ -14,8 +14,16 @@
 
 #![allow(dead_code)]
 
-use drivers_nordic::gpio::{Direction, DriveMode, GpioPinDevice, Level, Pull};
-use xila::{file_system, task, virtual_file_system};
+#[cfg(feature = "gpio")]
+use drivers_nordic::gpio::NordicGpio;
+#[cfg(feature = "gpio")]
+use drivers_peripherals::gpio::mount_gpio;
+#[cfg(feature = "gpio")]
+use embassy_nrf::gpio::{AnyPin, Flex};
+#[cfg(feature = "gpio")]
+use peripherals::gpio::LineId;
+#[cfg(feature = "gpio")]
+use xila::{task, virtual_file_system};
 
 // Header Digital Pins D0..D13
 pub const PIN_D0: u8 = 35; // P1.03 (D0 / TX)
@@ -86,123 +94,64 @@ pub const NANO_33_BLE_RESERVED_PINS_MASK: u64 = (1u64 << PIN_VDD_ENV_ENABLE)
         0
     };
 
-pub struct PinEntry {
-    pub path: &'static str,
-    pub pin_index: u8,
-    pub initial_output: Option<Level>,
-}
-
-pub const BOARD_PINS: &[PinEntry] = &[
+/// Name under `/devices/gpio` and pin index of each GPIO node.
+#[cfg(feature = "gpio")]
+pub const BOARD_PINS: &[(&str, u8)] = &[
     #[cfg(not(feature = "one_wire"))]
-    PinEntry {
-        path: "/devices/gpio/d2",
-        pin_index: PIN_D2,
-        initial_output: None,
-    },
+    ("d2", PIN_D2),
     #[cfg(not(feature = "one_wire"))]
-    PinEntry {
-        path: "/devices/gpio/d3",
-        pin_index: PIN_D3,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/d4",
-        pin_index: PIN_D4,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/d6",
-        pin_index: PIN_D6,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/d7",
-        pin_index: PIN_D7,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/d8",
-        pin_index: PIN_D8,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/d9",
-        pin_index: PIN_D9,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/a1",
-        pin_index: PIN_A1,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/a2",
-        pin_index: PIN_A2,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/a3",
-        pin_index: PIN_A3,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/a6",
-        pin_index: PIN_A6,
-        initial_output: None,
-    },
-    PinEntry {
-        path: "/devices/gpio/a7",
-        pin_index: PIN_A7,
-        initial_output: None,
-    },
-    // RGB LEDs: pre-configured as push-pull outputs, initially high (off, active-low)
-    PinEntry {
-        path: "/devices/gpio/led_red",
-        pin_index: PIN_LED_RED,
-        initial_output: Some(Level::High),
-    },
-    PinEntry {
-        path: "/devices/gpio/led_green",
-        pin_index: PIN_LED_GREEN,
-        initial_output: Some(Level::High),
-    },
-    PinEntry {
-        path: "/devices/gpio/led_blue",
-        pin_index: PIN_LED_BLUE,
-        initial_output: Some(Level::High),
-    },
+    ("d3", PIN_D3),
+    ("d4", PIN_D4),
+    ("d6", PIN_D6),
+    ("d7", PIN_D7),
+    ("d8", PIN_D8),
+    ("d9", PIN_D9),
+    ("a1", PIN_A1),
+    ("a2", PIN_A2),
+    ("a3", PIN_A3),
+    ("a6", PIN_A6),
+    ("a7", PIN_A7),
+    ("led_red", PIN_LED_RED),
+    ("led_green", PIN_LED_GREEN),
+    ("led_blue", PIN_LED_BLUE),
 ];
 
-/// Mount all board GPIO devices under `/devices/gpio/...`.
+// A node of a reserved pin would refuse each command (record 0036).
+#[cfg(feature = "gpio")]
+const _: () = {
+    let mut index = 0;
+    while index < BOARD_PINS.len() {
+        assert!(NANO_33_BLE_RESERVED_PINS_MASK & (1u64 << BOARD_PINS[index].1) == 0);
+        index += 1;
+    }
+};
+
+/// Mount all board GPIO lines under `/devices/gpio/...`.
+#[cfg(feature = "gpio")]
 pub async fn mount_gpio_pins(
     virtual_file_system: &virtual_file_system::VirtualFileSystem,
     task: task::TaskIdentifier,
 ) -> xila::io_error::Result<()> {
-    virtual_file_system::hierarchy::ignore_already_exists_error(
-        virtual_file_system
-            .create_directory(task, &file_system::Path::DEVICES)
-            .await,
-    )?;
-    virtual_file_system::hierarchy::ignore_already_exists_error(
-        virtual_file_system
-            .create_directory(task, &file_system::Path::GPIO_DEVICES)
-            .await,
-    )?;
+    // SAFETY: `NANO_33_BLE_RESERVED_PINS_MASK` withholds every internal bus,
+    // power control and header peripheral pin.
+    static CONTROLLER: NordicGpio = unsafe { NordicGpio::new(NANO_33_BLE_RESERVED_PINS_MASK) };
 
-    for entry in BOARD_PINS {
-        let device = GpioPinDevice::new(entry.pin_index, NANO_33_BLE_RESERVED_PINS_MASK)?;
+    // The RGB LEDs are active-low: a disconnected pin keeps a LED off.
+    // Disconnect them, in case the bootloader left one driven.
+    for pin in [PIN_LED_RED, PIN_LED_GREEN, PIN_LED_BLUE] {
+        // SAFETY: nothing else uses these pins before their nodes are mounted.
+        drop(Flex::new(unsafe { AnyPin::steal(pin) }));
+    }
 
-        if let Some(initial_level) = entry.initial_output {
-            device.configure_pin(
-                Direction::Output,
-                Pull::Disabled,
-                Some((DriveMode::PushPull, initial_level)),
-            )?;
-        }
-
-        virtual_file_system
-            .mount_character_device(task, entry.path, device)
-            .await?;
+    for &(name, pin) in BOARD_PINS {
+        mount_gpio(
+            virtual_file_system,
+            task,
+            name,
+            &CONTROLLER,
+            LineId::new(u16::from(pin)),
+        )
+        .await?;
     }
 
     Ok(())

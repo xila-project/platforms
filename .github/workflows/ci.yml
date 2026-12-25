@@ -152,8 +152,8 @@ jobs:
           path: target/size-report/nano-33-ble.json
           if-no-files-found: ignore
           retention-days: 30
-      - name: "Build | Arduino Nano 33 BLE with watchdog"
-        run: mise run build:nano-33-ble -- --features watchdog
+      - name: "Build | Arduino Nano 33 BLE with watchdog and GPIO"
+        run: mise run build:nano-33-ble -- --features watchdog,gpio
   browser:
     name: "Build & Test / Browser platform"
     runs-on: ubuntu-latest
