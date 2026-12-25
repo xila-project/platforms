@@ -23,7 +23,9 @@
 //! enter a host mount there fail with `PathEscapesRoot`.
 
 #[cfg(target_os = "linux")]
-use std::os::fd::{AsFd, AsRawFd};
+use std::os::fd::AsFd;
+#[cfg(any(target_os = "linux", all(unix, feature = "volume_statistics")))]
+use std::os::fd::AsRawFd;
 use std::{
     io::{Read, Seek, SeekFrom, Write},
     path::{Component, Path as StdPath, PathBuf},
@@ -39,6 +41,8 @@ use cap_std::{
     fs::{Dir, OpenOptions, ReadDir},
     time::{SystemClock, SystemTime},
 };
+#[cfg(feature = "volume_statistics")]
+use file_system::VolumeStatistics;
 use file_system::{
     AccessFlags, AttributeFlags, AttributeOperations, Attributes, BaseOperations, Context,
     CreateFlags, DirectoryOperations, Entry, FileOperations, FileSystemOperations, Flags, Kind,
@@ -738,7 +742,66 @@ fn map_io_error_kind(kind: std::io::ErrorKind) -> io_error::Kind {
     }
 }
 
+/// Calls `fstatvfs` on an open directory descriptor and converts its fields.
+#[cfg(all(feature = "volume_statistics", unix))]
+fn read_volume_statistics_fd(descriptor: std::os::fd::RawFd) -> Result<VolumeStatistics> {
+    let mut statistics = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
+    // SAFETY: `descriptor` is passed directly to `fstatvfs`, and `statistics`
+    // points to valid writable storage for a `libc::statvfs` value.
+    let status = unsafe { libc::fstatvfs(descriptor, statistics.as_mut_ptr()) };
+    if status != 0 {
+        return Err(map_io_error(std::io::Error::last_os_error()));
+    }
+    // SAFETY: `fstatvfs` returned 0, so it initialized `statistics`.
+    let statistics = unsafe { statistics.assume_init() };
+    // `f_blocks` and `f_bavail` are counted in `f_frsize` units on POSIX.
+    // `f_bavail` matches the space available to an unprivileged process.
+    #[allow(clippy::useless_conversion)]
+    volume_statistics_from_values(
+        u64::from(statistics.f_frsize),
+        u64::from(statistics.f_bsize),
+        u64::from(statistics.f_blocks),
+        u64::from(statistics.f_bavail),
+    )
+}
+
+#[cfg(all(feature = "volume_statistics", unix))]
+fn volume_statistics_from_values(
+    fragment_size: u64,
+    block_size: u64,
+    block_count: u64,
+    available_block_count: u64,
+) -> Result<VolumeStatistics> {
+    let raw_block_size = if fragment_size != 0 {
+        fragment_size
+    } else {
+        block_size
+    };
+    if raw_block_size == 0 {
+        return Err(io_error::Kind::InvalidData);
+    }
+    let block_size = u32::try_from(raw_block_size).map_err(|_| io_error::Kind::InvalidData)?;
+    Ok(VolumeStatistics {
+        block_size,
+        block_count,
+        free_block_count: available_block_count,
+    })
+}
+
 impl FileSystemOperations for HostFileSystem {
+    #[cfg(feature = "volume_statistics")]
+    fn get_volume_statistics(&self) -> Result<VolumeStatistics> {
+        #[cfg(unix)]
+        {
+            let root = self.root()?;
+            read_volume_statistics_fd(root.as_raw_fd())
+        }
+        #[cfg(not(unix))]
+        {
+            Err(io_error::Kind::Unsupported)
+        }
+    }
+
     fn writable_attributes(&self) -> AttributeFlags {
         AttributeFlags::Size
     }
@@ -2668,5 +2731,72 @@ mod tests {
         }
 
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(all(feature = "volume_statistics", unix))]
+    #[test]
+    fn reports_volume_statistics_for_root_and_after_unmount() {
+        let root = temp_root();
+        let filesystem = HostFileSystem::open(&root, HostFileSystemOptions::default()).unwrap();
+        let actual = FileSystemOperations::get_volume_statistics(&filesystem).unwrap();
+
+        let directory = fs::File::open(&root).unwrap();
+        let expected = read_volume_statistics_fd(directory.as_raw_fd()).unwrap();
+        assert_eq!(actual.block_size, expected.block_size);
+        assert!(actual.block_size > 0);
+        assert!(actual.block_count > 0);
+        assert_eq!(actual.block_count, expected.block_count);
+        assert!(actual.free_block_count <= actual.block_count);
+        assert_eq!(
+            actual.size(),
+            actual.block_count.saturating_mul(actual.block_size as u64)
+        );
+        assert!(actual.free_size() <= actual.size());
+
+        MountOperations::unmount(&filesystem).unwrap();
+        assert_eq!(
+            FileSystemOperations::get_volume_statistics(&filesystem),
+            Err(io_error::Kind::DeviceUnavailable)
+        );
+
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(all(feature = "volume_statistics", unix))]
+    #[test]
+    fn maps_fstatvfs_failure_to_io_error() {
+        assert_eq!(
+            read_volume_statistics_fd(-1),
+            Err(io_error::Kind::BadDescriptor)
+        );
+    }
+
+    #[cfg(all(feature = "volume_statistics", unix))]
+    #[test]
+    fn converts_volume_statistics_including_sizes_above_32_bits() {
+        let large_blocks = (u32::MAX as u64) + 10;
+        let large_available = (u32::MAX as u64) + 5;
+        let statistics =
+            volume_statistics_from_values(4096, 8192, large_blocks, large_available).unwrap();
+        assert_eq!(statistics.block_size, 4096);
+        assert_eq!(statistics.block_count, large_blocks);
+        assert_eq!(statistics.free_block_count, large_available);
+        assert_eq!(statistics.size(), large_blocks * 4096);
+        assert_eq!(statistics.free_size(), large_available * 4096);
+
+        let fallback =
+            volume_statistics_from_values(0, 4096, 1_500_000_000, 1_000_000_000).unwrap();
+        assert_eq!(fallback.block_size, 4096);
+        assert_eq!(fallback.size(), 6_144_000_000_000);
+        assert_eq!(fallback.free_size(), 4_096_000_000_000);
+
+        assert_eq!(
+            volume_statistics_from_values(0, 0, 1, 1),
+            Err(io_error::Kind::InvalidData)
+        );
+        assert_eq!(
+            volume_statistics_from_values((u32::MAX as u64) + 1, 4096, 1, 1),
+            Err(io_error::Kind::InvalidData)
+        );
     }
 }
