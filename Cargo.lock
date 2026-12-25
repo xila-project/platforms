@@ -7855,6 +7855,7 @@ dependencies = [
  "miniserde",
  "object",
  "smoltcp",
+ "windows-sys 0.61.2",
  "xila-crash",
  "xila-device",
  "xila-drivers-shared",

@@ -3,11 +3,12 @@
  * This also covers bare-metal Xtensa (ESP32-S3): bindgen's libclang would
  * otherwise load the build host's <inttypes.h>, and Xtensa GCC has no hosted libc.
  * LVGL formats with its own sprintf, where a mismatch between `int` and `long`
- * on these ILP32 targets is only a -Wformat warning, never a runtime error. */
+ * on these ILP32 targets is only a -Wformat warning, never a runtime error.
+ * On Windows, only bindgen defines __MINGW32__ (.cargo/config.toml). */
 #ifndef XILA_INTTYPES_H
 #define XILA_INTTYPES_H
 
-#if defined(__wasm__) || defined(__wasm32__) || (defined(__arm__) && !defined(__linux__)) || defined(__XTENSA__)
+#if defined(__wasm__) || defined(__wasm32__) || (defined(__arm__) && !defined(__linux__)) || defined(__XTENSA__) || defined(__MINGW32__)
 #include <stdint.h>
 
 /* 8- and 16-bit arguments are promoted to int. */
