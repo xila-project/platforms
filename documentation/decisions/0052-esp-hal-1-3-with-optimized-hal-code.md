@@ -143,14 +143,16 @@ they do not run the check.
 
 The check also looks for other code that uses the flash with a cache off. Code
 outside the section must not refer to the cache guard of esp-hal, or to a function
-of the ROM that suspends a cache or uses the flash. Two functions of esp-hal,
+of the ROM that suspends a cache or uses the flash. A table of function pointers
+in another section must not hold its address either. Two functions of esp-hal,
 `esp32_init` and `map_psram`, suspend the data cache of the ESP32-S3 at the start
 of the board from `.rwtext`. A person read them for esp-hal 1.3.0, and
 `flash_cache_references.toml` lists them. An entry is for one version of esp-hal,
 so an update needs a new look.
 
-The check does not find an address that the code reads from RAM, a direct call
-that the disassembler loses after a padding byte in C code, a cache that code
+The check does not find an address of flash that the checked code reads from RAM,
+an address that code calculates, a direct call that the disassembler loses after
+a padding byte in C code, a cache that code
 turns off through a register, as on the ESP32, or a flash command through
 `esp_rom_opiflash_exec_cmd`.
 

@@ -20,6 +20,8 @@ SYMBOL TABLE:
 
 ram_references.elf:     file format elf32-xtensa-le
 
+Contents of section .data:
+ 3ffb0000 00000000                             ....
 Contents of section .rwtext.checked:
  40080400 0000fb3f 149a0040 36410081 fdff91fd  ...?...@6A......
  40080410 ffe00900 6500001d f0000000 3641001d  ....e.......6A..

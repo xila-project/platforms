@@ -8,7 +8,8 @@ output of the same ELF files. After a change of a case, write its output again:
     xtensa-esp32-elf-as -o CASE.o CASE.S
     xtensa-esp32-elf-ld -T link.ld -o CASE.elf CASE.o
     xtensa-esp32-elf-objdump -h -t --demangle CASE.elf > CASE.objdump
-    xtensa-esp32-elf-objdump -s -j .rwtext.checked CASE.elf >> CASE.objdump
+    xtensa-esp32-elf-objdump -s -j .rodata -j .data -j .rwtext.checked -j .rwtext CASE.elf \
+        >> CASE.objdump
     xtensa-esp32-elf-objdump -d --no-show-raw-insn CASE.elf >> CASE.objdump
     sed -i 's/ *$//' CASE.objdump
 """
@@ -63,6 +64,7 @@ def firmware(*instructions, literal="3f400020", section=".rwtext.checked"):
         "40001734 g       *ABS*\t00000000 Cache_Suspend_DCache_Autoload",
         "40080404 l     F .rwtext.checked\t00000010 <esp_hal::soc::cache::CacheGuard>::suspend",
         "40080504 l     F .rwtext\t00000010 other_code",
+        "Contents of section .rwtext.checked:",
         f" 40080400 {word} 00000000 00000000 00000000  @..?............",
         "Disassembly of section .rwtext.checked:",
         *([] if section == ".rwtext.checked" else ["40080404:\tretw.n"]),
@@ -96,7 +98,11 @@ class Cases(unittest.TestCase):
         self.assertRegex(
             text, r"ERROR: erase_from_other_code\+0x3 in \.rwtext at 0x\w+ "
             r"uses 0x\w+, esp_rom_spiflash_erase_sector\n")
-        self.assertIn("Error: 4 wrong reference(s)", text)
+        for section in (".rodata", ".data"):
+            self.assertRegex(
+                text, rf"ERROR: \w+_table\S* in \{section} at 0x\w+ "
+                r"holds 0x\w+, esp_rom_spiflash_erase_sector\n")
+        self.assertIn("Error: 6 wrong reference(s)", text)
 
     def test_an_allow_list_entry_permits_only_its_symbol(self):
         entry = {"function": "erase_sector", "symbol": "switch_table", "issue": "an issue"}
@@ -104,7 +110,7 @@ class Cases(unittest.TestCase):
         self.assertTrue(failed)
         self.assertIn("allowed: erase_sector", text)
         self.assertIn("(an issue)", text)
-        self.assertIn("Error: 3 wrong reference(s)", text)
+        self.assertIn("Error: 5 wrong reference(s)", text)
 
     def test_an_unused_entry_prints_a_note(self):
         entry = {"function": "erase_sector", "symbol": "switch_table", "issue": "an issue"}
@@ -172,6 +178,7 @@ class OtherCode(unittest.TestCase):
             "esp_rom_opiflash_read_raw", "esp_rom_spi_flash_send_resume", "rom_esp_flash_erase_region",
             "esp_flash_read", "spi_flash_disable_cache", "spi_flash_erase_range", "SPI_chip_erase",
             "SPI_block_erase", "_SPIEraseArea", "SPIUnlock", "SPI_Common_Command", "dfu_flash_program",
+            "memspi_host_erase_sector",
             "esp_hal::soc::cache::suspend_caches",
             "<esp_hal::soc::cache::CacheGuard>::suspend_for_flush",
         ):

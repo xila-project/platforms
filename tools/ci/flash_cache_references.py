@@ -17,11 +17,15 @@ words from the bytes of the section, because the disassembler can lose its place
 at a padding byte in C code.
 
 Code outside the section must not refer to a function that suspends a cache or
-that uses the flash directly. `flash_cache_references.toml` lists the references
+that uses the flash directly. The check also looks for the address of such a
+function in the words of all other sections, because a table of function pointers
+can hold it. `flash_cache_references.toml` lists the references
 that a person read and found safe, for one version of esp-hal.
 
 Limits. The check does not find:
-- an address that the code reads from RAM, such as a function pointer;
+- an address of flash that the checked code reads from RAM, such as a function
+  pointer;
+- an address that code calculates;
 - a direct call that the disassembler loses after a padding byte;
 - a cache that code turns off through a register, as on the ESP32;
 - a flash command through `esp_rom_opiflash_exec_cmd`, which esp-hal uses for the
@@ -54,6 +58,7 @@ SECTION = re.compile(r"^\s*\d+ (\S+)\s+([0-9a-f]{8})  ([0-9a-f]{8})  ")
 SYMBOL = re.compile(r"^([0-9a-f]{8}) (.{7}) (\S+)\t([0-9a-f]{8}) (?:\.hidden )?(.+)$")
 # ` 40080400 2400403f 00000000  $.@?....` of `objdump -s`.
 CONTENTS = re.compile(r"^ ([0-9a-f]{8}) ((?:[0-9a-f]{2,8} ){1,4})")
+CONTENTS_HEADER = "Contents of section "
 DISASSEMBLY = "Disassembly of section "
 ADDRESS = re.compile(r"^\s*([0-9a-f]+):")
 LITERAL_ADDRESS = re.compile(r"^a\d+, ([0-9a-f]{8}) <")
@@ -70,6 +75,7 @@ RESTRICTED = re.compile(r"""
     |^_?esp_rom_(spi_?|opi)flash_(?!(attach|cache_mode_config|config_\w+|exec_cmd|fix_dummylen
         |legacy_driver_init|pin_config|prepare_encrypted_data|select_\w+|set_drvs)$)
     |^((rom_)?esp|spi|dfu|dfu_updater)_flash_
+    |^memspi_host_
     |^(FlashDwnLd|VerifyFlash|detect_spi_flash)
     |^_?SPI(_?(block_|chip_|sector_)?(erase|Erase)|_?(page_program|read_data|write_enable)
         |Read|Write|Lock|Unlock|_Common_Command|_WakeUp)
@@ -87,9 +93,10 @@ class Firmware:
         self.sections = {}
         self.words = {}
         self.instructions = {}
-        # The restricted functions, and the references to them from other code.
+        # The restricted functions, and the references to them from other sections.
         self.restricted = {}
         self.outside = []
+        pointers, loaded = {}, set()
         symbols = {}
         section = None
         for line in lines:
@@ -99,7 +106,9 @@ class Firmware:
                 if section == CHECKED:
                     self.instructions[address] = mnemonic, operands
                 elif (value := referred(mnemonic, operands)) in self.restricted:
-                    self.outside.append((address, value))
+                    self.outside.append((address, "uses", value))
+                    if mnemonic == "l32r":
+                        loaded.add(int(LITERAL_ADDRESS.match(operands)[1], 16))
             elif match := SYMBOL.match(line):
                 address, flags, area, size, name = match.groups()
                 # `d` marks the symbol of a section or a file, which names nothing.
@@ -117,9 +126,18 @@ class Firmware:
             elif match := CONTENTS.match(line):
                 start, data = int(match[1], 16), bytes.fromhex(match[2])
                 for offset in range(0, len(data) - 3, 4):
-                    self.words[start + offset] = int.from_bytes(data[offset:offset + 4], "little")
+                    value = int.from_bytes(data[offset:offset + 4], "little")
+                    if section == CHECKED:
+                        self.words[start + offset] = value
+                    elif value in self.restricted:
+                        pointers[start + offset] = value
+            elif line.startswith(CONTENTS_HEADER):
+                section = line.removeprefix(CONTENTS_HEADER).removesuffix(":")
             elif line.startswith(DISASSEMBLY):
                 section = line.removeprefix(DISASSEMBLY).removesuffix(":")
+        # The code that loads a literal word already has a reference.
+        self.outside += [
+            (address, "holds", value) for address, value in pointers.items() if address not in loaded]
         self.symbols = [symbols[address] for address in sorted(symbols)]
         self.functions = [
             symbol for symbol in self.symbols if symbol.function and symbol.section == CHECKED]
@@ -217,8 +235,8 @@ def check(firmware, chip, allowed):
     used = []
     failed = 0
     outside = [
-        Reference(firmware.describe(address), address, "uses", value, firmware.restricted[value])
-        for address, value in firmware.outside]
+        Reference(firmware.describe(address), address, action, value, firmware.restricted[value])
+        for address, action, value in firmware.outside]
     for reference in find_references(firmware, chip) + outside:
         entry = next(
             (entry for entry in allowed
@@ -262,9 +280,14 @@ def allowed_references(chip, path=ALLOW_LIST, lock=ROOT / "Cargo.lock"):
 
 def read_firmware(objdump, elf):
     """Return the `Firmware` of an ELF."""
+    headers = output(objdump, "-h", "-t", "--demangle", str(elf))
+    # The debug sections have the address 0.
+    loaded = [
+        f"--section={match[1]}" for line in headers.splitlines()
+        if (match := SECTION.match(line)) and int(match[2], 16) and int(match[3], 16)]
     return Firmware((
-        output(objdump, "-h", "-t", "--demangle", str(elf))
-        + output(objdump, "-s", "-j", CHECKED, str(elf))
+        headers
+        + output(objdump, "-s", *loaded, str(elf))
         + output(objdump, "-d", "--no-show-raw-insn", str(elf))
     ).splitlines())
 

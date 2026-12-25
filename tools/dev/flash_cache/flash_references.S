@@ -1,7 +1,8 @@
 # The bad case of tools/ci/flash_cache_references.py: the checked code reads a
 # switch table in flash, also after a padding byte that hides the `l32r` from the
 # disassembler, and calls code in RAM that the rule does not cover. Other code
-# erases the flash. No symbol here is global, so GNU ld accepts all of them.
+# erases the flash, and two tables hold the address of the function that does it.
+# No symbol here is global, so GNU ld accepts all of them.
     .section .rodata.switch, "a"
     .type switch_table, @object
 switch_table:
@@ -55,3 +56,17 @@ erase_from_other_code:
     callx8 a8
     retw.n
     .size erase_from_other_code, .-erase_from_other_code
+
+    .section .rodata.functions, "a"
+    .balign 4
+    .type flash_table, @object
+flash_table:
+    .word esp_rom_spiflash_erase_sector
+    .size flash_table, 4
+
+    .section .data.functions, "aw"
+    .balign 4
+    .type ram_table, @object
+ram_table:
+    .word esp_rom_spiflash_erase_sector
+    .size ram_table, 4
