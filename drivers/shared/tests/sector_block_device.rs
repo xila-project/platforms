@@ -8,10 +8,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use drivers_shared::devices::{SECTOR_SIZE, SectorBlockDevice, SectorStorage};
 use io_error::{Kind, Result};
 
-/// Sectors in memory that count the sectors written.
+/// Sectors in memory that count the transfers.
 struct MemoryStorage {
     data: Vec<u8>,
     writes: &'static AtomicUsize,
+    reads: &'static AtomicUsize,
 }
 
 impl SectorStorage for MemoryStorage {
@@ -20,6 +21,7 @@ impl SectorStorage for MemoryStorage {
     }
 
     fn read_sector(&mut self, index: u32, sector: &mut [u8; SECTOR_SIZE]) -> Result<()> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
         let start = index as usize * SECTOR_SIZE;
         let source = self.data.get(start..start + SECTOR_SIZE);
         sector.copy_from_slice(source.ok_or(Kind::InvalidArgument)?);
@@ -46,6 +48,7 @@ fn littlefs_mounts_a_formatted_card_and_never_formats_another() {
         Box::leak(Box::new(SectorBlockDevice::new(MemoryStorage {
             data,
             writes,
+            reads: Box::leak(Box::new(AtomicUsize::new(0))),
         })));
     let options = little_fs::Options::new(SECTOR_SIZE);
 
@@ -57,4 +60,36 @@ fn littlefs_mounts_a_formatted_card_and_never_formats_another() {
     drop(little_fs::FileSystem::new_format(device, options).unwrap());
     assert!(writes.load(Ordering::SeqCst) > 0);
     drop(little_fs::FileSystem::new(device, options).unwrap());
+}
+
+#[test]
+fn metadata_of_many_files_needs_few_sector_reads() {
+    use file_system::{AttributeFlags, Attributes, FileSystemOperations, Path};
+
+    let counter = || -> &'static AtomicUsize { Box::leak(Box::new(AtomicUsize::new(0))) };
+    let reads = counter();
+    let device: &'static SectorBlockDevice<MemoryStorage> =
+        Box::leak(Box::new(SectorBlockDevice::new(MemoryStorage {
+            data: vec![0; 2048 * SECTOR_SIZE],
+            writes: counter(),
+            reads,
+        })));
+    let files = little_fs::FileSystem::new_format(device, little_fs::Options::new(SECTOR_SIZE));
+    let files = files.unwrap();
+    let paths: Vec<String> = (0..50).map(|index| format!("/file_{index}")).collect();
+    for path in &paths {
+        files
+            .create_file(Path::from_str(path), &Attributes::new())
+            .unwrap();
+    }
+
+    let before = reads.load(Ordering::SeqCst);
+    for path in &paths {
+        let mut attributes = Attributes::new().set_mask(AttributeFlags::all());
+        FileSystemOperations::get_attributes(&files, Path::from_str(path), &mut attributes)
+            .unwrap();
+    }
+    let count = reads.load(Ordering::SeqCst) - before;
+    // Without a kept sector, this needs 9,486 reads.
+    assert!(count < 2500, "{count} sector reads");
 }

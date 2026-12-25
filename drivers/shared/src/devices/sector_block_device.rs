@@ -8,6 +8,9 @@
 //!
 //! - **Bounded memory.** The device holds one 512-byte sector buffer. No
 //!   transfer allocates memory, whatever its length.
+//! - **Last sector.** The buffer keeps the sector of the last partial transfer.
+//!   The next partial transfer in the same sector does not read the storage
+//!   again. LittleFS reads a directory in many small steps.
 //! - **Blocking calls.** Every operation finishes before it returns, as in the
 //!   flash partition device of the firmware. Core's LittleFS calls the device
 //!   from C callbacks that cannot suspend.
@@ -37,7 +40,10 @@
 
 use core::task::{Context, Poll};
 
-use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
+use embassy_sync::{
+    blocking_mutex::raw::CriticalSectionRawMutex,
+    mutex::{Mutex, MutexGuard},
+};
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectBlockDevice,
     MountOperations, Size,
@@ -77,35 +83,62 @@ struct State<S> {
     /// The sector of a partial transfer, kept in the device so that no
     /// operation allocates.
     scratch: [u8; SECTOR_SIZE],
+    /// The index of the sector in `scratch`, or [`NO_SECTOR`].
+    scratch_sector: u32,
+}
+
+/// No storage has a sector with this index: the number of sectors is a `u32`.
+const NO_SECTOR: u32 = u32::MAX;
+
+impl<S: SectorStorage> State<S> {
+    /// The capacity in bytes.
+    fn capacity(&self) -> Size {
+        Size::from(self.storage.sector_count()) * SECTOR_SIZE as Size
+    }
+
+    /// Puts the sector `index` in `scratch`, if it is not there.
+    fn load(&mut self, index: u32) -> Result<()> {
+        if self.scratch_sector != index {
+            // A failed read can leave a part of the sector in the buffer.
+            self.scratch_sector = NO_SECTOR;
+            self.storage.read_sector(index, &mut self.scratch)?;
+            self.scratch_sector = index;
+        }
+        Ok(())
+    }
 }
 
 /// A byte-addressed block device over [`SectorStorage`].
 pub struct SectorBlockDevice<S: SectorStorage> {
-    sector_count: u32,
     state: Mutex<CriticalSectionRawMutex, State<S>>,
 }
 
 impl<S: SectorStorage> SectorBlockDevice<S> {
-    /// Wraps `storage`. The sector count is read once, here.
+    /// Wraps `storage`.
     pub fn new(storage: S) -> Self {
         Self {
-            sector_count: storage.sector_count(),
             state: Mutex::new(State {
                 storage,
                 scratch: [0; SECTOR_SIZE],
+                scratch_sector: NO_SECTOR,
             }),
         }
     }
 
+    fn lock(&self) -> Result<MutexGuard<'_, CriticalSectionRawMutex, State<S>>> {
+        self.state.try_lock().map_err(|_| Kind::ResourceBusy)
+    }
+
     /// The capacity in bytes.
-    pub fn capacity(&self) -> Size {
-        Size::from(self.sector_count) * SECTOR_SIZE as Size
+    pub fn capacity(&self) -> Result<Size> {
+        Ok(self.lock()?.capacity())
     }
 
     /// Reads at `position`, up to the end of the storage. Returns the number
     /// of bytes read.
     fn read_bytes(&self, buffer: &mut [u8], position: Size) -> Result<usize> {
-        let capacity = self.capacity();
+        let mut state = self.lock()?;
+        let capacity = state.capacity();
         if position > capacity {
             return Err(Kind::InvalidArgument);
         }
@@ -114,9 +147,6 @@ impl<S: SectorStorage> SectorBlockDevice<S> {
         let length = (buffer.len() as Size).min(capacity - position) as usize;
         let buffer = &mut buffer[..length];
 
-        let mut state = self.state.try_lock().map_err(|_| Kind::ResourceBusy)?;
-        let State { storage, scratch } = &mut *state;
-
         let mut done = 0;
         while done < length {
             let (sector, offset) = locate(position + done as Size);
@@ -124,10 +154,10 @@ impl<S: SectorStorage> SectorBlockDevice<S> {
             if count == SECTOR_SIZE {
                 let target: &mut [u8; SECTOR_SIZE] =
                     (&mut buffer[done..done + SECTOR_SIZE]).try_into().unwrap();
-                storage.read_sector(sector, target)?;
+                state.storage.read_sector(sector, target)?;
             } else {
-                storage.read_sector(sector, scratch)?;
-                buffer[done..done + count].copy_from_slice(&scratch[offset..offset + count]);
+                state.load(sector)?;
+                buffer[done..done + count].copy_from_slice(&state.scratch[offset..offset + count]);
             }
             done += count;
         }
@@ -137,13 +167,11 @@ impl<S: SectorStorage> SectorBlockDevice<S> {
     /// Writes all of `buffer` at `position`. The whole range must lie inside
     /// the storage.
     fn write_bytes(&self, buffer: &[u8], position: Size) -> Result<usize> {
-        let capacity = self.capacity();
+        let mut state = self.lock()?;
+        let capacity = state.capacity();
         if position > capacity || buffer.len() as Size > capacity - position {
             return Err(Kind::InvalidArgument);
         }
-
-        let mut state = self.state.try_lock().map_err(|_| Kind::ResourceBusy)?;
-        let State { storage, scratch } = &mut *state;
 
         let mut done = 0;
         while done < buffer.len() {
@@ -152,11 +180,20 @@ impl<S: SectorStorage> SectorBlockDevice<S> {
             if count == SECTOR_SIZE {
                 let source: &[u8; SECTOR_SIZE] =
                     (&buffer[done..done + SECTOR_SIZE]).try_into().unwrap();
-                storage.write_sector(sector, source)?;
+                if state.scratch_sector == sector {
+                    state.scratch_sector = NO_SECTOR;
+                }
+                state.storage.write_sector(sector, source)?;
             } else {
-                storage.read_sector(sector, scratch)?;
+                state.load(sector)?;
+                // The buffer is valid again only after a successful write.
+                state.scratch_sector = NO_SECTOR;
+                let State {
+                    storage, scratch, ..
+                } = &mut *state;
                 scratch[offset..offset + count].copy_from_slice(&buffer[done..done + count]);
                 storage.write_sector(sector, scratch)?;
+                state.scratch_sector = sector;
             }
             done += count;
         }
@@ -196,13 +233,13 @@ impl<S: SectorStorage> DirectBaseOperations for SectorBlockDevice<S> {
             GET_BLOCK_COUNT::IDENTIFIER => {
                 // The sectors after the last whole block are not in a block.
                 *GET_BLOCK_COUNT::cast_output(output)? =
-                    Size::from(self.sector_count / SECTORS_PER_BLOCK);
+                    Size::from(self.lock()?.storage.sector_count() / SECTORS_PER_BLOCK);
                 Ok(())
             }
             ERASE::IDENTIFIER => {
                 let range = ERASE::cast_input(input)?;
-                if range.position > self.capacity() || range.size > self.capacity() - range.position
-                {
+                let capacity = self.capacity()?;
+                if range.position > capacity || range.size > capacity - range.position {
                     return Err(Kind::InvalidArgument);
                 }
                 Ok(())
@@ -310,6 +347,68 @@ mod tests {
     }
 
     #[test]
+    fn small_transfers_in_one_sector_read_it_one_time() {
+        let mut storage = MemoryStorage::new(4);
+        storage.data = pattern(4 * SECTOR_SIZE, 5);
+        let mut expected = storage.data.clone();
+        let (reads, writes) = (storage.reads, storage.writes);
+        let device = SectorBlockDevice::new(storage);
+        let read = |position: usize| {
+            let mut back = [0; 16];
+            device.read_sync(&mut back, position as Size).unwrap();
+            back
+        };
+
+        // LittleFS reads a directory backward in steps of 16 bytes.
+        for position in (0..SECTOR_SIZE).step_by(16).rev() {
+            assert_eq!(read(position), expected[position..position + 16]);
+        }
+        assert_eq!(reads.load(Ordering::SeqCst), 1);
+
+        // A small write goes to the storage and to the buffer.
+        device.write_sync(&[1; 8], 4).unwrap();
+        expected[4..12].fill(1);
+        assert_eq!(writes.load(Ordering::SeqCst), 1);
+        assert_eq!(read(0), expected[..16]);
+        assert_eq!(reads.load(Ordering::SeqCst), 1);
+
+        // A write of the whole sector replaces the buffer.
+        device.write_sync(&[2; SECTOR_SIZE], 0).unwrap();
+        assert_eq!(read(0), [2; 16]);
+        assert_eq!(reads.load(Ordering::SeqCst), 2);
+        // Another whole sector does not.
+        device.write_sync(&[3; SECTOR_SIZE], 512).unwrap();
+        assert_eq!(read(0), [2; 16]);
+        assert_eq!(reads.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_failed_transfer_does_not_leave_its_data_in_the_buffer() {
+        /// Reads a counter and fails each write.
+        struct FailingWrites(u8);
+        impl SectorStorage for FailingWrites {
+            fn sector_count(&self) -> u32 {
+                1
+            }
+            fn read_sector(&mut self, _: u32, sector: &mut [u8; SECTOR_SIZE]) -> Result<()> {
+                self.0 += 1;
+                sector.fill(self.0);
+                Ok(())
+            }
+            fn write_sector(&mut self, _: u32, _: &[u8; SECTOR_SIZE]) -> Result<()> {
+                Err(Kind::InputOutput)
+            }
+        }
+        let device = SectorBlockDevice::new(FailingWrites(0));
+        let mut back = [0; 4];
+        device.read_sync(&mut back, 0).unwrap();
+        assert_eq!(back, [1; 4]);
+        assert_eq!(device.write_sync(&[9; 4], 0), Err(Kind::InputOutput));
+        device.read_sync(&mut back, 0).unwrap();
+        assert_eq!(back, [2; 4]);
+    }
+
+    #[test]
     fn unaligned_read_spans_sectors() {
         let device = SectorBlockDevice::new(MemoryStorage::new(4));
         let data = pattern(4 * SECTOR_SIZE, 3);
@@ -323,7 +422,7 @@ mod tests {
     #[test]
     fn read_stops_at_the_end_of_the_storage() {
         let device = SectorBlockDevice::new(MemoryStorage::new(2));
-        let capacity = device.capacity();
+        let capacity = device.capacity().unwrap();
         assert_eq!(capacity, 1024);
 
         let mut back = [0u8; 64];
@@ -358,12 +457,15 @@ mod tests {
     fn read_on_a_card_larger_than_4_gibibytes_is_complete() {
         // 8 GiB: the bytes left after a position below 4 GiB exceed `u32`.
         let device = SectorBlockDevice::new(EmptyStorage(16 * 1024 * 1024));
-        assert_eq!(device.capacity(), 8 * 1024 * 1024 * 1024);
+        assert_eq!(device.capacity().unwrap(), 8 * 1024 * 1024 * 1024);
 
         let mut back = [0xFFu8; 1000];
         assert_eq!(device.read_sync(&mut back, 0), Ok(back.len()));
         assert_eq!(device.read_sync(&mut back, 700), Ok(back.len()));
-        assert_eq!(device.read_sync(&mut back, device.capacity() - 10), Ok(10));
+        assert_eq!(
+            device.read_sync(&mut back, device.capacity().unwrap() - 10),
+            Ok(10)
+        );
         assert_eq!(back[..10], [0; 10]);
     }
 
@@ -375,11 +477,11 @@ mod tests {
 
         let data = [0xAA; 64];
         assert_eq!(
-            device.write_sync(&data, device.capacity() - 10),
+            device.write_sync(&data, device.capacity().unwrap() - 10),
             Err(Kind::InvalidArgument)
         );
         assert_eq!(
-            device.write_sync(&data, device.capacity() + 1),
+            device.write_sync(&data, device.capacity().unwrap() + 1),
             Err(Kind::InvalidArgument)
         );
         assert_eq!(writes.load(Ordering::SeqCst), 0);
@@ -410,7 +512,7 @@ mod tests {
         let device = SectorBlockDevice::new(MemoryStorage::new(19));
         assert_eq!(device.get_block_size(), Ok(BLOCK_SIZE as u32));
         assert_eq!(device.get_block_count(), Ok(2));
-        assert_eq!(device.capacity(), 19 * SECTOR_SIZE as Size);
+        assert_eq!(device.capacity().unwrap(), 19 * SECTOR_SIZE as Size);
     }
 
     #[test]
@@ -421,7 +523,7 @@ mod tests {
 
         assert_eq!(device.erase(0, SECTOR_SIZE as Size), Ok(()));
         assert_eq!(
-            device.erase(0, device.capacity() + 1),
+            device.erase(0, device.capacity().unwrap() + 1),
             Err(Kind::InvalidArgument)
         );
 
