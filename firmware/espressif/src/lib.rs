@@ -340,11 +340,11 @@ async fn start(task_manager: &'static task::Manager) {
     log::initialize(&console::LOGGER).expect("Failed to initialize logger");
     #[cfg(feature = "usb-serial")]
     let usb_console = matches!(&console_port, console::ConsolePort::UsbComposite);
-    let console_runner = console::ConsoleRunner::new(console_port);
+    // The task keeps one pointer: a closure that captures the runner would
+    // keep it beside its future.
+    let console_runner = Box::pin(console::ConsoleRunner::new(console_port).run());
     task_manager
-        .spawn(task, "Serial console", None, async move |_| {
-            console_runner.run().await
-        })
+        .spawn(task, "Serial console", None, move |_| console_runner)
         .await
         .expect("Failed to spawn the serial console");
 
