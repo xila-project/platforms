@@ -1,6 +1,6 @@
 """Boot the STM32F746G-DISCO firmware in Renode and check two sessions.
 
-    renode_smoke.py [--stack-overflow] RENODE FIRMWARE_ELF RUNS_DIRECTORY
+    renode_smoke.py [--stack-overflow | --code-store] RENODE FIRMWARE_ELF RUNS_DIRECTORY
 
 The first boot formats the QSPI flash, creates the account and writes a file.
 The shell then reboots the board, and the second session reads the file back.
@@ -9,6 +9,11 @@ The run keeps `uart.log` and `renode.log` in RUNS_DIRECTORY.
 With `--stack-overflow`, the firmware is a build with the `test-stack-overflow`
 feature, which overflows the main stack at the start. The check then waits for
 the report of the stack guard.
+
+With `--code-store`, the firmware is a build with the `test-code-store` feature.
+It resets the board in the middle of the first installation of a program. The
+check waits for the installation after the reset, then for the program that runs
+from the flash, in both sessions.
 """
 
 import argparse
@@ -92,8 +97,27 @@ def check_file(emulator, uart, deadline, position):
     return end
 
 
-def check(emulator, uart, deadline):
-    _, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline)
+def check_code_store(emulator, uart, deadline, position, state):
+    """Waits until the program ran from the code store."""
+    for message in (state, r"\d+ bytes in flash, \d+ bytes of heap, status 97\b"):
+        _, position = wait_for_uart(
+            emulator, uart, re.compile(f"Code store test: {message}"), deadline, position
+        )
+    messages = re.findall("Code store test: .*", uart.read_text(errors="replace"))
+    print(*messages, sep="\n", flush=True)
+    return position
+
+
+def check(emulator, uart, deadline, code_store=False):
+    position = 0
+    if code_store:
+        _, position = wait_for_uart(
+            emulator, uart, re.compile("Code store test: reset"), deadline
+        )
+        position = check_code_store(
+            emulator, uart, deadline, position, "installed generation 1"
+        )
+    _, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline, position)
     boot = uart.read_text(errors="replace")
     heap = re.search(r"formatted: true\); heap: \d+ bytes used, (\d+) free", boot)
     if heap is None:
@@ -110,6 +134,8 @@ def check(emulator, uart, deadline):
     _, position = wait_for_uart(
         emulator, uart, re.compile(r"formatted: false\)"), deadline, position
     )
+    if code_store:
+        position = check_code_store(emulator, uart, deadline, position, "found generation 1")
     _, position = wait_for_uart(emulator, uart, re.compile(LOGIN_MARKER), deadline, position)
     position = login(emulator, uart, deadline, position, first_login=False)
     check_file(emulator, uart, deadline, position)
@@ -139,9 +165,14 @@ def check_stack_overflow(emulator, uart, deadline):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
+    test = parser.add_mutually_exclusive_group()
+    test.add_argument(
         "--stack-overflow", action="store_true",
         help="check the stack guard of a `test-stack-overflow` build",
+    )
+    test.add_argument(
+        "--code-store", action="store_true",
+        help="check the code store of a `test-code-store` build",
     )
     parser.add_argument("renode", type=Path)
     parser.add_argument("firmware", type=Path)
@@ -178,7 +209,7 @@ def main():
             if arguments.stack_overflow:
                 check_stack_overflow(emulator, uart, deadline)
             else:
-                check(emulator, uart, deadline)
+                check(emulator, uart, deadline, arguments.code_store)
         except SmokeError as error:
             print(f"Renode smoke test failed: {error}. Logs are in {runs}", file=sys.stderr)
             if uart.exists():

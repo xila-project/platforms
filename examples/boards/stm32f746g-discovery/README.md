@@ -83,6 +83,7 @@ rule is in
 | `sdram` | On | Adds the SDRAM to the heap |
 | `watchdog` | Off | Starts the independent watchdog with a 30 s period |
 | `code_store` | Off | Keeps the last 1 MiB of the QSPI flash for programs that run from the flash |
+| `test-code-store` | Off | Test only: installs a program in the code store and runs it |
 | `test-stack-overflow` | Off | Test only: overflows the main stack at the start |
 
 The watchdog runs from the internal low speed oscillator, so the real period is
@@ -118,6 +119,20 @@ The task builds the firmware, installs the pinned Renode and runs
 account creation, file write, reboot, login and file read. The logs are in
 `target/renode/stm32f746g-discovery`. The platform description and the script
 are in [`tools/dev/renode`](../../../tools/dev/renode).
+
+### Code store in Renode
+
+```sh
+mise run test:stm32f746g-discovery-code-store
+```
+
+The task needs `clang`. It links the C test program of Core at the address of the
+first image in the store, and builds the firmware with the `test-code-store` feature.
+The first start writes one half of the program and resets the board. The next start
+installs the program and runs it from the flash. While the program is suspended, the
+firmware copies it to a second place in the store and to a file. The test then does
+the check of the previous section: the last start finds the program again. The logs
+are in `target/renode/stm32f746g-discovery-code-store`.
 
 ## Stack guard
 

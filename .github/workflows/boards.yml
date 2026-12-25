@@ -79,6 +79,8 @@ jobs:
         run: mise run test:stm32f746g-discovery-renode
       - name: "Test | Stack guard in Renode"
         run: mise run test:stm32f746g-discovery-stack-guard
+      - name: "Test | Code store in Renode"
+        run: mise run test:stm32f746g-discovery-code-store
       - name: "Report | Upload Renode logs"
         if: always()
         uses: actions/upload-artifact@v7
@@ -87,6 +89,7 @@ jobs:
           path: |
             target/renode/stm32f746g-discovery/*.log
             target/renode/stm32f746g-discovery-stack-guard/*.log
+            target/renode/stm32f746g-discovery-code-store/*.log
           if-no-files-found: ignore
       - name: "Build | STM32F746G-DISCO optional features"
         run: mise run check:stm32f746g-discovery-features

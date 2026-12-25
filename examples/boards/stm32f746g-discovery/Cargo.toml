@@ -35,6 +35,14 @@ watchdog = [
 # by default: the root file system then has 1 MiB less, so the firmware refuses a
 # file system that was formatted without this feature.
 code_store = ["drivers_stmicroelectronics/code_store", "xila/code_store"]
+# Test only: install a program in the code store, reset the board during the
+# installation, and run the program (`tools/dev/renode_smoke.py --code-store`).
+test-code-store = [
+  "code_store",
+  "dep:sha2",
+  "dep:stackful",
+  "xila/native_stored_image",
+]
 # Test only: overflow the main stack at the start, to check that the overflow
 # faults at the stack guard instead of writing over the heap.
 test-stack-overflow = []
@@ -65,6 +73,8 @@ drivers_shared = { workspace = true, default-features = false, features = [
 embassy-sync = { workspace = true, optional = true }
 embassy-time = { workspace = true, optional = true }
 stm32-fmc = { version = "0.4", default-features = false, optional = true }
+sha2 = { version = "0.11", default-features = false, optional = true }
+stackful = { workspace = true, optional = true }
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = { version = "0.7" }
 embassy-stm32 = { version = "0.6", default-features = false, features = [
