@@ -7645,6 +7645,7 @@ dependencies = [
  "esp-radio",
  "esp-radio-rtos-driver",
  "esp-rtos",
+ "miniserde",
  "mipidsi",
  "nb 1.1.0",
  "portable-atomic",

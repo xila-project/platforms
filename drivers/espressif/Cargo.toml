@@ -37,6 +37,7 @@ embassy-time-queue-utils = { workspace = true, features = [
 ], optional = true }
 file_system = { workspace = true, optional = true }
 log = { workspace = true, optional = true }
+miniserde = { workspace = true, optional = true }
 shared = { workspace = true, optional = true }
 static_cell = { version = "2", optional = true }
 embedded-can = { version = "0.4", optional = true }
@@ -71,6 +72,7 @@ virtual_file_system = { workspace = true, optional = true }
 device = { workspace = true }
 io_error.workspace = true
 file_system = { workspace = true }
+miniserde = { workspace = true }
 network = { workspace = true }
 # The transport-independent logic of the USB human interface lower half is
 # host-tested in tests/human_interface.rs, which also builds the composite device
@@ -259,6 +261,7 @@ wifi = [
   "dep:file_system",
   "dep:io_error",
   "dep:log",
+  "dep:miniserde",
   "dep:network",
   "dep:portable-atomic",
   "dep:shared",

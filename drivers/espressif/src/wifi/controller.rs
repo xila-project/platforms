@@ -30,7 +30,7 @@ use file_system::{
     MountOperations, Size,
 };
 use io_error::{Kind as IoErrorKind, Result};
-use network::{GET_KIND, IS_LINK_UP, InterfaceKind};
+use network::{GET_HARDWARE_ADDRESS, GET_KIND, IS_LINK_UP, InterfaceKind, MacAddress};
 use shared::AnyByLayout;
 use task::TaskIdentifier;
 use virtual_file_system::VirtualFileSystem;
@@ -38,8 +38,7 @@ use virtual_file_system::VirtualFileSystem;
 use super::{
     INTERNAL_HEAP, MINIMUM_FREE_INTERNAL_HEAP, Peripherals, allocation, configuration,
     profile::{
-        Association, Profile, StaticAddress, address_for_station, forget_access_point,
-        needs_dhcp_restart, retry_station, validate_station,
+        Association, forget_access_point, needs_dhcp_restart, retry_station, validate_station,
     },
     startup::{self, Boot, Markers},
 };
@@ -94,7 +93,8 @@ fn update_state<R>(update: impl FnOnce(&mut State) -> R) -> R {
     STATE.lock(|state| update(&mut state.borrow_mut()))
 }
 
-pub(crate) struct StationControl;
+/// The hardware address lets Core send the first DHCP request with it.
+pub(crate) struct StationControl(pub(super) MacAddress);
 
 impl StationControl {
     pub fn link_up() -> bool {
@@ -109,6 +109,9 @@ impl StationControl {
     ) -> Result<()> {
         match command {
             GET_KIND::IDENTIFIER => *GET_KIND::cast_output(output)? = InterfaceKind::WiFi as u8,
+            GET_HARDWARE_ADDRESS::IDENTIFIER => {
+                *GET_HARDWARE_ADDRESS::cast_output(output)? = self.0;
+            }
             IS_LINK_UP::IDENTIFIER => *IS_LINK_UP::cast_output(output)? = Self::link_up() as u8,
             GET_WIFI_CAPABILITIES::IDENTIFIER => {
                 *GET_WIFI_CAPABILITIES::cast_output(output)? = WifiCapabilities {
@@ -285,13 +288,12 @@ pub(super) async fn run(
     heap: &'static MemoryManager,
     file_system: &'static VirtualFileSystem,
     task: TaskIdentifier,
-    profile: Option<Profile>,
+    profile: Option<WifiClientConfiguration>,
 ) {
-    let mut preferred = profile.as_ref().map(|profile| profile.station.clone());
+    let mut preferred = profile;
     let mut storage = Storage {
         file_system,
         task,
-        address: profile.and_then(|profile| profile.address),
         last_association: None,
     };
 
@@ -335,14 +337,8 @@ pub(super) async fn run(
         // memory (platforms#354). Keep the profile in memory when the file
         // cannot be read: a failed read must not drop a working profile.
         match configuration::load(file_system, task).await {
-            Ok(profile) => {
-                storage.address = profile.address;
-                preferred = Some(profile.station);
-            }
-            Err(IoErrorKind::NotFound) => {
-                storage.address = None;
-                preferred = None;
-            }
+            Ok(station) => preferred = Some(station),
+            Err(IoErrorKind::NotFound) => preferred = None,
             Err(error) => log::warning!("Wi-Fi: cannot reload the station profile ({error})"),
         }
         update_state(|state| state.busy = true);
@@ -450,7 +446,6 @@ pub(super) async fn run(
 struct Storage {
     file_system: &'static VirtualFileSystem,
     task: TaskIdentifier,
-    address: Option<StaticAddress>,
     last_association: Option<Association>,
 }
 
@@ -616,19 +611,11 @@ async fn drive(
                 retry.deadline = None;
                 *station = retry_station(station);
             }
-            let connected =
-                try_connect(radio, station, &mut retry, storage, preferred.as_ref()).await;
+            let connected = try_connect(radio, station, &mut retry, storage).await;
             if connected && save_on_success {
                 save_on_success = false;
                 *preferred = Some(retry_station(station));
-                match configuration::save(
-                    storage.file_system,
-                    storage.task,
-                    station,
-                    storage.address,
-                )
-                .await
-                {
+                match configuration::save(storage.file_system, storage.task, station).await {
                     Ok(()) => log::information!("Wi-Fi: station profile saved"),
                     Err(error) => {
                         update_state(|state| state.error = WifiConnectionErrorKind::DRIVER);
@@ -716,28 +703,17 @@ async fn try_connect(
     station: &WifiClientConfiguration,
     retry: &mut Retry,
     storage: &mut Storage,
-    preferred: Option<&WifiClientConfiguration>,
 ) -> bool {
     update_state(|state| state.connection = WifiConnectionState::CONNECTING);
     let result = async {
         let information = associate(radio, station).await?;
-        let addressing = match storage.address {
-            Some(address) if address_for_station(preferred, Some(address), station).is_none() => {
-                configuration::switch_to_dhcp(storage.file_system, storage.task, address)
-                    .await
-                    .map(|()| storage.address = None)
-            }
-            None if needs_dhcp_restart(
-                storage.last_association.as_ref(),
-                &station.ssid,
-                information.bssid,
-            ) =>
-            {
-                configuration::restart_dhcp(storage.file_system, storage.task).await
-            }
-            _ => Ok(()),
-        };
-        if let Err(error) = addressing {
+        if needs_dhcp_restart(
+            storage.last_association.as_ref(),
+            &station.ssid,
+            information.bssid,
+        ) && let Err(error) =
+            configuration::restart_dhcp(storage.file_system, storage.task).await
+        {
             stop_association(radio).await;
             log::warning!("Wi-Fi: cannot update addressing ({error})");
             return Err(WifiConnectionErrorKind::DRIVER);
