@@ -8,6 +8,7 @@ pub(crate) mod controller;
 mod device;
 mod layout;
 mod profile;
+mod startup;
 
 pub(crate) use allocation::internal_allocation_required;
 

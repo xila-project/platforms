@@ -566,10 +566,14 @@ after Wi-Fi stops
 
 The firmware records a startup marker before initializing the physical radio.
 A timer-group watchdog covers initialization and the first saved-profile
-association, including a vendor stall. If startup is interrupted, the next
-boot leaves the radio off and logs
-`Wi-Fi: previous startup was interrupted; radio stays off`. An explicit radio
-enable in Settings retries startup. ESP32-S3 QEMU has no emulated radio. Its
+association, including a vendor stall. A power cut also interrupts startup.
+Thus the next boot tries one more time and logs
+`Wi-Fi: previous startup was interrupted; trying once more`. If that startup is
+also interrupted, the next boot leaves the radio off and logs
+`Wi-Fi: previous startup was interrupted; radio stays off`. The boot after that
+one tries again. An explicit radio enable in Settings retries startup at once.
+A successful startup gives the automatic retry back ([decision 0101](../../../documentation/decisions/0101-retry-an-interrupted-wifi-startup-one-time.md)).
+ESP32-S3 QEMU has no emulated radio. Its
 Wi-Fi-enabled CI build reads a valid profile, reports radio unavailability
 and reaches login.
 
