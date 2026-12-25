@@ -12,8 +12,10 @@
 //! LittleFS partition, so an entry may already be there:
 //!
 //! - an executable entry, which an earlier boot mounted: it is replaced;
-//! - anything else (a file, a directory or a link): it is user data, so it is
-//!   kept, and that application is not mounted, with a warning.
+//! - an empty file without attributes, which a power loss during the creation
+//!   of an entry leaves: it is replaced;
+//! - anything else (a file, a directory or a link): it can be user data, so it
+//!   is kept, and that application is not mounted, with a warning.
 //!
 //! A failure never stops the start-up: the application is left out, with a
 //! warning, and the sessions start.
@@ -25,9 +27,10 @@
 //! (xila-project/platforms#506).
 
 use alloc::boxed::Box;
+use drivers_shared::root_file_system::free_application_entry;
 use xila::{
     executable::{ExecutableContext, ExecutableTrait, ExecutableWrapper},
-    file_system::{Kind, Permissions},
+    file_system::Permissions,
     log, task,
     virtual_file_system::{ItemStatic, VirtualFileSystem},
 };
@@ -161,44 +164,8 @@ async fn mount_application(
 ) {
     // Only the item construction is generic: one copy of the file system
     // steps serves every application.
-    if prepare_entry(virtual_file_system, task, path).await {
+    if free_application_entry(virtual_file_system, task, path).await {
         create_entry(virtual_file_system, task, path, item()).await;
-    }
-}
-
-/// Removes the entry of an earlier boot. Returns whether the path is free.
-async fn prepare_entry(
-    virtual_file_system: &'static VirtualFileSystem,
-    task: task::TaskIdentifier,
-    path: &'static str,
-) -> bool {
-    let statistics = virtual_file_system
-        .get_statistics_for_task(task, &path)
-        .await;
-    task::yield_now().await;
-    match statistics {
-        Ok(statistics) if statistics.kind == Kind::CharacterDevice => {
-            // An earlier boot's mount: replace it.
-            let removed = virtual_file_system.remove(task, path).await;
-            task::yield_now().await;
-            if let Err(error) = removed {
-                log::warning!("Xila: {path} is not mounted: cannot replace the old entry: {error}");
-                return false;
-            }
-            true
-        }
-        Ok(statistics) => {
-            log::warning!(
-                "Xila: {path} is not mounted: it holds a {:?}, which is kept",
-                statistics.kind
-            );
-            false
-        }
-        Err(xila::io_error::Kind::NotFound) => true,
-        Err(error) => {
-            log::warning!("Xila: {path} is not mounted: {error}");
-            false
-        }
     }
 }
 

@@ -538,30 +538,12 @@ async fn mount_application_executable(
     path: &'static str,
     executable: impl executable::ExecutableTrait + 'static,
 ) {
-    use xila::file_system::{Kind, Permissions};
+    use xila::file_system::Permissions;
 
-    match virtual_file_system
-        .get_statistics_for_task(task, &path)
+    if !drivers_shared::root_file_system::free_application_entry(virtual_file_system, task, path)
         .await
     {
-        Ok(statistics) if statistics.kind == Kind::CharacterDevice => {
-            if let Err(error) = virtual_file_system.remove(task, path).await {
-                log::warning!("Xila: {path} is not mounted: cannot replace the old entry: {error}");
-                return;
-            }
-        }
-        Ok(statistics) => {
-            log::warning!(
-                "Xila: {path} is not mounted: it holds a {:?}, which is kept",
-                statistics.kind
-            );
-            return;
-        }
-        Err(xila::io_error::Kind::NotFound) => {}
-        Err(error) => {
-            log::warning!("Xila: {path} is not mounted: {error}");
-            return;
-        }
+        return;
     }
     let wrapper = executable::ExecutableWrapper::new(executable, context);
     if let Err(error) = virtual_file_system

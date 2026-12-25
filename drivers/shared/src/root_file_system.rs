@@ -7,9 +7,11 @@
 
 use core::time::Duration;
 
-use file_system::{DirectBlockDevice, Size};
+use file_system::{DirectBlockDevice, Path, Size};
 use io_error::{Kind, Result};
 use little_fs::{FileSystem, Options};
+use task::TaskIdentifier;
+use virtual_file_system::{Directory, VirtualFileSystem};
 
 /// Mounts the root file system of `device` for a boot, and formats blank
 /// storage first. Returns `true` with the file system after a format.
@@ -71,4 +73,79 @@ fn holds_magic(device: &dyn DirectBlockDevice) -> Result<bool> {
         }
     }
     Ok(false)
+}
+
+/// Removes the entry of an earlier boot at `path`, before the firmware mounts
+/// a built-in application there. Returns whether the path is free.
+///
+/// The root file system keeps these entries. This function removes:
+///
+/// - a character device, which an earlier boot mounted;
+/// - an empty file without attributes. A power loss while LittleFS creates
+///   the entry of an application leaves this (platforms#509). It holds no
+///   data.
+///
+/// It keeps each other entry, which can be data of the user, and logs a
+/// warning. The task yields after the file system calls, so that other tasks
+/// run in between (platforms#506).
+pub async fn free_application_entry(
+    virtual_file_system: &VirtualFileSystem,
+    task: TaskIdentifier,
+    path: &str,
+) -> bool {
+    let statistics = virtual_file_system
+        .get_statistics_for_task(task, &path)
+        .await;
+    task::yield_now().await;
+    let replace = match statistics {
+        Ok(statistics) if statistics.kind == file_system::Kind::CharacterDevice => true,
+        Ok(statistics) => {
+            log::warning!(
+                "Xila: {path} is not mounted: it holds a {:?}, which is kept",
+                statistics.kind
+            );
+            return false;
+        }
+        Err(Kind::NotFound) => return true,
+        Err(Kind::MissingAttribute) => is_empty_file(virtual_file_system, task, path).await,
+        Err(error) => {
+            log::warning!("Xila: {path} is not mounted: {error}");
+            return false;
+        }
+    };
+    if !replace {
+        log::warning!(
+            "Xila: {path} is not mounted: it holds data without attributes, which is kept"
+        );
+        return false;
+    }
+    let removed = virtual_file_system.remove(task, path).await;
+    task::yield_now().await;
+    if let Err(error) = removed {
+        log::warning!("Xila: {path} is not mounted: cannot replace the old entry: {error}");
+        return false;
+    }
+    true
+}
+
+/// Whether `path` is a file of 0 bytes. An entry without attributes has no
+/// statistics, but its directory reports its kind and its size.
+async fn is_empty_file(
+    virtual_file_system: &VirtualFileSystem,
+    task: TaskIdentifier,
+    path: &str,
+) -> bool {
+    let path = Path::from_str(path);
+    let (Some(parent), Some(name)) = (path.go_parent(), path.get_file_name()) else {
+        return false;
+    };
+    let Ok(mut directory) = Directory::open(virtual_file_system, task, parent).await else {
+        return false;
+    };
+    while let Ok(Some(entry)) = directory.read().await {
+        if entry.name == name {
+            return entry.kind == file_system::Kind::File && entry.size == 0;
+        }
+    }
+    false
 }

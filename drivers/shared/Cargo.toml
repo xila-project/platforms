@@ -80,7 +80,12 @@ log-ring = [
   "drivers_core/log_device",
 ]
 # The root file system mount of the firmware, which formats only blank storage.
-root-file-system = ["dep:little_fs", "dep:log", "dep:task"]
+root-file-system = [
+  "dep:little_fs",
+  "dep:log",
+  "dep:task",
+  "dep:virtual_file_system",
+]
 default = ["network"]
 network = [
   "dep:portable-atomic-util",
@@ -189,7 +194,7 @@ cortex-m-executor = ["dep:cortex-m", "dep:embassy-executor", "dep:task"]
 testing_support = { workspace = true }
 digits = { workspace = true }
 users = { workspace = true }
-little_fs = { workspace = true }
+little_fs = { workspace = true, features = ["test_harness"] }
 task = { workspace = true, features = ["test_harness"] }
 testing = { workspace = true }
 drivers_std = { workspace = true }
