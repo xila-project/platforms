@@ -43,6 +43,12 @@ pub(super) fn needs_dhcp_restart(
     })
 }
 
+/// Returns whether DHCP must be restarted for the byte returned by
+/// `GET_DHCP_STATE`. An unknown byte is an error.
+pub(super) fn should_restart_dhcp(dhcp_state: u8) -> Result<bool> {
+    bool::try_from(dhcp_state).map_err(|_| Kind::InvalidArgument)
+}
+
 /// Makes the next association restart DHCP, for a radio that was off: the
 /// board can be in another place. No access point has the address zero.
 pub(super) fn forget_access_point(previous: &mut Option<Association>) {
@@ -100,6 +106,14 @@ mod policy_tests {
         // The radio was off.
         forget_access_point(&mut previous);
         assert!(needs_dhcp_restart(previous.as_ref(), &home, first));
+    }
+
+    #[test]
+    fn dhcp_restarts_only_when_dhcp_is_on() {
+        assert_eq!(should_restart_dhcp(0), Ok(false));
+        assert_eq!(should_restart_dhcp(1), Ok(true));
+        assert_eq!(should_restart_dhcp(2), Err(Kind::InvalidArgument));
+        assert_eq!(should_restart_dhcp(u8::MAX), Err(Kind::InvalidArgument));
     }
 
     #[test]
