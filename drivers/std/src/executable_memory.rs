@@ -24,7 +24,7 @@ use libc::{
 use native_loader::{Error, Region};
 
 /// The program-header limit of the native loader, which bounds the region count.
-const MAXIMUM_REGIONS: usize = 16;
+const MAXIMUM_REGIONS: usize = 32;
 
 /// Executable memory backed by one anonymous mapping per loaded image.
 ///
