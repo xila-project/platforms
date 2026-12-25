@@ -17,9 +17,11 @@ device = { workspace = true }
 embassy-sync = { workspace = true }
 stackful = { workspace = true, optional = true }
 native_loader = { workspace = true, optional = true }
-# Use the minimal shell (plus the time commands, which operate the real-time
-# clock this firmware mounts); the board Wi-Fi feature adds the network ones.
+# Use the minimal shell (plus the file utilities, and the time commands, which
+# operate the real-time clock this firmware mounts); the board Wi-Fi feature adds
+# the network ones.
 command_line_shell = { workspace = true, default-features = false, features = [
+  "file-utilities",
   "time-commands",
 ] }
 critical-section = { workspace = true }

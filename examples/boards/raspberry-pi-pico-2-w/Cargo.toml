@@ -44,7 +44,9 @@ development_transfer = [
 xila = { workspace = true, default-features = false, features = [
   "task_metrics",
 ] }
-command_line_shell = { workspace = true, default-features = false }
+command_line_shell = { workspace = true, default-features = false, features = [
+  "file-utilities",
+] }
 transfer_application = { workspace = true, optional = true }
 device = { workspace = true, optional = true }
 drivers_core = { workspace = true, features = ["hash"] }
