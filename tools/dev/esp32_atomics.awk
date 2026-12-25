@@ -5,7 +5,9 @@
 #
 # It prints the functions that arm SCOMPARE1 (WSR.SCOMPARE1 or XSR.SCOMPARE1)
 # and then use the ESP32 compare-and-set instruction S32C1I within the next
-# eight instructions, except the function named by `allowed`.
+# eight instructions, except the function named by `allowed`. For each use in
+# such a function, stderr gets the symbol, the addresses and the instructions,
+# so that the log of a failed build shows the code without the firmware ELF.
 #
 # The disassembler also reads the literal pools and the data that the linker
 # places after the code of a function, and these bytes can decode as the
@@ -27,6 +29,20 @@
 # added to the list; the skipped runs and bytes are counted and reported on
 # stderr.
 #
+# A literal pool can also follow the code of a function without a symbol of
+# its own (platforms#754: 9 KB of the crate `network`, where some bytes
+# decode as `entry a1` and restart the scan). The pool proves itself: L32R
+# loads each of its words. A use outside the size of a function is ignored
+# when its write to SCOMPARE1 or its S32C1I lies in a word that an L32R loads,
+# because such bytes are data. Only an L32R inside the size of a function
+# symbol counts. The size of a C function also holds padding and jump tables,
+# and these bytes can decode as L32R. In the firmware of platforms#754, 156 of
+# the 86,092 counted L32R point into the code of another function. Therefore a
+# use inside the size of its own function is never ignored.
+#
+# Limit: a real use outside each size, in a function without a symbol or
+# without a size, is ignored when such bytes point at it.
+#
 # Limit: a skipped run continues up to the next label. Code without a symbol
 # that the linker places directly after a known data label is skipped with
 # it. In the WT32-SC01 firmware every skipped run was checked to hold only
@@ -47,6 +63,11 @@
 # before it. The third operand of S32C1I is the byte offset of the access
 # (0 to 1020, in steps of 4), not a shift, so the operand value cannot tell a
 # real use from a mis-decoded pool constant.
+
+# Whether the instruction of 3 bytes at `address` overlaps a literal word.
+function is_literal(address) {
+    return (int(address / 4) in literal) || (int((address + 2) / 4) in literal)
+}
 
 # A v0 mangled Rust name. A C symbol such as `_ResetVector` also starts with
 # `_R`, but no path tag follows.
@@ -119,6 +140,9 @@ FNR == NR {
     if (skipping) skipped_bytes += hex_number($1) - previous_address
     name = substr($2, 2, length($2) - 3)
     start = hex_number($1)
+    entry_again = ""
+    history[FNR % 5] = $0
+    history_line[FNR % 5] = FNR
     rust = is_rust_name(name)
     skipping = is_data_label(name, start)
     if (skipping) skipped_runs++
@@ -128,6 +152,9 @@ FNR == NR {
     # of the function, can sit between the write and S32C1I, so the window
     # continues across it, and the use counts for the label of the write.
     if (skipping || (start in function_symbol)) armed = 0
+    # A local label, or a function symbol without a size, does not end the size
+    # of the function that contains it.
+    if (start in code_end) function_end = code_end[start]
     next
 }
 {
@@ -138,22 +165,63 @@ FNR == NR {
         previous_address = address
         next
     }
+    history[FNR % 5] = $0
+    history_line[FNR % 5] = FNR
     # A function without a symbol after a Rust function: scan it.
-    if (rust && $2 == "entry" && $3 == "a1," && (start in code_end) && address >= code_end[start])
+    if (rust && $2 == "entry" && $3 == "a1," && (start in code_end) && address >= code_end[start]) {
         rust = 0
+        entry_again = $1
+    }
     # Without a size, or for a symbol that is not Rust, every byte of the run
     # counts as code.
     in_code = (rust && (start in code_end)) ? address < code_end[start] : 1
+    if ($2 == "l32r" && (start in code_end) && address < code_end[start])
+        literal[int(hex_number($4) / 4)] = 1
     if (name == "save_context" && $2 == "rsr.scompare1") saves = 1
     if (name == "restore_context" && $2 == "wsr.scompare1") restores = 1
-    if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) { armed = 8; armed_name = name; next }
-    if ($2 == "s32c1i" && armed > 0 && in_code) count[armed_name]++
+    if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) {
+        armed = 8
+        armed_name = name
+        armed_address = address
+        # The report starts with the four lines before the write.
+        instructions = ""
+        for (line = FNR - 4; line <= FNR; line++)
+            if (history_line[line % 5] == line) instructions = instructions "  " history[line % 5] "\n"
+        place = sprintf("symbol at %x, ", start)
+        if (!(start in code_end)) place = place "size unknown"
+        else {
+            place = place sprintf("%d bytes", code_end[start] - start)
+            if (address >= code_end[start]) place = place ", write after its end"
+            if (entry_again != "") place = place ", code again from `entry a1` at " entry_again
+        }
+        next
+    }
+    if (armed > 0) instructions = instructions "  " $0 "\n"
+    # The words that L32R loads are known only at the end of the file.
+    if ($2 == "s32c1i" && armed > 0 && in_code) {
+        ++found
+        use_name[found] = armed_name
+        use_write[found] = armed_address
+        use_access[found] = address
+        use_sized[found] = address < function_end
+        use_report[found] = "esp32_atomics: use in " armed_name " (" place ")\n" instructions
+    }
     if (armed > 0) armed--
     previous_address = address
 }
 END {
     print "esp32_atomics: skipped " (skipped_runs + 0) " data runs, " \
         (skipped_bytes + 0) " bytes (known data label)" > "/dev/stderr"
+    for (use = 1; use <= found; use++) {
+        if (!use_sized[use] && (is_literal(use_write[use]) || is_literal(use_access[use]))) {
+            ignored++
+            continue
+        }
+        name = use_name[use]
+        count[name]++
+        uses[name] = uses[name] use_report[use]
+    }
+    print "esp32_atomics: ignored " (ignored + 0) " pairs in literal words" > "/dev/stderr"
     if (!(allowed in count)) print "(no use in " allowed ")"
     # `for (name in count)` has no defined order: sort the names, so that each
     # awk prints the same output.
@@ -181,6 +249,7 @@ END {
             precompiled = 1
         } else {
             print name
+            printf "%s", uses[name] > "/dev/stderr"
         }
     }
     if (precompiled && !(saves && restores))

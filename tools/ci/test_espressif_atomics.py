@@ -101,6 +101,17 @@ class Esp32Atomics(unittest.TestCase):
         self.assertNotIn(ALLOWED, output)
         self.assertNotIn("(no use in", output)
 
+    def test_each_reported_use_shows_its_instructions(self):
+        output, _, report = self.filter("compare_and_set")
+        # The log of a failed build then shows the code of the use. The
+        # function names stay the only output that fails the build.
+        self.assertEqual(output.splitlines(), ["real_compare_and_set"])
+        self.assertIn("esp32_atomics: use in real_compare_and_set (symbol at ", report)
+        self.assertIn("wsr.scompare1\ta2", report)
+        self.assertIn("s32c1i\ta4, a2, 40", report)
+        # The allowed function is not an offender and gets no report.
+        self.assertNotIn(f"use in {ALLOWED}", report)
+
     def test_a_literal_pool_is_not_reported(self):
         output, disassembly, _ = self.filter("literal_pool")
         # Pool bytes past the end of the function's code decode as
@@ -132,6 +143,33 @@ class Esp32Atomics(unittest.TestCase):
         self.assertNotIn("(no use in", output)
         self.assertIn("skipped 1 data runs", report)
 
+    def test_words_that_l32r_loads_are_not_reported(self):
+        output, disassembly, report = self.filter("literal_words")
+        # The pool after the clone function decodes as ENTRY, which restarts
+        # the scan, and as WSR.SCOMPARE1 + S32C1I.
+        self.assertIn("s32c1i\ta4, a2, 28", disassembly)
+        self.assertNotIn("_RNvCs1_4pool5clone", output)
+        self.assertIn("ignored 1 pairs in literal words", report)
+        # The real use is still reported.
+        self.assertIn("s32c1i\ta4, a2, 40", disassembly)
+        self.assertEqual(output.splitlines(), ["real_compare_and_set"])
+
+    def test_literal_words_hide_only_what_is_outside_each_function(self):
+        output, _, report = self.filter("literal_limits")
+        # Reported: the two real pairs in functions, although bytes in the
+        # size of another function decode as L32R of them, and the two pairs
+        # that end and start beside a literal word, the first although bytes
+        # outside each size decode as L32R of it. Ignored: the two pairs of
+        # bytes with one instruction in a literal word, the second only with
+        # its last byte.
+        self.assertEqual(output.splitlines(), [
+            "_RNvCs1_6limits5after",
+            "_RNvCs1_6limits6before",
+            "real_compare_and_set",
+            "split_compare_and_set",
+        ])
+        self.assertIn("ignored 2 pairs in literal words", report)
+
     def test_runs_at_unflagged_labels_are_scanned(self):
         output, disassembly, _ = self.filter("unknown_labels")
         # A global function without `.type` has no F flag in the symbol
@@ -161,13 +199,19 @@ class Esp32Atomics(unittest.TestCase):
         self.assertNotIn(ALLOWED, output)
 
     def test_a_function_without_a_symbol_after_a_rust_function_is_reported(self):
-        output, disassembly, _ = self.filter("static_function_after_rust")
+        output, disassembly, report = self.filter("static_function_after_rust")
         # The static function follows a Rust symbol past its size. Its ENTRY
         # instruction starts code again. `_ResetVector` is not a Rust name,
         # so its size does not limit the check. The names come out sorted.
         self.assertIn("s32c1i\ta4, a2, 8", disassembly)
         self.assertIn("s32c1i\ta4, a2, 12", disassembly)
         self.assertEqual(output.splitlines(), ["_RNvCs1_4pool5owner", "_ResetVector"])
+        # The report tells that the use is not in the code of the Rust symbol.
+        self.assertRegex(
+            report,
+            r"use in _RNvCs1_4pool5owner \(symbol at [0-9a-f]+, \d+ bytes, write after its end, "
+            r"code again from `entry a1` at [0-9a-f]+:\)",
+        )
 
     def test_a_function_without_a_size_is_reported(self):
         output, disassembly, _ = self.filter("size_zero")
