@@ -114,13 +114,21 @@ const CACHE_SIZE: usize = 256;
 /// [`internal_real_time_clock`].
 const BUILD_EPOCH: u64 = parse_decimal(env!("XILA_BUILD_EPOCH"));
 
+/// [`BUILD_EPOCH`] as a signed number. The conversion is a constant, because a
+/// conversion in two functions keeps its check and its message in the image.
+const SIGNED_BUILD_EPOCH: i64 = {
+    assert!(
+        BUILD_EPOCH <= i64::MAX as u64,
+        "the build epoch fits in an i64"
+    );
+    BUILD_EPOCH as i64
+};
+
 /// The build date as a UTC timestamp: the initial clock value at boot, the
 /// floor for real-time clock readings that may seed UTC, and the floor for
 /// answers from the network.
 fn build_date() -> time::Timestamp {
-    time::Timestamp::from_seconds(
-        i64::try_from(BUILD_EPOCH).expect("the build epoch fits in an i64"),
-    )
+    time::Timestamp::from_seconds(SIGNED_BUILD_EPOCH)
 }
 
 /// Set up the internal real-time clock of the chip for [`Board::real_time_clock`].
@@ -130,7 +138,7 @@ pub fn internal_real_time_clock(
 ) -> &'static InternalRealTimeClock {
     Box::leak(Box::new(InternalRealTimeClock::new(
         esp_hal::rtc_cntl::Rtc::new(timer),
-        i64::try_from(BUILD_EPOCH).expect("the build epoch fits in an i64"),
+        SIGNED_BUILD_EPOCH,
     )))
 }
 
