@@ -1173,6 +1173,46 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         # The page of the browser demonstration answers the requests of Dashboard.
         self.assertEqual(browser, sorted([*native, 'dashboard']))
 
+    def test_wt32_sc01_plus_boot_workflow_is_advisory_and_filtered(self):
+        workflow = yaml.safe_load(read('.github/workflows/wt32-sc01-plus-boot.yml'))
+        # YAML 1.1 reads the key `on` as `true`.
+        triggers = workflow[True]
+        paths = triggers['pull_request']['paths']
+        for expected in (
+            'examples/boards/wt32-sc01-plus/bootloader/**',
+            'examples/boards/wt32-sc01-plus/bootloader.bin',
+            'examples/boards/wt32-sc01-plus/layout.toml',
+            'examples/boards/wt32-sc01-plus/manifest*.toml',
+            'tools/dev/build_espressif_bootloader.sh',
+            'tools/dev/espressif_rollback.py',
+            'mise.toml',
+            '.github/workflows/wt32-sc01-plus-boot.yml',
+        ):
+            self.assertIn(expected, paths)
+        self.assertIn('schedule', triggers)
+        self.assertIn('workflow_dispatch', triggers)
+        self.assertEqual(workflow['permissions'], {'contents': 'read'})
+        jobs = workflow['jobs']
+        self.assertEqual(set(jobs), {'bootloader', 'rollback'})
+        self.assertFalse(set(jobs) & set(BRANCH_RULE_JOBS))
+        for name, job in jobs.items():
+            self.assertIn('timeout-minutes', job, name)
+            checkout = next(step for step in job['steps']
+                            if step.get('uses', '').startswith('actions/checkout@'))
+            self.assertIs(checkout['with'].get('persist-credentials'), False, name)
+            for step in job['steps']:
+                self.assertRegex(step['name'], r'^(Setup|Validate|Test|Report) \| ')
+                self.assertNotIn('apt-get', step.get('run', ''), step['name'])
+        self.assertIn('mise run check:wt32-sc01-plus-bootloader',
+                      [step.get('run') for step in jobs['bootloader']['steps']])
+        self.assertIn('mise run test:wt32-sc01-plus-rollback',
+                      [step.get('run') for step in jobs['rollback']['steps']])
+        mise = tomllib.loads(read('mise.toml'))
+        for task in ('check:wt32-sc01-plus-bootloader', 'test:wt32-sc01-plus-rollback'):
+            self.assertIn(task, mise['tasks'])
+        for pin in ('esp_idf_version', 'esp_idf_commit', 'esp_qemu_version', 'espflash_version'):
+            self.assertNotIn('latest', mise['vars'][pin])
+
 
 if __name__ == '__main__':
     unittest.main()
