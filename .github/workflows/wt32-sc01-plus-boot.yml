@@ -1,0 +1,92 @@
+name: WT32-SC01 Plus boot
+
+# Advisory boot chain checks for the WT32-SC01 Plus (platforms#582).
+#
+# Both jobs download large tools or build the full firmware, so they run only
+# when a boot chain path changes, once a week, or on manual dispatch. The
+# branch rule "Protect main" does not require them.
+on:
+  pull_request:
+    paths:
+      - "examples/boards/wt32-sc01-plus/bootloader/**"
+      - "examples/boards/wt32-sc01-plus/bootloader.bin"
+      - "examples/boards/wt32-sc01-plus/layout.toml"
+      - "examples/boards/wt32-sc01-plus/manifest*.toml"
+      - "examples/boards/wt32-sc01-plus/Cargo.toml"
+      - "examples/boards/wt32-sc01-plus/build.rs"
+      - "examples/boards/wt32-sc01-plus/main_stack.x"
+      - "tools/dev/build_espressif_bootloader.sh"
+      - "tools/dev/build_espressif_image.sh"
+      - "tools/dev/espressif_rollback.py"
+      - "tools/dev/install_espressif_emulator.sh"
+      - "mise.toml"
+      - ".github/workflows/wt32-sc01-plus-boot.yml"
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wt32-sc01-plus-boot-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_BUILD_WARNINGS: deny
+  MISE_ENV: ci
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bootloader:
+    # Advisory: the branch rule "Protect main" does not name this job.
+    name: "Validate / WT32-SC01 Plus bootloader"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: "Setup | Checkout sources"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Setup | Activate mise"
+        uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
+      - name: "Validate | WT32-SC01 Plus bootloader matches ESP-IDF build"
+        run: mise run check:wt32-sc01-plus-bootloader
+
+  rollback:
+    # Advisory: the branch rule "Protect main" does not name this job.
+    name: "Test / WT32-SC01 Plus rollback in QEMU"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Keep incremental compilation off, so that firmware from the build cache
+      # is the same as firmware from a clean build.
+      MBX_EAGER_INCREMENTAL: "0"
+      MBX_SHARED_INCREMENTAL: "0"
+    steps:
+      - name: "Setup | Checkout sources"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Setup | Toolchain and build cache"
+        uses: ./.github/actions/setup-espressif
+        with:
+          xtensa: true
+          cache-generation: v1-platforms-esp32s3
+      - name: "Setup | Native build and flasher dependencies"
+        run: mise run ci:packages-espressif
+      - name: "Setup | Locked npm dependencies"
+        # Xila's graphics converts its fonts with the locked `lv_font_conv`.
+        run: mise run ci:deps-npm
+      - name: "Test | Trial boot and rollback in QEMU"
+        run: mise run test:wt32-sc01-plus-rollback
+      - name: "Report | Upload rollback emulator logs"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wt32-sc01-plus-rollback-logs
+          path: target/espressif-emulator/runs/rollback.*/*.log
+          if-no-files-found: ignore
+          retention-days: 30
