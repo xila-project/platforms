@@ -24,7 +24,7 @@
 
 #[cfg(target_os = "linux")]
 use std::os::fd::AsFd;
-#[cfg(any(target_os = "linux", all(unix, feature = "volume_statistics")))]
+#[cfg(unix)]
 use std::os::fd::AsRawFd;
 use std::{
     io::{Read, Seek, SeekFrom, Write},
@@ -41,12 +41,10 @@ use cap_std::{
     fs::{Dir, OpenOptions, ReadDir},
     time::{SystemClock, SystemTime},
 };
-#[cfg(feature = "volume_statistics")]
-use file_system::VolumeStatistics;
 use file_system::{
     AccessFlags, AttributeFlags, AttributeOperations, Attributes, BaseOperations, Context,
     CreateFlags, DirectoryOperations, Entry, FileOperations, FileSystemOperations, Flags, Kind,
-    MountOperations, Path, Permissions, Position, Size, Time,
+    MountOperations, Path, Permissions, Position, Size, Time, VolumeStatistics,
 };
 use io_error::Result;
 
@@ -743,7 +741,7 @@ fn map_io_error_kind(kind: std::io::ErrorKind) -> io_error::Kind {
 }
 
 /// Calls `fstatvfs` on an open directory descriptor and converts its fields.
-#[cfg(all(feature = "volume_statistics", unix))]
+#[cfg(unix)]
 fn read_volume_statistics_fd(descriptor: std::os::fd::RawFd) -> Result<VolumeStatistics> {
     let mut statistics = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
     // SAFETY: `descriptor` is passed directly to `fstatvfs`, and `statistics`
@@ -765,7 +763,7 @@ fn read_volume_statistics_fd(descriptor: std::os::fd::RawFd) -> Result<VolumeSta
     )
 }
 
-#[cfg(all(feature = "volume_statistics", unix))]
+#[cfg(unix)]
 fn volume_statistics_from_values(
     fragment_size: u64,
     block_size: u64,
@@ -789,7 +787,6 @@ fn volume_statistics_from_values(
 }
 
 impl FileSystemOperations for HostFileSystem {
-    #[cfg(feature = "volume_statistics")]
     fn get_volume_statistics(&self) -> Result<VolumeStatistics> {
         #[cfg(unix)]
         {
@@ -2733,7 +2730,7 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
-    #[cfg(all(feature = "volume_statistics", unix))]
+    #[cfg(unix)]
     #[test]
     fn reports_volume_statistics_for_root_and_after_unmount() {
         let root = temp_root();
@@ -2762,7 +2759,7 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
-    #[cfg(all(feature = "volume_statistics", unix))]
+    #[cfg(unix)]
     #[test]
     fn maps_fstatvfs_failure_to_io_error() {
         assert_eq!(
@@ -2771,7 +2768,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "volume_statistics", unix))]
+    #[cfg(unix)]
     #[test]
     fn converts_volume_statistics_including_sizes_above_32_bits() {
         let large_blocks = (u32::MAX as u64) + 10;
