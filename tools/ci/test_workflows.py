@@ -1161,7 +1161,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         profiles = ROOT / 'tools/fs_image/profiles'
         native = (profiles / 'native.txt').read_text().splitlines()
         browser = (profiles / 'browser.txt').read_text().splitlines()
-        self.assertEqual(native, ['calculator', 'clock', 'digits', 'pixel_painter', 'serpent', 'story_writer', 'synth', 'text_editor', 'tile_merge', 'weather'])
+        self.assertEqual(native, ['calculator', 'clock', 'digits', 'hardware_lab', 'pixel_painter', 'serpent', 'story_writer', 'synth', 'text_editor', 'tile_merge', 'weather'])
         # The page of the browser demonstration answers the requests of Dashboard.
         self.assertEqual(browser, sorted([*native, 'dashboard']))
 

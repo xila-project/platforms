@@ -2,6 +2,7 @@ calculator
 clock
 dashboard
 digits
+hardware_lab
 pixel_painter
 serpent
 story_writer

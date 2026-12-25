@@ -50,7 +50,7 @@ the canvas.
 
 ## Running guest WebAssembly applications
 
-Calculator, Clock, Dashboard, Digits, Pixel Painter, Serpent, Story Writer, Synth, Text Editor,
+Calculator, Clock, Dashboard, Digits, Hardware Lab, Pixel Painter, Serpent, Story Writer, Synth, Text Editor,
 Tile Merge and Weather are provisioned in
 `seed.img` at build time, along with their shortcuts. Memory starts with that
 image on every page load. A new saved disk starts with the same image and
@@ -401,6 +401,17 @@ operators and a smaller loader limit (decision 0062). The model needs about
 850 KB of memory while it is open. `mise run image:browser` includes the pinned,
 signed Story Writer release in the reference image.
 
+## Hardware Lab
+
+Hardware Lab inspects, configures and drives the GPIO lines of `/devices/gpio`.
+A browser has no pins. The default `virtual-gpio` feature mounts four virtual
+lines, `pin0` to `pin3`. The driver connects `pin0` to `pin1` and `pin2` to
+`pin3`, and `pin3` is an input only. To see a signal, select `pin0`, set the
+mode to output and select **Apply** twice. Then select `pin1`, set the mode to
+input and select **Apply**: `pin1` reads the level of `pin0`. No electrical
+circuit exists, so the pull resistor and output stage options change only the
+levels that the driver calculates.
+
 ## Design decisions
 
 Design decisions that concern this crate:
@@ -421,3 +432,4 @@ Design decisions that concern this crate:
 - [0077. Stage browser application uploads on the selected disk](../../documentation/decisions/0077-stage-browser-application-uploads.md)
 - [0084. Test the browser demonstration before publication](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)
 - [0092. Show Dashboard with simulated data in the browser demonstration](../../documentation/decisions/0092-show-dashboard-with-simulated-data-in-the-browser.md)
+- [0098. Seed Hardware Lab in the browser and native images](../../documentation/decisions/0098-seed-hardware-lab-in-browser-and-native-images.md)

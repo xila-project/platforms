@@ -8,7 +8,7 @@
 set -euo pipefail
 
 directory="${1:?usage: optimize_wasm.sh <release-wasm-directory>}"
-for application in calculator clock weather pixel_painter text_editor synth digits tile_merge serpent story_writer dashboard; do
+for application in calculator clock weather pixel_painter text_editor synth digits hardware_lab tile_merge serpent story_writer dashboard; do
   module="$directory/$application.wasm"
   # The enabled proposals are exactly those the host accepts: keep them in
   # sync with xila-project/applications executables/wasm/src/host/engine.rs

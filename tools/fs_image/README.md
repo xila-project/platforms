@@ -127,9 +127,9 @@ applications keep their data per user. Repeating a build with identical
 inputs and tool versions produces identical bytes; host file permissions and
 modification times do not enter the image.
 
-The native and browser profiles both contain Calculator, Clock, Digits, Pixel
-Painter, Serpent, Story Writer, Synth, Text Editor, Tile Merge and Weather. The
-browser profile also contains Dashboard, which shows simulated data there
+The native and browser profiles both contain Calculator, Clock, Digits, Hardware
+Lab, Pixel Painter, Serpent, Story Writer, Synth, Text Editor, Tile Merge and
+Weather. The browser profile also contains Dashboard, which shows simulated data there
 ([decision 0092](../../documentation/decisions/0092-show-dashboard-with-simulated-data-in-the-browser.md)). In the browser, Weather and `web_request` reach the network through the `fetch`-backed
 `https_client` device, so they only work against servers that allow cross-origin requests.
 Both include native application shortcuts. The `nano-33-ble` and `headless`

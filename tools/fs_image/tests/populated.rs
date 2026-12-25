@@ -111,6 +111,7 @@ fn browser_and_native_bundles_contain_their_declared_apps() {
         "clock",
         "dashboard",
         "digits",
+        "hardware_lab",
         "pixel_painter",
         "synth",
         "text_editor",
@@ -148,13 +149,14 @@ fn browser_and_native_bundles_contain_their_declared_apps() {
         // Only the page of the browser answers the requests of Dashboard.
         let dashboard = if profile == "wasm" { "dashboard," } else { "" };
         assert!(text.contains(&format!(
-            "calculator,clock,{dashboard}digits,pixel_painter,serpent,story_writer,synth,text_editor"
+            "calculator,clock,{dashboard}digits,hardware_lab,pixel_painter,serpent,story_writer,synth,text_editor"
         )));
         let image = fs::read(f.0.join(format!("{image_name}.img"))).unwrap();
         let contains = |content: &[u8]| image.windows(content.len()).any(|bytes| bytes == content);
         assert!(text.contains(",tile_merge,"), "{image_name}");
         for app in [
             "digits",
+            "hardware_lab",
             "serpent",
             "story_writer",
             "synth",
@@ -243,6 +245,7 @@ fn missing_bundle_is_an_error_without_output() {
         "clock",
         "dashboard",
         "digits",
+        "hardware_lab",
         "pixel_painter",
         "serpent",
         "story_writer",
@@ -327,6 +330,7 @@ fn both_profiles_require_the_digits_bundle() {
         "calculator",
         "clock",
         "dashboard",
+        "hardware_lab",
         "pixel_painter",
         "synth",
         "text_editor",
