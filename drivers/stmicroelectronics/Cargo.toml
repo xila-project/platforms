@@ -19,10 +19,8 @@ code_store = ["dep:code_store"]
 # Independent watchdog (IWDG).
 watchdog = ["peripherals/watchdog", "task/watchdog"]
 
-[dependencies]
-code_store = { workspace = true, optional = true }
-
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+code_store = { workspace = true, optional = true }
 embassy-sync = { workspace = true }
 embassy-time = { workspace = true }
 embassy-futures = { workspace = true }
@@ -52,6 +50,7 @@ stm32-fmc = { version = "0.4", default-features = false, optional = true }
 
 # The hardware-independent modules are tested on the host.
 [target.'cfg(not(target_os = "none"))'.dev-dependencies]
+code_store = { workspace = true }
 embassy-sync = { workspace = true }
 embassy-futures = { workspace = true }
 embassy-time = { workspace = true, features = ["std", "generic-queue-8"] }
