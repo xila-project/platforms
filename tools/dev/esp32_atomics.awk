@@ -29,6 +29,14 @@
 # added to the list; the skipped runs and bytes are counted and reported on
 # stderr.
 #
+# A literal pool can also follow the code of a function without a symbol of
+# its own (platforms#754: 9 KB of the crate `network`, where some bytes
+# decode as `entry a1` and restart the scan). The pool proves itself: L32R
+# loads each of its words. A use is ignored when its write to SCOMPARE1 or its
+# S32C1I lies in a word that an L32R loads, because such bytes are data, not
+# instructions. Only an L32R inside the size of a function symbol counts, so
+# that bytes that only decode as L32R cannot hide a use.
+#
 # Limit: a skipped run continues up to the next label. Code without a symbol
 # that the linker places directly after a known data label is skipped with
 # it. In the WT32-SC01 firmware every skipped run was checked to hold only
@@ -49,6 +57,11 @@
 # before it. The third operand of S32C1I is the byte offset of the access
 # (0 to 1020, in steps of 4), not a shift, so the operand value cannot tell a
 # real use from a mis-decoded pool constant.
+
+# Whether the instruction of 3 bytes at `address` overlaps a literal word.
+function is_literal(address) {
+    return (int(address / 4) in literal) || (int((address + 2) / 4) in literal)
+}
 
 # A v0 mangled Rust name. A C symbol such as `_ResetVector` also starts with
 # `_R`, but no path tag follows.
@@ -153,11 +166,14 @@ FNR == NR {
     # Without a size, or for a symbol that is not Rust, every byte of the run
     # counts as code.
     in_code = (rust && (start in code_end)) ? address < code_end[start] : 1
+    if ($2 == "l32r" && (start in code_end) && address < code_end[start])
+        literal[int(hex_number($4) / 4)] = 1
     if (name == "save_context" && $2 == "rsr.scompare1") saves = 1
     if (name == "restore_context" && $2 == "wsr.scompare1") restores = 1
     if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) {
         armed = 8
         armed_name = name
+        armed_address = address
         # The report starts with the four lines before the write.
         instructions = ""
         for (line = FNR - 4; line <= FNR; line++)
@@ -172,9 +188,13 @@ FNR == NR {
         next
     }
     if (armed > 0) instructions = instructions "  " $0 "\n"
+    # The words that L32R loads are known only at the end of the file.
     if ($2 == "s32c1i" && armed > 0 && in_code) {
-        count[armed_name]++
-        uses[armed_name] = uses[armed_name] "esp32_atomics: use in " armed_name " (" place ")\n" instructions
+        ++found
+        use_name[found] = armed_name
+        use_write[found] = armed_address
+        use_access[found] = address
+        use_report[found] = "esp32_atomics: use in " armed_name " (" place ")\n" instructions
     }
     if (armed > 0) armed--
     previous_address = address
@@ -182,6 +202,16 @@ FNR == NR {
 END {
     print "esp32_atomics: skipped " (skipped_runs + 0) " data runs, " \
         (skipped_bytes + 0) " bytes (known data label)" > "/dev/stderr"
+    for (use = 1; use <= found; use++) {
+        if (is_literal(use_write[use]) || is_literal(use_access[use])) {
+            ignored++
+            continue
+        }
+        name = use_name[use]
+        count[name]++
+        uses[name] = uses[name] use_report[use]
+    }
+    print "esp32_atomics: ignored " (ignored + 0) " pairs in literal words" > "/dev/stderr"
     if (!(allowed in count)) print "(no use in " allowed ")"
     # `for (name in count)` has no defined order: sort the names, so that each
     # awk prints the same output.

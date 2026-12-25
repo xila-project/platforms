@@ -143,6 +143,18 @@ class Esp32Atomics(unittest.TestCase):
         self.assertNotIn("(no use in", output)
         self.assertIn("skipped 1 data runs", report)
 
+    def test_words_that_l32r_loads_are_not_reported(self):
+        output, disassembly, report = self.filter("literal_words")
+        # The pool after the clone function decodes as ENTRY, which restarts
+        # the scan, and as WSR.SCOMPARE1 + S32C1I.
+        self.assertIn("s32c1i\ta4, a2, 28", disassembly)
+        self.assertNotIn("_RNvCs1_4pool5clone", output)
+        self.assertIn("ignored 1 pairs in literal words", report)
+        # The real use is still reported, also when bytes outside each symbol
+        # decode as L32R of its address.
+        self.assertIn("s32c1i\ta4, a2, 40", disassembly)
+        self.assertEqual(output.splitlines(), ["real_compare_and_set"])
+
     def test_runs_at_unflagged_labels_are_scanned(self):
         output, disassembly, _ = self.filter("unknown_labels")
         # A global function without `.type` has no F flag in the symbol

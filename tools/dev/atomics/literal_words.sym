@@ -1,0 +1,11 @@
+
+literal_words.elf:     file format elf32-xtensa-le
+
+SYMBOL TABLE:
+42000000 l    d  .text	00000000 .text
+42000010 g     F .text	0000000b xila_esp32_hardware_compare_and_set
+42000030 g     F .text	0000000e _RNvCs1_4pool5owner
+42000000 g     F .text	00000010 real_compare_and_set
+4200001c g     F .text	00000005 _RNvCs1_4pool5clone
+
+
