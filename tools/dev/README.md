@@ -96,6 +96,8 @@ port open.
 Pass `--user NAME` to choose the account name. The default is `administrator`.
 Use `--first-login` to require a fresh image, or `--already-root` to use an
 existing root shell. Use an empty passphrase file for an open network.
+If the network is open and the passphrase file is not empty, the helper runs
+`wifi forget` and reports an error. Examine the network name in that case.
 
 The helper sends passwords only after matching the corresponding prompts.
 It reports the result without printing the serial transcript. New profiles
