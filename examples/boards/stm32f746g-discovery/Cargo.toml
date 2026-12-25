@@ -12,6 +12,7 @@ workspace = true
 terminal-interrupt = [
   "drivers_stmicroelectronics/terminal-interrupt",
   "command_line_shell/terminal-interrupt",
+  "transfer_application?/terminal-interrupt",
 ]
 # Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
