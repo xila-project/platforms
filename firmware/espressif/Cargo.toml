@@ -77,7 +77,13 @@ terminal-interrupt = [
   "command_line_shell/terminal-interrupt",
 ]
 default = ["shell"]
-services = ["xila/services", "drivers_espressif/service-guard"]
+# The installer must also install the services of a package. It does so only if
+# `package-installer` is on.
+services = [
+  "xila/services",
+  "drivers_espressif/service-guard",
+  "package?/package-services",
+]
 # The console shell remains available with any of these features off.
 shell = [
   "shell-completion",

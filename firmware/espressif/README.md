@@ -52,6 +52,10 @@ Enable the board feature `services` to start programs before login.
 The feature is off by default. It enables `xila/services` and the Espressif
 `service-guard`. It does not select a WebAssembly runtime or a radio.
 
+A board with `package-installer` also gets `package-services` of the installer.
+`package install --allow-services` then installs the services of a package
+([Applications decision 0064](https://github.com/xila-project/applications/blob/main/documentation/decisions/0064-install-package-services-on-approval.md)).
+
 The services of each package run as their own user, which is not root
 ([Core decision 0410](https://github.com/xila-project/core/blob/main/documentation/decisions/0410-run-each-packaged-service-as-its-own-user.md)).
 Their home is `/users/service.<package identifier>`. The supervisor creates it
