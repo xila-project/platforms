@@ -209,13 +209,7 @@ fn main() -> ! {
         &ledc,
     );
 
-    let real_time_clock = Box::leak(Box::new(
-        drivers_espressif::real_time_clock::InternalRealTimeClock::new(
-            esp_hal::rtc_cntl::Rtc::new(peripherals.RTC_TIMER),
-            i64::try_from(firmware::BUILD_EPOCH)
-                .expect("the build date fits in a signed timestamp"),
-        ),
-    ));
+    let real_time_clock = firmware::internal_real_time_clock(peripherals.RTC_TIMER);
     #[cfg(feature = "one_wire")]
     let one_wire = {
         use drivers_espressif::peripherals::one_wire::RmtBus;
@@ -282,12 +276,7 @@ fn main() -> ! {
         }
     };
 
-    #[cfg(feature = "log-ring")]
-    {
-        static LOG_RING: firmware::log_ring::RingBuffer<4096> =
-            firmware::log_ring::RingBuffer::new();
-        firmware::log_ring::install(&LOG_RING);
-    }
+    firmware::install_log_ring!(4096);
 
     let board = Board {
         #[cfg(feature = "crash")]

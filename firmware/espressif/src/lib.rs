@@ -51,6 +51,7 @@ use drivers_espressif::{
     console,
     memory::{MemoryManager, PSRAM_REGION},
     power::BoardPower,
+    real_time_clock::InternalRealTimeClock,
     time::TimeDevice,
 };
 use xila::{
@@ -69,7 +70,7 @@ pub use board::WasmRunner;
 pub use board::can_controller;
 pub use board::{Board, Display, ExternalMemory, MemoryReport, StoragePartition, parse_decimal};
 pub use drivers_espressif;
-/// The board installs its ring before it calls [`run`].
+/// The board installs its ring with [`install_log_ring`].
 #[cfg(feature = "log-ring")]
 pub use drivers_shared::log_ring;
 pub use sd_card::{OpenedSdCard, SdCardSlot};
@@ -109,9 +110,9 @@ const CACHE_SIZE: usize = 256;
 
 /// When the firmware was built, in seconds since the Unix epoch. The minimum
 /// timestamp a real-time clock reading must reach to seed UTC, and the fallback
-/// epoch itself when no clock is available. Board crates use it to floor their
-/// RTC lower half.
-pub const BUILD_EPOCH: u64 = parse_decimal(env!("XILA_BUILD_EPOCH"));
+/// epoch itself when no clock is available. It is also the floor of
+/// [`internal_real_time_clock`].
+const BUILD_EPOCH: u64 = parse_decimal(env!("XILA_BUILD_EPOCH"));
 
 /// The build date as a UTC timestamp: the initial clock value at boot, the
 /// floor for real-time clock readings that may seed UTC, and the floor for
@@ -120,6 +121,39 @@ fn build_date() -> time::Timestamp {
     time::Timestamp::from_seconds(
         i64::try_from(BUILD_EPOCH).expect("the build epoch fits in an i64"),
     )
+}
+
+/// Set up the internal real-time clock of the chip for [`Board::real_time_clock`].
+/// It rejects a time before the build date. Call it after [`initialize_heap`].
+pub fn internal_real_time_clock(
+    timer: esp_hal::peripherals::RTC_TIMER<'static>,
+) -> &'static InternalRealTimeClock {
+    Box::leak(Box::new(InternalRealTimeClock::new(
+        esp_hal::rtc_cntl::Rtc::new(timer),
+        i64::try_from(BUILD_EPOCH).expect("the build epoch fits in an i64"),
+    )))
+}
+
+/// Keep the recent log lines in a static buffer of `$capacity` bytes, a power of
+/// two. The board calls it one time, before [`run`]. Without the `log-ring`
+/// feature, it adds nothing.
+///
+/// This is a macro because the size of a static cannot come from a parameter.
+#[cfg(feature = "log-ring")]
+#[macro_export]
+macro_rules! install_log_ring {
+    ($capacity:literal) => {{
+        static LOG_RING: $crate::log_ring::RingBuffer<$capacity> =
+            $crate::log_ring::RingBuffer::new();
+        $crate::log_ring::install(&LOG_RING);
+    }};
+}
+
+/// Without the `log-ring` feature, this adds nothing.
+#[cfg(not(feature = "log-ring"))]
+#[macro_export]
+macro_rules! install_log_ring {
+    ($capacity:literal) => {};
 }
 
 /// The command-line shell, which every board mounts.
