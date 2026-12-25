@@ -236,6 +236,12 @@ error `InvalidState`. The MQTT device shares the TLS slots of the HTTPS client
 open. Two long TLS MQTT sessions block every HTTPS request until one session
 ends.
 
+A session with a keep-alive time ends with `ConnectionReset` when the broker
+sends no TCP segment for one and a half times that time. This finds a lost
+network. The device sends TCP probes, so a quiet session with a connected broker
+stays open. The program must open the device again to connect. A keep-alive time
+of zero sets no limit.
+
 `watchdog` enables the executor supervisor and mounts the read-only
 `/devices/watchdog` status node. Each board crate selects its timeout.
 The ESP32-P4 board leaves the feature off by default. The other Espressif
