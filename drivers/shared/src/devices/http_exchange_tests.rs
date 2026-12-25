@@ -12,7 +12,7 @@ struct Input<'a> {
     fragment: usize,
 }
 impl embedded_io::ErrorType for Input<'_> {
-    type Error = embedded_io::ErrorKind;
+    type Error = Kind;
 }
 impl embedded_io_async::Read for Input<'_> {
     async fn read(&mut self, out: &mut [u8]) -> core::result::Result<usize, Self::Error> {
@@ -76,6 +76,25 @@ fn premature_eof_and_header_limit() {
     ]
     .concat();
     assert_eq!(replay(&wire, 10, 8), Err(Kind::FileTooLarge));
+}
+#[test]
+fn a_transport_failure_keeps_its_kind() {
+    struct Down;
+    impl embedded_io::ErrorType for Down {
+        type Error = Kind;
+    }
+    impl embedded_io_async::Read for Down {
+        async fn read(&mut self, _: &mut [u8]) -> core::result::Result<usize, Self::Error> {
+            Err(Kind::NetworkDown)
+        }
+    }
+    let client = ClientContext::new();
+    let generation = client.exchange.begin().unwrap();
+    let result = task::block_on(async {
+        let mut buffer = client.exchange.take_buffer(generation).await.unwrap();
+        read_response(&mut Down, &client.exchange, generation, &mut buffer, false).await
+    });
+    assert_eq!(result, Err(Kind::NetworkDown));
 }
 #[test]
 fn large_redirect_head_fits() {
@@ -206,7 +225,7 @@ mod memory {
         remaining: usize,
     }
     impl embedded_io::ErrorType for Generated {
-        type Error = embedded_io::ErrorKind;
+        type Error = Kind;
     }
     impl embedded_io_async::Read for Generated {
         async fn read(&mut self, out: &mut [u8]) -> core::result::Result<usize, Self::Error> {
@@ -298,14 +317,14 @@ fn ready_result_does_not_require_a_waiter_slot() {
 fn cancelling_receive_or_publication_returns_the_same_buffer() {
     struct Pending;
     impl embedded_io::ErrorType for Pending {
-        type Error = embedded_io::ErrorKind;
+        type Error = Kind;
     }
     impl embedded_io_async::Read for Pending {
         async fn read(&mut self, _: &mut [u8]) -> core::result::Result<usize, Self::Error> {
             core::future::pending().await
         }
     }
-    fn cancel<R: embedded_io_async::Read>(mut input: R) {
+    fn cancel<R: embedded_io_async::Read<Error = Kind>>(mut input: R) {
         let client = ClientContext::new();
         let original = task::block_on(client.exchange.inner.lock())
             .buffer

@@ -1,6 +1,5 @@
 //! One allocation per opening, reused for response head and body. The worker
 //! waits for readers to drain each publication before receiving more data.
-use super::http_common::map_http_io_error;
 use alloc::{boxed::Box, vec};
 use core::{
     future::Future,
@@ -212,18 +211,21 @@ fn framing_error(error: xila_http::framing::Error) -> Kind {
         _ => Kind::InputOutput,
     }
 }
-async fn receive<R: embedded_io_async::Read>(io: &mut R, buffer: &mut [u8]) -> Result<usize> {
+async fn receive<R: embedded_io_async::Read<Error = Kind>>(
+    io: &mut R,
+    buffer: &mut [u8],
+) -> Result<usize> {
     match select(
         io.read(buffer),
         task::sleep(Duration::from_secs(IO_TIMEOUT_SECONDS)),
     )
     .await
     {
-        Either::First(result) => result.map_err(map_http_io_error),
+        Either::First(result) => result,
         Either::Second(_) => Err(Kind::TimedOut),
     }
 }
-pub(super) async fn read_response<R: embedded_io_async::Read>(
+pub(super) async fn read_response<R: embedded_io_async::Read<Error = Kind>>(
     io: &mut R,
     exchange: &Exchange,
     generation: u64,
