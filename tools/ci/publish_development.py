@@ -110,7 +110,8 @@ def release_notes(tag, commit):
         "SHA-256 digest of every image it references.\n\n"
         "Each `<board>.cdx.json` file is a CycloneDX component inventory of the images of "
         "that board. Each `<board>.licenses.txt` file holds the license and notice texts "
-        "that the sources of those components give, and names the components without one. "
+        "of those components, from their sources or their upstream projects, and names the "
+        "components without one. "
         f"`{CHECKSUM_FILE}` holds the SHA-256 digest of every other file.\n"
     )
 

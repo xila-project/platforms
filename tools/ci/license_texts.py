@@ -33,12 +33,6 @@ EXCEPTIONS = {
     "The published package and its repository hold no license or notice file.": """
         portable_atomic_enum sdio
     """.split(),
-    "The license text is in the package, but not as a license file. It is not attached yet.": """
-        nrf-pac riscv riscv-pac riscv-rt
-    """.split(),
-    "The package holds compiled Espressif libraries. Their license texts are not attached yet.": [
-        "esp-wifi-sys-esp32c3", "esp-wifi-sys-esp32s3",
-    ],
     "The application bundle holds no license file of its own.": """
         dev.xila.calculator dev.xila.clock dev.xila.digits dev.xila.hardware-lab
         dev.xila.pixel-painter dev.xila.serpent dev.xila.story-writer dev.xila.synth
@@ -55,7 +49,11 @@ EXCEPTIONS = {
 # at its commit, and the components that the copy goes with. Where a component
 # offers a choice of licenses, one copy is enough. Check an entry when an
 # update changes the license of its component.
-
+#
+# The `.a` libraries of esp-wifi-sys 0.4.0 are the same files, byte for byte, as
+# in esp-wireless-drivers-3rdparty at c68389d7 (ESP-IDF v6.1-255-g4dbfecac7e3).
+# That gives the addresses of their texts. Compare the files again when the
+# version changes.
 COPIES_DIRECTORY = Path(__file__).parent / "licenses"
 COPIES = {
     "cortex-m-MIT.txt": (
@@ -83,6 +81,10 @@ COPIES = {
         "esp-bootloader-esp-idf esp-config esp-hal esp-metadata-generated esp-phy "
         "esp-println esp-radio esp-radio-rtos-driver esp-riscv-rt esp-rom-sys "
         "esp-rtos esp-sync xtensa-lx xtensa-lx-rt"
+    ),
+    "esp-wifi-sys-MIT.txt": (
+        "https://github.com/esp-rs/esp-wifi-sys/blob/5bd8857ccc0e385629aaff0e60d447a594ecfa0c/LICENSE-MIT",
+        "esp-wifi-sys-esp32c3 esp-wifi-sys-esp32s3"
     ),
     "esp-pacs-MIT.txt": (
         "https://github.com/esp-rs/esp-pacs/blob/98ed50c73b229aa665bf332cd44fea0cd6736415/LICENSE-MIT",
@@ -120,6 +122,42 @@ COPIES = {
         "https://github.com/embassy-rs/xarxa/blob/76da8852727532c4e6e8d36421e1e6b2692f824c/LICENSE-0BSD.txt",
         "xarxa-driver"
     ),
+    "esp-wireless-drivers-Apache-2.0.txt": (
+        "https://github.com/esp-rs/esp-wireless-drivers-3rdparty/blob/c68389d709aa3c617c177905e13971c1600f41fc/LICENSE",
+        "esp-wifi-sys-esp32c3 esp-wifi-sys-esp32s3"
+    ),
+    "printf-MIT.txt": (
+        "https://github.com/mpaland/printf/blob/d3b984684bb8a8bdc48cc7a1abecb93ce59bbe3e/LICENSE",
+        "esp-wifi-sys-esp32c3 esp-wifi-sys-esp32s3"
+    ),
+    "wpa_supplicant-COPYING.txt": (
+        "https://github.com/espressif/esp-idf/blob/4dbfecac7e3b196d3f6826b3db2fdd5a23708e0d/components/wpa_supplicant/COPYING",
+        "esp-wifi-sys-esp32c3 esp-wifi-sys-esp32s3"
+    ),
+    "wpa_supplicant-README.txt": (
+        "https://github.com/espressif/esp-idf/blob/4dbfecac7e3b196d3f6826b3db2fdd5a23708e0d/components/wpa_supplicant/README",
+        "esp-wifi-sys-esp32c3 esp-wifi-sys-esp32s3"
+    ),
+    "esp-idf-Apache-2.0.txt": (
+        "https://github.com/espressif/esp-idf/blob/c8fc5f643b7a7b0d3b182d3df610844e3dc9bd74/LICENSE",
+        "esp-rom-sys"
+    ),
+    "riscv-ISC.txt": (
+        "https://github.com/rust-embedded/riscv/blob/527f6e23946c090490f41dd9dda25c596ec58522/riscv/README.md",
+        "riscv"
+    ),
+    "riscv-rt-ISC.txt": (
+        "https://github.com/rust-embedded/riscv/blob/527f6e23946c090490f41dd9dda25c596ec58522/riscv-rt/README.md",
+        "riscv-rt"
+    ),
+    "riscv-pac-ISC.txt": (
+        "https://github.com/rust-embedded/riscv/blob/f73533a7d5663fc7ea85d715d828ca9983683761/riscv-pac/README.md",
+        "riscv-pac"
+    ),
+    "nrf-pac-BSD-3-Clause.txt": (
+        "https://github.com/embassy-rs/nrf-pac/blob/3cf1e6ffa16d4f1950217c32f1dad30cc8c3e3bb/svd/nrf52840.svd?plain=1#L10-L40",
+        "nrf-pac"
+    ),
     "montserrat-OFL-1.1.txt": (
         "https://github.com/lvgl/lvgl/blob/a57f5f6880774798fed780267f0c7f7ed28e4973/scripts/generators/built_in_font/font_license/Montserrat/OFL.txt",
         "lvgl"
@@ -128,6 +166,14 @@ COPIES = {
         "https://github.com/lvgl/lvgl/blob/a57f5f6880774798fed780267f0c7f7ed28e4973/scripts/generators/built_in_font/font_license/FontAwesome5/LICENSE.txt",
         "lvgl"
     ),
+}
+
+# The crates with compiled libraries, and the version whose libraries were
+# compared with the sources of their copies. Another version stops the release.
+CHECKED_VERSIONS = {
+    "esp-rom-sys": "0.1.6",
+    "esp-wifi-sys-esp32c3": "0.4.0",
+    "esp-wifi-sys-esp32s3": "0.4.0",
 }
 
 
@@ -298,6 +344,13 @@ def render(board, commit, components, sources, exceptions=None):
     listed, missing, unknown, users = [], [], [], {}
     for component in sorted(components, key=lambda item: (item["name"], item["bom-ref"])):
         label = f"{component['name']} {component['version']}"
+        checked = CHECKED_VERSIONS.get(component["name"], component["version"])
+        if component["version"] != checked:
+            raise ValueError(
+                f"{label}: the copies of its license texts are checked for {checked}. "
+                "Check the libraries and the copies, then change CHECKED_VERSIONS in "
+                "tools/ci/license_texts.py"
+            )
         texts, complete, *declared = sources.get(component["bom-ref"], ([], False))
         copies = copied_texts(component["name"])
         texts, complete = texts + copies, complete or bool(copies)
