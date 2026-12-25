@@ -171,6 +171,14 @@ class OtherCode(unittest.TestCase):
         self.assertFalse(self.report(
             "l32r\ta8, 40080500 <pool> (40001734 <Cache_Suspend_DCache_Autoload>)")[1])
 
+    def test_a_literal_word_that_decodes_as_a_call_is_not_code(self):
+        call = "call8\t40080404 <suspend>"
+        # `other_code` has 16 bytes, and each instruction here has 3.
+        inside = check(firmware(*["nop"] * 5, call, literal="00000000", section=".rwtext"))
+        self.assertIn("other_code+0xf in .rwtext", inside[0])
+        outside = check(firmware(*["nop"] * 6, call, literal="00000000", section=".rwtext"))
+        self.assertFalse(outside[1], outside[0])
+
     def test_the_names_of_the_restricted_functions(self):
         for name in (
             "Cache_Read_Disable_rom", "rom_Cache_Suspend_ICache", "rom_Cache_Freeze_DCache_Enable",

@@ -27,6 +27,7 @@ Limits. The check does not find:
   pointer;
 - an address that code calculates;
 - a direct call that the disassembler loses after a padding byte;
+- a direct call in assembly code without a function symbol;
 - a cache that code turns off through a register, as on the ESP32;
 - a flash command through `esp_rom_opiflash_exec_cmd`, which esp-hal uses for the
   PSRAM.
@@ -96,7 +97,7 @@ class Firmware:
         # The restricted functions, and the references to them from other sections.
         self.restricted = {}
         self.outside = []
-        pointers, loaded = {}, set()
+        pointers, used = {}, []
         symbols = {}
         section = None
         for line in lines:
@@ -106,9 +107,7 @@ class Firmware:
                 if section == CHECKED:
                     self.instructions[address] = mnemonic, operands
                 elif (value := referred(mnemonic, operands)) in self.restricted:
-                    self.outside.append((address, "uses", value))
-                    if mnemonic == "l32r":
-                        loaded.add(int(LITERAL_ADDRESS.match(operands)[1], 16))
+                    used.append((address, value, mnemonic, operands))
             elif match := SYMBOL.match(line):
                 address, flags, area, size, name = match.groups()
                 # `d` marks the symbol of a section or a file, which names nothing.
@@ -135,10 +134,21 @@ class Firmware:
                 section = line.removeprefix(CONTENTS_HEADER).removesuffix(":")
             elif line.startswith(DISASSEMBLY):
                 section = line.removeprefix(DISASSEMBLY).removesuffix(":")
+        self.symbols = [symbols[address] for address in sorted(symbols)]
+        code = [symbol for symbol in self.symbols if symbol.function]
+        loaded = set()
+        for address, value, mnemonic, operands in used:
+            function = preceding(code, address)
+            # Outside a function, the disassembler decodes the literal words. A
+            # function in assembly can have no size: it ends at the next symbol.
+            if function and (address < function.address + function.size or (
+                    not function.size and preceding(self.symbols, address) == function)):
+                self.outside.append((address, "uses", value))
+                if mnemonic == "l32r":
+                    loaded.add(int(LITERAL_ADDRESS.match(operands)[1], 16))
         # The code that loads a literal word already has a reference.
         self.outside += [
             (address, "holds", value) for address, value in pointers.items() if address not in loaded]
-        self.symbols = [symbols[address] for address in sorted(symbols)]
         self.functions = [
             symbol for symbol in self.symbols if symbol.function and symbol.section == CHECKED]
 
