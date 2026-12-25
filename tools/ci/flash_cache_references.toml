@@ -1,4 +1,5 @@
-# References from `.rwtext.checked` to flash or to unchecked RAM code that are safe.
+# References to flash or to unchecked RAM code, from code that runs with a flash
+# cache off, that are safe.
 #
 # `flash_cache_references.py` reads this file. Add an entry only when the code
 # cannot use the address while the flash cache is off. Fields:

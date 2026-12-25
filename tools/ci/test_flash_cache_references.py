@@ -8,7 +8,7 @@ output of the same ELF files. After a change of a case, write its output again:
     xtensa-esp32-elf-as -o CASE.o CASE.S
     xtensa-esp32-elf-ld -T link.ld -o CASE.elf CASE.o
     xtensa-esp32-elf-objdump -h -t --demangle CASE.elf > CASE.objdump
-    xtensa-esp32-elf-objdump -d --no-show-raw-insn -j .rwtext.checked CASE.elf >> CASE.objdump
+    xtensa-esp32-elf-objdump -d --no-show-raw-insn CASE.elf >> CASE.objdump
 """
 
 import contextlib
@@ -67,7 +67,9 @@ class Cases(unittest.TestCase):
     def test_references_to_ram_and_rom_pass(self):
         text, failed = check(load("ram_references"))
         self.assertFalse(failed, text)
-        self.assertEqual(text, "Flash cache: checked 2 functions of .rwtext.checked")
+        self.assertEqual(
+            text, "Flash cache: checked 2 functions of .rwtext.checked "
+            "and 1 other function(s) that use the cache or the flash")
 
     def test_a_flash_constant_and_unchecked_code_fail_with_their_names(self):
         text, failed = check(load("flash_references"))
@@ -76,7 +78,17 @@ class Cases(unittest.TestCase):
             text, r"ERROR: erase_sector at 0x\w+ loads 0x3f400024, switch_table\+0x4 in \.rodata\n")
         self.assertRegex(
             text, r"ERROR: erase_sector at 0x\w+ calls 0x\w+, unchecked_helper in \.rwtext\n")
-        self.assertIn("Error: 2 reference(s)", text)
+        self.assertIn("Error: 4 wrong reference(s)", text)
+
+    def test_other_code_fails_when_it_reads_flash_with_a_cache_off_or_erases_flash(self):
+        text, failed = check(load("flash_references"))
+        self.assertTrue(failed)
+        self.assertRegex(
+            text, r"ERROR: map_memory\+0x\w+ in \.rwtext, with a cache off, at 0x\w+ "
+            r"loads 0x3f400020, switch_table in \.rodata\n")
+        self.assertRegex(
+            text, r"ERROR: erase_from_other_code\+0x\w+ in \.rwtext at 0x\w+ "
+            r"uses 0x400009fc, esp_rom_spiflash_erase_sector\n")
 
     def test_an_allow_list_entry_permits_only_its_symbol(self):
         entry = {"function": "erase_sector", "symbol": "switch_table", "issue": "an issue"}
@@ -84,7 +96,7 @@ class Cases(unittest.TestCase):
         self.assertTrue(failed)
         self.assertIn("allowed: erase_sector", text)
         self.assertIn("(an issue)", text)
-        self.assertIn("Error: 1 reference(s)", text)
+        self.assertIn("Error: 3 wrong reference(s)", text)
 
     def test_an_unused_entry_prints_a_note(self):
         entry = {"function": "erase_sector", "symbol": "switch_table", "issue": "an issue"}
@@ -126,6 +138,70 @@ class Disassembly(unittest.TestCase):
         # A new section name in esp-hal must not stop the check without an error.
         with self.assertRaises(StackError):
             check(Firmware([]))
+
+
+def other_code(*instructions):
+    """Return the report for a function outside the checked section."""
+    return check(Firmware([
+        "  0 .rodata       00000010  3f400020  3f400020  00001000  2**2",
+        "  1 .rwtext.checked 00000100  40080400  40080400  00001400  2**2",
+        "  2 .text         00000100  400d0020  400d0020  00002400  2**2",
+        "400018b4 g       *ABS*\t00000000 Cache_Suspend_DCache",
+        "400018c0 g       *ABS*\t00000000 Cache_Resume_DCache",
+        "40001734 g       *ABS*\t00000000 Cache_Suspend_DCache_Autoload",
+        "40080404 l     F .rwtext.checked\t00000020 <esp_hal::soc::cache::CacheGuard>::suspend",
+        "400d0020 l     F .text\t00000040 caller",
+        "Disassembly of section .text:",
+        "400d0020 <caller>:",
+        *(f"{0x400d0020 + 3 * index:x}:\t{text}" for index, text in enumerate(instructions)),
+    ]))
+
+
+class OtherCode(unittest.TestCase):
+    SUSPEND = "l32r\ta8, 400d0000 <pool> (400018b4 <Cache_Suspend_DCache>)"
+    RESUME = "l32r\ta8, 400d0004 <pool+0x4> (400018c0 <Cache_Resume_DCache>)"
+    CALL = "callx8\ta8"
+
+    def test_the_rule_ends_when_the_cache_resumes(self):
+        text, failed = other_code(
+            self.SUSPEND, self.CALL, "memw", "bnez\ta9, 400d0026 <caller+0x6>", self.RESUME, self.CALL,
+            "l32r\ta2, 400d0008 <pool+0x8> (3f400020 <table>)", "retw.n")
+        self.assertFalse(failed, text)
+
+    def test_the_rule_applies_until_the_call_that_resumes(self):
+        text, failed = other_code(
+            self.SUSPEND, self.CALL, self.RESUME,
+            "l32r\ta2, 400d0008 <pool+0x8> (3f400020 <table>)", self.CALL)
+        self.assertTrue(failed)
+        self.assertIn("with a cache off, at 0x400d0029 loads 0x3f400020", text)
+
+    def test_code_that_leaves_with_a_cache_off_fails(self):
+        for leave, expected in (
+            ("beqz\ta2, 400d0050 <caller+0x30>", "jumps to 0x400d0050"),
+            ("j\t400d0050 <caller+0x30>", "jumps to 0x400d0050"),
+            ("call8\t400d0100 <helper>", "calls 0x400d0100"),
+            ("retw.n", "leaves the code before the cache resumes with retw.n"),
+        ):
+            with self.subTest(leave):
+                text, failed = other_code(self.SUSPEND, self.CALL, leave, self.RESUME, self.CALL)
+                self.assertTrue(failed)
+                self.assertIn(expected, text)
+
+    def test_a_cache_that_does_not_resume_fails(self):
+        text, failed = other_code(self.SUSPEND, self.CALL, "retw.n")
+        self.assertTrue(failed)
+        self.assertIn("suspends and does not resume 0x400018b4, Cache_Suspend_DCache", text)
+
+    def test_only_checked_code_can_use_the_cache_guard(self):
+        text, failed = other_code("call8\t40080404 <suspend>")
+        self.assertTrue(failed)
+        self.assertIn("uses 0x40080404, <esp_hal::soc::cache::CacheGuard>::suspend", text)
+
+    def test_a_change_of_the_prefetch_is_permitted(self):
+        text, failed = other_code(
+            "l32r\ta8, 400d0000 <pool> (40001734 <Cache_Suspend_DCache_Autoload>)", self.CALL)
+        self.assertFalse(failed, text)
+        self.assertIn("and 0 other function(s)", text)
 
 
 class Policy(unittest.TestCase):
