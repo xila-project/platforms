@@ -317,6 +317,7 @@ fn a_host_copies_a_file_over_the_console() {
     console.send(Message::WriteBegin {
         path: PATH,
         size: content.len() as u64,
+        mode: None,
     });
     console.expect(Message::Done);
     // A board console with a 256-byte input queue takes 176 bytes for each

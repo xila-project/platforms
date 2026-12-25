@@ -58,7 +58,8 @@ supplies standard input. The console supplies standard output and error.
 - Processor time. The guard runs at startup and restart. The lifecycle loop
   compares the uptime until the count is cleared. It needs no new task or timer.
 - Security and stability. After 3 failed starts, the console is available for
-  recovery for 10 minutes. Services run as root (Core #1304).
+  recovery for 10 minutes. Core runs the services of each
+  package as their own user (Core #1304).
 - Maintenance. All five Wi-Fi boards use the same guard. The `services`
   feature enables it without enabling crash reports.
 

@@ -218,7 +218,7 @@ tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://gi
 run = """
 set -eu
 export XILA_STORED_PROGRAM="$PWD/target/renode/stored_program.elf"
-tools/dev/build_stored_program.sh 0x90f02000 "$XILA_STORED_PROGRAM"
+tools/dev/build_stored_program.sh 0x90f02000 0x08000201 "$XILA_STORED_PROGRAM"
 # Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
 remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
 eval "$remap"
@@ -402,8 +402,8 @@ cargo nextest run --locked -p xila-native-example --test cli --test startup_appl
 description = "Test the console file transfer of the native example on a pseudo terminal"
 run = """
 set -eu
-cargo clippy --locked -p xila-native-example --features development_transfer,terminal-interrupt --all-targets -- -D warnings
-cargo test --locked -p xila-native-example --features development_transfer,terminal-interrupt --test transfer
+cargo clippy --locked -p xila-native-example --features development_transfer,native-executables,terminal-interrupt --all-targets -- -D warnings
+cargo test --locked -p xila-native-example --features development_transfer,native-executables,terminal-interrupt --test transfer
 """
 
 [tasks."network:setup"]

@@ -52,12 +52,22 @@ Enable the board feature `services` to start programs before login.
 The feature is off by default. It enables `xila/services` and the Espressif
 `service-guard`. It does not select a WebAssembly runtime or a radio.
 
-**Services run as root** ([Core #1304](https://github.com/xila-project/core/issues/1304)).
+The services of each package run as their own user, which is not root
+([Core decision 0410](https://github.com/xila-project/core/blob/main/documentation/decisions/0410-run-each-packaged-service-as-its-own-user.md)).
+Their home is `/users/service.<package identifier>`. The supervisor creates it
+at the first start. For the file `sensor.json` below, the home is
+`/users/service.sensor`.
+
 Only root must be able to write the service file, the program and the
-directories in the program path. Do not use symbolic links in that path.
-A service can use every device, including the network devices, the power device
-and the storage. The `network` field limits only the socket calls of a native
-program.
+directories in the program path. Do not use symbolic links in that path. All
+users must be able to execute the program.
+
+A service can use the device nodes that all users can open, for example the
+buses, the sensors and the HTTP, HTTPS and MQTT clients. It cannot use the power
+device. It can open `/devices/network/tcp_client` only if a service file of the
+package has the network right `connect`. The other values of `network` limit only
+the socket calls of a native program. **A native program can still take full
+control of the board**, because Xila has no memory protection.
 
 For example, after installing a program at `/applications/executables/sensor`,
 place the following file at `/system/services/sensor.json` and run `reboot`.
@@ -76,11 +86,13 @@ console. See the
 [Core service file format](https://github.com/xila-project/core/blob/main/subsystems/services/README.md).
 
 Wi-Fi connects after the services start. Until then, a connection fails at once.
-A service must retry the connection itself and must not end. The supervisor
-restarts a service at most 5 times, after 1, 2, 4, 8 and 16 seconds, then leaves
-it stopped until the next boot. A service that ends on a failed connection stops
-after about 31 seconds without a network
-([core#1434](https://github.com/xila-project/core/issues/1434)).
+A service must retry the connection itself and must not end. With `on_failure`,
+the supervisor restarts a service at most 5 times, after 1, 2, 4, 8 and 16
+seconds, then leaves it stopped until the next boot. A service that ends on a
+failed connection thus stops after about 31 seconds without a network. With
+`always`, the supervisor restarts the service without a limit, after at most 300
+seconds
+([Core decision 0406](https://github.com/xila-project/core/blob/main/documentation/decisions/0406-restart-an-always-service-without-a-limit.md)).
 
 A service must end within 5 seconds after the termination signal. Otherwise
 `reboot` fails and the board needs a power cycle.
@@ -195,8 +207,8 @@ WT32-SC01 and WT32-SC01 Plus enable it by default. It adds no static data.
 
 `tcp_client_device` enables Wi-Fi and mounts `/devices/network/tcp_client`
 when the network starts. Each opening permits one outgoing plain TCP
-connection. Only the owner and group can read and write the node (mode
-`0660`). They can reach any host and port. The device does not support TLS.
+connection. Only root and the group `network.clients` can read and write the
+node (mode `0660`). They can reach any host and port. The device does not support TLS.
 See [Core decision 0399](https://github.com/xila-project/core/blob/main/documentation/decisions/0399-add-a-tcp-client-device.md).
 
 `mqtt` mounts the MQTT client device at `/devices/network/mqtt_client`. It
@@ -223,6 +235,12 @@ error `InvalidState`. The MQTT device shares the TLS slots of the HTTPS client
 (two on the WT32-SC01 Plus). A TLS MQTT session keeps its slot while it is
 open. Two long TLS MQTT sessions block every HTTPS request until one session
 ends.
+
+A session with a keep-alive time ends with `ConnectionReset` when the broker
+sends no TCP segment for one and a half times that time. This finds a lost
+network. The device sends TCP probes, so a quiet session with a connected broker
+stays open. The program must open the device again to connect. A keep-alive time
+of zero sets no limit.
 
 `watchdog` enables the executor supervisor and mounts the read-only
 `/devices/watchdog` status node. Each board crate selects its timeout.

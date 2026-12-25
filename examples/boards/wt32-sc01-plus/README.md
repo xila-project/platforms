@@ -454,7 +454,7 @@ on the same day (decision 0079).
 ## Packaged services
 
 The optional `services` feature starts [packaged services](../../../firmware/espressif/README.md#packaged-services)
-as root before login. It is off by default. For a service that reads
+before login, each package with its own user. It is off by default. For a service that reads
 Modbus TCP and publishes over MQTT, pass
 `--features services,tcp_client_device,mqtt`. Install the program and its
 service file and configure Wi-Fi before unattended use.
@@ -463,7 +463,9 @@ service file and configure Wi-Fi before unattended use.
 
 Pass `--features tcp_client_device` to mount `/devices/network/tcp_client`
 for protocols such as Modbus TCP. The device is off by default. It permits
-the owner and group to open plain TCP connections to any host and port.
+root and the group `network.clients` to open plain TCP connections to any host
+and port. The services of a package are in this group if one of their service
+files has the network right `connect`.
 
 ## MQTT client
 

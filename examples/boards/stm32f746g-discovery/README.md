@@ -108,6 +108,13 @@ yet ([Platforms #482](https://github.com/xila-project/platforms/issues/482)).
 
 The store holds no program yet: the package manager does not install native programs.
 
+A stored program that uses the software development kit holds the address of one
+function of the firmware. `build.rs` keeps this function at `0x08000200`, after the
+vector table, in a space of 32 bytes. Link the programs with
+`XILA_CURRENT_STARTUP=0x08000201`. After a change of this address, link all the
+programs again
+([Core decision 0411](https://github.com/xila-project/core/blob/main/documentation/decisions/0411-give-the-startup-accessor-a-fixed-address.md)).
+
 ## Test in Renode
 
 ```sh
@@ -127,7 +134,9 @@ mise run test:stm32f746g-discovery-code-store
 ```
 
 The task needs `clang`. It links the C test program of Core at the address of the
-first image in the store, and builds the firmware with the `test-code-store` feature.
+first image in the store and with the fixed address of the startup function. It builds
+the firmware with the `test-code-store` feature. The firmware refuses the program if
+the startup function is at another address.
 The first start writes one half of the program and resets the board. The next start
 installs the program and runs it from the flash. While the program is suspended, the
 firmware copies it to a second place in the store and to a file. The test then does
