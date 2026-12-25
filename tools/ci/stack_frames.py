@@ -35,7 +35,7 @@ FUNCTION = re.compile(r"^([0-9a-f]+) <(.+)>:$")
 INSTRUCTION = re.compile(r"^\s*[0-9a-f]+:\s+(\S+)(?:\s+(.*))?$")
 # The value of the literal that `l32r` loads, as in
 # `a8, 400d0020 <_stext> (ffff5f00 <...>)`.
-LITERAL = re.compile(r"^(?P<register>a\d+), (?P<address>[0-9a-f]+) <[^>]*> \((?P<value>[0-9a-f]+)[ )]")
+LITERAL = re.compile(r"^(a\d+), [0-9a-f]+ <[^>]*> \(([0-9a-f]+)[ )]")
 # Calls, jumps, branches, returns and loops end the prologue.
 END_OF_PROLOGUE = re.compile(r"(call|j|b|ret|loop)")
 
@@ -60,7 +60,7 @@ def step(registers, mnemonic, operands):
     if mnemonic == "l32r":
         match = LITERAL.match(operands)
         if match:
-            registers[match["register"]] = (False, signed("0x" + match["value"]))
+            registers[match[1]] = (False, signed("0x" + match[2]))
         else:
             registers.pop(operands.split(",")[0], None)
         return

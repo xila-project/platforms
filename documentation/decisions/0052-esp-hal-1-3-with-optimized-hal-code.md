@@ -141,13 +141,18 @@ reference to flash or to RAM code outside the section, also through a local
 symbol. The RISC-V boards link with LLD, which finds each direct reference, so
 they do not run the check.
 
-The check also proves that no other code of these boards uses the flash with a
-cache off. Other code must not call the cache guard of esp-hal or a ROM function
-that reads or changes the flash. Two functions of esp-hal, `esp32_init` and
-`map_psram`, suspend the data cache of the ESP32-S3 at the start of the board from
-`.rwtext`. The check reads their code between the two ROM calls and applies the
-same rule. The ESP32 turns its cache off through a register, which the check does
-not find. In esp-hal 1.3.0 only the cache guard does this.
+The check also looks for other code that uses the flash with a cache off. Code
+outside the section must not refer to the cache guard of esp-hal, or to a function
+of the ROM that suspends a cache or uses the flash. Two functions of esp-hal,
+`esp32_init` and `map_psram`, suspend the data cache of the ESP32-S3 at the start
+of the board from `.rwtext`. A person read them for esp-hal 1.3.0, and
+`flash_cache_references.toml` lists them. An entry is for one version of esp-hal,
+so an update needs a new look.
+
+The check does not find an address that the code reads from RAM, a direct call
+that the disassembler loses after a padding byte in C code, a cache that code
+turns off through a register, as on the ESP32, or a flash command through
+`esp_rom_opiflash_exec_cmd`.
 
 When this decision was made, the flash write path was in esp-storage, which was
 in `.rwtext` without a check. Decision 0074 replaced esp-storage with

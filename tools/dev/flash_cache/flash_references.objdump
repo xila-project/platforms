@@ -5,25 +5,29 @@ Sections:
 Idx Name          Size      VMA       LMA       File off  Algn
   0 .rodata       0000000c  3f400020  3f400020  00001020  2**0
                   CONTENTS, ALLOC, LOAD, READONLY, DATA
-  1 .rwtext.checked 00000014  40080400  40080400  00001400  2**2
+  1 .rwtext.checked 00000028  40080400  40080400  00001400  2**2
                   CONTENTS, ALLOC, LOAD, READONLY, CODE
-  2 .rwtext       0000003b  40080414  40080414  00001414  2**2
+  2 .rwtext       00000015  40080428  40080428  00001428  2**2
                   CONTENTS, ALLOC, LOAD, READONLY, CODE
 SYMBOL TABLE:
 3f400020 l    d  .rodata	00000000 .rodata
 40080400 l    d  .rwtext.checked	00000000 .rwtext.checked
-40080414 l    d  .rwtext	00000000 .rwtext
+40080428 l    d  .rwtext	00000000 .rwtext
 00000000 l    df *ABS*	00000000 flash_references.o
-400018b4 l       *ABS*	00000000 Cache_Suspend_DCache
-400018c0 l       *ABS*	00000000 Cache_Resume_DCache
-400009fc l       *ABS*	00000000 esp_rom_spiflash_erase_sector
 3f400020 l     O .rodata	0000000c switch_table
 40080404 l     F .rwtext.checked	0000000e erase_sector
-40080414 l     F .rwtext	00000005 unchecked_helper
-4008042c l     F .rwtext	00000016 map_memory
-40080444 l     F .rwtext	0000000b erase_from_other_code
+40080438 l     F .rwtext	00000005 unchecked_helper
+40080418 l     F .rwtext.checked	0000000e esp_rom_spiflash_erase_sector
+4008042c l     F .rwtext	0000000b erase_from_other_code
 
 
+
+flash_references.elf:     file format elf32-xtensa-le
+
+Contents of section .rwtext.checked:
+ 40080400 2400403f 36410081 feff2228 00a50200  $.@?6A...."(....
+ 40080410 1df00000 2800403f 36410006 00000081  ....(.@?6A......
+ 40080420 fdff2808 1df00000                    ..(.....
 
 flash_references.elf:     file format elf32-xtensa-le
 
@@ -36,39 +40,35 @@ Disassembly of section .rwtext.checked:
 
 40080404 <erase_sector>:
 40080404:	entry	a1, 32
-40080407:	l32r	a8, 40080400 <Cache_Resume_DCache+0x7eb40> (3f400024 <switch_table+0x4>)
+40080407:	l32r	a8, 40080400 <switch_table+0xc803e0> (3f400024 <switch_table+0x4>)
 4008040a:	l32i	a2, a8, 0
-4008040d:	call8	40080414 <unchecked_helper>
+4008040d:	call8	40080438 <unchecked_helper>
 40080410:	retw.n
+40080412:	lsi	f0, a0, 160
+40080415:	f64cmph	a4, a0, a0, 3
+
+40080418 <esp_rom_spiflash_erase_sector>:
+40080418:	entry	a1, 32
+4008041b:	j	4008041f <esp_rom_spiflash_erase_sector+0x7>
+4008041e:	lsi	f0, a1, 0x3f4
+40080421:	.byte	0xff
+40080422:	l32i.n	a2, a8, 0
+40080424:	retw.n
 	...
 
 Disassembly of section .rwtext:
 
-40080414 <unchecked_helper>:
-40080414:	entry	a1, 32
-40080417:	retw.n
-40080419:	ill
-4008041c:	lsi	f11, a8, 0
-4008041f:	lsxp	f12, a0, a4
-40080422:	or	a4, a0, a0
-40080425:	f64cmph	a4, a0, a0, 3
-40080428:	bnez.n	a9, 4008045c <erase_from_other_code+0x18>
-4008042a:	.byte	00
-4008042b:	.byte	0x40
+40080428 <erase_from_other_code-0x4>:
+40080428:	l32i.n	a1, a4, 0
+4008042a:	l32i.n	a0, a0, 16
 
-4008042c <map_memory>:
+4008042c <erase_from_other_code>:
 4008042c:	entry	a1, 32
-4008042f:	l32r	a8, 4008041c <unchecked_helper+0x8> (400018b4 <Cache_Suspend_DCache>)
+4008042f:	l32r	a8, 40080428 <esp_rom_spiflash_erase_sector+0x10> (40080418 <esp_rom_spiflash_erase_sector>)
 40080432:	callx8	a8
-40080435:	l32r	a9, 40080424 <unchecked_helper+0x10> (3f400020 <switch_table>)
-40080438:	l32i.n	a2, a9, 0
-4008043a:	l32r	a8, 40080420 <unchecked_helper+0xc> (400018c0 <Cache_Resume_DCache>)
-4008043d:	callx8	a8
-40080440:	retw.n
+40080435:	retw.n
 	...
 
-40080444 <erase_from_other_code>:
-40080444:	entry	a1, 32
-40080447:	l32r	a8, 40080428 <unchecked_helper+0x14> (400009fc <esp_rom_spiflash_erase_sector>)
-4008044a:	callx8	a8
-4008044d:	retw.n
+40080438 <unchecked_helper>:
+40080438:	entry	a1, 32
+4008043b:	retw.n

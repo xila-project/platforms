@@ -3,29 +3,28 @@ ram_references.elf:     file format elf32-xtensa-le
 
 Sections:
 Idx Name          Size      VMA       LMA       File off  Algn
-  0 .rodata       00000004  3f400020  3f400020  00001020  2**0
-                  CONTENTS, ALLOC, LOAD, READONLY, DATA
-  1 .data         00000004  3ffb0000  3ffb0000  00002000  2**0
+  0 .data         00000004  3ffb0000  3ffb0000  00001000  2**0
                   CONTENTS, ALLOC, LOAD, DATA
-  2 .rwtext.checked 00000024  40080400  40080400  00002400  2**2
-                  CONTENTS, ALLOC, LOAD, READONLY, CODE
-  3 .rwtext       00000022  40080424  40080424  00002424  2**2
+  1 .rwtext.checked 00000040  40080400  40080400  00001400  2**2
                   CONTENTS, ALLOC, LOAD, READONLY, CODE
 SYMBOL TABLE:
-3f400020 l    d  .rodata	00000000 .rodata
 3ffb0000 l    d  .data	00000000 .data
 40080400 l    d  .rwtext.checked	00000000 .rwtext.checked
-40080424 l    d  .rwtext	00000000 .rwtext
 00000000 l    df *ABS*	00000000 ram_references.o
-400018b4 l       *ABS*	00000000 Cache_Suspend_DCache
-400018c0 l       *ABS*	00000000 Cache_Resume_DCache
-3f400020 l     O .rodata	00000004 start_table
 3ffb0000 l     O .data	00000004 ram_state
 40080408 l     F .rwtext.checked	00000011 suspend_cache
 4008041c l     F .rwtext.checked	00000005 resume_cache
-40080430 l     F .rwtext	00000016 configure_cache
+40080424 l     F .rwtext.checked	0000001b padded
 
 
+
+ram_references.elf:     file format elf32-xtensa-le
+
+Contents of section .rwtext.checked:
+ 40080400 0000fb3f 149a0040 36410081 fdff91fd  ...?...@6A......
+ 40080410 ffe00900 6500001d f0000000 3641001d  ....e.......6A..
+ 40080420 f0000000 36410086 040000c0 2000b228  ....6A...... ..(
+ 40080430 00c2a001 30cc01c0 bb20c020 001df000  ....0.... . ....
 
 ram_references.elf:     file format elf32-xtensa-le
 
@@ -40,8 +39,8 @@ Disassembly of section .rwtext.checked:
 
 40080408 <suspend_cache>:
 40080408:	entry	a1, 32
-4008040b:	l32r	a8, 40080400 <Cache_Resume_DCache+0x7eb40> (3ffb0000 <ram_state>)
-4008040e:	l32r	a9, 40080404 <Cache_Resume_DCache+0x7eb44> (40009a14 <Cache_Resume_DCache+0x8154>)
+4008040b:	l32r	a8, 40080400 <ram_state+0xd0400> (3ffb0000 <ram_state>)
+4008040e:	l32r	a9, 40080404 <ram_state+0xd0404> (40009a14 <ram_state+0x59a14>)
 40080411:	callx8	a9
 40080414:	call8	4008041c <resume_cache>
 40080417:	retw.n
@@ -52,20 +51,14 @@ Disassembly of section .rwtext.checked:
 4008041f:	retw.n
 40080421:	ill
 
-Disassembly of section .rwtext:
-
-40080424 <configure_cache-0xc>:
-40080424:	lsi	f11, a8, 0
-40080427:	lsxp	f12, a0, a4
-4008042a:	or	a4, a0, a0
-4008042d:	f64cmph	a4, a0, a0, 3
-
-40080430 <configure_cache>:
-40080430:	entry	a1, 32
-40080433:	l32r	a8, 40080424 <resume_cache+0x8> (400018b4 <Cache_Suspend_DCache>)
-40080436:	callx8	a8
-40080439:	l32r	a8, 40080428 <resume_cache+0xc> (400018c0 <Cache_Resume_DCache>)
-4008043c:	callx8	a8
-4008043f:	l32r	a8, 4008042c <resume_cache+0x10> (3f400020 <start_table>)
-40080442:	l32i.n	a2, a8, 0
-40080444:	retw.n
+40080424 <padded>:
+40080424:	entry	a1, 32
+40080427:	j	4008043d <padded+0x19>
+4008042a:	or	a12, a0, a0
+4008042d:	lsi	f0, a2, 160
+40080430:	addx4	a12, a2, a0
+40080433:	l32r	a0, 400734f4 <ram_state+0xc34f4>
+40080436:	l32r	a0, 4006f338 <ram_state+0xbf338>
+40080439:	or	a12, a0, a2
+4008043c:	subx8	a1, a13, a0
+	...
