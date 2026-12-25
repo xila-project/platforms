@@ -601,7 +601,9 @@ fn copy_symlink_target(target: &StdPath, buffer: &mut [u8]) -> Result<usize> {
     if target.is_absolute() {
         // An absolute target in a pre-existing host tree belongs to the
         // host namespace and cannot safely be exposed as an Xila target.
-        return Err(io_error::Kind::CorruptData);
+        // The kind cannot be `Unsupported`: the virtual file system then
+        // reads the target from the content of the file.
+        return Err(io_error::Kind::PathEscapesRoot);
     }
     let target = target
         .to_str()
@@ -1596,10 +1598,9 @@ mod tests {
         std::os::unix::fs::symlink("/etc/passwd", root.join("host-absolute")).unwrap();
         let filesystem = HostFileSystem::open(&root, HostFileSystemOptions::default()).unwrap();
         let mut target = [0; 64];
-        assert!(
-            filesystem
-                .read_symlink(Path::new("/host-absolute"), &mut target)
-                .is_err()
+        assert_eq!(
+            filesystem.read_symlink(Path::new("/host-absolute"), &mut target),
+            Err(io_error::Kind::PathEscapesRoot)
         );
         let _ = fs::remove_dir_all(root);
     }
@@ -2025,7 +2026,7 @@ mod tests {
         assert_eq!(&buffer[..length], b"../outside-relative");
         assert_eq!(
             filesystem.read_symlink_entry(&root_context, "absolute", &mut buffer),
-            Err(io_error::Kind::CorruptData)
+            Err(io_error::Kind::PathEscapesRoot)
         );
         assert_eq!(
             filesystem.read_symlink_entry(&root_context, "file-link", &mut [0; 2]),
