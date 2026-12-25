@@ -617,9 +617,10 @@ mod tests {
 
         let board_profile = profile("wt32-sc01-plus", NativeRuntime::Unix).unwrap();
         let browser_profile = profile("wasm", NativeRuntime::Unix).unwrap();
-        // Only the page of the browser answers the requests of Dashboard.
+        // Only the page of the browser answers the requests of Dashboard. No board image
+        // contains Hardware Lab (decision 0098).
         let mut browser_applications = browser_profile.applications;
-        browser_applications.retain(|name| name != "dashboard");
+        browser_applications.retain(|name| name != "dashboard" && name != "hardware_lab");
         assert_eq!(board_profile.applications, browser_applications);
         let shortcut_names: Vec<&str> = board_profile
             .shortcuts
