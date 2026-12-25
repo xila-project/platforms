@@ -33,8 +33,8 @@ async function withPage(viewport, run) {
   }
 }
 
-// The third line of a chart has this color. Only a chart with the values of
-// three series draws it.
+// The third line of a chart has this color (`SERIES` in `colors.rs` of
+// Dashboard). Only a chart with the values of three series draws it.
 const waitForChart = (page) =>
   page.waitForFunction(() => {
     const canvas = document.querySelector("#canvas-screen");
@@ -45,9 +45,9 @@ const waitForChart = (page) =>
     let count = 0;
     for (let index = 0; index < data.length; index += 4) {
       if (
-        data[index] === 0xa8 &&
-        data[index + 1] === 0x55 &&
-        data[index + 2] === 0xf7
+        data[index] === 0xab &&
+        data[index + 1] === 0x47 &&
+        data[index + 2] === 0xbc
       ) {
         count += 1;
       }
