@@ -405,14 +405,7 @@ pub(super) async fn run(
         let mut retry = Retry::new();
         let mut connection = preferred.clone();
         if let Some(station) = &connection {
-            try_connect(
-                &mut radio,
-                station,
-                &mut retry,
-                &mut storage,
-                preferred.as_ref(),
-            )
-            .await;
+            try_connect(&mut radio, station, &mut retry, &mut storage).await;
         }
         watchdog.disable();
         storage.finish_startup().await;
