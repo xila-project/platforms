@@ -477,7 +477,13 @@ error; another SIGINT/SIGTERM then forces the exit, losing only data LittleFS
 had not committed. Runtime services (graphics, network, Debug) are not joined
 and end with the process.
 
-With `terminal-interrupt`, SIGQUIT (`Ctrl+\`) acts as SIGINT and SIGTERM do.
+With `terminal-interrupt`, SIGQUIT (`Ctrl+\`) does what SIGTERM does. When
+standard input is a terminal, Xila also ignores SIGINT, so a repeated Control+C
+does not power it off. To stop Xila, use the `poweroff` command or SIGTERM. The
+terminal sends SIGQUIT only while a command reads in canonical mode or does not
+read. It does not send it at the shell prompt, which uses raw mode, or at a
+password prompt: use `poweroff` or SIGTERM at the shell prompt, and SIGTERM at a
+password prompt. When standard input is not a terminal, SIGINT still powers off.
 
 ## Console file transfer
 

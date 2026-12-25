@@ -28,8 +28,25 @@ extern "C" fn on_signal(number: i32) {
     wasm::request_shutdown();
 }
 
+/// A handler, not `SIG_IGN`: a host program that Xila starts must not inherit an
+/// ignored SIGINT.
+#[cfg(all(unix, feature = "terminal-interrupt"))]
+extern "C" fn ignore_signal(_: i32) {}
+
+#[cfg(unix)]
+fn handler_of(_number: i32) -> extern "C" fn(i32) {
+    // Control+C at a terminal belongs to the foreground command. A repeated key
+    // must not power Xila off between the command and the next prompt.
+    #[cfg(feature = "terminal-interrupt")]
+    if _number == 2 && std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        return ignore_signal;
+    }
+    on_signal
+}
+
 /// Route SIGINT and SIGTERM to a lifecycle request (exit status 128 + signal).
-/// With `terminal-interrupt`, SIGQUIT does the same.
+/// With `terminal-interrupt`, SIGQUIT does the same, and SIGINT does nothing
+/// when standard input is a terminal.
 pub fn install_signal_handlers() {
     #[cfg(unix)]
     for number in [
@@ -39,7 +56,7 @@ pub fn install_signal_handlers() {
         15,
     ] {
         // SIG_ERR is (sighandler_t)-1.
-        let previous = unsafe { signal(number, on_signal as *const () as usize) };
+        let previous = unsafe { signal(number, handler_of(number) as *const () as usize) };
         assert_ne!(previous, usize::MAX, "failed to install signal {number}");
     }
 }
@@ -47,7 +64,7 @@ pub fn install_signal_handlers() {
 /// Run the shutdown pipeline, requesting power-off with `status` unless a
 /// request (command or signal) already won. On success the power device
 /// exits the process. Returns only if shutdown failed: the process then
-/// stays alive with every resource retained, and SIGINT/SIGTERM forces exit.
+/// stays alive with every resource retained, and SIGTERM forces exit.
 pub async fn finish(
     virtual_file_system: &'static xila::virtual_file_system::VirtualFileSystem,
     time_manager: &'static xila::time::Manager<'static>,
@@ -66,7 +83,7 @@ pub async fn finish(
     if let Err(error) = supervisor.run(&SYSTEM, &mut ()).await {
         drivers_std::console::restore_terminal();
         eprintln!(
-            "Shutdown failed: {error}. Resources are retained; send SIGINT or SIGTERM to force exit (uncommitted data is lost)."
+            "Shutdown failed: {error}. Resources are retained; send SIGTERM to force exit (uncommitted data is lost)."
         );
     }
 }

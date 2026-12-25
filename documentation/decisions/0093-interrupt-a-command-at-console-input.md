@@ -58,7 +58,14 @@ it with a task that it can signal. It can already disable this behavior by
 setting raw mode. Core checks both registrations and signal permission at
 delivery.
 
-On Unix, the host interrupt key works again as soon as the shell clears the
-selection. A second Control+C before the line editor sets raw mode, for
-example from a key that repeats, sends SIGINT and stops Xila. Without the
-feature, each Control+C during a command does this.
+On Unix, the host interrupt key sends SIGINT again as soon as the shell clears
+the selection. A key that repeats can send it before the line editor sets raw
+mode. So the native example ignores SIGINT when standard input is a terminal.
+SIGTERM and the power device (the `poweroff` command) still power Xila off.
+`Ctrl+\` does so only while the terminal sends signals: not in the raw mode of
+the shell prompt and not at a password prompt. Without the
+feature, each Control+C during a command powers Xila off.
+
+Two alternatives were rejected. To ignore SIGINT only for a short time after a
+command needs a time limit that no rule gives. To keep the signal loses the
+session by one key that repeats.

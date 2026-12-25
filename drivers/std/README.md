@@ -12,5 +12,6 @@ for room. Then the input thread drops the bytes that it read, and repeats this
 wait for each read of up to 256 bytes. A command that pauses for more than
 200 ms loses input.
 
-A second Control+C between the end of a command and the next prompt still
-stops Xila, because the host interrupt key works again there.
+Between the end of a command and the next prompt, the host interrupt key sends
+SIGINT again. The native example ignores SIGINT when standard input is a
+terminal, so a second Control+C does not stop Xila there.
