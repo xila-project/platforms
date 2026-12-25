@@ -163,5 +163,22 @@ class Document(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
 
 
+class Copies(unittest.TestCase):
+    def test_a_copy_covers_a_component_whose_source_holds_no_text(self):
+        output = render([component("embassy-sync")], {}, {})
+        self.assertIn("copy of https://github.com/embassy-rs/embassy/blob/", output)
+        self.assertIn("Components without a license text of their own (0)", output)
+
+    def test_each_copy_is_a_file_and_no_component_is_also_an_exception(self):
+        excepted = {name for names in license_texts.EXCEPTIONS.values() for name in names}
+        files = set()
+        for file, (address, names) in license_texts.COPIES.items():
+            self.assertTrue((license_texts.COPIES_DIRECTORY / file).is_file(), file)
+            self.assertTrue(address.startswith("https://github.com/"), address)
+            self.assertFalse(excepted & set(names.split()), file)
+            files.add(file)
+        self.assertEqual(files, {path.name for path in license_texts.COPIES_DIRECTORY.iterdir()})
+
+
 if __name__ == "__main__":
     unittest.main()

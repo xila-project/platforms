@@ -53,8 +53,16 @@ component list (`tools/ci/license_texts.py`,
 - The texts are copies of files: license and notice files of the Cargo
   registry and Git checkouts, of the C sources of LittleFS, LVGL and the
   WebAssembly Micro Runtime, of the application bundles, and the notices that
-  the Rust toolchain ships for its standard library. The generator holds no
-  license text and does not select one from a license expression.
+  the Rust toolchain ships for its standard library. The generator does not
+  select a text from a license expression.
+- Some sources hold no license file. `tools/ci/licenses` holds an unchanged
+  copy of the license text of their upstream project: a file, or the lines of
+  a file that hold the text. It also holds the notices of the fonts that LVGL
+  ships. `COPIES` in `tools/ci/license_texts.py` gives the address and
+  the commit of each original, and its components. For a component with a
+  choice of licenses, the copy is the MIT text. The maintainer checks an entry
+  when an update changes the license of its component
+  ([platforms#675](https://github.com/xila-project/platforms/issues/675)).
 - A file in a subdirectory of a source covers a part of it. The file holds
   such a text, but the component still needs a text of its own.
 - A component without a text of its own stops the release, unless
@@ -63,7 +71,7 @@ component list (`tools/ci/license_texts.py`,
   them. It downloads each application bundle and checks its pinned SHA-256
   digest.
 
-On 2026-12-23 the file of `wt32-sc01-plus` has 612 KB and names 52 of 237
+Before these copies, on 2026-12-23, the file of `wt32-sc01-plus` has 612 KB and names 52 of 237
 components without a text of their own. The file of `nano-33-ble` has 400 KB
 and names 20 of 114. Most of these are published packages without a license
 file.

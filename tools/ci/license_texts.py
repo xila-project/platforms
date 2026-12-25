@@ -1,10 +1,10 @@
 """The license and notice texts of the components of a released board image.
 
 tools/ci/inventory.py calls this module with the components of the inventory
-and with the source directory of each one. The texts come only from these
-sources: the module holds no license text. It writes equal texts one time and
-names the components that use each of them
-(documentation/decisions/0082).
+and with the source directory of each one. The texts come from these sources.
+Where a source holds none, they come from the unchanged copies in `licenses`
+(COPIES). The module writes equal texts one time and names the components that
+use each of them (documentation/decisions/0082).
 """
 
 import hashlib
@@ -30,20 +30,15 @@ SOURCE_SUFFIXES = {".c", ".h", ".py", ".rs", ".sh"}
 # a name only after a check that the source of the component holds no license
 # or notice file. The output lists these components with their reason.
 EXCEPTIONS = {
-    "The published package holds no license or notice file.": """
-        cortex-m cortex-m-rt embassy-embedded-hal embassy-executor
-        embassy-executor-timer-queue embassy-futures embassy-hal-internal
-        embassy-net-driver embassy-net-driver-channel embassy-nrf embassy-sync
-        embassy-time embassy-time-driver embassy-time-queue-utils embassy-usb
-        embassy-usb-driver embassy-usb-synopsys-otg embedded-graphics-core
-        embedded-storage esp-bootloader-esp-idf esp-config esp-hal
-        esp-metadata-generated esp-phy esp-println esp-radio esp-radio-rtos-driver
-        esp-riscv-rt esp-rom-sys esp-rtos esp-sync esp-wifi-sys-esp32c3
-        esp-wifi-sys-esp32s3 esp32 esp32c3 esp32c6 esp32s3 lvgl-rust lvgl-rust-sys
-        mutex-traits nanoglia nanoglia-core nanoglia-tflite nrf-pac portable_atomic_enum
-        riscv riscv-pac riscv-rt sdio ufmt-write void wasmi wasmi_collections wasmi_core
-        wasmi_ir wasmparser xarxa-driver xtensa-lx xtensa-lx-rt
+    "The published package and its repository hold no license or notice file.": """
+        portable_atomic_enum sdio
     """.split(),
+    "The license text is in the package, but not as a license file. It is not attached yet.": """
+        nrf-pac riscv riscv-pac riscv-rt
+    """.split(),
+    "The package holds compiled Espressif libraries. Their license texts are not attached yet.": [
+        "esp-wifi-sys-esp32c3", "esp-wifi-sys-esp32s3",
+    ],
     "The application bundle holds no license file of its own.": """
         dev.xila.calculator dev.xila.clock dev.xila.digits dev.xila.pixel-painter
         dev.xila.serpent dev.xila.story-writer dev.xila.synth dev.xila.text-editor
@@ -53,6 +48,95 @@ EXCEPTIONS = {
         "esp-idf-bootloader",
     ],
 }
+
+# The license texts that a component needs and its sources do not hold as a
+# license file. Each file in `licenses` is an unchanged copy of a file, or of
+# the lines that the address gives. The entry gives the address of the original
+# at its commit, and the components that the copy goes with. Where a component
+# offers a choice of licenses, one copy is enough. Check an entry when an
+# update changes the license of its component.
+
+COPIES_DIRECTORY = Path(__file__).parent / "licenses"
+COPIES = {
+    "cortex-m-MIT.txt": (
+        "https://github.com/rust-embedded/cortex-m/blob/b79801ce4884fe46105b562f701a7d2fd5c586c7/LICENSE-MIT",
+        "cortex-m cortex-m-rt"
+    ),
+    "embassy-MIT.txt": (
+        "https://github.com/embassy-rs/embassy/blob/50c6aac5b9b3b0af18f5a7d61725cc8e4d1f7acb/LICENSE-MIT",
+        "embassy-embedded-hal embassy-executor embassy-executor-timer-queue "
+        "embassy-futures embassy-hal-internal embassy-net-driver "
+        "embassy-net-driver-channel embassy-nrf embassy-sync embassy-time "
+        "embassy-time-driver embassy-time-queue-utils embassy-usb embassy-usb-driver "
+        "embassy-usb-synopsys-otg"
+    ),
+    "embedded-graphics-MIT.txt": (
+        "https://github.com/embedded-graphics/embedded-graphics/blob/3b7458ff9e0e5201191366f442297ba49d1ff2c5/LICENSE-MIT",
+        "embedded-graphics-core"
+    ),
+    "embedded-storage-MIT.txt": (
+        "https://github.com/rust-embedded-community/embedded-storage/blob/e1dc3560e8890e6e70d726572fad5d8effb8e8ab/LICENSE-MIT",
+        "embedded-storage"
+    ),
+    "esp-hal-MIT.txt": (
+        "https://github.com/esp-rs/esp-hal/blob/7d67ff719af9d2b1cc31131898a4b76b110c7107/LICENSE-MIT",
+        "esp-bootloader-esp-idf esp-config esp-hal esp-metadata-generated esp-phy "
+        "esp-println esp-radio esp-radio-rtos-driver esp-riscv-rt esp-rom-sys "
+        "esp-rtos esp-sync xtensa-lx xtensa-lx-rt"
+    ),
+    "esp-pacs-MIT.txt": (
+        "https://github.com/esp-rs/esp-pacs/blob/98ed50c73b229aa665bf332cd44fea0cd6736415/LICENSE-MIT",
+        "esp32 esp32c3 esp32c6 esp32s3"
+    ),
+    "lvgl_rust-MIT.txt": (
+        "https://github.com/AlixANNERAUD/lvgl_rust/blob/edd0d1ad77c533527667863c40d0abf283fe7a2f/LICENSE",
+        "lvgl-rust lvgl-rust-sys"
+    ),
+    "scoped-mutex-MIT.txt": (
+        "https://github.com/tosc-rs/scoped-mutex/blob/545a521cc1763cfd7783f9eb7f50760bb9f8ce69/LICENSE-MIT",
+        "mutex-traits"
+    ),
+    "nanoglia-Apache-2.0.txt": (
+        "https://github.com/AlixANNERAUD/nanoglia/blob/9c0e2697bceaa98e1a4609d7b379e66d53cae9d7/LICENSE",
+        "nanoglia nanoglia-core nanoglia-tflite"
+    ),
+    "ufmt-MIT.txt": (
+        "https://github.com/japaric/ufmt/blob/f59b61d7ed3dd9d98846f9557f15b556c2959170/LICENSE-MIT",
+        "ufmt-write"
+    ),
+    "rust-void-MIT.txt": (
+        "https://github.com/reem/rust-void/blob/a6e061227f47ba8798b7e828ed0ac4e25382eb15/LICENSE-MIT",
+        "void"
+    ),
+    "wasmi-MIT.txt": (
+        "https://github.com/wasmi-labs/wasmi/blob/73043945031ca07ab283bcad9d0d45c0c01cb4c7/LICENSE-MIT",
+        "wasmi wasmi_collections wasmi_core wasmi_ir"
+    ),
+    "wasm-tools-MIT.txt": (
+        "https://github.com/bytecodealliance/wasm-tools/blob/e66235859a6ec0502bf6f9dcc358953eda4cafcc/LICENSE-MIT",
+        "wasmparser"
+    ),
+    "xarxa-0BSD.txt": (
+        "https://github.com/embassy-rs/xarxa/blob/76da8852727532c4e6e8d36421e1e6b2692f824c/LICENSE-0BSD.txt",
+        "xarxa-driver"
+    ),
+    "montserrat-OFL-1.1.txt": (
+        "https://github.com/lvgl/lvgl/blob/a57f5f6880774798fed780267f0c7f7ed28e4973/scripts/generators/built_in_font/font_license/Montserrat/OFL.txt",
+        "lvgl"
+    ),
+    "fontawesome-LICENSE.txt": (
+        "https://github.com/lvgl/lvgl/blob/a57f5f6880774798fed780267f0c7f7ed28e4973/scripts/generators/built_in_font/font_license/FontAwesome5/LICENSE.txt",
+        "lvgl"
+    ),
+}
+
+
+def copied_texts(name):
+    """The (address, text) pairs of the copies for the component `name`."""
+    return [
+        (f"copy of {address}", read(COPIES_DIRECTORY / file))
+        for file, (address, names) in COPIES.items() if name in names.split()
+    ]
 
 
 def is_license_file(path):
@@ -215,6 +299,8 @@ def render(board, commit, components, sources, exceptions=None):
     for component in sorted(components, key=lambda item: (item["name"], item["bom-ref"])):
         label = f"{component['name']} {component['version']}"
         texts, complete, *declared = sources.get(component["bom-ref"], ([], False))
+        copies = copied_texts(component["name"])
+        texts, complete = texts + copies, complete or bool(copies)
         expression = declared[0] if declared and declared[0] else license_expression(component)
         line = f"{label}: {expression}"
         listed.append(line)
@@ -237,7 +323,8 @@ def render(board, commit, components, sources, exceptions=None):
         f"Commit: {commit}",
         "",
         f"This file goes with {board}.cdx.json and names the same components.",
-        "Each text is a copy of a file in the source of a component.",
+        "Each text is a copy of a file in the source of a component, or of a file",
+        "of its upstream project. The name of the latter gives its address.",
         "The license expression of a component is the one that its source declares.",
         "",
         rule,
