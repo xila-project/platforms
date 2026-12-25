@@ -28,7 +28,7 @@ main stack was 63,616 bytes. The build with PSRAM detection on was then
 ## Packaged services
 
 The optional `services` feature starts [packaged services](../../../firmware/espressif/README.md#packaged-services)
-as root before login. It is off by default.
+before login, each package with its own user. It is off by default.
 
 ## Flash
 
