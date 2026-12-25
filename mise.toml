@@ -686,6 +686,15 @@ description = "Build the ESP32-S3 firmware for development boards with a serial 
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-s3-generic application"
 
+[tasks."check:esp32-s3-generic-sensor-node"]
+description = "Build the ESP32-S3 generic board with the Sensor Node features, check that the image fits its partition and report their flash and static RAM. It needs the ELF of build:esp32-s3-generic -- --features development_transfer"
+depends = ["setup:espflash"]
+tools.uv = "{{ vars.uv_version }}"
+run = '''
+XILA_FIRMWARE_NAME=esp32-s3-generic-sensor-node-enabled bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-s3-generic --features development_transfer,services,gpio,mqtt,one_wire
+tools/dev/uv_run.sh python tools/ci/feature_size.py sensor-node
+'''
+
 [tasks."build:esp32-p4-function-ev-board"]
 description = "Build the ESP32-P4X-Function-EV-Board firmware (examples/boards/esp32-p4-function-ev-board) and merge it into a 16 MiB flash image"
 depends = ["setup:espflash"]

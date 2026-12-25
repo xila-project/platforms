@@ -8,6 +8,9 @@
 extern crate alloc;
 use alloc::boxed::Box;
 
+#[cfg(feature = "gpio")]
+mod gpio;
+
 use core::panic::PanicInfo;
 
 use drivers_espressif::random::RandomDevice;
@@ -90,6 +93,28 @@ fn main() -> ! {
         firmware::log_ring::install(&LOG_RING);
     }
 
+    #[cfg(feature = "one_wire")]
+    let one_wire = {
+        use drivers_espressif::peripherals::one_wire::RmtBus;
+        use esp_hal::{
+            Blocking,
+            rmt::{Rmt, RmtConfig},
+        };
+        use static_cell::StaticCell;
+
+        static RMT: StaticCell<Rmt<'static, Blocking>> = StaticCell::new();
+        let rmt = RMT.init(
+            Rmt::new(peripherals.RMT, RmtConfig::default()).expect("Failed to initialize RMT"),
+        );
+        RmtBus::new(
+            rmt,
+            peripherals.RMT_CH0,
+            peripherals.RMT_CH4,
+            peripherals.GPIO7,
+        )
+        .expect("Failed to configure the 1-Wire bus")
+    };
+
     let board = Board {
         name: "ESP32-S3 (generic development board)",
         console: serial.into(),
@@ -130,6 +155,10 @@ fn main() -> ! {
         system_check: None,
         display: None,
         sd_card: None,
+        #[cfg(feature = "gpio")]
+        gpio: Some(gpio::controller()),
+        #[cfg(feature = "one_wire")]
+        one_wire: Some(one_wire),
         real_time_clock: Some(real_time_clock),
         #[cfg(feature = "watchdog")]
         watchdog: (

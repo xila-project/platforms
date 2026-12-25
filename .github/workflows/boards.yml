@@ -372,6 +372,11 @@ jobs:
       - name: "Lint | Shared Espressif firmware"
         if: matrix.task == 'build:esp32-c3-generic'
         run: mise run clippy:espressif-firmware
+      # The documented build of the Sensor Node (platforms#726), after the image of
+      # the release, which is its size baseline.
+      - name: "Build | Sensor Node features and their size"
+        if: matrix.board == 'esp32-s3-generic'
+        run: mise run check:esp32-s3-generic-sensor-node
       - name: "Report | Upload board release files"
         if: startsWith(matrix.task, 'release:')
         uses: actions/upload-artifact@v7

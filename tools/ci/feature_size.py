@@ -1,4 +1,4 @@
-"""Report flash and static RAM for the WT32-SC01 Plus feature comparisons."""
+"""Report flash and static RAM for the firmware feature comparisons."""
 
 import argparse
 import os
@@ -16,11 +16,17 @@ def sizes(elf):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("feature", choices=["mqtt", "services"])
+    parser.add_argument("feature", choices=["mqtt", "services", "sensor-node"])
     feature = parser.parse_args().feature
+    # The baseline of the development board is the image of its release.
+    board, baseline = (
+        ("esp32-s3-generic", "esp32-s3-generic.elf")
+        if feature == "sensor-node"
+        else ("wt32-sc01-plus", f"wt32-sc01-plus-{feature}-baseline.elf")
+    )
     directory = ROOT / "target/espressif-emulator"
-    before_flash, before_ram, before_retained = sizes(directory / f"wt32-sc01-plus-{feature}-baseline.elf")
-    after_flash, after_ram, after_retained = sizes(directory / f"wt32-sc01-plus-{feature}-enabled.elf")
+    before_flash, before_ram, before_retained = sizes(directory / baseline)
+    after_flash, after_ram, after_retained = sizes(directory / f"{board}-{feature}-enabled.elf")
     report = "\n".join((
         f"| Metric | `{feature}` disabled (bytes) | `{feature}` enabled (bytes) | Difference (bytes) |",
         "| --- | ---: | ---: | ---: |",
