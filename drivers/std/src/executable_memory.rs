@@ -1,4 +1,4 @@
-//! Executable memory for the native loader on hosted Unix systems.
+//! Executable memory for the native loader on Linux.
 //!
 //! Each image gets its own anonymous private mapping, mapped read and write while
 //! the loader copies and relocates it. [`finish_writes`] then applies the final
@@ -49,16 +49,10 @@ fn page_size() -> usize {
 }
 
 /// Linux can implicitly add execute permission to any readable mapping.
-#[cfg(target_os = "linux")]
 fn explicit_execute_permissions() -> bool {
     // SAFETY: this argument only queries the calling thread's personality.
     let personality = unsafe { libc::personality(0xffff_ffff) };
     personality >= 0 && personality & libc::READ_IMPLIES_EXEC == 0
-}
-
-#[cfg(not(target_os = "linux"))]
-fn explicit_execute_permissions() -> bool {
-    true
 }
 
 /// The mapped length of an allocation: its size rounded up to whole pages.

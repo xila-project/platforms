@@ -541,6 +541,11 @@ python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''
 
+[tasks."test:desktop"]
+description = "Test the drivers of the standard library on Windows, macOS or Linux"
+tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
+run = "cargo nextest run --locked --no-fail-fast -p xila-drivers-std --features terminal-interrupt,crash"
+
 [tasks."firmware:test"]
 description = "Test the native firmware simulator, VFS integration and firmware update backend"
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"

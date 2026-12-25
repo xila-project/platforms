@@ -19,7 +19,6 @@ io_error = { workspace = true, features = ["std"] }
 log = { workspace = true }
 memory = { workspace = true }
 time = { workspace = true }
-network = { workspace = true, features = ["ip_medium"] }
 task = { workspace = true }
 users = { workspace = true }
 virtual_file_system = { workspace = true }
@@ -27,18 +26,30 @@ shared = { workspace = true }
 drivers_shared = { workspace = true, default-features = false }
 peripherals = { workspace = true, features = ["power"] }
 device = { workspace = true, optional = true }
-native_loader = { workspace = true }
 
-libc = { version = "0.2" }
 linked_list_allocator = { workspace = true }
 embassy-executor = { workspace = true, default-features = false, features = [
   "platform-std",
   "executor-thread",
 ] }
-smoltcp = { workspace = true, features = ["phy-tuntap_interface"] }
 miniserde = { workspace = true, optional = true }
 
+[target.'cfg(unix)'.dependencies]
+libc = { version = "0.2" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+  "Win32_Foundation",
+  "Win32_System_Console",
+  "Win32_System_Memory",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
+native_loader = { workspace = true }
+network = { workspace = true, features = ["ip_medium"] }
+smoltcp = { workspace = true, features = ["phy-tuntap_interface"] }
 object = { version = "0.37", default-features = false, features = [
   "read_core",
   "elf",

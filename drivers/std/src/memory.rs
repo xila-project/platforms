@@ -1,17 +1,14 @@
-use core::{
-    cell::RefCell,
-    ffi::c_void,
-    mem::MaybeUninit,
-    ptr::{NonNull, null_mut},
-};
+use core::{cell::RefCell, mem::MaybeUninit, ptr::NonNull};
 
 use embassy_sync::blocking_mutex::{CriticalSectionMutex, Mutex};
-use libc::{
-    _SC_PAGE_SIZE, MAP_ANONYMOUS, MAP_FAILED, MAP_PRIVATE, PROT_EXEC, PROT_READ, PROT_WRITE, mmap,
-    mremap, munmap, sysconf,
-};
 use linked_list_allocator::Heap;
 use memory::{CapabilityFlags, Layout, ManagerTrait};
+
+#[cfg_attr(unix, path = "memory/unix.rs")]
+#[cfg_attr(windows, path = "memory/windows.rs")]
+mod host;
+
+use host::{get_page_size, map, remap, unmap};
 
 // Initial heap size and growth constants
 const INITIAL_HEAP_SIZE: usize = 64 * 1024 * 1024; // 64 MiB, to avoid frequent expansions
@@ -246,83 +243,8 @@ unsafe fn expand(region: &mut Region, tried_size: usize) -> bool {
     }
 }
 
-fn get_page_size() -> usize {
-    unsafe { sysconf(_SC_PAGE_SIZE) as usize }
-}
-
 const fn round_page_size(size: usize, page_size: usize) -> usize {
     (size + page_size - 1) & !(page_size - 1) // Round up to the nearest page size
-}
-
-unsafe fn map(
-    size: usize,
-    capabilities: CapabilityFlags,
-) -> Option<&'static mut [MaybeUninit<u8>]> {
-    unsafe {
-        let page_size = get_page_size();
-        let size = round_page_size(size, page_size);
-
-        let capabilities = if capabilities.contains(CapabilityFlags::Executable) {
-            PROT_READ | PROT_WRITE | PROT_EXEC
-        } else {
-            PROT_READ | PROT_WRITE
-        };
-
-        // Note: Removed MAP_32BIT to allow allocations anywhere in address space
-        // This makes it much easier for mremap to expand regions in place
-        let pointer = mmap(
-            null_mut(),
-            size,
-            capabilities,
-            MAP_PRIVATE | MAP_ANONYMOUS,
-            -1,
-            0,
-        );
-
-        if pointer == MAP_FAILED {
-            return None;
-        }
-
-        Some(core::slice::from_raw_parts_mut(
-            pointer as *mut MaybeUninit<u8>,
-            size,
-        ))
-    }
-}
-
-unsafe fn remap(slice: &mut &'static mut [MaybeUninit<u8>], new_size: usize) -> bool {
-    unsafe {
-        let page_size = get_page_size();
-        let new_size = round_page_size(new_size, page_size);
-
-        let old_size = slice.len();
-        let old_ptr = slice.as_mut_ptr() as *mut c_void;
-
-        // Use flags=0 to ensure the mapping does NOT move (required for heap consistency)
-        let pointer = mremap(old_ptr, old_size, new_size, 0);
-
-        if pointer == MAP_FAILED {
-            return false;
-        }
-
-        // Verify the pointer didn't move (should be guaranteed with flags=0)
-        if pointer != old_ptr {
-            // This should never happen with flags=0, but if it does, we have a serious problem
-            // Try to unmap the new mapping and fail
-            munmap(pointer, new_size);
-            return false;
-        }
-
-        // Update the slice with the new size (pointer is the same)
-        *slice = core::slice::from_raw_parts_mut(pointer as *mut MaybeUninit<u8>, new_size);
-        true
-    }
-}
-
-unsafe fn unmap(pointer: *mut MaybeUninit<u8>, size: usize) {
-    unsafe {
-        munmap(pointer as *mut c_void, size);
-    }
 }
 
 #[macro_export]
@@ -395,6 +317,25 @@ mod tests {
         assert!(allocation.is_none());
     }
 
+    /// The regions of the second manager can be directly behind those of the first.
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn regions_grow_beside_each_other() {
+        let managers = [const { MemoryManager::new() }; 8];
+        let layout = Layout::from_size_align(INITIAL_HEAP_SIZE, 8).unwrap();
+        for _ in 0..3 {
+            for manager in &managers {
+                let pointer = unsafe { manager.allocate(CapabilityFlags::empty(), layout) };
+                let pointer = pointer.unwrap();
+                // The system ends the test if it did not give this memory.
+                unsafe {
+                    pointer.write(1);
+                    pointer.add(layout.size() - 1).write(1);
+                }
+            }
+        }
+    }
+
     #[test]
     fn test_get_used_free() {
         unsafe {
@@ -440,6 +381,11 @@ mod tests {
                 assert_eq!(regions[0].slice.len(), INITIAL_HEAP_SIZE);
                 assert!(regions[1].slice.is_empty());
             });
+
+            // macOS on Arm refuses memory that is writable and executable.
+            if cfg!(target_os = "macos") {
+                return;
+            }
 
             let capabilities = CapabilityFlags::Executable;
             let allocation = manager.allocate(capabilities, layout);
@@ -487,6 +433,9 @@ mod tests {
         }
     }
 
+    /// macOS on Arm refuses memory that is writable and executable. Only Linux
+    /// runs native programs.
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn test_executable_memory() {
         unsafe {
@@ -586,6 +535,10 @@ mod tests {
 
     testing_support::implement_memory_manager_tests!(
         [#[test]], MemoryManager::new(),
-        capabilities = CapabilityFlags::Executable | CapabilityFlags::AlwaysAccessible
+        capabilities = if cfg!(target_os = "macos") {
+            CapabilityFlags::AlwaysAccessible
+        } else {
+            CapabilityFlags::Executable | CapabilityFlags::AlwaysAccessible
+        }
     );
 }

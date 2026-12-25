@@ -33,7 +33,7 @@ impl Paths {
             let descriptor = libc::open(
                 self.temporary.as_ptr(),
                 libc::O_CREAT | libc::O_EXCL | libc::O_WRONLY | libc::O_CLOEXEC,
-                0o600 as libc::mode_t,
+                0o600 as libc::c_uint,
             );
             if descriptor < 0 {
                 return false;

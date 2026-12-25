@@ -1,11 +1,13 @@
 #![cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 
+#[cfg(windows)]
+mod c_library;
 pub mod console;
 #[cfg(feature = "crash")]
 pub mod crash;
 pub mod devices;
 pub mod drive_file;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub mod executable_memory;
 pub mod executor;
 #[cfg(all(feature = "heaptrack", target_os = "linux"))]
@@ -33,6 +35,8 @@ pub mod memory;
 pub mod power;
 #[cfg(all(feature = "profiling", target_os = "linux"))]
 pub mod profiling;
+// Only Linux has TAP interfaces that a program can use without a driver.
+#[cfg(target_os = "linux")]
 pub mod tuntap;
 
 pub extern crate memory as memory_exported;

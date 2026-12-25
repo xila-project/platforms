@@ -2,6 +2,10 @@
 linker = "clang"
 rustflags = ["-C", "link-arg=-fuse-ld=mold"]
 
+[target.x86_64-pc-windows-msvc]
+# A new Windows computer does not have the library of the Microsoft C runtime.
+rustflags = ["-C", "target-feature=+crt-static"]
+
 [target.xtensa-esp32-none-elf]
 # ESP32 revision v1.x can lose PSRAM writes without the cache workaround
 # (erratum CPU-3.9). The C code gets the same workaround from the board build
@@ -73,6 +77,15 @@ rustflags = ["--cfg", 'sha2_backend_soft="compact"']
 # Bare-metal ARM has no C library: build LittleFS with clang's own headers.
 CC_thumbv7em_none_eabihf = "clang"
 CC_thumbv8m_main_none_eabihf = "clang"
+# LVGL and LittleFS use the options of Clang, which the Microsoft compiler does
+# not know.
+CC_x86_64_pc_windows_msvc = "clang"
+CXX_x86_64_pc_windows_msvc = "clang++"
+# In the Microsoft ABI, a C enumeration is signed. Then bindgen gives other Rust
+# types to the LVGL constants than on all other systems. The GNU target has
+# unsigned enumerations and the same record layouts. Freestanding, it needs no
+# header of a C library. This setting changes only the generated bindings.
+BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_msvc = "--target=x86_64-pc-windows-gnu -ffreestanding -mms-bitfields"
 DEP_LV_CONFIG_PATH = { value = "config/lvgl", relative = true }
 EMBEDDED_I18N_LOCALE = "en"
 XILA_LV_FONT_CONV_DIR = { value = "node_modules/lv_font_conv", relative = true }

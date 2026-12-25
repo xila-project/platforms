@@ -11,10 +11,10 @@ use std::{
     task::Waker,
 };
 
-#[cfg(not(unix))]
-use std::io::Read;
-
 #[cfg(unix)]
+mod terminal;
+#[cfg(windows)]
+#[path = "console/terminal_windows.rs"]
 mod terminal;
 
 #[cfg(feature = "terminal-interrupt")]
@@ -22,15 +22,27 @@ pub static INTERRUPT: drivers_shared::devices::TerminalInterrupt =
     drivers_shared::devices::TerminalInterrupt::new();
 
 /// Restores the host terminal settings that the standard input device found
-/// before its first change. Does nothing if the device changed nothing or the
-/// host has no `termios`.
+/// before its first change. Does nothing if the device changed nothing.
 ///
-/// This function is async-signal-safe: it takes no lock, allocates nothing
-/// and calls only `tcsetattr`. Call it before an exit path that skips the
+/// On Unix, this function is async-signal-safe: it takes no lock, allocates
+/// nothing and calls only `tcsetattr`. Call it before an exit path that skips the
 /// normal restore, for example `_exit` in a signal handler or a panic hook.
 pub fn restore_terminal() {
-    #[cfg(unix)]
     terminal::restore_original();
+}
+
+/// Makes the host console process escape sequences. Only Windows needs this.
+/// Call it one time, at the start of the program.
+pub fn enable_escape_sequences() {
+    #[cfg(windows)]
+    terminal::enable_escape_sequences();
+}
+
+/// Cancels the hidden line that a prompt reads. Call it from the console handler
+/// for Control+C. Returns `false` if the input is not hidden.
+#[cfg(windows)]
+pub fn cancel_hidden_input() -> bool {
+    terminal::cancel_hidden_input()
 }
 
 /// Restores the host terminal settings with [`restore_terminal`] before the
@@ -290,10 +302,8 @@ fn read_host(chunk: &mut [u8]) -> io::Result<usize> {
     usize::try_from(count).map_err(|_| io::Error::last_os_error())
 }
 
-#[cfg(not(unix))]
-fn read_host(chunk: &mut [u8]) -> io::Result<usize> {
-    stdin().read(chunk)
-}
+#[cfg(windows)]
+use terminal::read_host;
 
 pub struct StandardInDevice;
 
@@ -353,8 +363,8 @@ impl DirectBaseOperations for StandardInDevice {
                 }
                 Ok(())
             }
-            #[cfg(not(unix))]
-            Err(io_error::Kind::Unsupported)
+            #[cfg(windows)]
+            terminal::control(command, _input, output)
         })
     }
 }
