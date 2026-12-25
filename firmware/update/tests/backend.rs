@@ -4,7 +4,7 @@ mod support;
 
 use firmware_update::{Error, FirmwareBackend, State, Update};
 use firmware_update_backend::{Backend, Configuration, Floors, SECTOR_SIZE, Slot};
-use support::{SignedRoot, key, public, signed_root, update_file};
+use support::{SignedRoot, key, public, signed_root, signed_root_with, update_file};
 
 const BOARD: &str = "test-board";
 const LAYOUT: [u8; 32] = [7; 32];
@@ -101,6 +101,11 @@ impl Slot for &mut MemorySlot {
     fn activate(&mut self, floors: Floors) -> Result<(), Error> {
         self.selected = true;
         self.recorded = Some(floors);
+        Ok(())
+    }
+
+    fn raise_root_floor(&mut self, version: u64) -> Result<(), Error> {
+        self.floors.root_version = self.floors.root_version.max(version);
         Ok(())
     }
 
@@ -453,4 +458,58 @@ fn a_refused_image_keeps_its_error_when_the_erase_fails() {
     backend.slot().fail_erase = false;
     backend.abort().unwrap();
     assert!(first_sector_erased(backend.slot()));
+}
+
+/// `root.json` and its signature without an update file.
+fn root_stream(root: &SignedRoot) -> Stream {
+    stream(root, &[])
+}
+
+#[test]
+fn a_root_only_stream_raises_the_root_floor_and_nothing_else() {
+    let mut slot = MemorySlot::new();
+    let mut update = Update::new(Backend::new(&mut slot, configuration()));
+    send(&mut update, &root_stream(&official_root())).unwrap();
+    assert_eq!(update.activate(), Err(Error::InvalidState));
+    drop(update);
+    assert_eq!(
+        slot.floors,
+        Floors {
+            security_version: 0,
+            root_version: 3,
+        }
+    );
+    assert!(slot.untouched());
+}
+
+#[test]
+fn a_root_only_stream_of_another_or_an_older_root_changes_nothing() {
+    let stored = Floors {
+        security_version: 0,
+        root_version: 2,
+    };
+    for (root, build_floor, expected) in [
+        (signed_root(&key(9), &key(3), 3), 0, Error::Authentication),
+        // It would raise the floor and then refuse every update.
+        (
+            signed_root_with(&key(1), Vec::new(), 3),
+            0,
+            Error::Authentication,
+        ),
+        (signed_root(&key(1), &key(3), 1), 0, Error::SecurityVersion),
+        // The build floor is above the stored floor.
+        (signed_root(&key(1), &key(3), 3), 4, Error::SecurityVersion),
+    ] {
+        let mut slot = MemorySlot::new();
+        slot.floors = stored;
+        let configuration = Configuration {
+            root_version: build_floor,
+            ..configuration()
+        };
+        let mut update = Update::new(Backend::new(&mut slot, configuration));
+        assert_eq!(send(&mut update, &root_stream(&root)), Err(expected));
+        drop(update);
+        assert_eq!(slot.floors, stored);
+        assert!(slot.untouched());
+    }
 }

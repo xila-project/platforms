@@ -393,3 +393,42 @@ fn the_build_root_floor_applies_when_both_records_are_damaged() {
     let mut update = backend(&mut flash, 4);
     assert_eq!(send(&mut update, &file), Err(Error::SecurityVersion));
 }
+
+#[test]
+fn a_power_loss_while_the_root_floor_rises_keeps_the_previous_floors() {
+    // The call erases the sector of the older record, then writes it.
+    for budget in 0..2 {
+        for torn in [false, true] {
+            let mut flash = activated();
+            boot(&mut flash);
+            slot(&mut flash, 1).confirm().unwrap();
+            flash.budget = Some(budget);
+            flash.torn = torn;
+            assert_eq!(
+                slot(&mut flash, 1).raise_root_floor(9),
+                Err(Error::Storage),
+                "{budget} {torn}"
+            );
+            flash.budget = None;
+            assert_eq!(state(&mut flash, 1), VERSIONS, "{budget} {torn}");
+            slot(&mut flash, 1).raise_root_floor(9).unwrap();
+            assert_eq!(
+                state(&mut flash, 1),
+                Floors {
+                    root_version: 9,
+                    ..VERSIONS
+                },
+                "{budget} {torn}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_raised_root_floor_keeps_the_recorded_update() {
+    let mut flash = activated();
+    slot(&mut flash, 0).raise_root_floor(2).unwrap();
+    assert_eq!(boot(&mut flash), 1);
+    slot(&mut flash, 1).confirm().unwrap();
+    assert_eq!(state(&mut flash, 1), VERSIONS);
+}

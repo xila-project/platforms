@@ -23,6 +23,10 @@ boot state does not select the slot. It then writes the image, hashes it,
 reads the slot back and hashes it again before `ACTIVATE` can make it the next
 boot slot. After `ACTIVATE`, it refuses new streams until the next start.
 
+A stream that ends after the signature of `root.json` holds no update. The
+backend verifies `root.json` and raises the stored `root.json` floor at
+`FINISH`. It changes no other flash. `ACTIVATE` then refuses.
+
 The floors are the lowest security version and the lowest `root.json` version
 that an update must have. The board stores them in flash. They rise to the
 versions of an update only after that update confirms itself. The board also

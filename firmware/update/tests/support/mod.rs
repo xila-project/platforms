@@ -39,6 +39,15 @@ pub type SignedRoot = (Vec<u8>, Vec<u8>);
 /// `root.json` of `version` with one firmware key, and its signature by
 /// `root`.
 pub fn signed_root(root: &SigningKey, firmware: &SigningKey, version: u64) -> SignedRoot {
+    signed_root_with(root, vec![named("firmware", firmware)], version)
+}
+
+/// `signed_root` with the firmware keys that the caller gives.
+pub fn signed_root_with(
+    root: &SigningKey,
+    firmware_keys: Vec<NamedKey>,
+    version: u64,
+) -> SignedRoot {
     let document = encode_root(&Root {
         schema: Some(ROOT_SCHEMA_URL.into()),
         format_version: TRUST_FORMAT_VERSION,
@@ -48,7 +57,7 @@ pub fn signed_root(root: &SigningKey, firmware: &SigningKey, version: u64) -> Si
         repository_keys: vec![named("repository", &key(2))],
         repository_policy: SuitePolicy::Ed25519,
         package_policy: SuitePolicy::Ed25519,
-        firmware_keys: vec![named("firmware", firmware)],
+        firmware_keys,
     })
     .unwrap()
     .into_bytes();
