@@ -85,7 +85,7 @@ pub async fn configure_first_account(
         return;
     }
     // The first account gets this identifier.
-    let Ok(user) = users_manager.get_new_private_user_identifier() else {
+    let Ok(user) = users_manager.get_new_private_user_identifier(&[]) else {
         return;
     };
     while users_manager.exists_user(user) != Ok(true) {

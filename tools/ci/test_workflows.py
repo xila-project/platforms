@@ -153,6 +153,14 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(binding.get('branch'), 'main')
         self.assertNotIn('rev', binding)
 
+    def test_the_firmware_uses_the_pinned_smoltcp(self):
+        # Without the entry in Cargo.toml, the build passes with the release of
+        # smoltcp that has the delay of platforms#748.
+        entry = tomllib.loads(read('Cargo.toml'))['patch']['crates-io']['smoltcp']
+        sources = [package['source'] for package in tomllib.loads(read('Cargo.lock'))['package']
+                   if package['name'] == 'smoltcp']
+        self.assertEqual(sources, [f"git+{entry['git']}?rev={entry['rev']}#{entry['rev']}"])
+
     def test_each_package_declares_the_licence_of_the_repository(self):
         # The component inventory of a board image reads this field.
         workspace = tomllib.loads(read('Cargo.toml'))['workspace']
