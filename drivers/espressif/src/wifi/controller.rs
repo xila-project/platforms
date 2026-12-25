@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use alloc::{boxed::Box, vec::Vec};
 use core::{
     cell::RefCell,
     pin::Pin,
@@ -24,7 +24,7 @@ use esp_hal::timer::timg::{MwdtStage, MwdtStageAction, TimerGroup, Wdt};
 use esp_radio::wifi::{
     AuthenticationMethod, AuthenticationMethodConfig, Config, ConnectionError, ControllerConfig,
     DisconnectReason, WifiController, WifiError,
-    scan::{ScanConfig, ScanTypeConfig},
+    scan::{AccessPointInfo, ScanConfig, ScanTypeConfig},
     sta::StationConfig,
 };
 use file_system::{
@@ -71,8 +71,8 @@ struct State {
     information: Option<WifiConnectionInfo>,
     error: WifiConnectionErrorKind,
     scan: WifiScanState,
-    results: [Option<WifiAccessPoint>; MAXIMUM_SCAN_RESULTS],
-    count: u16,
+    /// The results of the last scan. They take memory only after a scan.
+    results: Vec<WifiAccessPoint>,
 }
 
 static STATE: Mutex<CriticalSectionRawMutex, RefCell<State>> = Mutex::new(RefCell::new(State {
@@ -87,10 +87,16 @@ static STATE: Mutex<CriticalSectionRawMutex, RefCell<State>> = Mutex::new(RefCel
         phase: WifiScanPhase::IDLE,
         reserved: [0; 3],
     },
-    results: [None; MAXIMUM_SCAN_RESULTS],
-    count: 0,
+    results: Vec::new(),
 }));
 static REQUEST: Signal<CriticalSectionRawMutex, Request> = Signal::new();
+
+impl State {
+    /// The number of results, at most [`MAXIMUM_SCAN_RESULTS`].
+    fn result_count(&self) -> u16 {
+        self.results.len() as u16
+    }
+}
 
 fn update_state<R>(update: impl FnOnce(&mut State) -> R) -> R {
     STATE.lock(|state| update(&mut state.borrow_mut()))
@@ -130,17 +136,21 @@ impl StationControl {
                 *GET_WIFI_SCAN_RESULT_COUNT::cast_output(output)? =
                     update_state(|state| WifiScanResultCount {
                         generation: state.scan.generation,
-                        count: state.count,
+                        count: state.result_count(),
                         reserved: [0; 2],
                     });
             }
             GET_WIFI_SCAN_RESULT::IDENTIFIER => {
                 let (request, result) = GET_WIFI_SCAN_RESULT::cast(input, output)?;
                 *result = update_state(|state| {
-                    if request.generation != state.scan.generation || request.index >= state.count {
+                    if request.generation != state.scan.generation {
                         return Err(IoErrorKind::InvalidArgument);
                     }
-                    state.results[usize::from(request.index)].ok_or(IoErrorKind::InvalidArgument)
+                    state
+                        .results
+                        .get(usize::from(request.index))
+                        .copied()
+                        .ok_or(IoErrorKind::InvalidArgument)
                 })?;
             }
             GET_WIFI_CONNECTION_STATE::IDENTIFIER => {
@@ -200,13 +210,13 @@ impl StationControl {
     }
 
     pub(crate) fn scan_state() -> (WifiScanState, u16) {
-        update_state(|state| (state.scan, state.count))
+        update_state(|state| (state.scan, state.result_count()))
     }
 
     pub(crate) fn scan_result(generation: u32, index: u16) -> Option<WifiAccessPoint> {
         update_state(|state| {
-            (state.scan.generation == generation && index < state.count)
-                .then(|| state.results[usize::from(index)])
+            (state.scan.generation == generation)
+                .then(|| state.results.get(usize::from(index)).copied())
                 .flatten()
         })
     }
@@ -446,14 +456,16 @@ pub(super) async fn run(
         forget_access_point(&mut storage.last_association);
         #[cfg(all(feature = "power-management", feature = "esp32s3"))]
         drop(network_sleep_lock);
-        update_state(|state| {
+        let results = update_state(|state| {
             state.radio = WifiRadioState::OFF;
             state.busy = false;
             state.stopping = false;
             state.scan.phase = WifiScanPhase::IDLE;
             state.scan.generation = state.scan.generation.wrapping_add(1);
-            state.count = 0;
+            core::mem::take(&mut state.results)
         });
+        // Free the memory outside the critical section.
+        drop(results);
         log::information!("Wi-Fi: radio off");
     }
 }
@@ -682,44 +694,60 @@ async fn scan(radio: &mut WifiController<'_>, requested: WifiScanConfiguration) 
         allocation::poll_internal(radio.scan_async(&configuration)),
     )
     .await;
-    if !matches!(scan, Ok(Ok(_))) {
+    // Allocate and free outside the critical section of the state.
+    let results = match scan {
+        Ok(Ok(results)) => collect_results(&results),
+        _ => None,
+    };
+    if results.is_none() {
         log::warning!("Wi-Fi: scan failed");
     }
-    update_state(|state| match scan {
-        Ok(Ok(results)) => {
-            state.count = 0;
-            for access_point in results {
-                // The SDK's public string view excludes invalid UTF-8 bytes.
-                let name = access_point.ssid.as_str().as_bytes();
-                if name.len() != access_point.ssid.len()
-                    || name.iter().any(|byte| matches!(byte, 0 | b'\r' | b'\n'))
-                {
-                    continue;
-                }
-                let Ok(ssid) = WifiSsid::new(name) else {
-                    continue;
-                };
-                state.results[usize::from(state.count)] = Some(WifiAccessPoint {
-                    ssid,
-                    bssid: access_point.bssid,
-                    channel: access_point.channel,
-                    rssi: access_point.signal_strength,
-                    authentication: access_point
-                        .auth_method
-                        .map_or(WifiAuthentication::UNSUPPORTED, authentication_kind),
-                });
-                state.count += 1;
-            }
+    let previous = update_state(|state| match results {
+        Some(results) => {
             state.scan.generation = state.scan.generation.wrapping_add(1);
             state.scan.phase = WifiScanPhase::COMPLETED;
+            core::mem::replace(&mut state.results, results)
         }
-        _ => {
+        None => {
             state.scan.phase = WifiScanPhase::FAILED;
             if state.connection == WifiConnectionState::DISCONNECTED {
                 state.error = WifiConnectionErrorKind::RADIO;
             }
+            Vec::new()
         }
     });
+    drop(previous);
+}
+
+/// Converts the access points of the radio. Returns `None` without memory for
+/// them.
+fn collect_results(access_points: &[AccessPointInfo]) -> Option<Vec<WifiAccessPoint>> {
+    let mut results = Vec::new();
+    results
+        .try_reserve_exact(access_points.len().min(MAXIMUM_SCAN_RESULTS))
+        .ok()?;
+    for access_point in access_points.iter().take(MAXIMUM_SCAN_RESULTS) {
+        // The SDK's public string view excludes invalid UTF-8 bytes.
+        let name = access_point.ssid.as_str().as_bytes();
+        if name.len() != access_point.ssid.len()
+            || name.iter().any(|byte| matches!(byte, 0 | b'\r' | b'\n'))
+        {
+            continue;
+        }
+        let Ok(ssid) = WifiSsid::new(name) else {
+            continue;
+        };
+        results.push(WifiAccessPoint {
+            ssid,
+            bssid: access_point.bssid,
+            channel: access_point.channel,
+            rssi: access_point.signal_strength,
+            authentication: access_point
+                .auth_method
+                .map_or(WifiAuthentication::UNSUPPORTED, authentication_kind),
+        });
+    }
+    Some(results)
 }
 
 async fn try_connect(
