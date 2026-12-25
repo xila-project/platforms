@@ -152,8 +152,9 @@ FNR == NR {
     # of the function, can sit between the write and S32C1I, so the window
     # continues across it, and the use counts for the label of the write.
     if (skipping || (start in function_symbol)) armed = 0
-    # A local label inside a function does not end the size of the function.
-    if (start in function_symbol) function_end = (start in code_end) ? code_end[start] : 0
+    # A local label, or a function symbol without a size, does not end the size
+    # of the function that contains it.
+    if (start in code_end) function_end = code_end[start]
     next
 }
 {
