@@ -47,7 +47,14 @@ fn host_terminal_settings() -> libc::termios {
         0
     );
     // SAFETY: A successful tcgetattr initialized settings.
-    unsafe { settings.assume_init() }
+    #[cfg_attr(not(target_os = "macos"), expect(unused_mut))]
+    let mut settings = unsafe { settings.assume_init() };
+    // The macOS kernel sets this state flag when the canonical mode returns.
+    #[cfg(target_os = "macos")]
+    {
+        settings.c_lflag &= !libc::PENDIN;
+    }
+    settings
 }
 
 /// Returns the master and slave descriptors of a new pseudo-terminal.
