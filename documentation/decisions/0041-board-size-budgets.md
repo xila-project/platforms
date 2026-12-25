@@ -26,6 +26,21 @@ RAM, and static RAM against the RAM of the board. It writes the table to the
 job summary and a JSON file with the same numbers to `target/size-report/`. The
 JSON file has a `version` field, so that profiling tools can read it.
 
+Since 2026-12-25 the JSON file also has a symbol summary, because no job uploads
+a firmware ELF (core#1275 needs the number of copies of one function):
+
+- `largest_symbols`: the name, section and size of the 200 largest symbols.
+- `repeated_generic_functions`: each generic Rust function with more than one
+  copy, with the number of copies and their total bytes, the largest total
+  first. The name has no generic arguments. Two names with the same address are
+  one copy. The copies of an implementation for each type `T` or `&T` have
+  different names, so the summary does not group them.
+- `repeated_generic_function_count`: the number of these functions. The list
+  is shorter when the file would exceed 100 KB.
+
+The summary needs `c++filt` of GNU Binutils to read the Rust names. Without it,
+the file has no summary and the budgets still apply.
+
 Static RAM is `.data` + `.bss` + the code that takes data RAM. On the RISC-V
 boards this code is `.trap` and `.rwtext*` (platforms#472). On the ESP32-S3 it
 is `.vectors` and `.rwtext*`: the instruction RAM and the data RAM are the same

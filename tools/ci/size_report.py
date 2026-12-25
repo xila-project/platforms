@@ -4,18 +4,21 @@
 build produced. It compares them with the partition and RAM capacity of the
 board and with the budgets in `size_budgets.toml`. It prints one table, writes
 the same table to the GitHub job summary and writes a JSON file for other
-tools. It exits with status 1 only when a budget is exceeded.
+tools. The file also has the largest symbols and the generic functions with
+more than one copy. It exits with status 1 only when a budget is exceeded.
 
 `fetch-base BOARD DIRECTORY` downloads the JSON file of the latest run on the
 base branch, so that `report` can print the change. It never fails the job.
 """
 
 import argparse
+from collections import defaultdict
 import csv
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -55,6 +58,13 @@ SHARED_RAM_SECTION_PREFIXES = (
 XTENSA = 94
 RISCV = 243
 SECTIONS = ("text", "rodata", "data", "bss", "ram_code")
+SYMBOL_TABLE = 2
+ALLOCATED = 2
+FUNCTION = 2
+# The limits keep the JSON file below 100 KB.
+LARGEST_SYMBOLS = 200
+NAME_CHARACTERS = 300
+SUMMARY_BYTES = 95_000
 UNITS = {"KiB": 1024, "MiB": 1024 * 1024, "GiB": 1024 * 1024 * 1024}
 REQUIRED_KEYS = (
     "name", "elf", "partition", "ram_bytes", "ram_source",
@@ -77,34 +87,42 @@ def parse_size(value):
     return int(match[1], 0) * UNITS.get(match[2], 1)
 
 
-def elf_section_sizes(path, *, extra_sections=()):
-    """Return the section sizes of a little-endian ELF."""
+def read_elf(path):
+    """Return the bytes, the machine and the sections of a little-endian ELF.
+
+    A section is its name, type, flags, address, offset, size and link.
+    """
     data = Path(path).read_bytes()
     if data[:4] != b"\x7fELF" or len(data) < 64 or data[5] != 1:
         raise BudgetError(f"{path}: not a little-endian ELF file")
     if data[4] == 1:
         (table,) = struct.unpack_from("<I", data, 0x20)
-        (machine,) = struct.unpack_from("<H", data, 0x12)
         entry_size, count, names_index = struct.unpack_from("<HHH", data, 0x2E)
         section_format = "<IIIIIIIIII"
     elif data[4] == 2:
         (table,) = struct.unpack_from("<Q", data, 0x28)
-        (machine,) = struct.unpack_from("<H", data, 0x12)
         entry_size, count, names_index = struct.unpack_from("<HHH", data, 0x3A)
         section_format = "<IIQQQQIIQQ"
     else:
         raise BudgetError(f"{path}: unknown ELF class")
-    # The fields are the name index, type, flags, address, offset and size.
+    (machine,) = struct.unpack_from("<H", data, 0x12)
     sections = [
-        struct.unpack_from(section_format, data, table + index * entry_size)[:6]
+        struct.unpack_from(section_format, data, table + index * entry_size)[:7]
         for index in range(count)
     ]
     names_offset = sections[names_index][4]
-    named_sizes = []
-    for name_index, _kind, _flags, _address, _offset, size in sections:
-        start = names_offset + name_index
-        name = data[start:data.index(b"\0", start)].decode("ascii", "replace")
-        named_sizes.append((name, size))
+    return data, machine, [(text(data, names_offset + name), *rest) for name, *rest in sections]
+
+
+def text(data, start):
+    """Return the text at `start` that ends with a zero byte."""
+    return data[start:data.index(b"\0", start)].decode("utf-8", "replace")
+
+
+def elf_section_sizes(path, *, extra_sections=()):
+    """Return the section sizes of a little-endian ELF."""
+    _data, machine, sections = read_elf(path)
+    named_sizes = [(name, size) for name, _kind, _flags, _address, _offset, size, _link in sections]
     prefixes = SECTION_PREFIXES
     if machine == RISCV:
         prefixes = RISCV_SECTION_PREFIXES
@@ -122,6 +140,102 @@ def elf_section_sizes(path, *, extra_sections=()):
         by_name = dict(named_sizes)
         sizes.update((name, by_name.get(name, 0)) for name in extra_sections)
     return sizes
+
+
+def elf_symbols(path):
+    """Return the mangled name, section, size and type of each symbol in memory.
+
+    Symbols with the same address are one symbol: the compiler can give more
+    than one name to the same function.
+    """
+    data, _machine, sections = read_elf(path)
+    is_64_bit = data[4] == 2
+    entry_format = "<IBBHQQ" if is_64_bit else "<IIIBBH"
+    symbols = {}
+    for _name, kind, _flags, _address, offset, size, link in sections:
+        if kind != SYMBOL_TABLE:
+            continue
+        entries = data[offset:offset + size]
+        for entry in struct.iter_unpack(entry_format, entries):
+            if is_64_bit:
+                name, info, _other, section, address, length = entry
+            else:
+                name, address, length, info, _other, section = entry
+            # An index after the last section is a special value, such as an absolute symbol.
+            if length == 0 or section >= len(sections) or not sections[section][2] & ALLOCATED:
+                continue
+            symbol = (text(data, sections[link][4] + name), sections[section][0], length, info & 15)
+            known = symbols.get((section, address))
+            if known is None or (known[2], symbol[0]) < (length, known[0]):
+                symbols[section, address] = symbol
+    return list(symbols.values())
+
+
+def demangle(names):
+    """Return the readable names without the crate hashes."""
+    output = subprocess.run(
+        ["c++filt"], input="\n".join(names), capture_output=True, text=True, check=True,
+    ).stdout.splitlines()
+    return [re.sub(r"(?<=\w)\[[0-9a-f]+\]", "", name) for name in output]
+
+
+def without_generic_arguments(name):
+    """Return the name of a Rust function without its generic arguments.
+
+    `<Vec<u8>>::push::<A>` gives `<Vec>::push`. A `<` starts generic arguments
+    after a name or `::`. In another place it starts a type, as in `<Vec>`.
+    """
+    result, opened = [], []
+    for index, character in enumerate(name):
+        before = name[index - 1] if index else ""
+        if character == "<":
+            opened.append(before.isalnum() or before in tuple("_:}"))
+            if opened[-1]:
+                continue
+        elif character == ">" and before != "-" and opened and opened.pop():
+            continue
+        if not any(opened):
+            result.append(character)
+    base = "".join(result).replace("::::", "::").removesuffix("::")
+    # The element type is the generic argument of the functions of a slice.
+    return re.sub(r"<\[[^\[\]]*\]>::", "<[_]>::", base)
+
+
+def symbol_summary(symbols):
+    """Return the largest symbols and the generic functions with more than one copy."""
+    names = demangle([name for name, *_ in symbols])
+    rows = sorted(
+        ((-size, name, section) for name, (_, section, size, _) in zip(names, symbols, strict=True))
+    )
+    copies = defaultdict(list)
+    for name, (mangled, _section, size, kind) in zip(names, symbols, strict=True):
+        if kind == FUNCTION and mangled.startswith("_R"):
+            copies[without_generic_arguments(name)].append((name, size))
+    functions = sorted(
+        (-sum(size for _, size in group), base, len(group))
+        for base, group in copies.items()
+        if len(group) > 1 and any(name != base for name, _ in group)
+    )
+    summary = {
+        "largest_symbols": [
+            {"name": shorten(name), "section": section, "size": -size}
+            for size, name, section in rows[:LARGEST_SYMBOLS]
+        ],
+        "repeated_generic_function_count": len(functions),
+        "repeated_generic_functions": [],
+    }
+    used = len(json.dumps(summary))
+    for size, base, count in functions:
+        entry = {"name": shorten(base), "copies": count, "bytes": -size}
+        used += len(json.dumps(entry)) + 2
+        if used > SUMMARY_BYTES:
+            break
+        summary["repeated_generic_functions"].append(entry)
+    return summary
+
+
+def shorten(name):
+    return name if len(name) <= NAME_CHARACTERS else name[:NAME_CHARACTERS] + "..."
 
 
 def partition_capacity(board):
@@ -183,8 +297,12 @@ def load_budgets(path=BUDGETS):
     return boards
 
 
+def firmware_elf(board, cargo_target):
+    return ROOT / board["elf"].replace("{cargo_target}", cargo_target)
+
+
 def measure(identifier, board, cargo_target):
-    elf = ROOT / board["elf"].replace("{cargo_target}", cargo_target)
+    elf = firmware_elf(board, cargo_target)
     if not elf.is_file():
         raise BudgetError(f"{elf}: the board build did not write the firmware ELF")
     sections = elf_section_sizes(elf)
@@ -251,6 +369,11 @@ def run_report(arguments):
         raise BudgetError(f"{arguments.board}: no entry in {arguments.budgets}")
     cargo_target = os.environ.get("CARGO_TARGET_DIR", "target")
     report = measure(arguments.board, boards[arguments.board], cargo_target)
+    # The budgets do not need the symbols, so a missing tool does not fail the report.
+    if shutil.which("c++filt"):
+        report.update(symbol_summary(elf_symbols(firmware_elf(boards[arguments.board], cargo_target))))
+    else:
+        print("No `c++filt` on PATH: the JSON file has no symbols.", file=sys.stderr)
     base = None
     base_path = Path(arguments.base) / f"{arguments.board}.json" if arguments.base else None
     if base_path is not None and base_path.is_file():
@@ -259,17 +382,15 @@ def run_report(arguments):
             base = None
     output = ROOT / arguments.output
     output.mkdir(parents=True, exist_ok=True)
-    (output / f"{arguments.board}.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
-    )
-    text = table(report, base)
-    print(text)
+    (output / f"{arguments.board}.json").write_text(json.dumps(report) + "\n", encoding="utf-8")
+    rows = table(report, base)
+    print(rows)
     failures = exceeded(report)
     note = "" if base else "No base branch report is available, so the change is not shown.\n\n"
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with Path(summary).open("a", encoding="utf-8") as file:
-            file.write(f"## Size report: {boards[arguments.board]['name']}\n\n{note}{text}\n\n")
+            file.write(f"## Size report: {boards[arguments.board]['name']}\n\n{note}{rows}\n\n")
             if failures:
                 file.write(f"**Budget exceeded: {', '.join(failures)}.**\n\n")
     if failures:
