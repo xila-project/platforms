@@ -25,3 +25,11 @@ symbol = "Cache_Suspend_DCache"
 esp_hal = "1.3.0"
 issue = "https://github.com/xila-project/platforms/issues/439"
 reason = "This start code suspends the data cache to map the PSRAM. Before the cache resumes, it only calls cache_dbus_mmu_set in the ROM and changes the register DCACHE_CTRL1. Read map_psram in src/psram/xtensa/esp32s3.rs again: between Cache_Suspend_DCache and Cache_Resume_DCache, it must call only the ROM, and must not panic, log or read a constant in flash."
+
+[[allow]]
+chips = ["esp32s3"]
+function = "__atomic_"
+symbol = "no section"
+esp_hal = "1.3.0"
+issue = "https://github.com/xila-project/platforms/issues/439"
+reason = "The atomic functions compare their pointer with 0x3c000000, the first address of the flash and PSRAM mapping, and do not read it. Read is_external in drivers/espressif/src/atomics/word.rs again. The constants of the firmware are in a section, so a load of one of them still fails."
