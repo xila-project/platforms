@@ -1,0 +1,38 @@
+
+flash_references.elf:     file format elf32-xtensa-le
+
+Sections:
+Idx Name          Size      VMA       LMA       File off  Algn
+  0 .rodata       0000000c  3f400020  3f400020  00001020  2**0
+                  CONTENTS, ALLOC, LOAD, READONLY, DATA
+  1 .rwtext.checked 00000014  40080400  40080400  00001400  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, CODE
+  2 .rwtext       00000005  40080414  40080414  00001414  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, CODE
+SYMBOL TABLE:
+3f400020 l    d  .rodata	00000000 .rodata
+40080400 l    d  .rwtext.checked	00000000 .rwtext.checked
+40080414 l    d  .rwtext	00000000 .rwtext
+00000000 l    df *ABS*	00000000 flash_references.o
+3f400020 l     O .rodata	0000000c switch_table
+40080404 l     F .rwtext.checked	0000000e erase_sector
+40080414 l     F .rwtext	00000005 unchecked_helper
+
+
+
+flash_references.elf:     file format elf32-xtensa-le
+
+
+Disassembly of section .rwtext.checked:
+
+40080400 <erase_sector-0x4>:
+40080400:	lsi	f2, a0, 0x100
+40080403:	.byte	0x3f
+
+40080404 <erase_sector>:
+40080404:	entry	a1, 32
+40080407:	l32r	a8, 40080400 <switch_table+0xc803e0> (3f400024 <switch_table+0x4>)
+4008040a:	l32i	a2, a8, 0
+4008040d:	call8	40080414 <unchecked_helper>
+40080410:	retw.n
+	...

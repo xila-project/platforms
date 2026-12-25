@@ -1,0 +1,11 @@
+# References from `.rwtext.checked` to flash or to unchecked RAM code that are safe.
+#
+# `flash_cache_references.py` reads this file. Add an entry only when the code
+# cannot use the address while the flash cache is off. Fields:
+# - `chips`: the chips that the entry applies to, `esp32` or `esp32s3`.
+# - `function`: a part of the name of the function in RAM.
+# - `symbol`: a part of the name of the symbol that it refers to.
+# - `issue`: the issue that tracks the reference.
+# - `reason`: why the reference is safe.
+#
+# There is no entry: no firmware needs one.

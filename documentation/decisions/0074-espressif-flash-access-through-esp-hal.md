@@ -93,8 +93,8 @@ CI format and mount the storage partition through the new path.
 ## Consequences
 
 `esp_hal::flash` is an unstable API of esp-hal. An esp-hal update can change
-it. The ELF check of platforms#439 must scan the RAM code of `esp_hal::flash`
-instead of the RAM functions of `esp-storage`.
+it. The ELF check of platforms#439 (decision 0052) scans `.rwtext.checked`, which
+holds the RAM code of `esp_hal::flash`.
 
 ## References
 
