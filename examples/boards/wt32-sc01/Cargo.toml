@@ -85,6 +85,8 @@ wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # The default engine: WAMR classic with default features disabled
 # (applications decision 0047).
 wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
+# Task metrics for WebAssembly guests. Off by default (platforms#478).
+wasm-task-metrics = ["firmware/wasm-task-metrics"]
 # The on-device package installer. The seed contains extracted applications.
 # See examples/boards/README.md and platforms#375.
 package-installer = ["firmware/package-installer"]

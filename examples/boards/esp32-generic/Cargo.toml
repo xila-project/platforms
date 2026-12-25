@@ -47,6 +47,8 @@ wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # The default engine: WAMR classic with default features disabled
 # (applications decision 0047).
 wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
+# Task metrics for WebAssembly guests. Off by default (platforms#478).
+wasm-task-metrics = ["firmware/wasm-task-metrics"]
 # Wi-Fi is an opt-in build feature because it does not link with the
 # WebAssembly features on this chip, as on the WT32-SC01. It adds the `wifi`
 # shell command. Build it with `XILA_ESP32_RADIO_BUILD=1`

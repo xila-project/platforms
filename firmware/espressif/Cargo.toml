@@ -176,12 +176,13 @@ heap-statistics = [
 # with `wasm-graphics`, guests also receive the LVGL graphics host import. At each
 # launch, the runtime checks the size and SHA-256 of the executable against the
 # manifest in its bundle. It does not need the installer.
-# The `task_metrics` feature serves the `host.xila_task_metrics` guest import,
-# which only the Wasmi host registers (applications#496), so it stays with the
-# Wasmi engine. Core's own `task_metrics` feature above covers the native
-# applications.
-wasm-engine-wasmi = ["dep:wasm", "wasm/engine_wasmi", "wasm/task_metrics"]
+wasm-engine-wasmi = ["dep:wasm", "wasm/engine_wasmi"]
 wasm-engine-wamr = ["dep:wasm", "wasm/engine_wamr"]
+# Give the task metrics to guests through the `host.xila_task_metrics` import, on
+# both engines. Without it, the import returns status 3 and the guest continues
+# (platforms#478). The `task_metrics` feature of Core above is for the native
+# applications.
+wasm-task-metrics = ["wasm?/task_metrics"]
 # The on-device package installer, mounted at
 # `/applications/executables/package`. Without it, a board runs only the
 # applications that its seed image carries already extracted.

@@ -805,9 +805,9 @@ depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 application"
 
 [tasks."check:wt32-sc01-wasmi"]
-description = "Build the WT32-SC01 firmware ELF with Wasmi in place of WAMR"
+description = "Build the WT32-SC01 firmware ELF with Wasmi in place of WAMR and with the task metrics for guests"
 tools.node = "{{ vars.node_version }}"
-run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --no-default-features --features first-boot-assistant,keyboard-azerty,keyboard-qwertz,wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' wt32-sc01 elf --no-default-features --features first-boot-assistant,keyboard-azerty,keyboard-qwertz,wasm-engine-wasmi,wasm-task-metrics,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog"
 
 [tasks."check:wt32-sc01-feature-removal"]
 description = "Check the firmware with the settings of the WT32-SC01 and with features off: graphics without Terminal, application failure dialogs and file actions, display support alone, and the shell without line editing, completion and history (cargo check only, no firmware)"
