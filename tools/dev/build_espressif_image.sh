@@ -280,6 +280,10 @@ build_xtensa() {
     fi
     [[ "$output" != check ]] || exit 0
     objdump="$gcc_bin/xtensa-$chip-elf-objdump"
+    # Code that runs with the flash cache off must not refer to flash. GNU ld
+    # does not find a reference to a local symbol (decision 0052).
+    python3 tools/ci/flash_cache_references.py --objdump "$objdump" --chip "$chip" \
+        "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
 }
 
 build_riscv() {

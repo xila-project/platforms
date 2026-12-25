@@ -1,0 +1,35 @@
+# References that are safe although `flash_cache_references.py` refuses them.
+#
+# Add an entry only when the code cannot read flash while a flash cache is off.
+# Fields:
+# - `chips`: the chips that the entry applies to, `esp32` or `esp32s3`.
+# - `function`: a part of the name of the function that has the reference.
+# - `symbol`: a part of the name of the symbol that it refers to.
+# - `esp_hal`: the version of esp-hal in which a person read the function. The
+#   check fails when `Cargo.lock` has another version. Read the function again.
+# - `issue`: the issue that tracks the reference.
+# - `reason`: why the reference is safe, and what to read again.
+
+[[allow]]
+chips = ["esp32s3"]
+function = "esp32_init"
+symbol = "Cache_Suspend_DCache"
+esp_hal = "1.3.0"
+issue = "https://github.com/xila-project/platforms/issues/439"
+reason = "This start code suspends the data cache to set its mode. Before the cache resumes, it only calls rom_config_data_cache_mode in the ROM with constant arguments. Read configure_cpu_caches in src/soc/esp32s3/mod.rs again: between Cache_Suspend_DCache and Cache_Resume_DCache, it must call only the ROM and read no constant in flash."
+
+[[allow]]
+chips = ["esp32s3"]
+function = "map_psram"
+symbol = "Cache_Suspend_DCache"
+esp_hal = "1.3.0"
+issue = "https://github.com/xila-project/platforms/issues/439"
+reason = "This start code suspends the data cache to map the PSRAM. Before the cache resumes, it only calls cache_dbus_mmu_set in the ROM and changes the register DCACHE_CTRL1. Read map_psram in src/psram/xtensa/esp32s3.rs again: between Cache_Suspend_DCache and Cache_Resume_DCache, it must call only the ROM, and must not panic, log or read a constant in flash."
+
+[[allow]]
+chips = ["esp32s3"]
+function = "__atomic_"
+symbol = "no section"
+esp_hal = "1.3.0"
+issue = "https://github.com/xila-project/platforms/issues/439"
+reason = "The atomic functions compare their pointer with 0x3c000000, the first address of the flash and PSRAM mapping, and do not read it. Read is_external in drivers/espressif/src/atomics/word.rs again. The constants of the firmware are in a section, so a load of one of them still fails."

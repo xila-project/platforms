@@ -1,0 +1,66 @@
+
+ram_references.elf:     file format elf32-xtensa-le
+
+Sections:
+Idx Name          Size      VMA       LMA       File off  Algn
+  0 .data         00000004  3ffb0000  3ffb0000  00001000  2**0
+                  CONTENTS, ALLOC, LOAD, DATA
+  1 .rwtext.checked 00000040  40080400  40080400  00001400  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, CODE
+SYMBOL TABLE:
+3ffb0000 l    d  .data	00000000 .data
+40080400 l    d  .rwtext.checked	00000000 .rwtext.checked
+00000000 l    df *ABS*	00000000 ram_references.o
+3ffb0000 l     O .data	00000004 ram_state
+40080408 l     F .rwtext.checked	00000011 suspend_cache
+4008041c l     F .rwtext.checked	00000005 resume_cache
+40080424 l     F .rwtext.checked	0000001b padded
+
+
+
+ram_references.elf:     file format elf32-xtensa-le
+
+Contents of section .data:
+ 3ffb0000 00000000                             ....
+Contents of section .rwtext.checked:
+ 40080400 0000fb3f 149a0040 36410081 fdff91fd  ...?...@6A......
+ 40080410 ffe00900 6500001d f0000000 3641001d  ....e.......6A..
+ 40080420 f0000000 36410086 040000c0 2000b228  ....6A...... ..(
+ 40080430 00c2a001 30cc01c0 bb20c020 001df000  ....0.... . ....
+
+ram_references.elf:     file format elf32-xtensa-le
+
+
+Disassembly of section .rwtext.checked:
+
+40080400 <suspend_cache-0x8>:
+40080400:	f64addc	a0, a0, 0, 0
+40080403:	.byte	0x3f
+40080404:	lsi	f1, a10, 0
+40080407:	.byte	0x40
+
+40080408 <suspend_cache>:
+40080408:	entry	a1, 32
+4008040b:	l32r	a8, 40080400 <ram_state+0xd0400> (3ffb0000 <ram_state>)
+4008040e:	l32r	a9, 40080404 <ram_state+0xd0404> (40009a14 <ram_state+0x59a14>)
+40080411:	callx8	a9
+40080414:	call8	4008041c <resume_cache>
+40080417:	retw.n
+40080419:	ill
+
+4008041c <resume_cache>:
+4008041c:	entry	a1, 32
+4008041f:	retw.n
+40080421:	ill
+
+40080424 <padded>:
+40080424:	entry	a1, 32
+40080427:	j	4008043d <padded+0x19>
+4008042a:	or	a12, a0, a0
+4008042d:	lsi	f0, a2, 160
+40080430:	addx4	a12, a2, a0
+40080433:	l32r	a0, 400734f4 <ram_state+0xc34f4>
+40080436:	l32r	a0, 4006f338 <ram_state+0xbf338>
+40080439:	or	a12, a0, a2
+4008043c:	subx8	a1, a13, a0
+	...

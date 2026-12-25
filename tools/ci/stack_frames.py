@@ -173,17 +173,22 @@ def main_stack_size(symbol_table):
     return addresses["_stack_start"] - addresses["_stack_end"]
 
 
-def load_allow_list(path, board):
-    """Return the allow list entries of `board`."""
+def load_allow_list(path, target, targets=BOARDS, kind="board", keys=ALLOW_KEYS):
+    """Return the allow list entries of `target`, one of `targets`.
+
+    `kind` names a target. Its plural is the field that lists the targets of an
+    entry. Each entry must have a value for each of `keys`.
+    """
+    field = f"{kind}s"
     entries = tomllib.loads(path.read_text(encoding="utf-8")).get("allow", [])
     for entry in entries:
-        missing = [key for key in ALLOW_KEYS if not entry.get(key)]
+        missing = [key for key in keys if not entry.get(key)]
         if missing:
             raise StackError(f"{path.name}: an entry has no {', '.join(missing)}: {entry}")
-        unknown = [name for name in entry["boards"] if name not in BOARDS]
+        unknown = [name for name in entry[field] if name not in targets]
         if unknown:
-            raise StackError(f"{path.name}: unknown board {', '.join(unknown)}")
-    return [entry for entry in entries if board in entry["boards"]]
+            raise StackError(f"{path.name}: unknown {kind} {', '.join(unknown)}")
+    return [entry for entry in entries if target in entry[field]]
 
 
 def check(frames, dynamic, names, stack, allowed):

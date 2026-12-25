@@ -135,17 +135,30 @@ so a successful link at "z" is no proof that the code in RAM does not reference
 flash. On 2026-12-13 a manual reading of the disassembly of this section in the
 ELFs of `339b8fd` found no address in the flash data range (on the ESP32-S3, one
 constant equals the start of the PSRAM range; it is a value, not a reference).
-This reading is not repeatable: platforms#439 tracks an automatic check. The
-flash write path is in esp-storage, and esp-storage is in `.rwtext` without a
-check (about 12.8 KB of `.rwtext` on the Plus). A test on the board remains the
-check for a reference to a constant in flash, such as a switch table (#435).
+This reading was not repeatable. Since platforms#439 the build of each Xtensa
+board runs `tools/ci/flash_cache_references.py` on this section. It fails on a
+reference to flash or to RAM code outside the section, also through a local
+symbol. The RISC-V boards link with LLD, which finds each direct reference, so
+they do not run the check.
 
-esp-storage 0.11 is deprecated in favour of `esp_hal::flash` (esp-rs/esp-hal#6314).
-Moving to `esp_hal::flash` would put the flash path under the link check.
-platforms#438 tracks the move. platforms#439 tracks an ELF check that scans the
-constants referenced from `.rwtext.checked` and from the RAM functions of
-esp-storage for addresses in the flash data range (0x3F400000 to 0x3F7FFFFF on
-the ESP32).
+The check also looks for other code that uses the flash with a cache off. Code
+outside the section must not refer to the cache guard of esp-hal, or to a function
+of the ROM that suspends a cache or uses the flash. A table of function pointers
+in another section must not hold its address either. Two functions of esp-hal,
+`esp32_init` and `map_psram`, suspend the data cache of the ESP32-S3 at the start
+of the board from `.rwtext`. A person read them for esp-hal 1.3.0, and
+`flash_cache_references.toml` lists them. An entry is for one version of esp-hal,
+so an update needs a new look.
+
+The check does not find an address of flash that the checked code reads from RAM,
+an address that code calculates, a direct call that the disassembler loses after
+a padding byte in C code, a cache that code
+turns off through a register, as on the ESP32, or a flash command through
+`esp_rom_opiflash_exec_cmd`.
+
+When this decision was made, the flash write path was in esp-storage, which was
+in `.rwtext` without a check. Decision 0074 replaced esp-storage with
+`esp_hal::flash`, whose code is in `.rwtext.checked` (platforms#438).
 
 ## Alternatives that were rejected
 
