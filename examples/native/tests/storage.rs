@@ -1,53 +1,16 @@
 #![cfg(target_os = "linux")]
 #[path = "../src/storage.rs"]
 mod storage;
-use std::{
-    fs,
-    path::PathBuf,
-    sync::atomic::{AtomicU64, Ordering},
-};
-use xila::file_system::{
-    DirectBaseOperations, FileSystemOperations,
-    mbr::{Mbr, PartitionKind, XILA_DISK_SIGNATURE},
-};
+mod support;
+use std::fs;
+use support::DISK_SIZE as SIZE;
+use xila::file_system::{DirectBaseOperations, FileSystemOperations};
 drivers_std::instantiate_global_allocator!();
-static NEXT: AtomicU64 = AtomicU64::new(0);
-const SIZE: u64 = 4 * 1024 * 1024;
-struct Fixture(PathBuf);
-impl Fixture {
-    fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "xila-native-seed-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir(&path).unwrap();
-        let seed = path.join("seed.img");
-        fs::File::create_new(&seed).unwrap().set_len(SIZE).unwrap();
-        let drive = Box::leak(Box::new(
-            drivers_std::drive_file::FileDrive::open(&seed).unwrap(),
-        ));
-        let partition = Mbr::format_disk_with_signature_and_partition(
-            drive,
-            XILA_DISK_SIGNATURE,
-            PartitionKind::Xila,
-        )
-        .unwrap();
-        let fs = xila::little_fs::FileSystem::new_format(
-            Box::leak(Box::new(partition)),
-            xila::little_fs::Options::new(256),
-        )
-        .unwrap();
-        drop(fs);
-        drive.flush_sync().unwrap();
-        drive.close();
-        Self(path)
-    }
-}
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
+/// A directory that holds an empty seed image.
+fn fixture() -> support::TempDirectory {
+    let directory = support::TempDirectory::new("xila-native-seed");
+    support::create_seed_image(&directory.0.join("seed.img"), |_| {});
+    directory
 }
 
 #[test]
@@ -55,23 +18,15 @@ fn headless_debug_application_answers_through_the_mounted_transport() {
     use std::{
         io::{BufRead, BufReader, Write},
         os::unix::{fs::MetadataExt, net::UnixStream},
-        process::{Child, Command, Stdio},
+        process::{Command, Stdio},
         thread,
         time::{Duration, Instant},
     };
 
-    struct Runtime(Child);
-    impl Drop for Runtime {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
-
-    let fixture = Fixture::new();
+    let fixture = fixture();
     let log_path = fixture.0.join("runtime.log");
     let log = fs::File::create(&log_path).unwrap();
-    let mut runtime = Runtime(
+    let mut runtime = support::Runtime(
         Command::new(env!("CARGO_BIN_EXE_native_example"))
             .args([
                 "--display-driver",
@@ -145,7 +100,7 @@ fn headless_debug_application_answers_through_the_mounted_transport() {
 
 #[test]
 fn imports_once_and_preserves_existing_disk_without_seed() {
-    let f = Fixture::new();
+    let f = fixture();
     let disk = f.0.join("drive.img");
     let seed = f.0.join("seed.img");
     assert!(storage::prepare_disk(&disk, &seed, SIZE).unwrap());
@@ -182,7 +137,7 @@ fn imports_once_and_preserves_existing_disk_without_seed() {
 }
 #[test]
 fn existing_invalid_or_empty_files_are_never_replaced_or_resized() {
-    let f = Fixture::new();
+    let f = fixture();
     let disk = f.0.join("drive.img");
     let seed = f.0.join("seed.img");
     for bytes in [b"".as_slice(), b"keep corrupt disk".as_slice()] {
@@ -193,7 +148,7 @@ fn existing_invalid_or_empty_files_are_never_replaced_or_resized() {
 }
 #[test]
 fn invalid_seed_leaves_no_destination_or_temporary_file() {
-    let f = Fixture::new();
+    let f = fixture();
     let disk = f.0.join("drive.img");
     let seed = f.0.join("seed.img");
     fs::write(&seed, vec![0; SIZE as usize]).unwrap();
@@ -204,7 +159,7 @@ fn invalid_seed_leaves_no_destination_or_temporary_file() {
 
 #[test]
 fn missing_seed_explains_how_to_prepare_the_native_image() {
-    let f = Fixture::new();
+    let f = fixture();
     let disk = f.0.join("drive.img");
     let seed = f.0.join("missing-seed.img");
 
@@ -218,7 +173,7 @@ fn missing_seed_explains_how_to_prepare_the_native_image() {
 
 #[test]
 fn matching_size_corrupt_disk_is_preserved_on_mount_failure() {
-    let f = Fixture::new();
+    let f = fixture();
     let disk = f.0.join("drive.img");
     let bytes = vec![0x42; SIZE as usize];
     fs::write(&disk, &bytes).unwrap();

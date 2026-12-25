@@ -596,9 +596,10 @@ async fn main(task_manager: &'static xila::task::Manager) {
         users_manager,
         task,
     };
-    authentication::seed::initialize_seeded(&authentication_context)
-        .await
-        .expect("Failed to initialize saved accounts");
+    if let Err(error) = authentication::seed::initialize_seeded(&authentication_context).await {
+        log::error!("Failed to initialize saved accounts: {error}");
+        eprintln!("Failed to initialize saved accounts: {error}");
+    }
     #[cfg(feature = "crash")]
     if let Err(error) =
         drivers_std::crash::import_pending(virtual_file_system, &pending_crash, storage_capacity)
