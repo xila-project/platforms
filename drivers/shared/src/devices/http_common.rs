@@ -8,21 +8,6 @@ pub fn map_resolve_error(error: ResolveError) -> io_error::Kind {
     error.kind()
 }
 
-/// Map an embedded-io error kind (from the TLS layer or a socket adapter) back to an I/O kind.
-pub(super) fn map_http_io_error(error: impl embedded_io::Error) -> io_error::Kind {
-    use embedded_io::ErrorKind;
-    match error.kind() {
-        ErrorKind::TimedOut => io_error::Kind::TimedOut,
-        ErrorKind::ConnectionRefused => io_error::Kind::ConnectionRefused,
-        ErrorKind::ConnectionReset => io_error::Kind::ConnectionReset,
-        ErrorKind::ConnectionAborted => io_error::Kind::ConnectionAborted,
-        ErrorKind::NotConnected => io_error::Kind::NotConnected,
-        ErrorKind::BrokenPipe => io_error::Kind::BrokenPipe,
-        ErrorKind::PermissionDenied => io_error::Kind::PermissionDenied,
-        _ => io_error::Kind::InputOutput,
-    }
-}
-
 pub fn split_host_port(host_value: &str, default_port: u16) -> (&str, u16) {
     if let Some(stripped) = host_value.strip_prefix('[')
         && let Some(end) = stripped.find(']')
@@ -149,7 +134,7 @@ pub(super) async fn create_tcp_connection(
     Err(last_error)
 }
 
-pub(super) async fn send_request<W: embedded_io_async::Write>(
+pub(super) async fn send_request<W: embedded_io_async::Write<Error = io_error::Kind>>(
     io: &mut W,
     request: &[u8],
 ) -> Result<()> {
@@ -157,20 +142,16 @@ pub(super) async fn send_request<W: embedded_io_async::Write>(
     let parser = HttpRequestParser::from_buffer(request);
     let length = compute_request_length(request, parser)?;
     let payload = &request[..length];
-    Write::write_all(io, payload)
-        .await
-        .map_err(map_http_io_error)?;
+    Write::write_all(io, payload).await?;
     if !payload.windows(4).any(|w| w == b"\r\n\r\n") {
         let suffix = if payload.ends_with(b"\r\n") {
             b"\r\n".as_slice()
         } else {
             b"\r\n\r\n".as_slice()
         };
-        Write::write_all(io, suffix)
-            .await
-            .map_err(map_http_io_error)?;
+        Write::write_all(io, suffix).await?;
     }
-    io.flush().await.map_err(map_http_io_error)
+    io.flush().await
 }
 
 impl Drop for TcpSocketAdapter {
@@ -203,22 +184,6 @@ mod tests {
             assert_eq!(kind, expected, "{error:?}");
             assert_ne!(kind, io_error::Kind::NotFound, "{error:?}");
         }
-    }
-
-    #[test]
-    fn transport_kinds_survive_the_embedded_io_adapter() {
-        assert_eq!(
-            map_http_io_error(io_error::Kind::TimedOut),
-            io_error::Kind::TimedOut
-        );
-        assert_eq!(
-            map_http_io_error(io_error::Kind::ConnectionRefused),
-            io_error::Kind::ConnectionRefused
-        );
-        assert_eq!(
-            map_http_io_error(io_error::Kind::ConnectionReset),
-            io_error::Kind::ConnectionReset
-        );
     }
 
     #[test]

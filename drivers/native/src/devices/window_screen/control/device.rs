@@ -197,7 +197,7 @@ impl DirectBaseOperations for DebugTransportDevice {
                 .active
                 .try_lock()
                 .map_err(|_| io_error::Kind::WouldBlock)?;
-            let request = active.as_mut().ok_or(io_error::Kind::WouldBlock)?;
+            let request = active.as_mut().ok_or(io_error::Kind::InvalidState)?;
             let length = buffer.len();
             if request.response_frame.push(buffer)? {
                 let active = active.take().unwrap();
@@ -254,10 +254,10 @@ mod tests {
             device.read_sync(&mut buffer, 0),
             Err(io_error::Kind::WouldBlock)
         );
-        // A response with no request in flight has nothing to answer yet.
+        // A response with no request in flight is out of order.
         assert_eq!(
             device.write_sync(b"{}\n", 0),
-            Err(io_error::Kind::WouldBlock)
+            Err(io_error::Kind::InvalidState)
         );
         // A contended try-lock is also a readiness condition.
         {
