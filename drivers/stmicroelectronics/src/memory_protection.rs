@@ -44,6 +44,8 @@ const CODE_WINDOW: u32 = 4;
 const SRAM: u32 = 0x2000_0000;
 /// Base 2 logarithm of the size of the stack guard region.
 const STACK_GUARD_BITS: u32 = 15;
+/// Size of the guard region below the SRAM, which a main stack overflow hits.
+pub const STACK_GUARD_SIZE: usize = 1 << STACK_GUARD_BITS;
 
 /// Size field of a region of `2^bits` bytes.
 const fn size(bits: u32) -> u32 {
