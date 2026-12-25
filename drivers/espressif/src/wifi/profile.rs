@@ -1,29 +1,89 @@
-use core::{fmt::Write, net::Ipv4Addr};
+use alloc::{string::String, vec::Vec};
 
 use device::wifi::{WifiAuthentication, WifiClientConfiguration, WifiSsid};
 use io_error::{Kind, Result};
+use miniserde::{Deserialize, Serialize, json};
 
-pub(super) const MAXIMUM_SIZE: usize = 160;
+/// The longest document that [`encode`] writes is below 400 bytes: each byte
+/// of the network name can take six bytes in JSON.
+pub(super) const MAXIMUM_SIZE: usize = 512;
 
-pub(super) struct Profile {
-    pub station: WifiClientConfiguration,
-    pub address: Option<StaticAddress>,
+/// A change that a reader must not ignore increases the version. A reader
+/// ignores an unknown field.
+const VERSION: u32 = 1;
+
+const OPEN: &str = "open";
+const WPA2_PERSONAL: &str = "wpa2_personal";
+
+/// `/configuration/system/wifi.json`.
+#[derive(Serialize, Deserialize)]
+struct Document {
+    version: u32,
+    ssid: String,
+    authentication: String,
+    credential: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct StaticAddress {
-    pub address: Ipv4Addr,
-    pub prefix: u8,
-    pub gateway: Ipv4Addr,
-    pub name_server: Ipv4Addr,
+impl Drop for Document {
+    fn drop(&mut self) {
+        drop(Secret(core::mem::take(&mut self.credential).into_bytes()));
+    }
 }
 
-pub(super) fn address_for_station(
-    preferred: Option<&WifiClientConfiguration>,
-    address: Option<StaticAddress>,
-    station: &WifiClientConfiguration,
-) -> Option<StaticAddress> {
-    address.filter(|_| preferred.is_some_and(|preferred| preferred.ssid == station.ssid))
+/// Bytes that hold the credential. They are erased when dropped.
+pub(super) struct Secret(pub Vec<u8>);
+
+impl Drop for Secret {
+    fn drop(&mut self) {
+        for byte in &mut self.0 {
+            // SAFETY: each byte is exclusively borrowed and remains live for the write.
+            unsafe { core::ptr::write_volatile(byte, 0) };
+        }
+    }
+}
+
+pub(super) fn parse(contents: &[u8]) -> Result<WifiClientConfiguration> {
+    if contents.len() > MAXIMUM_SIZE {
+        return Err(Kind::InvalidData);
+    }
+    let text = core::str::from_utf8(contents).map_err(|_| Kind::InvalidData)?;
+    let document: Document = json::from_str(text).map_err(|_| Kind::InvalidData)?;
+    if document.version != VERSION {
+        return Err(Kind::InvalidData);
+    }
+    let authentication = match document.authentication.as_str() {
+        OPEN => WifiAuthentication::OPEN,
+        WPA2_PERSONAL => WifiAuthentication::WPA2_PERSONAL,
+        _ => return Err(Kind::Unsupported),
+    };
+    let station = WifiClientConfiguration::new(
+        document.ssid.as_bytes(),
+        authentication,
+        document.credential.as_bytes(),
+    )?;
+    validate_station(&station)?;
+    Ok(station)
+}
+
+pub(super) fn encode(station: &WifiClientConfiguration) -> Result<Secret> {
+    validate_station(station)?;
+    let text = |bytes: &[u8]| {
+        core::str::from_utf8(bytes)
+            .map(String::from)
+            .map_err(|_| Kind::InvalidArgument)
+    };
+    let authentication = if station.authentication == WifiAuthentication::OPEN {
+        OPEN
+    } else {
+        WPA2_PERSONAL
+    };
+    let document = Document {
+        version: VERSION,
+        ssid: text(station.ssid.as_bytes()?)?,
+        authentication: authentication.into(),
+        credential: text(station.credential.as_bytes()?)?,
+    };
+    Ok(Secret(json::to_string(&document).into_bytes()))
 }
 
 /// The network name and the access point address of an association.
@@ -69,27 +129,16 @@ pub(super) fn retry_station(station: &WifiClientConfiguration) -> WifiClientConf
 mod policy_tests {
     use super::*;
 
-    #[test]
-    fn static_address_belongs_to_the_saved_network() {
-        let profile =
-            Profile::parse(b"home\npassword\n192.0.2.2/24\n192.0.2.1\n192.0.2.1").unwrap();
-        let other = Profile::parse(b"hotspot\npassword").unwrap();
-        assert_eq!(
-            address_for_station(Some(&profile.station), profile.address, &profile.station),
-            profile.address
-        );
-        assert_eq!(
-            address_for_station(Some(&profile.station), profile.address, &other.station),
-            None
-        );
+    fn station(name: &[u8]) -> WifiClientConfiguration {
+        WifiClientConfiguration::new(name, WifiAuthentication::WPA2_PERSONAL, b"password").unwrap()
     }
 
     #[test]
     fn dhcp_restarts_when_the_network_can_differ() {
-        let home = Profile::parse(b"home\npassword").unwrap().station.ssid;
+        let home = station(b"home").ssid;
         let mut padded = home;
         padded.bytes[31] = 1;
-        let hotspot = Profile::parse(b"hotspot\npassword").unwrap().station.ssid;
+        let hotspot = station(b"hotspot").ssid;
         let first = [1; 6];
         let second = [2; 6];
         let mut previous = None;
@@ -118,7 +167,7 @@ mod policy_tests {
 
     #[test]
     fn retry_uses_network_credentials_without_scan_pin() {
-        let mut station = Profile::parse(b"home\npassword").unwrap().station;
+        let mut station = station(b"home");
         station.use_bssid = 1;
         station.bssid = [1, 2, 3, 4, 5, 6];
         station.channel = 6;
@@ -132,82 +181,11 @@ mod policy_tests {
     }
 }
 
-impl Profile {
-    pub fn parse(contents: &[u8]) -> Result<Self> {
-        if contents.len() > MAXIMUM_SIZE {
-            return Err(Kind::InvalidData);
-        }
-        let mut lines = contents
-            .strip_suffix(b"\n")
-            .unwrap_or(contents)
-            .split(|byte| *byte == b'\n')
-            .map(|line| line.strip_suffix(b"\r").unwrap_or(line));
-        let ssid = lines.next().ok_or(Kind::InvalidData)?;
-        let password = lines.next().ok_or(Kind::InvalidData)?;
-        let authentication = if password.is_empty() {
-            WifiAuthentication::OPEN
-        } else {
-            WifiAuthentication::WPA2_PERSONAL
-        };
-        let station = WifiClientConfiguration::new(ssid, authentication, password)?;
-        validate_station(&station)?;
-        let address = if let Some(address) = lines.next() {
-            let address = core::str::from_utf8(address).map_err(|_| Kind::InvalidData)?;
-            let (address, prefix) = address.split_once('/').ok_or(Kind::InvalidData)?;
-            let prefix = prefix.parse::<u8>().map_err(|_| Kind::InvalidData)?;
-            if prefix > 32 {
-                return Err(Kind::InvalidData);
-            }
-            let address = StaticAddress {
-                address: parse_address(Some(address.as_bytes()))?,
-                prefix,
-                gateway: parse_address(lines.next())?,
-                name_server: parse_address(lines.next())?,
-            };
-            if lines.next().is_some() {
-                return Err(Kind::InvalidData);
-            }
-            Some(address)
-        } else {
-            None
-        };
-        Ok(Self { station, address })
-    }
-
-    pub fn encode(
-        station: &WifiClientConfiguration,
-        address: Option<StaticAddress>,
-        buffer: &mut [u8; MAXIMUM_SIZE],
-    ) -> Result<usize> {
-        validate_station(station)?;
-        let ssid = station.ssid.as_bytes()?;
-        let password = station.credential.as_bytes()?;
-        let mut writer = BufferWriter { buffer, length: 0 };
-        writer.append(ssid)?;
-        writer.append(b"\n")?;
-        writer.append(password)?;
-        writer.append(b"\n")?;
-        if let Some(address) = address {
-            writeln!(
-                writer,
-                "{}/{}\n{}\n{}",
-                address.address, address.prefix, address.gateway, address.name_server,
-            )
-            .map_err(|_| Kind::InvalidData)?;
-        }
-        Ok(writer.length)
-    }
-}
-
 pub(super) fn validate_station(station: &WifiClientConfiguration) -> Result<()> {
     station.validate()?;
-    if station.channel > 14
-        || station
-            .ssid
-            .as_bytes()?
-            .iter()
-            .any(|byte| matches!(byte, 0 | b'\r' | b'\n'))
-    {
+    // The profile file is JSON text, so the name must be UTF-8.
+    let name = core::str::from_utf8(station.ssid.as_bytes()?).map_err(|_| Kind::InvalidArgument)?;
+    if station.channel > 14 || name.contains(['\0', '\r', '\n']) {
         return Err(Kind::InvalidArgument);
     }
     if !matches!(
@@ -219,81 +197,45 @@ pub(super) fn validate_station(station: &WifiClientConfiguration) -> Result<()> 
     Ok(())
 }
 
-fn parse_address(line: Option<&[u8]>) -> Result<Ipv4Addr> {
-    let line =
-        core::str::from_utf8(line.ok_or(Kind::InvalidData)?).map_err(|_| Kind::InvalidData)?;
-    let address = line.parse::<Ipv4Addr>().map_err(|_| Kind::InvalidData)?;
-    if address.is_unspecified() || address.is_multicast() || address.is_broadcast() {
-        return Err(Kind::InvalidData);
-    }
-    Ok(address)
-}
-
-struct BufferWriter<'a> {
-    buffer: &'a mut [u8],
-    length: usize,
-}
-
-impl BufferWriter<'_> {
-    fn append(&mut self, bytes: &[u8]) -> Result<()> {
-        let end = self.length + bytes.len();
-        self.buffer
-            .get_mut(self.length..end)
-            .ok_or(Kind::InvalidData)?
-            .copy_from_slice(bytes);
-        self.length = end;
-        Ok(())
-    }
-}
-
-impl Write for BufferWriter<'_> {
-    fn write_str(&mut self, value: &str) -> core::fmt::Result {
-        self.append(value.as_bytes()).map_err(|_| core::fmt::Error)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn parses_open_network_with_crlf() {
-        let profile = Profile::parse(b"X\r\n\r\n").unwrap();
-        assert_eq!(profile.station.authentication, WifiAuthentication::OPEN);
-        assert!(profile.address.is_none());
+    fn reads_an_open_network_and_ignores_an_unknown_field() {
+        let station = parse(
+            br#"{"version":1,"ssid":"X","authentication":"open","credential":"","hidden":true}"#,
+        )
+        .unwrap();
+        assert_eq!(station.authentication, WifiAuthentication::OPEN);
     }
 
     #[test]
-    fn round_trips_maximum_credentials_and_static_ipv4() {
-        let name = [b'X'; 32];
-        let secret = [b'0'; 64];
+    fn round_trips_the_longest_values() {
+        let name = [1; 32];
+        let secret = [b'"'; 63];
         let station =
             WifiClientConfiguration::new(&name, WifiAuthentication::WPA2_PERSONAL, &secret)
                 .unwrap();
-        let address = StaticAddress {
-            address: Ipv4Addr::new(192, 0, 2, 10),
-            prefix: 24,
-            gateway: Ipv4Addr::new(192, 0, 2, 1),
-            name_server: Ipv4Addr::new(192, 0, 2, 2),
-        };
-        let mut buffer = [0; MAXIMUM_SIZE];
-        let length = Profile::encode(&station, Some(address), &mut buffer).unwrap();
-        let profile = Profile::parse(&buffer[..length]).unwrap();
-        assert!(profile.station.ssid.as_bytes().unwrap() == name);
-        assert!(profile.station.credential.as_bytes().unwrap() == secret);
-        assert_eq!(profile.address, Some(address));
+        let text = encode(&station).unwrap();
+        let read = parse(&text.0).unwrap();
+        assert!(read.ssid.as_bytes().unwrap() == name);
+        assert!(read.credential.as_bytes().unwrap() == secret);
     }
 
     #[test]
-    fn rejects_truncated_oversized_and_invalid_profiles() {
+    fn rejects_other_versions_and_invalid_profiles() {
         for fixture in [
             b"".as_slice(),
-            b"X\n\n192.0.2.10/24\n",
-            b"X\n\n192.0.2.10/33\n192.0.2.1\n192.0.2.2\n",
-            b"X\n\n192.0.2.10/24\n0.0.0.0\n192.0.2.2\n",
-            &[b'X'; MAXIMUM_SIZE + 1],
+            b"X\n\n",
+            br#"{"version":2,"ssid":"X","authentication":"open","credential":""}"#,
+            br#"{"ssid":"X","authentication":"open","credential":""}"#,
+            br#"{"version":1,"ssid":"X","authentication":"wpa3_personal","credential":""}"#,
+            br#"{"version":1,"ssid":"X","authentication":"open","credential":"password"}"#,
+            br#"{"version":1,"ssid":"X","authentication":"wpa2_personal","credential":""}"#,
+            &[b' '; MAXIMUM_SIZE + 1],
         ] {
-            assert!(Profile::parse(fixture).is_err());
+            assert!(parse(fixture).is_err());
         }
     }
 }

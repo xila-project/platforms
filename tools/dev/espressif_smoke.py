@@ -680,9 +680,10 @@ def add_wifi_profile(image, destination):
         context=storage, block_size=4096, block_count=ESP32_S3_STORAGE_LENGTH // 4096,
         read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
     )
-    path = "/configuration/system/wifi"
+    path = "/configuration/system/wifi.json"
+    document = {"version": 1, "ssid": WIFI_TEST_NAME.decode(), "authentication": "open", "credential": ""}
     with filesystem.open(path, "wb") as profile:
-        profile.write(WIFI_TEST_NAME + b"\n\n")
+        profile.write(json.dumps(document).encode())
     # Core's LittleFS attribute 1 contains the inode, four timestamps, root
     # owner/group, mode 0600, regular file kind and its reserved byte.
     filesystem.setattr(path, 1, struct.pack("<5Q3H2B", 0x100000, 0, 0, 0, 0, 0, 0, 0o600, 1, 0))

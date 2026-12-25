@@ -114,3 +114,4 @@ draft waits for platforms#246.
 | [0094](0094-read-one-point-from-the-goodix-gt911.md) | Read one point from the Goodix GT911 | Proposed | 2026-12-24 |
 | [0095](0095-guard-packaged-services-after-a-reset.md) | Guard packaged services after a reset | Accepted | 2026-12-24 |
 | [0105](0105-one-nano-33-ble-flash-layout.md) | One Nano 33 BLE flash layout with 512 KiB of firmware | Accepted (supersedes part of 0015) | 2026-12-26 |
+| [0106](0106-wifi-profile-without-address.md) | Keep the Wi-Fi profile in a versioned JSON file without an address | Accepted | 2026-12-26 |

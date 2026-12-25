@@ -326,7 +326,7 @@ media keys and mouse moves on the computer with `evtest` on Linux.
 ## Station profile
 
 A successful connection requested by Settings or another client saves
-`/configuration/system/wifi` in LittleFS as root (user ID 0) with mode
+`/configuration/system/wifi.json` in LittleFS as root (user ID 0) with mode
 `0600`. An unsuccessful attempt leaves the previous profile in place. The
 firmware uses the saved profile at the next boot. With no profile, the radio
 starts idle and can scan. An explicit disconnect stops retries for the current
@@ -334,34 +334,32 @@ radio session. A failed attempt or lost link retries after 2, 4, 8, 16 and
 32 seconds, then at intervals of up to 60 seconds. Turning the radio off ends
 association, retries and scanning after the current operation completes.
 
-For a manual profile, use the following lines in order. The file accepts LF
-or CRLF and at most 160 bytes. Keep credentials in a private file outside the
-checkout and out of shell commands and console transcripts.
+For a manual profile, write this document. The file is at most 512 bytes.
+Keep credentials in a private file outside the checkout and out of shell
+commands and console transcripts.
 
-1. Network name, 1 to 32 bytes, without carriage returns, line feeds or NULs.
-2. WPA2 passphrase, 8 to 63 printable ASCII bytes, or a 64-digit hexadecimal
-   key. Supply an empty line for an open network.
-3. Optional static IPv4 address and prefix, in the form `192.0.2.10/24`.
-4. IPv4 gateway, in the form `192.0.2.1`.
-5. IPv4 DNS server, in the form `192.0.2.2`.
+```json
+{"version":1,"ssid":"my network","authentication":"wpa2_personal","credential":"my passphrase"}
+```
 
-Use all three address lines together and substitute addresses for the actual
-test network. Omitting the address lines enables Core's DHCP client, which
-applies the leased address, default route and DNS server. Saving credentials
-for the same network name on the device keeps the existing static IPv4
-settings. Joining a different network name removes them
-and switches to DHCP, so the saved profile has only the first two lines.
-The station restarts DHCP when the lease can be wrong: it joins another network
-name, it joins another access point of the same network, or the radio was off.
-The restart clears the previous address, route and DNS server before the new
-link is reported up. A reconnection to the same access point keeps the lease.
-Roaming between access points of one network also restarts DHCP. An open
-connection can continue only when the server gives the same address again.
+- `ssid`: the network name, 1 to 32 bytes of UTF-8, without carriage returns,
+  line feeds or NULs.
+- `authentication`: `open` or `wpa2_personal`.
+- `credential`: for `wpa2_personal`, a passphrase of 8 to 63 printable ASCII
+  bytes or a 64-digit hexadecimal key. For `open`, an empty text.
 
-To restore static addressing after switching networks, provision the
-five-line profile for the desired network and reboot. The firmware reads the
-profile's address settings at startup. Returning to the network through
-Settings continues to use DHCP.
+The profile holds no address. The station uses DHCP. The firmware restarts DHCP
+when the lease can be wrong: the station joins another network name, it joins
+another access point of the same network, or the radio was off. The restart
+clears the previous address, route and DNS server before the new link is
+reported up. A reconnection to the same access point keeps the lease. Roaming
+between access points of one network also restarts DHCP. An open connection can
+continue only when the server gives the same address again.
+
+A static address needs the `network_persistent_configuration` feature of Xila,
+which this board does not enable
+([decision 0106](../../../documentation/decisions/0106-wifi-profile-without-address.md)).
+Without it, an address that you apply in Settings stays until the next restart.
 
 ## Verified HTTPS
 
