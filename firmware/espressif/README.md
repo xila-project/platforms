@@ -155,6 +155,12 @@ so first after the creation of the first account. It has a time zone step and,
 with `network-settings` and a Wi-Fi interface, a Wi-Fi step. It needs
 `graphical-shell`. Both WT32-SC01 boards enable it.
 
+`wasm-task-metrics` gives the task metrics to WebAssembly guests through the
+`host.xila_task_metrics` import, with either engine
+([platforms#478](https://github.com/xila-project/platforms/issues/478)). Without
+it, the import returns status 3 (unavailable) and the guest continues. No board
+enables it by default.
+
 `storage-format` includes the native `format` command. It can format a block
 device that the firmware registers. The WT32-SC01 Plus enables it for its
 microSD card.

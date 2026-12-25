@@ -813,9 +813,8 @@ the same profile with Wasmi instead, disable the default features and name
 the default ones again with the engine swapped:
 `mise run build:wt32-sc01-elf -- --no-default-features --features keyboard-azerty,keyboard-qwertz,wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog`.
 When both engine features are enabled, the build selects WAMR.
-The `host.xila_task_metrics` guest import exists on the Wasmi host only: the
-WAMR host registers just `host.xila_graphics_call_retry` and `host.hello`
-(applications#496).
+The feature `wasm-task-metrics` gives the task metrics to guests, see
+[WebAssembly launch limits](#webassembly-launch-limits).
 The signed format 3 seed contains Calculator and Digits. It also contains named
 shortcuts for Activity, File Manager, Settings and Terminal. Set
 `XILA_BUNDLES_DIR` only when testing locally built bundles. The second command
@@ -1187,10 +1186,15 @@ for riscv32 bare-metal targets (applications#403). The ESP32-C3 boards have no
 WebAssembly engine: the C3 has no atomic instructions (`riscv32imc`), and
 `wasmi_core` does not compile there because `alloc::sync` is not available.
 They run native executables only.
-The `host.xila_task_metrics` import is served by the Wasmi host only
-(applications#496): the WAMR host registers just `host.xila_graphics_call_retry`
-and `host.hello`. Calculator and Digits on the WT32-SC01 require registered
-PSRAM. Other Espressif boards can enable the runner explicitly.
+Calculator and Digits on the WT32-SC01 require registered PSRAM. Other Espressif
+boards can enable the runner explicitly.
+
+Both engines have the `host.xila_task_metrics` import. By default it returns
+status 3 (unavailable) on the Espressif boards, and the guest continues. The
+board feature `wasm-task-metrics` turns the metrics on. With WAMR on the
+WT32-SC01 it adds 7,024 bytes to the application image and 136 bytes of static
+RAM (measured on 2026-12-13,
+[platforms#478](https://github.com/xila-project/platforms/issues/478)).
 
 ## Raspberry Pi boards
 

@@ -44,6 +44,8 @@ development_transfer = ["firmware/development_transfer"]
 # the pinned SDK does not build for riscv32 bare-metal targets
 # (applications#403).
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
+# Task metrics for WebAssembly guests. Off by default (platforms#478).
+wasm-task-metrics = ["firmware/wasm-task-metrics"]
 # Install WebAssembly applications from packages.
 package-installer = ["firmware/package-installer"]
 # Verify Ed25519 plus SLH-DSA-SHA2-128s hybrid signatures in the installer.
