@@ -14,11 +14,16 @@ use super::round_page_size;
 /// grows a mapping with `mremap` and reserves nothing. Other hosts put mappings
 /// at random addresses, also directly behind the region. A reservation uses no
 /// memory.
-const RESERVED_SIZE: usize = if cfg!(target_os = "linux") {
-    0
+const RESERVED_SIZE: Option<usize> = if cfg!(target_os = "linux") {
+    None
 } else {
-    64 * 1024 * 1024 * 1024
+    Some(64 * 1024 * 1024 * 1024)
 };
+
+/// The size of the mapping of a region, with its reservation.
+fn mapped_size(size: usize) -> usize {
+    RESERVED_SIZE.map_or(size, |reserved| size.max(reserved))
+}
 
 pub fn get_page_size() -> usize {
     unsafe { sysconf(_SC_PAGE_SIZE) as usize }
@@ -42,8 +47,8 @@ pub unsafe fn map(
         // This makes it much easier for mremap to expand regions in place
         let pointer = mmap(
             null_mut(),
-            size.max(RESERVED_SIZE),
-            if RESERVED_SIZE == 0 {
+            mapped_size(size),
+            if RESERVED_SIZE.is_none() {
                 capabilities
             } else {
                 PROT_NONE
@@ -56,7 +61,7 @@ pub unsafe fn map(
         if pointer == MAP_FAILED {
             return None;
         }
-        if RESERVED_SIZE != 0 && mprotect(pointer, size, capabilities) != 0 {
+        if RESERVED_SIZE.is_some() && mprotect(pointer, size, capabilities) != 0 {
             unmap(pointer.cast(), size);
             return None;
         }
@@ -102,7 +107,7 @@ pub unsafe fn remap(slice: &mut &'static mut [MaybeUninit<u8>], new_size: usize)
 #[cfg(not(target_os = "linux"))]
 pub unsafe fn remap(slice: &mut &'static mut [MaybeUninit<u8>], new_size: usize) -> bool {
     let new_size = round_page_size(new_size, get_page_size());
-    if new_size > RESERVED_SIZE {
+    if new_size > mapped_size(slice.len()) {
         return false;
     }
     let start = slice.as_mut_ptr();
@@ -120,6 +125,6 @@ pub unsafe fn remap(slice: &mut &'static mut [MaybeUninit<u8>], new_size: usize)
 
 pub unsafe fn unmap(pointer: *mut MaybeUninit<u8>, size: usize) {
     unsafe {
-        munmap(pointer as *mut c_void, size.max(RESERVED_SIZE));
+        munmap(pointer as *mut c_void, mapped_size(size));
     }
 }

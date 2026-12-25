@@ -38,6 +38,13 @@ pub fn enable_escape_sequences() {
     terminal::enable_escape_sequences();
 }
 
+/// Cancels the hidden line that a prompt reads. Call it from the console handler
+/// for Control+C. Returns `false` if the input is not hidden.
+#[cfg(windows)]
+pub fn cancel_hidden_input() -> bool {
+    terminal::cancel_hidden_input()
+}
+
 /// Restores the host terminal settings with [`restore_terminal`] before the
 /// previous panic hook runs.
 pub fn install_terminal_restore_hook() {

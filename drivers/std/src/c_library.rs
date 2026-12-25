@@ -16,6 +16,9 @@ unsafe extern "C" {}
 /// Copies `source` and its end to a buffer of `size` bytes, and cuts it if it is
 /// too long. Returns the length of `source`.
 ///
+/// Core will have this function (<https://github.com/xila-project/core/issues/1526>).
+/// Remove this copy in the relock that brings it: two copies do not link.
+///
 /// # Safety
 ///
 /// `source` is a C string and `destination` has room for `size` bytes.
@@ -34,5 +37,27 @@ unsafe extern "C" fn lv_strlcpy(
             *destination.add(copied) = 0;
         }
         length
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Copies "Xila" to a buffer of 8 bytes and tells the function its `size`.
+    fn copy(size: usize) -> ([u8; 8], usize) {
+        let mut buffer = [b'#'; 8];
+        // SAFETY: The source is a C string, and each `size` is at most 8.
+        let length = unsafe { lv_strlcpy(buffer.as_mut_ptr().cast(), c"Xila".as_ptr(), size) };
+        (buffer, length)
+    }
+
+    #[test]
+    fn a_text_is_copied_or_cut_and_always_has_an_end() {
+        assert_eq!(copy(8), (*b"Xila\0###", 4));
+        assert_eq!(copy(5), (*b"Xila\0###", 4));
+        assert_eq!(copy(4), (*b"Xil\0####", 4));
+        assert_eq!(copy(1), (*b"\0#######", 4));
+        assert_eq!(copy(0), (*b"########", 4));
     }
 }
