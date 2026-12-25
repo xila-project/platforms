@@ -5,7 +5,9 @@
 #
 # It prints the functions that arm SCOMPARE1 (WSR.SCOMPARE1 or XSR.SCOMPARE1)
 # and then use the ESP32 compare-and-set instruction S32C1I within the next
-# eight instructions, except the function named by `allowed`.
+# eight instructions, except the function named by `allowed`. For each use in
+# such a function, stderr gets the symbol, the addresses and the instructions,
+# so that the log of a failed build shows the code without the firmware ELF.
 #
 # The disassembler also reads the literal pools and the data that the linker
 # places after the code of a function, and these bytes can decode as the
@@ -119,6 +121,9 @@ FNR == NR {
     if (skipping) skipped_bytes += hex_number($1) - previous_address
     name = substr($2, 2, length($2) - 3)
     start = hex_number($1)
+    entry_again = ""
+    history[FNR % 5] = $0
+    history_line[FNR % 5] = FNR
     rust = is_rust_name(name)
     skipping = is_data_label(name, start)
     if (skipping) skipped_runs++
@@ -138,16 +143,39 @@ FNR == NR {
         previous_address = address
         next
     }
+    history[FNR % 5] = $0
+    history_line[FNR % 5] = FNR
     # A function without a symbol after a Rust function: scan it.
-    if (rust && $2 == "entry" && $3 == "a1," && (start in code_end) && address >= code_end[start])
+    if (rust && $2 == "entry" && $3 == "a1," && (start in code_end) && address >= code_end[start]) {
         rust = 0
+        entry_again = $1
+    }
     # Without a size, or for a symbol that is not Rust, every byte of the run
     # counts as code.
     in_code = (rust && (start in code_end)) ? address < code_end[start] : 1
     if (name == "save_context" && $2 == "rsr.scompare1") saves = 1
     if (name == "restore_context" && $2 == "wsr.scompare1") restores = 1
-    if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) { armed = 8; armed_name = name; next }
-    if ($2 == "s32c1i" && armed > 0 && in_code) count[armed_name]++
+    if (($2 == "wsr.scompare1" || $2 == "xsr.scompare1") && in_code) {
+        armed = 8
+        armed_name = name
+        # The report starts with the four lines before the write.
+        instructions = ""
+        for (line = FNR - 4; line <= FNR; line++)
+            if (history_line[line % 5] == line) instructions = instructions "  " history[line % 5] "\n"
+        place = sprintf("symbol at %x, ", start)
+        if (!(start in code_end)) place = place "size unknown"
+        else {
+            place = place sprintf("%d bytes", code_end[start] - start)
+            if (address >= code_end[start]) place = place ", write after its end"
+            if (entry_again != "") place = place ", code again from `entry a1` at " entry_again
+        }
+        next
+    }
+    if (armed > 0) instructions = instructions "  " $0 "\n"
+    if ($2 == "s32c1i" && armed > 0 && in_code) {
+        count[armed_name]++
+        uses[armed_name] = uses[armed_name] "esp32_atomics: use in " armed_name " (" place ")\n" instructions
+    }
     if (armed > 0) armed--
     previous_address = address
 }
@@ -181,6 +209,7 @@ END {
             precompiled = 1
         } else {
             print name
+            printf "%s", uses[name] > "/dev/stderr"
         }
     }
     if (precompiled && !(saves && restores))

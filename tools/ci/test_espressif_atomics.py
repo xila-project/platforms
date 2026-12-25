@@ -101,6 +101,17 @@ class Esp32Atomics(unittest.TestCase):
         self.assertNotIn(ALLOWED, output)
         self.assertNotIn("(no use in", output)
 
+    def test_each_reported_use_shows_its_instructions(self):
+        output, _, report = self.filter("compare_and_set")
+        # The log of a failed build then shows the code of the use. The
+        # function names stay the only output that fails the build.
+        self.assertEqual(output.splitlines(), ["real_compare_and_set"])
+        self.assertIn("esp32_atomics: use in real_compare_and_set (symbol at ", report)
+        self.assertIn("wsr.scompare1\ta2", report)
+        self.assertIn("s32c1i\ta4, a2, 40", report)
+        # The allowed function is not an offender and gets no report.
+        self.assertNotIn(f"use in {ALLOWED}", report)
+
     def test_a_literal_pool_is_not_reported(self):
         output, disassembly, _ = self.filter("literal_pool")
         # Pool bytes past the end of the function's code decode as
@@ -161,13 +172,19 @@ class Esp32Atomics(unittest.TestCase):
         self.assertNotIn(ALLOWED, output)
 
     def test_a_function_without_a_symbol_after_a_rust_function_is_reported(self):
-        output, disassembly, _ = self.filter("static_function_after_rust")
+        output, disassembly, report = self.filter("static_function_after_rust")
         # The static function follows a Rust symbol past its size. Its ENTRY
         # instruction starts code again. `_ResetVector` is not a Rust name,
         # so its size does not limit the check. The names come out sorted.
         self.assertIn("s32c1i\ta4, a2, 8", disassembly)
         self.assertIn("s32c1i\ta4, a2, 12", disassembly)
         self.assertEqual(output.splitlines(), ["_RNvCs1_4pool5owner", "_ResetVector"])
+        # The report tells that the use is not in the code of the Rust symbol.
+        self.assertRegex(
+            report,
+            r"use in _RNvCs1_4pool5owner \(symbol at [0-9a-f]+, \d+ bytes, write after its end, "
+            r"code again from `entry a1` at [0-9a-f]+:\)",
+        )
 
     def test_a_function_without_a_size_is_reported(self):
         output, disassembly, _ = self.filter("size_zero")
