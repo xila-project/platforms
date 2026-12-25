@@ -9,7 +9,7 @@ use peripherals::gpio::{
     DriveMode, GpioController, InputConfig, LineCapabilities, LineId, OutputConfig, PinState, Pull,
 };
 
-use super::logic::{PORT_0_PINS, PORT_1_PINS, is_pin_reserved};
+use super::available_pin;
 
 const FULL_CAPABILITIES: LineCapabilities = LineCapabilities {
     input: true,
@@ -55,11 +55,7 @@ impl NordicGpio {
     }
 
     fn pin_index(&self, line: LineId) -> Result<u8, Error> {
-        let index = u8::try_from(line.offset()).map_err(|_| Error::InvalidLine)?;
-        if index >= PORT_0_PINS + PORT_1_PINS || is_pin_reserved(index, self.reserved_mask) {
-            return Err(Error::InvalidLine);
-        }
-        Ok(index)
+        available_pin(line.offset(), self.reserved_mask).ok_or(Error::InvalidLine)
     }
 
     fn reserve(&self, index: u8) -> Result<(), Error> {

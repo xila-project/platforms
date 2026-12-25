@@ -21,7 +21,6 @@ gpio = ["peripherals/gpio"]
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
 embassy-sync = { workspace = true }
 io_error.workspace = true
-device = { workspace = true }
 peripherals = { workspace = true, features = ["adc", "i2c", "pwm", "spi"] }
 embedded-hal.workspace = true
 embedded-io.workspace = true
@@ -62,7 +61,6 @@ embedded-hal.workspace = true
 drivers_shared = { workspace = true, default-features = false, features = [
   "cortex-m-heap",
 ] }
-device = { workspace = true }
 file_system = { workspace = true }
 log = { workspace = true }
 
