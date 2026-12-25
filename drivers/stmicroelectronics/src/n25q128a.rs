@@ -78,6 +78,8 @@ impl NorFlashError for Error {
 
 pub struct N25q128a {
     qspi: Qspi<'static, QUADSPI, Blocking>,
+    /// True after an operation reached [`TIMEOUT`], until the flash reports ready.
+    maybe_busy: bool,
 }
 
 impl N25q128a {
@@ -85,7 +87,10 @@ impl N25q128a {
     ///
     /// Start the time driver before this call.
     pub fn new(qspi: Qspi<'static, QUADSPI, Blocking>) -> Result<Self, Error> {
-        let mut flash = Self { qspi };
+        let mut flash = Self {
+            qspi,
+            maybe_busy: false,
+        };
         // A microcontroller reset does not reset the flash.
         flash.command(command::RESET_ENABLE, None)?;
         flash.command(command::RESET, None)?;
@@ -139,6 +144,14 @@ impl N25q128a {
         self.wait_until_idle()
     }
 
+    /// Waits for the flash when an earlier operation reached [`TIMEOUT`].
+    fn ensure_ready(&mut self) -> Result<(), Error> {
+        if self.maybe_busy {
+            self.wait_until_ready()?;
+        }
+        Ok(())
+    }
+
     /// Waits for the peripheral. `embassy-stm32` does this before each command too, but
     /// without a time limit.
     fn wait_until_idle(&mut self) -> Result<(), Error> {
@@ -147,6 +160,7 @@ impl N25q128a {
             let deadline = Instant::now() + TIMEOUT;
             while status.read().busy() {
                 if Instant::now() > deadline {
+                    self.maybe_busy = true;
                     return Err(Error::Timeout);
                 }
             }
@@ -158,9 +172,11 @@ impl N25q128a {
         let deadline = Instant::now() + TIMEOUT;
         while self.read_register(command::READ_STATUS)? & BUSY != 0 {
             if Instant::now() > deadline {
+                self.maybe_busy = true;
                 return Err(Error::Timeout);
             }
         }
+        self.maybe_busy = false;
         Ok(())
     }
 
@@ -241,6 +257,7 @@ impl ReadNorFlash for N25q128a {
     fn read(&mut self, offset: u32, bytes: &mut [u8]) -> Result<(), Error> {
         check(offset, bytes.len())?;
         if !bytes.is_empty() {
+            self.ensure_ready()?;
             let mut read = transfer(command::QUAD_OUTPUT_READ, Some(offset), QspiWidth::QUAD);
             read.dummy = DummyCycles::_8;
             self.receive(bytes, read)?;
@@ -262,6 +279,9 @@ impl NorFlash for N25q128a {
             return Err(Error::OutOfBounds);
         }
         check(from, (to - from) as usize)?;
+        if from < to {
+            self.ensure_ready()?;
+        }
         for address in (from..to).step_by(SUBSECTOR_SIZE as usize) {
             self.command(command::WRITE_ENABLE, None)?;
             self.command(command::SUBSECTOR_ERASE, Some(address))?;
@@ -272,6 +292,9 @@ impl NorFlash for N25q128a {
 
     fn write(&mut self, mut offset: u32, mut bytes: &[u8]) -> Result<(), Error> {
         check(offset, bytes.len())?;
+        if !bytes.is_empty() {
+            self.ensure_ready()?;
+        }
         while !bytes.is_empty() {
             // A program must not cross a page boundary.
             let count = bytes.len().min((PAGE_SIZE - offset % PAGE_SIZE) as usize);
