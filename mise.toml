@@ -546,6 +546,23 @@ description = "Test the native drivers and the native example on Windows, macOS 
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
 run = "cargo nextest run --locked --no-fail-fast -p xila-drivers-native -p xila-drivers-std -p xila-native-example --features xila-drivers-std/terminal-interrupt,xila-drivers-std/crash"
 
+[tasks."release:desktop"]
+description = "Build the native example and write its archive to target/desktop, with the seed image of image:native"
+tools.uv = "{{ vars.uv_version }}"
+env.PYTHONUTF8 = "1"
+run = """
+set -eu
+case "$(uname -s)" in MINGW*|MSYS*) suffix=.exe ;; *) suffix= ;; esac
+cargo build --locked --release -p xila-native-example -p xila-drivers-native --bin native_example --bin xila-debug
+tools/dev/uv_run.sh python tools/ci/desktop_archive.py "target/release/native_example$suffix" target/seed/native/seed.img target/desktop
+"""
+
+[tasks."test:desktop-start"]
+description = "Start the program of target/desktop on Windows or macOS and use it with the mouse and the keyboard"
+tools.uv = "{{ vars.uv_version }}"
+env.PYTHONUTF8 = "1"
+run = "tools/dev/uv_run.sh python tools/ci/desktop_start.py target/desktop/xila-*/ target/release/xila-debug target/desktop-start"
+
 [tasks."firmware:test"]
 description = "Test the native firmware simulator, VFS integration and firmware update backend"
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
