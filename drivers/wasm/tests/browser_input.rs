@@ -1,7 +1,7 @@
 #![cfg(target_arch = "wasm32")]
 
 use core::task::{Context, Poll, Waker};
-use device::screen::{Area, Point, SET_DRAWING_AREA, WAS_RESIZED};
+use device::screen::{Area, GET_DENSITY, Point, SET_DRAWING_AREA, WAS_RESIZED};
 use drivers_wasm::devices::graphics::{CanvasScreenDevice, KeyboardDevice, MouseDevice};
 use file_system::{ControlCommand, DirectBaseOperations};
 use graphics::{
@@ -128,6 +128,30 @@ async fn unchanged_resize_preserves_the_canvas_bitmap() {
         )
         .unwrap();
     assert_eq!(resized, 0);
+    canvas.remove();
+}
+
+#[wasm_bindgen_test]
+async fn only_a_touch_screen_has_a_density() {
+    let canvas = canvas();
+    let screen = CanvasScreenDevice::new(canvas.clone()).await.unwrap();
+    let density = || {
+        let mut density = 0u16;
+        screen
+            .control_sync(
+                GET_DENSITY::IDENTIFIER,
+                AnyByLayout::NONE,
+                AnyByLayout::from_mutable(&mut density),
+            )
+            .map(|()| density)
+    };
+    // The test browser has no touch screen.
+    assert_eq!(density(), Err(io_error::Kind::Unsupported));
+    let window = web_sys::window().unwrap();
+    js_sys::Reflect::set(&window, &"ontouchstart".into(), &JsValue::NULL).unwrap();
+    let touch = density();
+    js_sys::Reflect::delete_property(&window, &"ontouchstart".into()).unwrap();
+    assert_eq!(touch, Ok(160));
     canvas.remove();
 }
 

@@ -4,7 +4,7 @@ use core::{
 };
 
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
-use device::screen::{Area, GET_RESOLUTION, Point, SET_DRAWING_AREA, WAS_RESIZED};
+use device::screen::{Area, GET_DENSITY, GET_RESOLUTION, Point, SET_DRAWING_AREA, WAS_RESIZED};
 use drivers_shared::devices::screen::check_area;
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectCharacterDevice,
@@ -15,10 +15,19 @@ use shared::{AnyByLayout, slice::align_slice_to};
 use wasm_bindgen::{Clamped, JsCast, JsValue, prelude::Closure};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
-use crate::devices::graphics::get_window_size;
+use crate::devices::graphics::{get_window_size, has_touch_screen};
 
 /// Target height in rows of a single browser partial-rendering tile.
 pub const DRAW_BUFFER_TILE_ROWS: usize = 64;
+
+/// Density that the driver reports for a touch screen, in dots per inch.
+///
+/// The canvas has the size of the window in CSS pixels. The browser already
+/// applies the device pixel ratio, so the density does not include it. At 160
+/// dots per inch, one density-independent pixel is one CSS pixel. Without a
+/// touch screen the driver reports no density, so that the desktop layout does
+/// not change (platforms#720).
+const TOUCH_SCREEN_DENSITY: u16 = 160;
 
 /// LVGL keeps the startup allocation when the viewport changes. Reserve at
 /// least one row at the widest resolution representable by `Point`.
@@ -284,6 +293,9 @@ impl DirectBaseOperations for CanvasScreenDevice {
                     let was_resized = WAS_RESIZED::cast_output(output)?;
 
                     *was_resized = self.was_resized.take() as u8;
+                }
+                GET_DENSITY::IDENTIFIER if has_touch_screen().unwrap_or(false) => {
+                    *GET_DENSITY::cast_output(output)? = TOUCH_SCREEN_DENSITY;
                 }
                 // Optional commands, such as brightness control, are
                 // reported as unsupported so that Settings can hide them.

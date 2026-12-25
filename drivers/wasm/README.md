@@ -1,5 +1,13 @@
 # Browser drivers
 
+## Screen density
+
+The canvas has the size of the window in CSS pixels. The browser applies the
+device pixel ratio. On a device with a touch screen, the screen driver reports
+160 dots per inch. Thus one density-independent pixel is one CSS pixel. Without
+a touch screen, the driver reports no density, and the system uses its default
+of 130.
+
 ## Optional features
 
 - `pointer_wheel` enables vertical scrolling on the canvas by default. Each
