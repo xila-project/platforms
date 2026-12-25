@@ -3,6 +3,7 @@ use alloc::{string::String, vec::Vec};
 use device::wifi::{WifiAuthentication, WifiClientConfiguration, WifiSsid};
 use io_error::{Kind, Result};
 use miniserde::{Deserialize, Serialize, json};
+use shared::json::has_supported_nesting;
 
 /// The longest document that [`encode`] writes is below 400 bytes: each byte
 /// of the network name can take six bytes in JSON.
@@ -30,7 +31,8 @@ impl Drop for Document {
     }
 }
 
-/// Bytes that hold the credential. They are erased when dropped.
+/// Bytes that hold the credential. This buffer is erased when dropped. The
+/// copies that the JSON code made while it grew a buffer are not.
 pub(super) struct Secret(pub Vec<u8>);
 
 impl Drop for Secret {
@@ -47,6 +49,9 @@ pub(super) fn parse(contents: &[u8]) -> Result<WifiClientConfiguration> {
         return Err(Kind::InvalidData);
     }
     let text = core::str::from_utf8(contents).map_err(|_| Kind::InvalidData)?;
+    if !has_supported_nesting(text) {
+        return Err(Kind::InvalidData);
+    }
     let document: Document = json::from_str(text).map_err(|_| Kind::InvalidData)?;
     if document.version != VERSION {
         return Err(Kind::InvalidData);
@@ -213,7 +218,8 @@ mod tests {
     #[test]
     fn round_trips_the_longest_values() {
         let name = [1; 32];
-        let secret = [b'"'; 63];
+        let mut secret = [b'"'; 63];
+        secret[0] = b'\\';
         let station =
             WifiClientConfiguration::new(&name, WifiAuthentication::WPA2_PERSONAL, &secret)
                 .unwrap();
@@ -221,6 +227,16 @@ mod tests {
         let read = parse(&text.0).unwrap();
         assert!(read.ssid.as_bytes().unwrap() == name);
         assert!(read.credential.as_bytes().unwrap() == secret);
+    }
+
+    #[test]
+    fn rejects_a_name_that_is_not_utf8() {
+        let station = WifiClientConfiguration::new(&[0xff], WifiAuthentication::OPEN, b"").unwrap();
+        assert!(encode(&station).is_err());
+        assert!(
+            parse(b"{\"version\":1,\"ssid\":\"\xff\",\"authentication\":\"open\",\"credential\":\"\"}")
+                .is_err()
+        );
     }
 
     #[test]

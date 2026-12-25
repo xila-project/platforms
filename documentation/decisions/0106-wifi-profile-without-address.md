@@ -54,6 +54,11 @@ enables `network_persistent_configuration`.
 Core removes the profile at a factory reset, and the `wifi forget` command of
 Applications reads the network name from it. Both use this path.
 
+A board with an earlier build needs a new storage image. The earlier file
+`/configuration/system/wifi` stays and holds the password until that image is
+written. A factory reset and `wifi forget` do not remove it. To remove it
+without a new image, run `rm /configuration/system/wifi` in a root shell.
+
 ## References
 
 - https://github.com/xila-project/platforms/issues/764
