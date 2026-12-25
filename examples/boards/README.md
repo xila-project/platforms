@@ -451,8 +451,9 @@ Spanish, Italian, Portuguese and Polish alphabets to the fonts, so that file
 and network names in these languages draw. It costs 29,840 bytes of flash.
 Build with `--no-default-features` and the other features that you need to
 leave it out. A build of one locale (`EMBEDDED_I18N_LOCALE`) has the alphabet
-of that language without the feature. The other boards have no glyph feature
-(decision [0046](../../documentation/decisions/0046-board-font-glyph-sets.md)).
+of that language without the feature (decision
+[0046](../../documentation/decisions/0046-board-font-glyph-sets.md)). The
+[keyboard layouts](#on-screen-keyboard-layouts) add their alphabets too.
 
 From the repository root, after `mise run setup:espressif-rust`, install the
 locked npm packages once: Xila's graphics converts its fonts at build time
@@ -810,7 +811,7 @@ The build compiles WAMR with Espressif Clang: `tools/dev/build_espressif_image.s
 defaults `WAMR_ESP_CLANG` to the clang of the pinned `esp` toolchain. To build
 the same profile with Wasmi instead, disable the default features and name
 the default ones again with the engine swapped:
-`mise run build:wt32-sc01-elf -- --no-default-features --features wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog`.
+`mise run build:wt32-sc01-elf -- --no-default-features --features keyboard-azerty,keyboard-qwertz,wasm-engine-wasmi,neural-network,time-zone-offset-form,package-installer,package-slh-dsa-sha2-128s,screen-idle,watchdog`.
 When both engine features are enabled, the build selects WAMR.
 The `host.xila_task_metrics` guest import exists on the Wasmi host only: the
 WAMR host registers just `host.xila_graphics_call_retry` and `host.hello`
@@ -926,6 +927,15 @@ draws nothing, and the build reports no error. See the
 
 [core#1006](https://github.com/xila-project/core/issues/1006) records the flash
 memory that this set saves on the WT32-SC01.
+
+## On-screen keyboard layouts
+
+The WT32-SC01 and the WT32-SC01 Plus enable `keyboard-azerty` and
+`keyboard-qwertz` by default. The language of the build selects the default
+layout. The user can select another layout in Settings, in the Appearance
+section. AZERTY adds a page of accented letters to each layout and the French
+alphabet to the fonts. QWERTZ adds the German alphabet (decision
+[0097](../../documentation/decisions/0097-offer-keyboard-layouts-on-the-wt32-boards.md)).
 
 ## Screen idle
 
