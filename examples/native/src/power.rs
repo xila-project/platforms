@@ -44,10 +44,53 @@ fn handler_of(_number: i32) -> extern "C" fn(i32) {
     on_signal
 }
 
+/// Handles the console events of Windows. Windows calls this function on its own
+/// thread, so it can use each function of the standard library.
+#[cfg(windows)]
+unsafe extern "system" fn on_console_event(event: u32) -> i32 {
+    use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT};
+
+    // The exit status of a program that Control+C ended on Unix.
+    const STATUS: u8 = 130;
+
+    if event == CTRL_C_EVENT && drivers_std::console::cancel_hidden_input() {
+        return 1;
+    }
+    let requested = SYSTEM.request(Action::PowerOff, STATUS).is_ok();
+    wasm::request_shutdown();
+    if matches!(event, CTRL_C_EVENT | CTRL_BREAK_EVENT) {
+        if !requested {
+            drivers_std::console::restore_terminal();
+            std::process::exit(i32::from(STATUS));
+        }
+    } else {
+        // Windows ends the process when the handler of a closed console, a
+        // logoff or a shutdown returns. Xila ends the process itself before.
+        std::thread::sleep(Duration::MAX);
+    }
+    1
+}
+
+/// Stops Xila when the user closes the window. A second request changes nothing.
+pub fn request_power_off() {
+    if SYSTEM.request(Action::PowerOff, 0).is_ok() {
+        wasm::request_shutdown();
+    }
+}
+
 /// Route SIGINT and SIGTERM to a lifecycle request (exit status 128 + signal).
 /// With `terminal-interrupt`, SIGQUIT does the same, and SIGINT does nothing
-/// when standard input is a terminal.
+/// when standard input is a terminal. On Windows, Control+C and the end of the
+/// console, of the session or of Windows do the same.
 pub fn install_signal_handlers() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
+
+        // SAFETY: The handler is a function that is always valid.
+        let installed = unsafe { SetConsoleCtrlHandler(Some(on_console_event), 1) };
+        assert_ne!(installed, 0, "failed to install the console handler");
+    }
     #[cfg(unix)]
     for number in [
         2,

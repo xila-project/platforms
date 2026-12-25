@@ -542,9 +542,9 @@ python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
 '''
 
 [tasks."test:desktop"]
-description = "Test the drivers of the standard library on Windows, macOS or Linux"
+description = "Test the native drivers and the native example on Windows, macOS or Linux"
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
-run = "cargo nextest run --locked --no-fail-fast -p xila-drivers-std --features terminal-interrupt,crash"
+run = "cargo nextest run --locked --no-fail-fast -p xila-drivers-native -p xila-drivers-std -p xila-native-example --features xila-drivers-std/terminal-interrupt,xila-drivers-std/crash"
 
 [tasks."firmware:test"]
 description = "Test the native firmware simulator, VFS integration and firmware update backend"

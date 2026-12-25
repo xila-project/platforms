@@ -1,10 +1,16 @@
 //! One deadline covers connect, request, response header and screenshot payload.
+#[cfg(unix)]
+use std::os::unix::net::UnixStream;
 use std::{
     io::{self, Read, Write},
-    os::unix::net::UnixStream,
     path::Path,
     time::Instant,
 };
+#[cfg(windows)]
+use uds_windows::UnixStream;
+
+use super::wait::Direction;
+
 pub(super) struct Connection {
     stream: UnixStream,
     deadline: Instant,
@@ -20,7 +26,7 @@ impl Connection {
 impl Read for Connection {
     fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
         loop {
-            super::wait::ready(&self.stream, libc::POLLIN, self.deadline)?;
+            super::wait::ready(&self.stream, Direction::Read, self.deadline)?;
             match self.stream.read(bytes) {
                 Err(e)
                     if matches!(
@@ -38,7 +44,7 @@ impl Read for Connection {
 impl Write for Connection {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         loop {
-            super::wait::ready(&self.stream, libc::POLLOUT, self.deadline)?;
+            super::wait::ready(&self.stream, Direction::Write, self.deadline)?;
             match self.stream.write(bytes) {
                 Err(e)
                     if matches!(

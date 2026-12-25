@@ -1,11 +1,14 @@
-#![cfg(unix)]
 use std::{
     io::{BufRead, BufReader, Write},
-    os::unix::net::UnixListener,
     path::{Path, PathBuf},
     process::Command,
     thread,
 };
+
+#[cfg(unix)]
+use std::os::unix::net::UnixListener;
+#[cfg(windows)]
+use uds_windows::UnixListener;
 
 /// A socket path that stays below the `SUN_LEN` limit. It is relative to the
 /// package directory, which is the working directory of the test and of the

@@ -29,7 +29,6 @@ xila = { workspace = true, features = [
   "graphics_glyphs_polish",
   "graphics_glyphs_cyrillic",
 ] }
-c_demo = { workspace = true }
 file_manager = { workspace = true, features = ["file-actions"] }
 command_line_shell = { workspace = true }
 graphical_shell = { workspace = true, features = ["application-failures"] }
@@ -56,6 +55,12 @@ transfer_application = { workspace = true, optional = true }
 audio = { workspace = true, optional = true }
 getargs = { version = "0.5" }
 getargs-derive = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+c_demo = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_System_Console"] }
 
 [features]
 terminal-interrupt = [
