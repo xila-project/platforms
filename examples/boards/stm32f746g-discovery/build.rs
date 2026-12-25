@@ -10,6 +10,11 @@ use std::{
 const SRAM: u64 = 0x2000_0000;
 const SRAM_SIZE: u64 = 320 * 1024;
 const STACK_SIZE: u64 = 32 * 1024;
+/// The address of the startup accessor in the internal flash, after the vector table
+/// (456 bytes). Stored programs hold this address, so a change needs a new link of
+/// all of them (Core decision 0411).
+const STARTUP_ACCESSOR: u64 = 0x0800_0200;
+const STARTUP_ACCESSOR_SIZE: u64 = 0x20;
 
 fn main() {
     // The main stack takes the bottom of the SRAM. The RAM region of the
@@ -18,6 +23,14 @@ fn main() {
         .memory("RAM", SRAM + STACK_SIZE, SRAM_SIZE - STACK_SIZE)
         .generate()
         .unwrap_or_else(|error| panic!("cannot generate the board layout: {error}"));
+    let code_store = env::var_os("CARGO_FEATURE_CODE_STORE").is_some();
+    if code_store {
+        // `link.x` places the code at `_stext`. It keeps a value that is set before it.
+        println!(
+            "cargo:rustc-link-arg-bins=--defsym=_stext={}",
+            STARTUP_ACCESSOR + STARTUP_ACCESSOR_SIZE
+        );
+    }
     println!("cargo:rustc-link-arg-bins=-Tlink.x");
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("missing OUT_DIR"));
     // The main stack grows down to the start of the SRAM. An overflow leaves
@@ -37,6 +50,23 @@ fn main() {
         "cargo:rustc-link-arg-bins=-T{}",
         out.join("heap.x").display()
     );
+    if code_store {
+        let script = out.join("startup_accessor.x");
+        fs::write(
+            &script,
+            format!(
+                "SECTIONS {{\n\
+                   xila_startup_accessor {STARTUP_ACCESSOR} : {{\n\
+                     KEEP(*(xila_startup_accessor))\n\
+                   }} > FLASH\n\
+                 }} INSERT AFTER .vector_table;\n\
+                 ASSERT(SIZEOF(xila_startup_accessor) <= {STARTUP_ACCESSOR_SIZE}, \
+                   \"The startup accessor is larger than its space\");\n"
+            ),
+        )
+        .expect("cannot write the section of the startup accessor");
+        println!("cargo:rustc-link-arg-bins=-T{}", script.display());
+    }
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
     let epoch = env::var("SOURCE_DATE_EPOCH")
         .ok()
