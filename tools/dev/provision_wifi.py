@@ -84,7 +84,28 @@ def authenticate(descriptor, user, password, require_first):
         raise ProvisioningError("An account already exists.")
     if prompt == 1:
         wait_for_prompt(descriptor, send(descriptor, password, 0.25), (CONFIRM_PASSWORD,))
-    wait_for_prompt(descriptor, send(descriptor, password, 0.25), (SHELL_PROMPT,))
+    try:
+        prompt = wait_for_prompt(
+            descriptor, send(descriptor, password, 0.25), (SHELL_PROMPT, USER_PROMPT)
+        )
+    except ProvisioningError:
+        # The login can succeed after the wait. The shell then reads this
+        # command, so the session does not stay open.
+        send(descriptor, "exit", 0.25)
+        raise
+    if prompt != 0:
+        raise ProvisioningError("The login failed.")
+
+
+def command_succeeded(descriptor):
+    """Return whether the previous shell command ended with status 0."""
+    # The previous status is expanded before echo runs. Splitting the
+    # marker keeps command echo from matching the result.
+    response = send(descriptor, "echo $? XILA_WIFI_''CONNECTED", 0.25)
+    return wait_for_prompt(
+        descriptor, response,
+        (r"(?:^|[\r\n])0 " + CONNECTION_MARKER + r"[\r\n]+" + SHELL_PROMPT, SHELL_PROMPT),
+    ) == 0
 
 
 def provision(port, user, password, require_first, already_root, network_name, passphrase):
@@ -115,15 +136,25 @@ def provision(port, user, password, require_first, already_root, network_name, p
                 wait_for_prompt(
                     descriptor, send(descriptor, passphrase, 0.25), (SHELL_PROMPT,), timeout=65,
                 )
-            # The previous status is expanded before echo runs. Splitting the
-            # marker keeps command echo from matching the result.
-            response = send(descriptor, "echo $? XILA_WIFI_''CONNECTED", 0.25)
-            result = wait_for_prompt(
-                descriptor, response,
-                (r"(?:^|[\r\n])0 " + CONNECTION_MARKER + r"[\r\n]+" + SHELL_PROMPT, SHELL_PROMPT),
-            )
-            if result != 0:
+            if not command_succeeded(descriptor):
                 raise ProvisioningError("The Wi-Fi command failed.")
+            if prompt != 0 and passphrase:
+                # The device joined an open network with this name and saved it.
+                try:
+                    wait_for_prompt(
+                        descriptor, send(descriptor, f"wifi -- forget {name}", 0.25),
+                        (SHELL_PROMPT,), timeout=65,
+                    )
+                    removed = command_succeeded(descriptor)
+                except ProvisioningError:
+                    removed = False
+                result = (
+                    "The helper removed the saved profile." if removed else
+                    "The helper could not remove the saved profile. It can remain on the device."
+                )
+                raise ProvisioningError(
+                    f"The network is open, but the passphrase file is not empty. {result}"
+                )
         finally:
             try:
                 if root_session:

@@ -37,13 +37,27 @@ class AuthenticationTests(unittest.TestCase):
                 authenticate(None, "test_user", "fixture", False)
             send.assert_called_once()
 
+    def test_refused_login(self):
+        with self.assertRaisesRegex(ProvisioningError, "login failed"):
+            self.run_login([b"Password: ", b"User name: "])
+
+    def test_late_login_is_closed(self):
+        from itertools import count
+
+        with patch("provision_wifi.read_for", return_value=b"User name: "), patch(
+            "provision_wifi.send", side_effect=[b"Password: ", b"", b""]
+        ) as send, patch("provision_wifi.time.monotonic", side_effect=count(step=20)):
+            with self.assertRaisesRegex(ProvisioningError, "expected prompt"):
+                authenticate(None, "test_user", "fixture", False)
+            self.assertEqual(send.call_args.args[1], "exit")
+
 
 class ConnectionTests(unittest.TestCase):
-    def run_provisioning(self, replies, network_name="x" * 8):
+    def run_provisioning(self, replies, network_name="x" * 8, passphrase="z" * 8):
         with patch("provision_wifi.open_raw_port"), patch(
             "provision_wifi.send", side_effect=replies
         ) as send:
-            provision(None, "test_user", "", False, True, network_name, "z" * 8)
+            provision(None, "test_user", "", False, True, network_name, passphrase)
             return [call.args[1] for call in send.call_args_list]
 
     def test_password_is_sent_after_the_wifi_prompt_only(self):
@@ -61,9 +75,36 @@ class ConnectionTests(unittest.TestCase):
         commands = self.run_provisioning([
             b"root@xila:/$ ",
             b"0 XILA_WIFI_CONNECTED\r\nroot@xila:/$ ",
-        ])
+        ], passphrase="")
         self.assertEqual(len(commands), 2)
-        self.assertFalse(any("z" * 8 in command for command in commands))
+
+    def test_open_network_with_a_passphrase_is_removed_and_reported(self):
+        for status, result in ((b"0", "helper removed"), (b"1", "can remain on the device")):
+            with patch("provision_wifi.open_raw_port"), patch(
+                "provision_wifi.send", side_effect=[
+                    b"root@xila:/$ ",
+                    b"0 XILA_WIFI_CONNECTED\r\nroot@xila:/$ ",
+                    b"root@xila:/$ ",
+                    status + b" XILA_WIFI_CONNECTED\r\nroot@xila:/$ ",
+                    b"User name: ",
+                ]
+            ) as send:
+                with self.assertRaisesRegex(ProvisioningError, result):
+                    provision(None, "test_user", "", False, True, "x" * 8, "z" * 8)
+                commands = [call.args[1] for call in send.call_args_list]
+                self.assertEqual(commands[2], "wifi -- forget 'xxxxxxxx'")
+                self.assertFalse(any("z" * 8 in command for command in commands))
+
+    def test_forget_without_a_prompt_reports_that_the_profile_can_remain(self):
+        from itertools import count
+
+        with patch("provision_wifi.time.monotonic", side_effect=count(step=100)):
+            with self.assertRaisesRegex(ProvisioningError, "can remain on the device"):
+                self.run_provisioning([
+                    b"root@xila:/$ ",
+                    b"0 XILA_WIFI_CONNECTED\r\nroot@xila:/$ ",
+                    b"",
+                ])
 
     def test_failed_connection_cannot_report_success(self):
         with self.assertRaisesRegex(ProvisioningError, "Wi-Fi command failed"):
@@ -76,7 +117,7 @@ class ConnectionTests(unittest.TestCase):
         commands = self.run_provisioning([
             b"root@xila:/$ ",
             b"0 XILA_WIFI_CONNECTED\r\nroot@xila:/$ ",
-        ], network_name="-fixture")
+        ], network_name="-fixture", passphrase="")
         self.assertEqual(commands[0], "wifi -- connect '-fixture'")
 
     def test_failed_connection_closes_both_shells(self):
