@@ -355,6 +355,8 @@ async fn pump_console(
     let receive_future = async {
         let mut packet = [0u8; ENDPOINT_MAX_PACKET_SIZE];
         loop {
+            // The endpoint answers NAK while nothing reads it.
+            crate::console::wait_for_input_room().await;
             match receiver.read_packet(&mut packet).await {
                 Ok(count) if count > 0 => crate::console::accept_input(&mut packet[..count]),
                 Ok(_) => {}
