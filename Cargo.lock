@@ -7202,6 +7202,7 @@ dependencies = [
  "embedded-i18n",
  "xila-authentication",
  "xila-bootsplash",
+ "xila-code-store",
  "xila-crash",
  "xila-executable",
  "xila-file-system",
@@ -7500,6 +7501,15 @@ dependencies = [
  "xila-log",
  "xila-memory",
  "xila-task",
+]
+
+[[package]]
+name = "xila-code-store"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/core?branch=main#d46ef0be065c2fc727adeab1bdc14f8df56c101e"
+dependencies = [
+ "portable-atomic",
+ "sha2",
 ]
 
 [[package]]
@@ -7875,6 +7885,7 @@ dependencies = [
  "embedded-io-async 0.7.0",
  "embedded-storage",
  "stm32-fmc",
+ "xila-code-store",
  "xila-device",
  "xila-drivers-shared",
  "xila-file-system",

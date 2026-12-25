@@ -18,7 +18,7 @@ use embedded_storage::nor_flash::{
 
 /// 16 MiB.
 const CAPACITY: u32 = 16 * 1024 * 1024;
-const PAGE_SIZE: u32 = 256;
+pub(crate) const PAGE_SIZE: u32 = 256;
 const SUBSECTOR_SIZE: u32 = 4096;
 /// The longest subsector erase of the data sheet is 800 ms.
 const TIMEOUT: Duration = Duration::from_secs(3);
@@ -133,6 +133,56 @@ impl N25q128a {
         if self.read_register(command::READ_FLAG_STATUS) & FAILURE != 0 {
             self.command(command::CLEAR_FLAG_STATUS);
             return Err(Error::Failure);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(feature = "code_store")]
+impl N25q128a {
+    /// Shows the flash in the memory-mapped QUADSPI area. No command works until
+    /// [`Self::unmap`].
+    pub(crate) fn map(&mut self) -> Result<(), Error> {
+        // A busy flash does not answer reads with its data.
+        self.wait_until_ready()?;
+        // The read of the status can leave extra data in the queue of the peripheral.
+        // The peripheral then stays busy and ignores the change of the mode.
+        self.abort()?;
+        // After an address with both low bits set, the first mapped read can give
+        // wrong data. Clear the address (erratum 2.4.3 of ES0290). The last command is
+        // the status read, which has no address: this write starts nothing. The
+        // timeout counter stays off (erratum 2.4.4).
+        embassy_stm32::pac::QUADSPI
+            .ar()
+            .write(|register| register.set_address(0));
+        let mut read = transfer(command::QUAD_OUTPUT_READ, Some(0), QspiWidth::QUAD);
+        read.dummy = DummyCycles::_8;
+        self.qspi.enable_memory_map(&read);
+        Ok(())
+    }
+
+    /// Stops the memory-mapped mode and waits for the flash.
+    pub(crate) fn unmap(&mut self) -> Result<(), Error> {
+        // The peripheral is busy from the first mapped read.
+        self.abort()?;
+        // An operation that reached its time limit can still run. This first command
+        // also takes the dummy cycles that the Renode model keeps from the mapped mode.
+        self.wait_until_ready()
+    }
+
+    /// Stops the transfer of a busy peripheral and empties its queue.
+    fn abort(&mut self) -> Result<(), Error> {
+        let registers = embassy_stm32::pac::QUADSPI;
+        // Do not abort an idle peripheral, and do not wait for the abort bit: only the
+        // busy bit is sure to show the end.
+        if registers.sr().read().busy() {
+            registers.cr().modify(|register| register.set_abort(true));
+            let deadline = Instant::now() + TIMEOUT;
+            while registers.sr().read().busy() {
+                if Instant::now() > deadline {
+                    return Err(Error::Timeout);
+                }
+            }
         }
         Ok(())
     }
