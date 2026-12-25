@@ -35,7 +35,7 @@ FUNCTION = re.compile(r"^([0-9a-f]+) <(.+)>:$")
 INSTRUCTION = re.compile(r"^\s*[0-9a-f]+:\s+(\S+)(?:\s+(.*))?$")
 # The value of the literal that `l32r` loads, as in
 # `a8, 400d0020 <_stext> (ffff5f00 <...>)`.
-LITERAL = re.compile(r"^(a\d+), [0-9a-f]+ <[^>]*> \(([0-9a-f]+)[ )]")
+LITERAL = re.compile(r"^(?P<register>a\d+), (?P<address>[0-9a-f]+) <[^>]*> \((?P<value>[0-9a-f]+)[ )]")
 # Calls, jumps, branches, returns and loops end the prologue.
 END_OF_PROLOGUE = re.compile(r"(call|j|b|ret|loop)")
 
@@ -60,7 +60,7 @@ def step(registers, mnemonic, operands):
     if mnemonic == "l32r":
         match = LITERAL.match(operands)
         if match:
-            registers[match[1]] = (False, signed("0x" + match[2]))
+            registers[match["register"]] = (False, signed("0x" + match["value"]))
         else:
             registers.pop(operands.split(",")[0], None)
         return
@@ -173,17 +173,22 @@ def main_stack_size(symbol_table):
     return addresses["_stack_start"] - addresses["_stack_end"]
 
 
-def load_allow_list(path, board):
-    """Return the allow list entries of `board`."""
+def load_allow_list(path, target, targets=BOARDS, kind="board", keys=ALLOW_KEYS):
+    """Return the allow list entries of `target`, one of `targets`.
+
+    `kind` names a target. Its plural is the field that lists the targets of an
+    entry. Each entry must have a value for each of `keys`.
+    """
+    field = f"{kind}s"
     entries = tomllib.loads(path.read_text(encoding="utf-8")).get("allow", [])
     for entry in entries:
-        missing = [key for key in ALLOW_KEYS if not entry.get(key)]
+        missing = [key for key in keys if not entry.get(key)]
         if missing:
             raise StackError(f"{path.name}: an entry has no {', '.join(missing)}: {entry}")
-        unknown = [name for name in entry["boards"] if name not in BOARDS]
+        unknown = [name for name in entry[field] if name not in targets]
         if unknown:
-            raise StackError(f"{path.name}: unknown board {', '.join(unknown)}")
-    return [entry for entry in entries if board in entry["boards"]]
+            raise StackError(f"{path.name}: unknown {kind} {', '.join(unknown)}")
+    return [entry for entry in entries if target in entry[field]]
 
 
 def check(frames, dynamic, names, stack, allowed):
