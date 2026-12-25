@@ -467,7 +467,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
 
     // No time zone: nothing on this board reads `TZ` (no Settings and no
     // `time_zone` command), and the 4,960 bytes that loading it costs are kept
-    // for the 448 KiB flash region.
+    // out of the flash region.
 
     // Root and the sudo group may use the power device, and therefore
     // request a restart through the lifecycle subsystem.

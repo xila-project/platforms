@@ -40,10 +40,8 @@ main-stack-report = []
 bring-up = []
 # Developer-only handler that runs raw ELF files from the file system as native
 # executables, with their images in the SRAM heap. It does not sandbox them.
-# Selects `layout-native.toml` (576 KiB firmware flash, 384 KiB LittleFS).
 native-dev = ["xila/native-dev"]
 # Statically linked C programs mounted under `/applications/executables`.
-# Selects `layout-native.toml` (576 KiB firmware flash, 384 KiB LittleFS).
 native-linked = ["dep:c_demo", "dep:hexdump", "xila/native-linked"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.

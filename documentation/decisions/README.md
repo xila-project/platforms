@@ -35,7 +35,7 @@ draft waits for platforms#246.
 | 0012 |  Official seed images contain released, signed application bundles | Accepted | 2026-11-02 |
 | 0013 |  CI and releases run only locked or tagged revisions | Accepted | 2026-11-09 |
 | 0014 |  Nanoglia backend with a runtime model loader | Accepted | 2026-11-09 |
-| 0015 |  Nano 33 BLE flash and RAM layout behind the Arduino bootloader | Accepted | 2026-11-11 |
+| 0015 |  Nano 33 BLE flash and RAM layout behind the Arduino bootloader | Accepted (flash layout superseded by 0105) | 2026-11-11 |
 | 0016 |  Device nodes and boot executables in memory, not in flash | Accepted | 2026-11-17 |
 | 0017 |  PSRAM joins the global heap on Espressif boards | Accepted | 2026-11-18 |
 | 0018 |  Browser example boots from memory disks by default | Accepted (supersedes 0003) | 2026-11-18 |
@@ -113,3 +113,4 @@ draft waits for platforms#246.
 | [0093](0093-interrupt-a-command-at-console-input.md) | Interrupt a command at console input | Accepted | 2026-12-23 |
 | [0094](0094-read-one-point-from-the-goodix-gt911.md) | Read one point from the Goodix GT911 | Proposed | 2026-12-24 |
 | [0095](0095-guard-packaged-services-after-a-reset.md) | Guard packaged services after a reset | Accepted | 2026-12-24 |
+| [0105](0105-one-nano-33-ble-flash-layout.md) | One Nano 33 BLE flash layout with 512 KiB of firmware | Accepted (supersedes part of 0015) | 2026-12-26 |

@@ -55,8 +55,8 @@ for bootloader-safe supervision.
 | Region | Flash | Use |
 |---|---|---|
 | Bootloader | `0x00000`-`0x10000` (64 KiB) | Arduino's, never written |
-| Firmware | `0x10000`-`0x80000` (448 KiB) | Xila |
-| File system | `0x80000`-`0x100000` (512 KiB) | LittleFS, 4 KiB blocks |
+| Firmware | `0x10000`-`0x90000` (512 KiB) | Xila |
+| File system | `0x90000`-`0x100000` (448 KiB) | LittleFS, 4 KiB blocks |
 
 The `layout.toml` file holds these addresses. The build script generates the linker script and layout constants from it. The RAM is 256 KiB.
 It holds static data, the heap, and a 32 KiB stack. When `crash-report` is
@@ -85,15 +85,6 @@ mise run build:nano-33-ble -- --features native-linked
 ```
 
 After login, `hexdump /file.txt` reads `file.txt` in your home directory.
-With `native-linked`, the firmware has 576 KiB and LittleFS starts at
-`0xA0000` with 384 KiB.
-
-`native-linked` and `native-dev` place LittleFS at `0xA0000`. The default build
-places it at `0x80000`. Back up your files before you switch between them. The
-firmware does not migrate files. If the configured address holds no LittleFS
-superblock, it formats the partition and writes the seed marker, so the first
-login can create an account. If it holds a superblock that does not match, the
-boot stops (see [Storage at boot](#storage-at-boot)).
 
 ## Recovery
 
@@ -217,6 +208,7 @@ Design decisions that concern this crate:
 - [0010.  CI installs native packages through mise; host tests use nextest](../../documentation/decisions/0010-ci-packages-and-nextest.md)
 - [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
 - [0015.  Nano 33 BLE flash and RAM layout behind the Arduino bootloader](../../documentation/decisions/0015-nano-33-ble-memory-layout.md)
+- [0105. One Nano 33 BLE flash layout with 512 KiB of firmware](../../documentation/decisions/0105-one-nano-33-ble-flash-layout.md)
 - [0016.  Device nodes and boot executables in memory, not in flash](../../documentation/decisions/0016-devices-in-memory.md)
 - [0032.  Time sources per platform: build date, time zone, network time, real-time clock](../../documentation/decisions/0032-time-sources.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)

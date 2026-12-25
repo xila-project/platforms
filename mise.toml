@@ -121,7 +121,7 @@ python3 - "$output" <<'PYTHON'
 import sys
 with open(sys.argv[1], "wb") as image:
     block = b"\xff" * 4096
-    for _ in range(128):
+    for _ in range(112):
         image.write(block)
 PYTHON
 '''

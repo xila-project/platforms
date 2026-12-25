@@ -26,8 +26,8 @@ layout = "examples/nano_33_ble/layout.toml"
 partition = "firmware"
 ram_bytes = 262144
 ram_source = "The 256 KiB of RAM of the nRF52840, as the RAM region of examples/nano_33_ble/build.rs."
-flash_budget_bytes = 458752
-flash_reason = "The firmware partition of layout.toml (448 KiB) is the limit. Measured 426,052 bytes on 2026-12-06 (Platforms 34cc93f, 92.9%), which leaves 32,700 bytes. Decision 0015 and platforms#252 record overflows of this region."
+flash_budget_bytes = 524288
+flash_reason = "The firmware partition of layout.toml (512 KiB) is the limit. Measured 373,260 bytes on 2026-12-25 (Platforms 40277d4, 71.2%), which leaves 151,028 bytes. Decision 0105 sets the partition."
 static_ram_budget_bytes = 4096
 static_ram_reason = "Measured 3,200 bytes on 2026-12-18 with the 1 KiB log ring (2,140 bytes without `log-ring`). Each static byte takes a byte from the heap of a 256 KiB device, so the budget leaves 896 bytes of growth: decision 0015."
 
