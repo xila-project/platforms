@@ -11,7 +11,7 @@ use shared::future::{SingleCopy, single_copy};
 use task::TaskIdentifier;
 use virtual_file_system::{File, VirtualFileSystem};
 
-use super::profile::{MAXIMUM_SIZE, Profile, StaticAddress};
+use super::profile::{MAXIMUM_SIZE, Profile, StaticAddress, should_restart_dhcp};
 
 pub(super) const INTERFACE_PATH: &str = "/devices/network/wlan0";
 
@@ -146,8 +146,13 @@ pub(super) async fn restart_dhcp(
     let mut interface =
         File::open(file_system, task, INTERFACE_PATH, AccessFlags::Write.into()).await?;
     let result = async {
-        interface.control(SET_DHCP_STATE, &0u8).await?;
-        apply_address(None, &mut interface).await
+        let dhcp_state = interface.control(GET_DHCP_STATE, &()).await?;
+        // An unknown flag byte is an error, as in the shell commands.
+        if should_restart_dhcp(dhcp_state)? {
+            interface.control(SET_DHCP_STATE, &0u8).await?;
+            apply_address(None, &mut interface).await?;
+        }
+        Ok(())
     }
     .await;
     let closed = interface.close(file_system).await;
