@@ -7416,6 +7416,7 @@ dependencies = [
  "xila-drivers-peripherals",
  "xila-drivers-raspberry-pi",
  "xila-drivers-shared",
+ "xila-firmware-cortex-m",
  "xila-transfer-application",
 ]
 
@@ -7438,6 +7439,7 @@ dependencies = [
  "xila-drivers-peripherals",
  "xila-drivers-shared",
  "xila-drivers-stmicroelectronics",
+ "xila-firmware-cortex-m",
  "xila-stackful",
  "xila-transfer-application",
 ]
@@ -7983,6 +7985,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "xila-firmware-cortex-m"
+version = "0.1.0"
+dependencies = [
+ "xila",
+]
+
+[[package]]
 name = "xila-firmware-espressif"
 version = "0.1.0"
 dependencies = [
@@ -8267,6 +8276,7 @@ dependencies = [
  "xila-drivers-nordic",
  "xila-drivers-peripherals",
  "xila-drivers-shared",
+ "xila-firmware-cortex-m",
  "xila-hexdump",
  "xila-peripherals",
  "xila-transfer-application",
