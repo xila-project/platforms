@@ -199,7 +199,8 @@ impl State {
     /// Counts an underrun when the transmitter has stopped. The descriptors
     /// that the CPU filled stay owned by the DMA for `start_transfer`.
     fn check_underrun(&mut self) {
-        let Transmit::Running(transfer) = &self.transmit else {
+        // Without the ring, a write is in progress and checks again after it.
+        let (Transmit::Running(transfer), Some(_)) = (&self.transmit, &self.ring) else {
             return;
         };
         // The transmitter can read as idle just after the start, before its
@@ -239,17 +240,26 @@ impl State {
         matches!(self.transmit, Transmit::Idle(_) | Transmit::Running(_))
     }
 
-    /// Copies samples into the free descriptors in ring order, and gives
-    /// each full descriptor to the DMA.
-    fn write_with(&mut self, fill: &mut dyn FnMut(&mut [u8]) -> usize) -> Result<usize, Error> {
+    /// Takes the ring for a write, with the write position and the size of
+    /// one descriptor.
+    fn take_ring(&mut self) -> Result<(Ring, usize, usize), Error> {
         // Retry a start that failed after an underrun, also with a full ring.
         self.check_underrun();
         self.start_transfer()?;
-        let descriptor_bytes = self.descriptor_bytes();
-        let (true, Some(ring)) = (self.running(), &mut self.ring) else {
+        if !self.running() {
             return Err(Error::NotStarted);
-        };
-        let total = write(ring, &mut self.position, descriptor_bytes, fill);
+        }
+        let ring = self.ring.take().ok_or(Error::NotStarted)?;
+        Ok((ring, self.position, self.descriptor_bytes()))
+    }
+
+    /// Gives back the ring of `take_ring` after a write of `total` bytes, and
+    /// starts the DMA if it can.
+    fn return_ring(&mut self, ring: Ring, position: usize, total: usize) -> Result<usize, Error> {
+        self.ring = Some(ring);
+        self.position = position;
+        // The DMA can run out while the write copies.
+        self.check_underrun();
         let start = self.start_transfer();
         write_result(total, start)
     }
@@ -462,7 +472,14 @@ impl I2sController for EspI2s {
     }
 
     fn write_with(&mut self, fill: &mut dyn FnMut(&mut [u8]) -> usize) -> Result<usize, Error> {
-        let result = self.shared.with(|state| state.write_with(fill));
+        // Copy outside the critical section, which masks interrupts. A ring
+        // holds up to 32,640 bytes, and the source can be in PSRAM
+        // (platforms#551). `&mut self` excludes a stop or a second write.
+        let (mut ring, mut position, descriptor_bytes) = self.shared.with(State::take_ring)?;
+        let total = write(&mut ring, &mut position, descriptor_bytes, fill);
+        let result = self
+            .shared
+            .with(|state| state.return_ring(ring, position, total));
         if result == Ok(0) {
             self.shared.writer.store(true, Ordering::Release);
         }
