@@ -33,8 +33,9 @@ async function withPage(viewport, run) {
   }
 }
 
-// The third line of a chart has this color (`SERIES` in `colors.rs` of
-// Dashboard). Only a chart with the values of three series draws it.
+// The second line of a chart has this color (`SERIES` in `colors.rs` of
+// Dashboard). No icon of the desk has it. The third color is also the color
+// of the Story Writer icon.
 const waitForChart = (page) =>
   page.waitForFunction(() => {
     const canvas = document.querySelector("#canvas-screen");
@@ -45,9 +46,9 @@ const waitForChart = (page) =>
     let count = 0;
     for (let index = 0; index < data.length; index += 4) {
       if (
-        data[index] === 0xab &&
-        data[index + 1] === 0x47 &&
-        data[index + 2] === 0xbc
+        data[index] === 0x8d &&
+        data[index + 1] === 0x6e &&
+        data[index + 2] === 0x63
       ) {
         count += 1;
       }
