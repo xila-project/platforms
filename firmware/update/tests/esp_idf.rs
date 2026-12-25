@@ -341,7 +341,10 @@ fn send(
     update.finish()
 }
 
-fn backend(flash: &mut MemoryFlash) -> Update<Backend<EspIdfSlot<&mut MemoryFlash>>> {
+fn backend(
+    flash: &mut MemoryFlash,
+    root_version: u64,
+) -> Update<Backend<EspIdfSlot<&mut MemoryFlash>>> {
     Update::new(Backend::new(
         slot(flash, 0),
         Configuration {
@@ -349,6 +352,7 @@ fn backend(flash: &mut MemoryFlash) -> Update<Backend<EspIdfSlot<&mut MemoryFlas
             board: "test-board",
             layout_sha256: [7; 32],
             security_version: 0,
+            root_version,
         },
     ))
 }
@@ -360,17 +364,32 @@ fn backend(flash: &mut MemoryFlash) -> Update<Backend<EspIdfSlot<&mut MemoryFlas
 fn a_refused_second_stream_never_starts() {
     let file = update_file(&key(3), "test-board", [7; 32], 5, &[0x47; 8192]);
     let mut flash = MemoryFlash::new();
-    let mut update = backend(&mut flash);
+    let mut update = backend(&mut flash, 0);
     send(&mut update, &file).unwrap();
     update.activate().unwrap();
     drop(update);
     let mut other = file.clone();
     *other.last_mut().unwrap() = 0;
-    let mut update = backend(&mut flash);
+    let mut update = backend(&mut flash, 0);
     assert_eq!(send(&mut update, &other), Err(Error::Authentication));
     drop(update);
     assert_eq!(boot(&mut flash), 0);
     assert_eq!(boot(&mut flash), 0);
     slot(&mut flash, 0).confirm().unwrap();
     assert_eq!(state(&mut flash, 0), Floors::default());
+}
+
+/// A flash tool or a defect damaged both floor records, so the board reads no
+/// stored floor.
+#[test]
+fn the_build_root_floor_applies_when_both_records_are_damaged() {
+    let file = update_file(&key(3), "test-board", [7; 32], 5, &[0x47; 8192]);
+    let mut flash = MemoryFlash::new();
+    for sector in 0..2 {
+        flash.set_word(FLOORS + sector * SECTOR_SIZE, 0);
+    }
+    assert_eq!(state(&mut flash, 0), Floors::default());
+    // `send` uses `root.json` version 3.
+    let mut update = backend(&mut flash, 4);
+    assert_eq!(send(&mut update, &file), Err(Error::SecurityVersion));
 }

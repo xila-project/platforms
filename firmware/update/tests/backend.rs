@@ -150,6 +150,7 @@ fn configuration() -> Configuration {
         board: BOARD,
         layout_sha256: LAYOUT,
         security_version: 1,
+        root_version: 0,
     }
 }
 
