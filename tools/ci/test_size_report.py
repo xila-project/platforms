@@ -136,6 +136,116 @@ class ElfSections(unittest.TestCase):
                 size_report.elf_section_sizes(path)
 
 
+def build_symbol_elf(symbols, is_64_bit=False):
+    """Return an ELF with `.text`, `.debug` and a symbol table.
+
+    A symbol is its name, address, size, type and section: 1 for `.text`, 2 for `.debug`.
+    """
+    names = b"\0.text\0.debug\0"
+    strings, table = bytearray(b"\0"), b""
+    for name, address, size, kind, section in symbols:
+        offset = len(strings)
+        strings += name.encode() + b"\0"
+        if is_64_bit:
+            table += struct.pack("<IBBHQQ", offset, kind, 0, section, address, size)
+        else:
+            table += struct.pack("<IIIBBH", offset, address, size, kind, 0, section)
+    header_size = 64 if is_64_bit else 52
+    entry = "<IIQQQQIIQQ" if is_64_bit else "<IIIIIIIIII"
+    names_at = header_size
+    strings_at = names_at + len(names)
+    table_at = strings_at + len(strings)
+    sections_at = table_at + len(table)
+    # The fields are the name, type, flags, address, offset, size, link, information,
+    # alignment and entry size.
+    sections = b"".join(struct.pack(entry, *fields) for fields in (
+        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        (1, 1, 6, 0, 0, 100, 0, 0, 1, 0),
+        (7, 1, 0, 0, 0, 100, 0, 0, 1, 0),
+        (0, 2, 0, 0, table_at, len(table), 4, 0, 4, 0),
+        (0, 3, 0, 0, strings_at, len(strings), 0, 0, 1, 0),
+        (0, 3, 0, 0, names_at, len(names), 0, 0, 1, 0),
+    ))
+    header = bytearray(header_size)
+    header[:6] = b"\x7fELF" + bytes((2 if is_64_bit else 1, 1))
+    struct.pack_into("<Q" if is_64_bit else "<I", header, 0x28 if is_64_bit else 0x20, sections_at)
+    struct.pack_into("<HHH", header, 0x3A if is_64_bit else 0x2E, struct.calcsize(entry), 6, 5)
+    return bytes(header) + names + bytes(strings) + table + sections
+
+
+class Symbols(unittest.TestCase):
+    # `example::copy::<u8>`, `example::copy::<u16>`, `example::copy::<u32>` and `example::plain`.
+    symbols = [
+        ("_RINvCs1_7example4copyhEB2_", 0, 10, 2, 1),
+        ("_RINvCs1_7example4copytEB2_", 16, 20, 2, 1),
+        ("_RINvCs1_7example4copymEB2_", 16, 20, 2, 1),
+        ("_RNvCs1_7example5plain", 48, 30, 2, 1),
+        ("c_function", 80, 5, 2, 1),
+        ("empty", 90, 0, 2, 1),
+        ("debug", 0, 99, 1, 2),
+        ("absolute", 0, 99, 0, 0xFFF1),
+    ]
+
+    def test_reads_the_symbols_in_memory_one_time_for_each_address(self):
+        for is_64_bit in (False, True):
+            with self.subTest(is_64_bit=is_64_bit), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "firmware.elf"
+                path.write_bytes(build_symbol_elf(self.symbols, is_64_bit))
+                self.assertEqual(size_report.elf_symbols(path), [
+                    ("_RINvCs1_7example4copyhEB2_", ".text", 10, 2),
+                    ("_RINvCs1_7example4copymEB2_", ".text", 20, 2),
+                    ("_RNvCs1_7example5plain", ".text", 30, 2),
+                    ("c_function", ".text", 5, 2),
+                ])
+
+    def test_lists_the_largest_symbols_and_the_repeated_generic_functions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "firmware.elf"
+            path.write_bytes(build_symbol_elf(self.symbols))
+            summary = size_report.symbol_summary(size_report.elf_symbols(path))
+        self.assertEqual(summary, {
+            "largest_symbols": [
+                {"name": "example::plain", "section": ".text", "size": 30},
+                {"name": "example::copy::<u32>", "section": ".text", "size": 20},
+                {"name": "example::copy::<u8>", "section": ".text", "size": 10},
+                {"name": "c_function", "section": ".text", "size": 5},
+            ],
+            "repeated_generic_function_count": 1,
+            "repeated_generic_functions": [{"name": "example::copy", "copies": 2, "bytes": 30}],
+        })
+
+    def test_removes_only_generic_arguments(self):
+        for name, expected in (
+            ("example::plain", "example::plain"),
+            ("example::copy::<u8, <A as B<C>>::D>", "example::copy"),
+            ("<alloc::vec::Vec<u8>>::push", "<alloc::vec::Vec>::push"),
+            ("<Device<Can> as Operations>::read::{closure#0}", "<Device as Operations>::read::{closure#0}"),
+            ("run::{closure#0}<i32>", "run::{closure#0}"),
+            ("call::<fn(u8) -> u16>::{closure#1}", "call::{closure#1}"),
+            ("<fn(u8) -> Vec<u8> as Call>::call", "<fn(u8) -> Vec as Call>::call"),
+            ("<[example::Item<u8>]>::to_vec_in::<Global>", "<[_]>::to_vec_in"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(size_report.without_generic_arguments(name), expected)
+
+    def test_the_summary_has_a_size_limit(self):
+        symbols = [
+            (f"_RINvC1a{len(str(index)) + 401}{'f' * 401}{index}{kind}E", ".text", 4000 - index, 2)
+            for index in range(1000) for kind in "ht"
+        ]
+        # Each pair of symbols is one function for `u8` and `u16`, with a long name.
+        def demangle(names):
+            return [f"{name[:-2]}::<{name[-2]}>" for name in names]
+
+        with mock.patch.object(size_report, "demangle", demangle):
+            summary = size_report.symbol_summary(symbols)
+        self.assertEqual(len(summary["largest_symbols"]), 200)
+        self.assertEqual(summary["repeated_generic_function_count"], 1000)
+        self.assertLess(len(summary["repeated_generic_functions"]), 1000)
+        self.assertGreater(len(summary["repeated_generic_functions"]), 0)
+        self.assertLess(len(json.dumps(summary)), 100_000)
+
+
 class Sizes(unittest.TestCase):
     def test_parses_sizes(self):
         self.assertEqual(size_report.parse_size("448 KiB"), 458752)
@@ -196,8 +306,17 @@ class Report(unittest.TestCase):
         self.assertEqual(report["static_ram"], 532)
         self.assertEqual(report["partition"], 65536)
         self.assertEqual(report["ram"], 2048)
+        self.assertEqual(report["largest_symbols"], [])
         self.assertIn("| test | Static RAM | 532 | - | - | 1000 | 2048 | 26.0 |", output)
         self.assertIn("| test | Image | 1500 | - | - | 40000 | 65536 | 2.3 |", output)
+
+    def test_a_missing_demangler_does_not_fail_the_report(self):
+        self.write_budgets()
+        with mock.patch.object(size_report.shutil, "which", return_value=None), \
+                contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(self.run_report()[0], 0)
+        self.assertIn("c++filt", errors.getvalue())
+        self.assertNotIn("largest_symbols", json.loads((self.root / "out/test.json").read_text()))
 
     def test_exceeded_image_budget_fails(self):
         self.write_budgets(image=1499)
