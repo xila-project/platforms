@@ -365,6 +365,10 @@ jobs:
         run: mise run ci:deps-npm
       - name: "Build | ${{ startsWith(matrix.task, 'check:') && 'Firmware check, no release files' || startsWith(matrix.task, 'release:') && 'Release files' || 'Flash image' }}"
         run: mise run ${{ matrix.task }}
+      # One row is enough: the step lints the code that the boards share.
+      - name: "Lint | Shared Espressif firmware"
+        if: matrix.task == 'build:esp32-c3-generic'
+        run: mise run clippy:espressif-firmware
       - name: "Report | Upload board release files"
         if: startsWith(matrix.task, 'release:')
         uses: actions/upload-artifact@v7
