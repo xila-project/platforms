@@ -456,6 +456,15 @@ The [Espressif boards](../boards/README.md#linked-c-programs) and
 [Arduino Nano 33 BLE](../nano_33_ble/README.md#linked-c-programs)
 also include this command when built with `native-linked`.
 
+## Native programs of packages
+
+On Linux on x86-64 or AArch64, the feature `native-executables` runs the native
+programs of installed packages. It is off by default. Core refuses each other ELF
+file
+([Core decision 0409](https://github.com/xila-project/core/blob/main/documentation/decisions/0409-start-installed-native-programs.md)).
+The feature `native-dev` also runs each ELF file that the user can execute. Use it
+only for development. The programs have no sandbox.
+
 ## Shutdown
 
 Leaving the shell (`exit`, end of input), the `poweroff` command and SIGINT or

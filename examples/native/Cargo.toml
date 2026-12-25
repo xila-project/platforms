@@ -101,9 +101,11 @@ development_transfer = [
 ]
 profiling = ["drivers_std/profiling"]
 heaptrack = ["drivers_std/heaptrack"]
-# Developer-only handler that runs raw ELF files from the file system as native
-# executables (Linux on x86-64 or AArch64). It does not sandbox them.
-native-dev = ["xila/native-dev"]
+# Run the native programs of installed packages (Linux on x86-64 or AArch64). Off
+# by default. The programs have no sandbox (Core decision 0409).
+native-executables = ["xila/native-executables"]
+# Developer only: also run each other ELF file that the user can execute.
+native-dev = ["native-executables", "xila/native-dev"]
 
 [[bin]]
 name = "native_example"

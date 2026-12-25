@@ -402,8 +402,8 @@ cargo nextest run --locked -p xila-native-example --test cli --test startup_appl
 description = "Test the console file transfer of the native example on a pseudo terminal"
 run = """
 set -eu
-cargo clippy --locked -p xila-native-example --features development_transfer,terminal-interrupt --all-targets -- -D warnings
-cargo test --locked -p xila-native-example --features development_transfer,terminal-interrupt --test transfer
+cargo clippy --locked -p xila-native-example --features development_transfer,native-executables,terminal-interrupt --all-targets -- -D warnings
+cargo test --locked -p xila-native-example --features development_transfer,native-executables,terminal-interrupt --test transfer
 """
 
 [tasks."network:setup"]
