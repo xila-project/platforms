@@ -150,10 +150,25 @@ class Esp32Atomics(unittest.TestCase):
         self.assertIn("s32c1i\ta4, a2, 28", disassembly)
         self.assertNotIn("_RNvCs1_4pool5clone", output)
         self.assertIn("ignored 1 pairs in literal words", report)
-        # The real use is still reported, also when bytes outside each symbol
-        # decode as L32R of its address.
+        # The real use is still reported.
         self.assertIn("s32c1i\ta4, a2, 40", disassembly)
         self.assertEqual(output.splitlines(), ["real_compare_and_set"])
+
+    def test_literal_words_hide_only_what_is_outside_each_function(self):
+        output, _, report = self.filter("literal_limits")
+        # Reported: the two real pairs in functions, although bytes in the
+        # size of another function decode as L32R of them, and the two pairs
+        # that end and start beside a literal word, the first although bytes
+        # outside each size decode as L32R of it. Ignored: the two pairs of
+        # bytes with one instruction in a literal word, the second only with
+        # its last byte.
+        self.assertEqual(output.splitlines(), [
+            "_RNvCs1_6limits5after",
+            "_RNvCs1_6limits6before",
+            "real_compare_and_set",
+            "split_compare_and_set",
+        ])
+        self.assertIn("ignored 2 pairs in literal words", report)
 
     def test_runs_at_unflagged_labels_are_scanned(self):
         output, disassembly, _ = self.filter("unknown_labels")

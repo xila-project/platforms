@@ -32,10 +32,16 @@
 # A literal pool can also follow the code of a function without a symbol of
 # its own (platforms#754: 9 KB of the crate `network`, where some bytes
 # decode as `entry a1` and restart the scan). The pool proves itself: L32R
-# loads each of its words. A use is ignored when its write to SCOMPARE1 or its
-# S32C1I lies in a word that an L32R loads, because such bytes are data, not
-# instructions. Only an L32R inside the size of a function symbol counts, so
-# that bytes that only decode as L32R cannot hide a use.
+# loads each of its words. A use outside the size of a function is ignored
+# when its write to SCOMPARE1 or its S32C1I lies in a word that an L32R loads,
+# because such bytes are data. Only an L32R inside the size of a function
+# symbol counts. The size of a C function also holds padding and jump tables,
+# and these bytes can decode as L32R. In the firmware of platforms#754, 156 of
+# the 86,092 counted L32R point into the code of another function. Therefore a
+# use inside the size of its own function is never ignored.
+#
+# Limit: a real use outside each size, in a function without a symbol or
+# without a size, is ignored when such bytes point at it.
 #
 # Limit: a skipped run continues up to the next label. Code without a symbol
 # that the linker places directly after a known data label is skipped with
@@ -146,6 +152,8 @@ FNR == NR {
     # of the function, can sit between the write and S32C1I, so the window
     # continues across it, and the use counts for the label of the write.
     if (skipping || (start in function_symbol)) armed = 0
+    # A local label inside a function does not end the size of the function.
+    if (start in function_symbol) function_end = (start in code_end) ? code_end[start] : 0
     next
 }
 {
@@ -194,6 +202,7 @@ FNR == NR {
         use_name[found] = armed_name
         use_write[found] = armed_address
         use_access[found] = address
+        use_sized[found] = address < function_end
         use_report[found] = "esp32_atomics: use in " armed_name " (" place ")\n" instructions
     }
     if (armed > 0) armed--
@@ -203,7 +212,7 @@ END {
     print "esp32_atomics: skipped " (skipped_runs + 0) " data runs, " \
         (skipped_bytes + 0) " bytes (known data label)" > "/dev/stderr"
     for (use = 1; use <= found; use++) {
-        if (is_literal(use_write[use]) || is_literal(use_access[use])) {
+        if (!use_sized[use] && (is_literal(use_write[use]) || is_literal(use_access[use]))) {
             ignored++
             continue
         }

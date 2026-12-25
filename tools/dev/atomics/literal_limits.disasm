@@ -1,0 +1,93 @@
+
+literal_limits.elf:     file format elf32-xtensa-le
+
+
+Disassembly of section .text:
+
+42000000 <real_compare_and_set>:
+42000000:	entry	a1, 32
+42000003:	nop
+42000006:	nop.n
+42000008:	wsr.scompare1	a2
+4200000b:	s32c1i	a4, a2, 40
+4200000e:	retw.n
+
+42000010 <split_compare_and_set>:
+42000010:	entry	a1, 32
+42000013:	nop
+42000016:	nop.n
+42000018:	wsr.scompare1	a3
+
+4200001b <again>:
+4200001b:	s32c1i	a5, a3, 16
+4200001e:	retw.n
+
+42000020 <sized_c_function>:
+42000020:	entry	a1, 32
+42000023:	retw.n
+42000025:	l32r	a5, 42000008 <real_compare_and_set+0x8> (42130c20 <_RNvCs1_6limits6loader+0x130b80>)
+42000028:	l32r	a6, 42000018 <split_compare_and_set+0x8> (52130c30 <_RNvCs1_6limits6loader+0x10130b90>)
+	...
+
+4200002c <xila_esp32_hardware_compare_and_set>:
+4200002c:	entry	a1, 32
+4200002f:	wsr.scompare1	a3
+42000032:	s32c1i	a5, a3, 4
+42000035:	retw.n
+	...
+
+42000038 <_RNvCs1_6limits6before>:
+42000038:	entry	a1, 32
+4200003b:	retw.n
+4200003d:	ill
+42000040:	entry	a1, 32
+42000043:	nop
+42000046:	wsr.scompare1	a2
+42000049:	s32c1i	a4, a2, 8
+4200004c:	nop.n
+4200004e:	nop.n
+
+42000050 <_RNvCs1_6limits5after>:
+42000050:	entry	a1, 32
+42000053:	retw.n
+42000055:	ill
+42000058:	entry	a1, 32
+4200005b:	nop
+4200005e:	nop.n
+42000060:	nop.n
+42000062:	retw.n
+42000064:	wsr.scompare1	a2
+42000067:	s32c1i	a4, a2, 12
+	...
+
+4200006c <_RNvCs1_6limits5write>:
+4200006c:	entry	a1, 32
+4200006f:	retw.n
+42000071:	ill
+42000074:	entry	a1, 32
+42000077:	nop
+4200007a:	nop.n
+4200007c:	wsr.scompare1	a2
+4200007f:	nop
+42000082:	s32c1i	a4, a2, 20
+42000085:	ill
+
+42000088 <_RNvCs1_6limits6access>:
+42000088:	entry	a1, 32
+4200008b:	retw.n
+4200008d:	ill
+42000090:	entry	a1, 32
+42000093:	nop.n
+42000095:	nop.n
+42000097:	wsr.scompare1	a2
+4200009a:	s32c1i	a4, a2, 24
+4200009d:	nop
+
+420000a0 <_RNvCs1_6limits6loader>:
+420000a0:	entry	a1, 32
+420000a3:	l32r	a2, 4200004c <_RNvCs1_6limits6before+0x14> (f03df03d <_RNvCs1_6limits6loader+0xae3def9d>)
+420000a6:	l32r	a3, 42000060 <_RNvCs1_6limits5after+0x10> (f01df03d <_RNvCs1_6limits6loader+0xae1def9d>)
+420000a9:	l32r	a4, 4200007c <_RNvCs1_6limits5write+0x10> (f0130c20 <_RNvCs1_6limits6loader+0xae130b80>)
+420000ac:	l32r	a5, 4200009c <_RNvCs1_6limits6access+0x14> (20f006 <real_compare_and_set-0x41df0ffa>)
+420000af:	retw.n
+420000b1:	l32r	a5, 42000048 <_RNvCs1_6limits6before+0x10> (2e24213 <real_compare_and_set-0x3f1dbded>)

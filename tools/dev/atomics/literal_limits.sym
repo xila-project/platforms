@@ -1,0 +1,18 @@
+
+literal_limits.elf:     file format elf32-xtensa-le
+
+SYMBOL TABLE:
+42000000 l    d  .text	00000000 .text
+00000000 l    df *ABS*	00000000 literal_limits.o
+4200001b l       .text	00000000 again
+4200002c g     F .text	0000000b xila_esp32_hardware_compare_and_set
+42000020 g     F .text	0000000b sized_c_function
+42000050 g     F .text	00000005 _RNvCs1_6limits5after
+42000038 g     F .text	00000005 _RNvCs1_6limits6before
+4200006c g     F .text	00000005 _RNvCs1_6limits5write
+42000088 g     F .text	00000005 _RNvCs1_6limits6access
+42000010 g     F .text	00000010 split_compare_and_set
+42000000 g     F .text	00000010 real_compare_and_set
+420000a0 g     F .text	00000011 _RNvCs1_6limits6loader
+
+

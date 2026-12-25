@@ -9,10 +9,6 @@
     .type real_compare_and_set, @function
 real_compare_and_set:
     entry a1, 32
-    # 3 + 3 + 2 bytes: L32R needs a target on a word boundary.
-    _nop
-    _nop.n
-.Lreal_use:
     wsr.scompare1 a2
     s32c1i a4, a2, 40
     ret
@@ -54,7 +50,3 @@ _RNvCs1_4pool5owner:
     l32r a4, .Lpool+8
     ret
     .size _RNvCs1_4pool5owner, .-_RNvCs1_4pool5owner
-
-    # Bytes outside each symbol that decode as L32R of the real pair. They
-    # must not hide it.
-    l32r a5, .Lreal_use
