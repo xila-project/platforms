@@ -403,6 +403,19 @@ async fn main(task_manager: &'static xila::task::Manager) {
     .await
     .unwrap();
 
+    // Core mounts the raw TCP client with mode 0660 (Core decision 0399).
+    network::tcp_client::TcpClientDevice::new(network_manager, task_manager)
+        .mount(virtual_file_system, task)
+        .await
+        .expect("Failed to mount the TCP client device");
+
+    let mqtt_client = network::mqtt::MqttClientDevice::new(
+        network_manager,
+        task_manager,
+        network::mqtt::Configuration::DEFAULT,
+    );
+    #[cfg(feature = "transport_layer_security")]
+    let mut mqtt_client = mqtt_client;
     #[cfg(feature = "transport_layer_security")]
     if let Ok(publisher_key) = std::env::var("XILA_TLS_ANCHOR_PUBLIC_KEY") {
         let build_epoch = env!("XILA_BUILD_EPOCH")
@@ -416,6 +429,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
             core::num::NonZeroUsize::new(4).unwrap(),
         ) {
             Ok(device) => {
+                mqtt_client = mqtt_client.with_tls(device.service());
                 startup::mount_devices(
                     virtual_file_system,
                     task,
@@ -442,6 +456,10 @@ async fn main(task_manager: &'static xila::task::Manager) {
             Err(error) => log::warning!("HTTPS: cannot configure the trust store ({error})"),
         }
     }
+    virtual_file_system
+        .mount_character_device(task, "/devices/network/mqtt_client", mqtt_client)
+        .await
+        .expect("Failed to mount the MQTT client device");
 
     if config.networking {
         let (interface_device, controller_device) =
@@ -671,6 +689,11 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // startup application) and what it launches are stopped by the lifecycle
     // pipeline.
     let services = task_manager.get_children(task).unwrap();
+    // The shutdown must stop the packaged services before it commits storage,
+    // so they are not in the list above.
+    if let Err(error) = xila::services::start(executable_context, task).await {
+        log::warning!("Failed to start packaged services ({error:?})");
+    }
 
     // - - A startup application (`/configuration/system/startup.json`)
     // replaces the graphical shell. If it is invalid or cannot start, the

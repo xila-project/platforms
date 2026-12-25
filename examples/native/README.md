@@ -99,6 +99,20 @@ When it exists, the example changes nothing on the host. It logs a warning if
 the host address or IPv4 forwarding is missing. It cannot read the firewall
 rules without root.
 
+## Packaged services
+
+The example mounts `/devices/network/mqtt_client` and
+`/devices/network/tcp_client`, and starts the services of the installed packages
+at each start. An administrator approves the services of a package:
+
+```sh
+sudo package install /temporary/example.xpk --public-key /temporary/package.pub --allow-services
+```
+
+The services start at the next start of the example. They write their messages to
+the standard error. `xila-runtime` can also install such a package, but it starts
+no service and has no network.
+
 ## Inspecting the graphical UI
 
 The graphical interface uses the native window driver by default. Select the
