@@ -331,13 +331,14 @@ def license_expression(component):
     return " AND ".join(expressions) or "not declared"
 
 
-def render(board, commit, components, sources, exceptions=None):
+def render(board, commit, components, sources, exceptions=None, inventory=True):
     """The license file of a board.
 
     `components` are the components of the inventory. `sources` gives by
     `bom-ref` the result of source_texts() or bundle_texts(); a component that
     is not in it has no source on the build machine. Fail when a component has no license text
-    and `exceptions` does not name it.
+    and `exceptions` does not name it. `inventory` tells that a component
+    inventory goes with the file.
     """
     exceptions = EXCEPTIONS if exceptions is None else exceptions
     reasons = {name: reason for reason, names in exceptions.items() for name in names}
@@ -375,7 +376,8 @@ def render(board, commit, components, sources, exceptions=None):
         f"Third-party license and notice texts of the {board} images of Xila",
         f"Commit: {commit}",
         "",
-        f"This file goes with {board}.cdx.json and names the same components.",
+        *([f"This file goes with {board}.cdx.json and names the same components."]
+          if inventory else []),
         "Each text is a copy of a file in the source of a component, or of a file",
         "of its upstream project. The name of the latter gives its address.",
         "The license expression of a component is the one that its source declares.",

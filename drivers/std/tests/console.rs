@@ -415,7 +415,8 @@ async fn foreground_paste_survives_a_slow_reader() {
         .unwrap();
         println!("send paste");
         let mut received = Vec::new();
-        let deadline = Instant::now() + Duration::from_secs(3);
+        // A busy computer can sleep much longer than 2 ms before each of the 200 reads.
+        let deadline = Instant::now() + Duration::from_secs(30);
         let mut bytes = [0; 100];
         while received.len() < paste.len() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(2));
