@@ -302,14 +302,13 @@ def inject_stack_battery(flash):
         context=storage, block_size=4096, block_count=ESP32_S3_STORAGE_LENGTH // 4096,
         read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
     )
-    # Core's LittleFS attribute 1: inode, four timestamps, owner, group, mode,
-    # kind and a reserved byte. The home directory carries the owner and group.
+    # The home directory carries the owner and group.
     uid, gid = struct.unpack("<5Q3H2B", filesystem.getattr("/users/administrator", 1))[5:7]
     for name, content in stack_battery_files().items():
         path = f"/users/administrator/{name}"
         with filesystem.open(path, "wb") as file:
             file.write(content)
-        filesystem.setattr(path, 1, struct.pack("<5Q3H2B", 0, 0, 0, 0, 0, uid, gid, 0o600, 1, 0))
+        filesystem.setattr(path, 1, littlefs_attribute(0, uid, gid, 0o600, 1))
     filesystem.unmount()
     data[offset:] = storage.buffer
     flash.write_bytes(data)
@@ -684,9 +683,8 @@ def add_wifi_profile(image, destination):
     document = {"version": 1, "ssid": WIFI_TEST_NAME.decode(), "authentication": "open", "credential": ""}
     with filesystem.open(path, "wb") as profile:
         profile.write(json.dumps(document).encode())
-    # Core's LittleFS attribute 1 contains the inode, four timestamps, root
-    # owner/group, mode 0600, regular file kind and its reserved byte.
-    filesystem.setattr(path, 1, struct.pack("<5Q3H2B", 0x100000, 0, 0, 0, 0, 0, 0, 0o600, 1, 0))
+    # A regular file of root with the mode 0600.
+    filesystem.setattr(path, 1, littlefs_attribute(0x100000, 0, 0, 0o600, 1))
     filesystem.unmount()
     data[offset:] = storage.buffer
     destination.write_bytes(data)
@@ -695,8 +693,9 @@ def add_wifi_profile(image, destination):
 
 def littlefs_attribute(inode, owner, group, mode, kind):
     """Core's LittleFS attribute 1: inode, four timestamps, owner, group, mode,
-    entry kind and a reserved byte."""
-    return struct.pack("<5Q3H2B", inode, 0, 0, 0, 0, owner, group, mode, kind, 0)
+    entry kind and version of the record. Core refuses each other version."""
+    version = 1
+    return struct.pack("<5Q3H2B", inode, 0, 0, 0, 0, owner, group, mode, kind, version)
 
 
 def add_native_sdk_images(image, destination, sdk_image, refused_image):
