@@ -1,10 +1,7 @@
 //! Espressif's ESP32-P4X-Function-EV-Board: chip revision v3.0 or later,
 //! 16 MB of flash, 32 MB of PSRAM and the console on UART0.
-extern crate alloc;
-
 use core::panic::PanicInfo;
 
-use alloc::boxed::Box;
 #[cfg(feature = "analog-input")]
 use drivers_espressif::peripherals::adc::EspAdc;
 use drivers_espressif::random::RandomDevice;
@@ -41,19 +38,8 @@ fn main() -> ! {
         .with_tx(peripherals.GPIO37)
         .with_rx(peripherals.GPIO38);
 
-    let real_time_clock = Box::leak(Box::new(
-        drivers_espressif::real_time_clock::InternalRealTimeClock::new(
-            esp_hal::rtc_cntl::Rtc::new(peripherals.RTC_TIMER),
-            i64::try_from(firmware::BUILD_EPOCH)
-                .expect("the build date fits in a signed timestamp"),
-        ),
-    ));
-    #[cfg(feature = "log-ring")]
-    {
-        static LOG_RING: firmware::log_ring::RingBuffer<4096> =
-            firmware::log_ring::RingBuffer::new();
-        firmware::log_ring::install(&LOG_RING);
-    }
+    let real_time_clock = firmware::internal_real_time_clock(peripherals.RTC_TIMER);
+    firmware::install_log_ring!(4096);
 
     firmware::run(Board {
         name: "ESP32-P4X-Function-EV-Board",

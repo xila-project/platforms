@@ -5,9 +5,6 @@
 //! on UART0. It leaves the PSRAM of a WROVER module unused: the classic ESP32
 //! needs compiler workarounds for it (platforms#448).
 
-extern crate alloc;
-use alloc::boxed::Box;
-
 use core::{mem::MaybeUninit, panic::PanicInfo};
 
 use drivers_espressif::random::RandomDevice;
@@ -69,19 +66,8 @@ fn main() -> ! {
         .with_tx(peripherals.GPIO1)
         .with_rx(peripherals.GPIO3);
 
-    let real_time_clock = Box::leak(Box::new(
-        drivers_espressif::real_time_clock::InternalRealTimeClock::new(
-            esp_hal::rtc_cntl::Rtc::new(peripherals.RTC_TIMER),
-            i64::try_from(firmware::BUILD_EPOCH)
-                .expect("the build date fits in a signed timestamp"),
-        ),
-    ));
-    #[cfg(feature = "log-ring")]
-    {
-        static LOG_RING: firmware::log_ring::RingBuffer<2048> =
-            firmware::log_ring::RingBuffer::new();
-        firmware::log_ring::install(&LOG_RING);
-    }
+    let real_time_clock = firmware::internal_real_time_clock(peripherals.RTC_TIMER);
+    firmware::install_log_ring!(2048);
 
     let board = Board {
         name: "ESP32 (generic development board)",
