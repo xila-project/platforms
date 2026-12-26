@@ -1,4 +1,4 @@
-"""Fail when a function of a WT32 board firmware has a large stack frame.
+"""Fail when a function of a board firmware has a large stack frame.
 
 `stack_frames.py --gcc-version VERSION BOARD` reads the linked firmware ELF that
 the board build wrote. It disassembles the ELF with the Espressif binutils and
@@ -22,6 +22,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 ALLOW_LIST = Path(__file__).with_name("stack_frames.toml")
 BOARDS = {
+    "esp32-2432s028r": ("ESP32-2432S028R", "esp32"),
     "wt32-sc01": ("WT32-SC01", "esp32"),
     "wt32-sc01-plus": ("WT32-SC01 Plus", "esp32s3"),
 }

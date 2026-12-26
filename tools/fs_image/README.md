@@ -59,8 +59,9 @@ cargo run -p xila-fs-image -- headless.img --bundle headless --bundles-dir bundl
   --root ./root
 ```
 
-The `image:headless-seed`, `image:wt32-sc01` and `image:wt32-sc01-plus` tasks
-pass `--root` on, as they do with the options of the next section.
+The `image:headless-seed`, `image:esp32-2432s028r`, `image:wt32-sc01` and
+`image:wt32-sc01-plus` tasks pass `--root` on, as they do with the options of the
+next section.
 
 An image from `--root` alone has no account directories and no account
 initialization marker. Thus the device cannot create the first account.
@@ -93,9 +94,9 @@ repositories with the same name. A file named `xila.json` needs
 `--no-xila-repository`. Both options need `--bundle`; without `--bundle`, put
 the files in the `--root` directory itself.
 
-The `image:headless-seed`, `image:wt32-sc01` and `image:wt32-sc01-plus` tasks
-pass these options on. Give them after `--`, with a path that is absolute or
-relative to the repository root:
+The `image:headless-seed`, `image:esp32-2432s028r`, `image:wt32-sc01` and
+`image:wt32-sc01-plus` tasks pass these options on. Give them after `--`, with a
+path that is absolute or relative to the repository root:
 
 ```sh
 mise run image:wt32-sc01-plus -- --repository example.json

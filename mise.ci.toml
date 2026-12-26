@@ -346,7 +346,7 @@ tools.uv = "{{ vars.uv_version }}"
 run = "tools/dev/uv_run.sh python tools/ci/copied_asynchronous_bodies.py"
 
 [tasks."ci:stack-frames"]
-description = "Fail when a function of a WT32 board firmware ELF has a stack frame above the limit (arguments: BOARD)"
+description = "Fail when a function of an ESP32 or ESP32-S3 board firmware ELF has a stack frame above the limit (arguments: BOARD)"
 tools.uv = "{{ vars.uv_version }}"
 run = "tools/dev/uv_run.sh python tools/ci/stack_frames.py --gcc-version '{{ vars.esp_gcc_version }}'"
 

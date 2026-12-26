@@ -512,7 +512,22 @@ case "$board" in
         optimize_esp_hal
         build_riscv
         ;;
-    *) echo "No image settings for the Espressif board $board." >&2; exit 2 ;;
+    *)
+        # A board can keep its settings in its folder (platforms#659).
+        if [[ ! -f "$directory/image.sh" ]]; then
+            echo "No image settings for the Espressif board $board." >&2; exit 2
+        fi
+        # shellcheck source=/dev/null
+        source "$directory/image.sh"
+        if [[ $target == xtensa-* ]]; then
+            build_xtensa
+        else
+            build_riscv
+        fi
+        if [[ $chip == esp32 ]]; then
+            check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        fi
+        ;;
 esac
 
 # The component inventory of the release resolves the packages of this build
