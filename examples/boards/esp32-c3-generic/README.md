@@ -9,7 +9,7 @@ has.
 | Property | Value |
 |---|---|
 | Console | UART0 at 115200 baud, TX GPIO21, RX GPIO20: the UART port of the development kit |
-| Flash layout | 4 MiB: 2 MiB firmware at `0x10000`, 1,984 KiB LittleFS at `0x210000` |
+| Flash layout | 4 MiB: 1,984 KiB firmware at `0x20000`, 1,984 KiB LittleFS at `0x210000` |
 | WebAssembly | None: the ESP32-C3 has no atomic instructions, and `wasmi_core` does not build for it |
 | Wi-Fi | Yes, with the `wifi` shell command (`wifi` feature) |
 | PSRAM | None: the ESP32-C3 has no PSRAM interface |

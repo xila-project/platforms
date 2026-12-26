@@ -62,7 +62,7 @@ firmware runs from flash in dual I/O (decision 0028). Hardware anti-rollback
 stays off, because it writes eFuses. The committed `bootloader.bin` is 22,112
 bytes. Its SHA-256 is
 `7f53695a4ffc24ded8e38f80e0a203d9d886f7686e93cfbcc2f56f98a7fc7c15`, and the
-manifests pin it as before (0039). `mise run check:wt32-sc01-plus-bootloader`
+manifests pin it as before (0039). `mise run check:espressif-bootloaders`
 builds it again with `tools/dev/build_espressif_bootloader.sh` and compares the
 bytes. Two builds from two directories on 2026-12-19 gave the same file.
 

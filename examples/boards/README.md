@@ -161,6 +161,46 @@ export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 mise run flash:BOARD
 ```
 
+### Bootloader and partition table
+
+The ESP32-S3, ESP32-C3 and ESP32-C6 generic boards have a bootloader region of
+64 KiB, the partition table at `0x10000` and the firmware at `0x20000`
+([decision 0110](../../documentation/decisions/0110-64-kib-bootloader-region-on-the-generic-boards.md)).
+Their `bootloader.bin` is built from ESP-IDF with the configuration in
+`bootloader/sdkconfig.defaults`. The ESP32 generic board has the table at
+`0x8000` and the bootloader of espflash.
+
+A board that was installed with the table at `0x8000` needs a new full
+installation. `mise run flash:BOARD` does it and keeps the storage, which does
+not move. Do not use a release update file on such a board: it writes only the
+firmware, and the board then does not start.
+
+To build the bootloaders again and compare them with the committed files, run
+`mise run check:espressif-bootloaders`. Name one board or more to build only
+those.
+
+### Test the bootloader layout on a board
+
+This layout has not run on a board. Do this test with one board of each chip
+before the first release. Replace `BOARD` with `esp32-s3-generic`,
+`esp32-c3-generic` or `esp32-c6-generic`, and `CHIP` with `esp32s3`, `esp32c3`
+or `esp32c6`. The first command deletes everything on the board.
+
+```sh
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
+mise run run:espflash -- erase-flash --chip CHIP --port "$FLASH_PORT"
+mise run flash:BOARD
+mise run run:espflash -- monitor --chip CHIP --port "$FLASH_PORT"
+```
+
+The test passes when all these conditions are true:
+
+- The bootloader lists the partition table and prints
+  `Loaded app from partition at offset 0x20000`.
+- The firmware prints `Xila: LittleFS mounted`.
+- The first login creates an account.
+- After a reset, the account is still there.
+
 ## ADC and PWM
 
 The hardware boards mount these endpoints on their expansion connectors.
@@ -508,7 +548,7 @@ table at `0x10000` and the QIO application at 80 MHz into `firmware-a`. It
 erases `update-state`, so the bootloader starts `firmware-a`. The bootloader
 switches the flash chip to quad I/O. It has the trial boot and the rollback of
 over-the-air updates (decision 0073).
-`mise run check:wt32-sc01-plus-bootloader` builds the bootloader again from the
+`mise run check:espressif-bootloaders wt32-sc01-plus` builds the bootloader again from the
 pinned ESP-IDF release and compares it with the committed `bootloader.bin`.
 
 To write only the application, leave the installed bootloader, partition table

@@ -165,6 +165,24 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                     firmware = next(name for name in images if name not in ('bootloader', 'storage'))
                     self.assertNotIn('sha256', images[firmware])
 
+    def test_bootloader_configurations_match_their_layout(self):
+        configurations = sorted((ROOT / 'examples/boards').glob('*/bootloader/sdkconfig.defaults'))
+        self.assertEqual([path.parent.parent.name for path in configurations],
+                         ['esp32-c3-generic', 'esp32-c6-generic', 'esp32-s3-generic',
+                          'wt32-sc01-plus'])
+        for configuration in configurations:
+            board = configuration.parent.parent
+            layout = tomllib.loads((board / 'layout.toml').read_text())
+            partitions = {entry['role']: entry for entry in layout['partition']
+                          if entry['role'] in ('bootloader', 'partition-table')}
+            table = partitions['partition-table']['offset']
+            with self.subTest(board=board.name):
+                # The room of a Secure Boot v2 bootloader (decisions 0073 and 0110).
+                self.assertEqual(partitions['bootloader']['size'], '64 KiB')
+                self.assertEqual(table, 0x10000)
+                self.assertIn(f'CONFIG_PARTITION_TABLE_OFFSET={table:#x}\n',
+                              configuration.read_text())
+
     def test_littlefs_configuration_is_owned_by_core(self):
         self.assertFalse((ROOT / 'config/littlefs/little_fs_config.h').exists())
         self.assertNotIn('LITTLEFS_CONFIG', read('.cargo/config.toml'))
@@ -1192,8 +1210,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         # The page of the browser demonstration answers the requests of Dashboard.
         self.assertEqual(browser, sorted([*native, 'dashboard']))
 
-    def test_wt32_sc01_plus_boot_workflow_is_advisory_and_filtered(self):
-        workflow = yaml.safe_load(read('.github/workflows/wt32-sc01-plus-boot.yml'))
+    def test_espressif_boot_workflow_is_advisory_and_filtered(self):
+        workflow = yaml.safe_load(read('.github/workflows/espressif-boot.yml'))
         # YAML 1.1 reads the key `on` as `true`.
         triggers = workflow[True]
         paths = triggers['pull_request']['paths']
@@ -1203,16 +1221,21 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             'examples/boards/wt32-sc01-plus/layout.toml',
             'examples/boards/wt32-sc01-plus/manifest*.toml',
             'tools/dev/build_espressif_bootloader.sh',
+            'examples/boards/*-generic/bootloader/**',
+            'examples/boards/*-generic/bootloader.bin',
+            'examples/boards/*-generic/layout.toml',
+            'tools/dev/espressif_bootloader/**',
+            'tools/dev/espressif_boot.py',
             'tools/dev/espressif_rollback.py',
             'mise.toml',
-            '.github/workflows/wt32-sc01-plus-boot.yml',
+            '.github/workflows/espressif-boot.yml',
         ):
             self.assertIn(expected, paths)
         self.assertIn('schedule', triggers)
         self.assertIn('workflow_dispatch', triggers)
         self.assertEqual(workflow['permissions'], {'contents': 'read'})
         jobs = workflow['jobs']
-        self.assertEqual(set(jobs), {'bootloader', 'rollback'})
+        self.assertEqual(set(jobs), {'bootloader', 'rollback', 'generic'})
         self.assertFalse({job['name'] for job in jobs.values()} & {*PULL_REQUEST_CHECKS, *QUEUE_CHECKS})
         for name, job in jobs.items():
             self.assertIn('timeout-minutes', job, name)
@@ -1222,12 +1245,15 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             for step in job['steps']:
                 self.assertRegex(step['name'], r'^(Setup|Validate|Test|Report) \| ')
                 self.assertNotIn('apt-get', step.get('run', ''), step['name'])
-        self.assertIn('mise run check:wt32-sc01-plus-bootloader',
+        self.assertIn('mise run check:espressif-bootloaders',
                       [step.get('run') for step in jobs['bootloader']['steps']])
         self.assertIn('mise run test:wt32-sc01-plus-rollback',
                       [step.get('run') for step in jobs['rollback']['steps']])
+        self.assertIn('mise run test:generic-boards-qemu',
+                      [step.get('run') for step in jobs['generic']['steps']])
         mise = tomllib.loads(read('mise.toml'))
-        for task in ('check:wt32-sc01-plus-bootloader', 'test:wt32-sc01-plus-rollback'):
+        for task in ('check:espressif-bootloaders', 'test:wt32-sc01-plus-rollback',
+                     'test:generic-boards-qemu'):
             self.assertIn(task, mise['tasks'])
         for pin in ('esp_idf_version', 'esp_idf_commit', 'esp_qemu_version', 'espflash_version'):
             self.assertNotIn('latest', mise['vars'][pin])
