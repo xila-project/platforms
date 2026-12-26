@@ -369,14 +369,16 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
             .await
             .expect("Failed to mark the first installation");
     }
-    authentication::seed::initialize_seeded(&authentication::Context {
+    if let Err(error) = authentication::seed::initialize_seeded(&authentication::Context {
         virtual_file_system,
         task_manager,
         users_manager,
         task,
     })
     .await
-    .expect("Failed to load the accounts");
+    {
+        log::error!("Failed to load the accounts: {error}");
+    }
 
     // - Executables.
     let executable_context: &'static executable::ExecutableContext =

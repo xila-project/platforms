@@ -766,13 +766,15 @@ async fn start(task_manager: &'static task::Manager) {
         users_manager,
         task,
     };
-    if has_entropy_source {
+    let accounts = if has_entropy_source {
         authentication::seed::initialize_seeded(&authentication_context).await
     } else {
         log::warning!("First account creation is disabled because no entropy source is available");
         authentication::load_all_users_and_groups(&authentication_context).await
+    };
+    if let Err(error) = accounts {
+        log::error!("Failed to load the accounts: {error}");
     }
-    .expect("Failed to load the accounts");
     #[cfg(feature = "crash")]
     if let Some(report) = pending_crash {
         match xila::crash::persistence::import(
