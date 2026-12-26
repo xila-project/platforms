@@ -1,0 +1,14 @@
+# The board in BOOTSEL mode shows the PICOBOOT interface of its boot ROM, so
+# nanoflash writes the flash over USB without a serial port.
+[[board]]
+identifier = "raspberry-pi-pico-2-w"
+name = "Raspberry Pi Pico 2 W"
+protocol = "picoboot"
+chip = "rp2350"
+layout = "layout.toml"
+reset = "none"
+bootloader-devices = [{ vendor = 0x2e8a, product = 0x000f }]
+
+[[board.image]]
+partition = "firmware"
+path = "../../../target/release-artifacts/raspberry-pi-pico-2-w.bin"

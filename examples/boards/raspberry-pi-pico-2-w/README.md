@@ -23,13 +23,31 @@ builds the firmware and writes two files:
 | `target/release-artifacts/raspberry-pi-pico-2-w.uf2` | Copy to the USB drive of the boot ROM |
 | `target/release-artifacts/raspberry-pi-pico-2-w.bin` | Raw image of the firmware partition, from `0x10000000` |
 
-The ELF file, for `picotool` and debug probes, is
+The ELF file, for debug probes, is
 `target/thumbv8m.main-none-eabihf/release-embedded/raspberry_pi_pico_2_w`
 (or under `CARGO_TARGET_DIR`).
 
 ## Flash
 
 Use one of these three methods.
+
+### nanoflash over USB (PICOBOOT)
+
+1. Enter the USB boot mode of the boot ROM (see below).
+2. Run:
+
+```sh
+mise run flash:raspberry-pi-pico-2-w
+```
+
+The task builds the firmware, writes it, reads the flash back to verify it, and
+starts it. It does not write the file system. The board manifest is
+[`manifest.toml`](manifest.toml). `nanoflash run` cannot be the runner of
+`cargo run` here: it refuses an RP2350 board, because the boot ROM has no
+serial port. No board test records this method yet.
+
+On Linux, a normal user needs a udev rule for the device `2e8a:000f`: see
+[Flash an RP2350 board](https://alixanneraud.github.io/nanoflash/how-to/flash-an-rp2350-board.html).
 
 ### USB drive of the boot ROM (no tools)
 
@@ -50,17 +68,6 @@ stty -F /dev/ttyACM0 1200   # Linux; on macOS: stty -f /dev/cu.usbmodem* 1200
 
 With `uart-console`, the board has no USB device and no 1200 bps touch: use
 the BOOTSEL button.
-
-### picotool
-
-With the board in the USB boot mode (BOOTSEL, as above, or the 1200 bps
-touch), run:
-
-```sh
-picotool load -v -x target/release-artifacts/raspberry-pi-pico-2-w.uf2
-```
-
-`-v` reads the flash back and compares it. `-x` starts the firmware.
 
 ### Debug probe
 
@@ -117,10 +124,11 @@ touch still works when the boot is stopped. The rule is in
 This deletes all files. With the board in the USB boot mode:
 
 ```sh
-picotool erase -r 0x10200000 0x10400000
+mise run flash:raspberry-pi-pico-2-w-erase-storage
 ```
 
-The next start formats the partition again, also after a change of its size. A full chip erase
+The task also writes the firmware. The next start formats the partition again,
+also after a change of its size. A full chip erase
 (`probe-rs erase --chip RP235x`) also removes the firmware.
 
 ## Crashes
@@ -183,4 +191,6 @@ last 256 bytes hold the crash record and the stack starts below it.
   cannot run code while it changes.
 - Erratum RP2350-E10 affects UF2 copies when the flash holds a partition
   table from another firmware. If the board does not start Xila after a copy,
-  erase the whole flash (`picotool erase -a`) and copy the file again.
+  write the firmware with
+  `nanoflash flash --board examples/boards/raspberry-pi-pico-2-w/manifest.toml --erase-all`.
+  This also erases the file system.

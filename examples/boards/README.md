@@ -1224,7 +1224,8 @@ RAM (measured on 2026-12-13,
 
 The board crate starts Xila with the `drivers/raspberry_pi` runtime drivers.
 `mise run release:raspberry-pi-pico-2-w-image` builds the firmware and writes
-a UF2 file to `target/release-artifacts/`. The board README gives the
-flashing steps. Continuous integration builds the board in the
+a UF2 file to `target/release-artifacts/`. With the board in the USB boot
+mode, `mise run flash:raspberry-pi-pico-2-w` writes it with nanoflash over
+PICOBOOT. The board README gives all the flashing methods. Continuous integration builds the board in the
 `raspberry-pi-boards` job, which is advisory: no board has started the
 firmware yet.

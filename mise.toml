@@ -372,6 +372,17 @@ python3 tools/dev/uf2.py --base 0x10000000 --family rp2350-arm-secure \
   target/release-artifacts/raspberry-pi-pico-2-w.uf2
 """
 
+# The board must be in BOOTSEL mode. nanoflash finds it by its USB identity.
+[tasks."flash:raspberry-pi-pico-2-w"]
+description = "Build and flash the Raspberry Pi Pico 2 W firmware with nanoflash over PICOBOOT"
+depends = ["release:raspberry-pi-pico-2-w-image"]
+run = 'nanoflash flash --board examples/boards/raspberry-pi-pico-2-w/manifest.toml'
+
+[tasks."flash:raspberry-pi-pico-2-w-erase-storage"]
+description = "Flash the Raspberry Pi Pico 2 W firmware and erase its file system"
+depends = ["release:raspberry-pi-pico-2-w-image"]
+run = 'nanoflash flash --board examples/boards/raspberry-pi-pico-2-w/manifest-erase-storage.toml'
+
 [tasks."check:browser"]
 description = "Check the browser runtime and driver tests"
 run = "cargo check --locked -p xila-wasm-example -p xila-drivers-wasm --target wasm32-unknown-unknown --tests"

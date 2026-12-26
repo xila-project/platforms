@@ -130,6 +130,10 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 subprocess.run(['sh', '-eu', '-c', tasks[name]['run']], check=True,
                                cwd=ROOT, env=environment)
                 values = arguments.read_text().splitlines()
+                # PICOBOOT is a USB protocol: it has no serial port.
+                if name.startswith('flash:raspberry-pi-'):
+                    self.assertNotIn('--port', values, name)
+                    continue
                 self.assertEqual(values[-2:], ['--port', '/dev/test-port'], name)
                 # A WT32-SC01 Plus task that keeps the storage checks the
                 # partition table on the board first (decision 0073).
@@ -138,11 +142,12 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                     self.assertIn('/dev/test-port', values, name)
                     self.assertIn('examples/boards/wt32-sc01-plus/layout.toml', values, name)
 
-        for board in ('wt32-sc01', 'wt32-sc01-plus'):
+        for board in ('wt32-sc01', 'wt32-sc01-plus', 'raspberry-pi-pico-2-w'):
             normal = tomllib.loads(read(f'examples/boards/{board}/manifest.toml'))
             erased = tomllib.loads(read(f'examples/boards/{board}/manifest-erase-storage.toml'))
             self.assertNotIn('storage', [image['partition'] for image in normal['board'][0]['image']])
-            self.assertIn('storage', [image['partition'] for image in erased['board'][0]['image']])
+            replaced = erased['board'][0]['image'] + erased['board'][0].get('erase', [])
+            self.assertIn('storage', [region['partition'] for region in replaced])
 
     def test_committed_espressif_images_have_valid_checksums_and_digests(self):
         images = sorted((ROOT / 'examples/boards').glob('**/*.bin'))
