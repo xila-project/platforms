@@ -47,8 +47,17 @@ windows-sys = { version = "0.61.2", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+embedded-io = { workspace = true }
 native_loader = { workspace = true }
 network = { workspace = true, features = ["ip_medium"] }
+peripherals = { workspace = true, features = ["uart"] }
+rustix = { version = "1.1", default-features = false, features = [
+  "std",
+  "termios",
+  "fs",
+  "event",
+  "pipe",
+] }
 smoltcp = { workspace = true, features = ["phy-tuntap_interface"] }
 object = { version = "0.37", default-features = false, features = [
   "read_core",

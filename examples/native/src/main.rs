@@ -265,6 +265,21 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .await
         .expect("Failed to mount the virtual GPIO lines");
 
+    #[cfg(target_os = "linux")]
+    for (name, path) in &config.uart_ports {
+        let uart = drivers_std::uart::LinuxUart::open(path, drivers_std::uart::Config::default())
+            .unwrap_or_else(|e| {
+                eprintln!("Failed to open serial port '{name}' ({path}): {e}");
+                std::process::exit(2);
+            });
+        drivers_peripherals::uart::mount_uart(virtual_file_system, task, name, uart)
+            .await
+            .unwrap_or_else(|e| {
+                eprintln!("Failed to mount serial port '{name}': {e:?}");
+                std::process::exit(2);
+            });
+    }
+
     #[cfg(unix)]
     if graphics_manager.is_some() {
         virtual_file_system::hierarchy::ignore_already_exists_error(

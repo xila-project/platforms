@@ -38,5 +38,7 @@ pub mod profiling;
 // Only Linux has TAP interfaces that a program can use without a driver.
 #[cfg(target_os = "linux")]
 pub mod tuntap;
+#[cfg(target_os = "linux")]
+pub mod uart;
 
 pub extern crate memory as memory_exported;

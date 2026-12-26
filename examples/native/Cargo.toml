@@ -128,6 +128,9 @@ testing = { workspace = true }
 testing_support = { workspace = true }
 wasmi = { version = "2.0.2", default-features = false }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+drivers_peripherals = { workspace = true, features = ["uart"] }
+
 # The pseudo terminal test of the `development_transfer` feature.
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 console_protocol = { workspace = true }

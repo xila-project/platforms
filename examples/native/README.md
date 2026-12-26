@@ -99,6 +99,38 @@ When it exists, the example changes nothing on the host. It logs a warning if
 the host address or IPv4 forwarding is missing. It cannot read the firewall
 rules without root.
 
+## Serial ports
+
+On Linux, `--uart NAME=PATH` mounts a host serial port at `/devices/uart/<NAME>`
+(repeat the option for up to 16 ports; no device path is built in):
+
+```sh
+cargo run -p xila-native-example --bin native_example -- --terminal --no-network \
+  --seed-image target/seed/native/seed.img --uart rs485=/dev/ttyUSB0
+```
+
+Each port starts in raw mode at 115200 baud, 8 data bits, no parity, 1 stop bit
+and no flow control. Applications change the settings with `SET_CONFIG`; the
+driver reads the settings back and rejects a speed that differs by more than
+2 percent.
+
+The user running the example needs read and write permission on the device node
+(for example membership in the `dialout` group on Debian and Ubuntu). The driver
+sets `TIOCEXCL` for exclusive access; processes with `CAP_SYS_ADMIN` are not
+blocked.
+
+Known limits:
+
+- `poll_drain` and `configure` check `TIOCOUTQ`, then `TIOCSERGETLSR`
+  (`TIOCSER_TEMT`). Drivers that return `ENOTTY` or `EINVAL` for `TIOCSERGETLSR`
+  fall back to `TIOCOUTQ`, which does not count bytes still in a hardware FIFO
+  or shift register.
+- After an unplug or hangup, reads return an I/O error and the node stays
+  unusable until the example restarts (platforms#808).
+- The example does not drop virtual file system nodes at exit (including
+  `power_off`, signals and panics), so it does not restore the port's original
+  `termios` settings. The kernel clears `TIOCEXCL` when the process exits.
+
 ## Packaged services
 
 The example mounts `/devices/network/mqtt_client` and
