@@ -1,0 +1,10 @@
+{
+  "broker": { "host": "127.0.0.1" },
+  "name": "demonstration",
+  "inputs": [
+    { "name": "contact", "label": "Contact", "line": "pin1" }
+  ],
+  "outputs": [
+    { "name": "light", "label": "Light", "line": "pin0", "without_broker": "off" }
+  ]
+}

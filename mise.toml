@@ -63,6 +63,15 @@ rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = 
   "thumbv8m.main-none-eabihf",
 ] }
 
+# The services are WebAssembly guests, and Node converts the fonts of the native example.
+[task_templates."demonstration".tools]
+node = "{{ vars.node_version }}"
+rust = { version = "{{ vars.rust_version }}", profile = "minimal", components = [
+  "rustfmt",
+], targets = [
+  "wasm32-wasip1",
+] }
+
 # One toolchain request for the generic RISC-V Espressif boards and for the
 # storage seed that every generic board shares. The release tasks run a board
 # build and the seed in one mise invocation, and mise refuses two requests for
@@ -405,6 +414,18 @@ set -eu
 cargo clippy --locked -p xila-native-example --features development_transfer,native-executables,terminal-interrupt --all-targets -- -D warnings
 cargo test --locked -p xila-native-example --features development_transfer,native-executables,terminal-interrupt --test transfer
 """
+
+[tasks."run:demonstration"]
+extends = "demonstration"
+description = "Run the service modbus_mqtt or sensor_node on this computer with an MQTT broker"
+tools.uv = "{{ vars.uv_version }}"
+run = "tools/dev/uv_run.sh --locked --script tools/demonstration/run.py"
+
+[tasks."test:demonstration"]
+extends = "demonstration"
+description = "Do each step of the two demonstrations and check the messages of the broker"
+tools.uv = "{{ vars.uv_version }}"
+run = "tools/dev/uv_run.sh --locked --script tools/demonstration/run.py --check"
 
 [tasks."network:setup"]
 description = "Prepare the TAP network of the native example on this host (runs sudo)"

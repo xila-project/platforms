@@ -1,0 +1,19 @@
+{
+  "broker": { "host": "127.0.0.1" },
+  "topic_prefix": "modbus",
+  "longest_period": 60,
+  "devices": [
+    {
+      "name": "meter",
+      "address": "127.0.0.1",
+      "port": 5020,
+      "unit": 1,
+      "registers": [
+        { "name": "voltage", "label": "Voltage", "kind": "input", "address": 0, "type": "f32", "unit": "V", "period": 1 },
+        { "name": "energy", "label": "Energy", "kind": "holding", "address": 40, "type": "u32", "word_order": "low_first", "scale": 0.001, "unit": "kWh", "period": 1 },
+        { "name": "temperature", "label": "Temperature", "kind": "holding", "address": 100, "type": "i16", "scale": 0.1, "offset": -40, "unit": "°C", "period": 1 },
+        { "name": "pump", "label": "Pump", "kind": "coil", "address": 3, "period": 1 }
+      ]
+    }
+  ]
+}

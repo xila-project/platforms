@@ -38,6 +38,10 @@ extends = "ci:rust"
 [tasks."test:development-transfer"]
 extends = "ci:rust"
 
+[tasks."ci:user-namespaces"]
+description = "Let programs without root rights create a network namespace on the runner"
+run = "sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0"
+
 [tasks."check:browser"]
 extends = "ci:browser"
 
