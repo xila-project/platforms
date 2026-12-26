@@ -182,5 +182,20 @@ fn matching_size_corrupt_disk_is_preserved_on_mount_failure() {
         drivers_std::drive_file::FileDrive::open(&disk).unwrap(),
     ));
     assert!(xila::little_fs::mount_disk(drive, xila::little_fs::Options::new(256)).is_err());
+    drive.close();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_native_example"))
+        .args(["--display-driver", "headless", "--resolution", "320x240"])
+        .args(["--no-network", "--disk-size", &SIZE.to_string()])
+        .arg("--disk-path")
+        .arg(&disk)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let message = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        message.contains(&format!("Cannot mount the disk {}", disk.display())),
+        "{message}"
+    );
     assert_eq!(fs::read(&disk).unwrap(), bytes);
 }

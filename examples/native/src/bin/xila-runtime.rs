@@ -372,8 +372,7 @@ async fn run_runtime(
         .map_err(|error| format!("disk initialization failed: {error}"))?;
     let drive =
         startup::open_disk(&config.disk).map_err(|error| format!("cannot open disk: {error}"))?;
-    let root = startup::mount_disk(drive)
-        .map_err(|error| format!("cannot mount LittleFS disk: {error:?}"))?;
+    let root = startup::mount_disk(&config.disk, drive)?;
 
     let vfs = startup::initialize_file_system(task_manager, users_manager, time_manager, root)
         .map_err(|error| format!("cannot initialize VFS: {error:?}"))?;

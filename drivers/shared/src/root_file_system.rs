@@ -58,10 +58,8 @@ pub const fn advice(error: Kind) -> &'static str {
 /// ([`Kind::CorruptData`]) and neither of the two superblock blocks holds the
 /// LittleFS magic. Erased storage is blank.
 ///
-/// LittleFS also mounts a volume whose entries have another record format
-/// (core#1541). This function thus reads the record of the root. Without this
-/// check, the first access of the start panics, and the board restarts again
-/// and again.
+/// This function also calls [`check_root`]. Without this check, the first access
+/// of the start panics, and the board restarts again and again.
 ///
 /// # Errors
 ///
@@ -79,8 +77,7 @@ pub fn mount_or_format_blank(
 ) -> Result<(FileSystem, bool)> {
     match FileSystem::new(device, options) {
         Ok(file_system) => {
-            let mut attributes = Attributes::new().set_mask(AttributeFlags::Kind);
-            file_system.get_attributes(Path::ROOT, &mut attributes)?;
+            check_root(&file_system)?;
             Ok((file_system, false))
         }
         // A read error here must not look like damaged data.
@@ -90,6 +87,21 @@ pub fn mount_or_format_blank(
         }
         Err(error) => Err(error),
     }
+}
+
+/// Reads the record of the root directory of a mounted `file_system`.
+///
+/// LittleFS also mounts a volume whose entries have another record format
+/// (core#1541). Each mount of an existing volume must thus call this function
+/// before the start uses the volume.
+///
+/// # Errors
+///
+/// Returns [`Kind::CorruptData`] for another record format, or the error of the
+/// device when a read fails.
+pub fn check_root(file_system: &FileSystem) -> Result<()> {
+    let mut attributes = Attributes::new().set_mask(AttributeFlags::Kind);
+    file_system.get_attributes(Path::ROOT, &mut attributes)
 }
 
 /// Whether block 0 or block 1, the LittleFS superblock pair, holds the magic.
