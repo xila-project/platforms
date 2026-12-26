@@ -28,8 +28,11 @@ the firmware does not write the region. The boot stops, and the console repeats
 this message every 10 seconds:
 
 ```text
-Cannot mount the storage (...). The boot stops. Only blank storage is formatted; erase it to format it
+Cannot mount the storage (...). The boot stops and does not change the storage. It is damaged, or a different firmware version wrote it. Erase it to use this firmware: all its data is lost
 ```
+
+After a read error, the message tells you to keep the storage: its data can be
+intact.
 
 The USB console stays active, so the flash tasks and the 1200 baud touch still
 work. To delete the files and format the region, run

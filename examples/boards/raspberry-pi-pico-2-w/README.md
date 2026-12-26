@@ -105,8 +105,11 @@ LittleFS superblock magic. In every other case it does not write the partition.
 The boot then stops, and the console repeats this message every 10 seconds:
 
 ```text
-Cannot mount the storage (...). The boot stops. Only blank storage is formatted; erase it to format it
+Cannot mount the storage (...). The boot stops and does not change the storage. It is damaged, or a different firmware version wrote it. Erase it to use this firmware: all its data is lost
 ```
+
+After a read error, the message tells you to keep the storage: its data can be
+intact.
 
 To continue, [erase the file system](#erase-the-file-system). The 1,200 baud
 touch still works when the boot is stopped. The rule is in

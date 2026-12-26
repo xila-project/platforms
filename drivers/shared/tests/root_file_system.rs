@@ -6,7 +6,7 @@ testing_support::instantiate_global_allocator!();
 use core::task::{Context, Poll};
 use std::sync::Mutex;
 
-use drivers_shared::root_file_system::{free_application_entry, mount_or_format_blank};
+use drivers_shared::root_file_system::{advice, free_application_entry, mount_or_format_blank};
 use file_system::{
     AccessFlags, Attributes, BaseOperations, ControlCommand, ControlCommandIdentifier, CreateFlags,
     DirectBaseOperations, DirectBlockDevice, FileSystemOperations, Flags, MountOperations, Path,
@@ -189,6 +189,19 @@ fn a_corrupted_superblock_is_kept() {
 }
 
 #[test]
+fn only_an_error_of_the_stored_data_asks_for_an_erase() {
+    for (error, erase) in [
+        (Kind::CorruptData, true),
+        (Kind::InvalidArgument, true),
+        (Kind::InputOutput, false),
+        (Kind::OutOfMemory, false),
+    ] {
+        assert_eq!(advice(error).contains("do not erase"), !erase);
+        assert_eq!(advice(error).contains("all its data is lost"), erase);
+    }
+}
+
+#[test]
 fn each_superblock_block_keeps_the_volume() {
     for (erased, corrupted) in [(0, 1), (1, 0)] {
         let flash = Flash::formatted();
@@ -211,8 +224,9 @@ fn a_transient_read_error_never_formats() {
         let erases = flash.state().erases;
         let first = flash.state().reads;
         flash.state().failing_read = Some(first + read);
-        if let Ok((_, formatted)) = mount_or_format_blank(flash, OPTIONS) {
-            assert!(!formatted);
+        match mount_or_format_blank(flash, OPTIONS) {
+            Ok((_, formatted)) => assert!(!formatted),
+            Err(error) => assert_eq!(error, Kind::InputOutput, "read {read}"),
         }
         assert_eq!(flash.state().erases, erases);
     }
@@ -240,12 +254,7 @@ fn blank_flash_that_cannot_be_read_is_not_formatted() {
     for read in 0..mount_reads + 2 {
         let flash = Flash::erased();
         flash.state().failing_read = Some(read);
-        let error = if read < mount_reads {
-            Kind::InputOutput
-        } else {
-            Kind::CorruptData
-        };
-        flash.assert_kept(error);
+        flash.assert_kept(Kind::InputOutput);
     }
 }
 
