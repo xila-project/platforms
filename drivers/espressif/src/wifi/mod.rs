@@ -19,7 +19,7 @@ use esp_hal::peripherals::{TIMG0, WIFI};
 use esp_radio::wifi::Interface;
 use file_system::{AccessFlags, DirectCharacterDevice};
 use io_error::{Kind, Result};
-use network::{Manager, SET_HARDWARE_ADDRESS};
+use network::{Manager, SET_DHCP_STATE, SET_HARDWARE_ADDRESS};
 use virtual_file_system::{File, VirtualFileSystem};
 
 use crate::memory::MemoryManager;
@@ -50,10 +50,10 @@ pub async fn initialize(
     random_device: &'static dyn DirectCharacterDevice,
 ) -> Result<&'static Manager> {
     let task = task_manager.get_current_task_identifier().await;
-    let profile = match configuration::load(file_system, task).await {
-        Ok(profile) => {
+    let station = match configuration::load(file_system, task).await {
+        Ok(station) => {
             log::information!("Wi-Fi: station profile loaded");
-            Some(profile)
+            Some(station)
         }
         Err(Kind::NotFound) => None,
         Err(error) => {
@@ -78,12 +78,11 @@ pub async fn initialize(
             task,
             "wlan0",
             device::StationDevice(interface),
-            controller::StationControl,
+            controller::StationControl(address),
             None,
         )
         .await?;
 
-    let static_address = profile.as_ref().and_then(|profile| profile.address);
     let mut interface = File::open(
         file_system,
         task,
@@ -93,7 +92,12 @@ pub async fn initialize(
     .await?;
     let result = async {
         interface.control(SET_HARDWARE_ADDRESS, &address).await?;
-        configuration::apply_address(static_address, &mut interface).await
+        // With the stored configuration of Core, the mount applied the
+        // configuration of the interface. Without it, the station uses DHCP.
+        if !network::STORES_CONFIGURATION {
+            interface.control(SET_DHCP_STATE, &1u8).await?;
+        }
+        Ok(())
     }
     .await;
     let closed = interface.close(file_system).await;
@@ -101,7 +105,7 @@ pub async fn initialize(
 
     allocation::poll_internal(
         task_manager.spawn(task, "Wi-Fi station", None, move |task| {
-            controller::run(peripherals, heap, file_system, task, profile)
+            controller::run(peripherals, heap, file_system, task, station)
         }),
     )
     .await
