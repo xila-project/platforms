@@ -133,6 +133,7 @@ fn build_date() -> time::Timestamp {
 
 /// Set up the internal real-time clock of the chip for [`Board::real_time_clock`].
 /// It rejects a time before the build date. Call it after [`initialize_heap`].
+#[inline]
 pub fn internal_real_time_clock(
     timer: esp_hal::peripherals::RTC_TIMER<'static>,
 ) -> &'static InternalRealTimeClock {
