@@ -1,5 +1,7 @@
+use alloc::{boxed::Box, vec::Vec};
 use core::{
     cell::RefCell,
+    pin::Pin,
     task::{Context, Poll},
 };
 
@@ -22,7 +24,7 @@ use esp_hal::timer::timg::{MwdtStage, MwdtStageAction, TimerGroup, Wdt};
 use esp_radio::wifi::{
     AuthenticationMethod, AuthenticationMethodConfig, Config, ConnectionError, ControllerConfig,
     DisconnectReason, WifiController, WifiError,
-    scan::{ScanConfig, ScanTypeConfig},
+    scan::{AccessPointInfo, ScanConfig, ScanTypeConfig},
     sta::StationConfig,
 };
 use file_system::{
@@ -69,8 +71,8 @@ struct State {
     information: Option<WifiConnectionInfo>,
     error: WifiConnectionErrorKind,
     scan: WifiScanState,
-    results: [Option<WifiAccessPoint>; MAXIMUM_SCAN_RESULTS],
-    count: u16,
+    /// The results of the last scan. They take memory only after a scan.
+    results: Vec<WifiAccessPoint>,
 }
 
 static STATE: Mutex<CriticalSectionRawMutex, RefCell<State>> = Mutex::new(RefCell::new(State {
@@ -85,10 +87,16 @@ static STATE: Mutex<CriticalSectionRawMutex, RefCell<State>> = Mutex::new(RefCel
         phase: WifiScanPhase::IDLE,
         reserved: [0; 3],
     },
-    results: [None; MAXIMUM_SCAN_RESULTS],
-    count: 0,
+    results: Vec::new(),
 }));
 static REQUEST: Signal<CriticalSectionRawMutex, Request> = Signal::new();
+
+impl State {
+    /// The number of results, at most [`MAXIMUM_SCAN_RESULTS`].
+    fn result_count(&self) -> u16 {
+        self.results.len() as u16
+    }
+}
 
 fn update_state<R>(update: impl FnOnce(&mut State) -> R) -> R {
     STATE.lock(|state| update(&mut state.borrow_mut()))
@@ -128,17 +136,21 @@ impl StationControl {
                 *GET_WIFI_SCAN_RESULT_COUNT::cast_output(output)? =
                     update_state(|state| WifiScanResultCount {
                         generation: state.scan.generation,
-                        count: state.count,
+                        count: state.result_count(),
                         reserved: [0; 2],
                     });
             }
             GET_WIFI_SCAN_RESULT::IDENTIFIER => {
                 let (request, result) = GET_WIFI_SCAN_RESULT::cast(input, output)?;
                 *result = update_state(|state| {
-                    if request.generation != state.scan.generation || request.index >= state.count {
+                    if request.generation != state.scan.generation {
                         return Err(IoErrorKind::InvalidArgument);
                     }
-                    state.results[usize::from(request.index)].ok_or(IoErrorKind::InvalidArgument)
+                    state
+                        .results
+                        .get(usize::from(request.index))
+                        .copied()
+                        .ok_or(IoErrorKind::InvalidArgument)
                 })?;
             }
             GET_WIFI_CONNECTION_STATE::IDENTIFIER => {
@@ -198,13 +210,13 @@ impl StationControl {
     }
 
     pub(crate) fn scan_state() -> (WifiScanState, u16) {
-        update_state(|state| (state.scan, state.count))
+        update_state(|state| (state.scan, state.result_count()))
     }
 
     pub(crate) fn scan_result(generation: u32, index: u16) -> Option<WifiAccessPoint> {
         update_state(|state| {
-            (state.scan.generation == generation && index < state.count)
-                .then(|| state.results[usize::from(index)])
+            (state.scan.generation == generation)
+                .then(|| state.results.get(usize::from(index)).copied())
                 .flatten()
         })
     }
@@ -280,12 +292,21 @@ fn enqueue(request: Request) -> Result<()> {
     })
 }
 
+/// Puts the state of a file operation in its own heap block until it ends.
+///
+/// The station task never ends, and a future keeps the size of its largest
+/// state. The files are read and written only at a start of the radio and when
+/// the network changes.
+fn boxed<F: Future>(operation: F) -> Pin<Box<F>> {
+    Box::pin(operation)
+}
+
 pub(super) async fn run(
     mut peripherals: Peripherals,
     heap: &'static MemoryManager,
     file_system: &'static VirtualFileSystem,
     task: TaskIdentifier,
-    profile: Option<Profile>,
+    profile: Option<Box<Profile>>,
 ) {
     let mut preferred = profile.as_ref().map(|profile| profile.station.clone());
     let mut storage = Storage {
@@ -302,7 +323,7 @@ pub(super) async fn run(
     #[cfg(all(feature = "power-management", feature = "esp32s3"))]
     let wanted = preferred.is_some() || task::power::policy() != task::power::Policy::LightSleep;
     let mut start_now = wanted
-        && match startup::at_boot(&storage).await {
+        && match boxed(startup::at_boot(&storage)).await {
             Boot::Start => true,
             Boot::Retry => {
                 log::warning!("Wi-Fi: previous startup was interrupted; trying once more");
@@ -334,7 +355,7 @@ pub(super) async fn run(
         // every start, so a forgotten network does not come back from
         // memory (platforms#354). Keep the profile in memory when the file
         // cannot be read: a failed read must not drop a working profile.
-        match configuration::load(file_system, task).await {
+        match boxed(configuration::load(file_system, task)).await {
             Ok(profile) => {
                 storage.address = profile.address;
                 preferred = Some(profile.station);
@@ -346,7 +367,7 @@ pub(super) async fn run(
             Err(error) => log::warning!("Wi-Fi: cannot reload the station profile ({error})"),
         }
         update_state(|state| state.busy = true);
-        let marker = storage.begin_startup().await;
+        let marker = boxed(storage.begin_startup()).await;
         if let Err(error) = marker {
             log::warning!("Wi-Fi: cannot protect radio startup ({error})");
             set_radio_failure();
@@ -354,7 +375,7 @@ pub(super) async fn run(
         }
         let before = allocation::free_bytes(heap);
         if before < MINIMUM_FREE_INTERNAL_HEAP {
-            storage.finish_startup().await;
+            boxed(storage.finish_startup()).await;
             log::warning!("Wi-Fi: insufficient internal heap for radio startup");
             set_radio_failure();
             continue;
@@ -391,7 +412,7 @@ pub(super) async fn run(
             Ok(radio) => radio,
             Err(_) => {
                 watchdog.disable();
-                storage.finish_startup().await;
+                boxed(storage.finish_startup()).await;
                 log::warning!("Wi-Fi: radio startup failed");
                 set_radio_failure();
                 continue;
@@ -419,7 +440,7 @@ pub(super) async fn run(
             .await;
         }
         watchdog.disable();
-        storage.finish_startup().await;
+        boxed(storage.finish_startup()).await;
         update_state(|state| state.busy = false);
 
         drive(
@@ -435,14 +456,16 @@ pub(super) async fn run(
         forget_access_point(&mut storage.last_association);
         #[cfg(all(feature = "power-management", feature = "esp32s3"))]
         drop(network_sleep_lock);
-        update_state(|state| {
+        let results = update_state(|state| {
             state.radio = WifiRadioState::OFF;
             state.busy = false;
             state.stopping = false;
             state.scan.phase = WifiScanPhase::IDLE;
             state.scan.generation = state.scan.generation.wrapping_add(1);
-            state.count = 0;
+            core::mem::take(&mut state.results)
         });
+        // Free the memory outside the critical section.
+        drop(results);
         log::information!("Wi-Fi: radio off");
     }
 }
@@ -621,12 +644,12 @@ async fn drive(
             if connected && save_on_success {
                 save_on_success = false;
                 *preferred = Some(retry_station(station));
-                match configuration::save(
+                match boxed(configuration::save(
                     storage.file_system,
                     storage.task,
                     station,
                     storage.address,
-                )
+                ))
                 .await
                 {
                     Ok(()) => log::information!("Wi-Fi: station profile saved"),
@@ -671,44 +694,60 @@ async fn scan(radio: &mut WifiController<'_>, requested: WifiScanConfiguration) 
         allocation::poll_internal(radio.scan_async(&configuration)),
     )
     .await;
-    if !matches!(scan, Ok(Ok(_))) {
+    // Allocate and free outside the critical section of the state.
+    let results = match scan {
+        Ok(Ok(results)) => collect_results(&results),
+        _ => None,
+    };
+    if results.is_none() {
         log::warning!("Wi-Fi: scan failed");
     }
-    update_state(|state| match scan {
-        Ok(Ok(results)) => {
-            state.count = 0;
-            for access_point in results {
-                // The SDK's public string view excludes invalid UTF-8 bytes.
-                let name = access_point.ssid.as_str().as_bytes();
-                if name.len() != access_point.ssid.len()
-                    || name.iter().any(|byte| matches!(byte, 0 | b'\r' | b'\n'))
-                {
-                    continue;
-                }
-                let Ok(ssid) = WifiSsid::new(name) else {
-                    continue;
-                };
-                state.results[usize::from(state.count)] = Some(WifiAccessPoint {
-                    ssid,
-                    bssid: access_point.bssid,
-                    channel: access_point.channel,
-                    rssi: access_point.signal_strength,
-                    authentication: access_point
-                        .auth_method
-                        .map_or(WifiAuthentication::UNSUPPORTED, authentication_kind),
-                });
-                state.count += 1;
-            }
+    let previous = update_state(|state| match results {
+        Some(results) => {
             state.scan.generation = state.scan.generation.wrapping_add(1);
             state.scan.phase = WifiScanPhase::COMPLETED;
+            core::mem::replace(&mut state.results, results)
         }
-        _ => {
+        None => {
             state.scan.phase = WifiScanPhase::FAILED;
             if state.connection == WifiConnectionState::DISCONNECTED {
                 state.error = WifiConnectionErrorKind::RADIO;
             }
+            Vec::new()
         }
     });
+    drop(previous);
+}
+
+/// Converts the access points of the radio. Returns `None` without memory for
+/// them.
+fn collect_results(access_points: &[AccessPointInfo]) -> Option<Vec<WifiAccessPoint>> {
+    let mut results = Vec::new();
+    results
+        .try_reserve_exact(access_points.len().min(MAXIMUM_SCAN_RESULTS))
+        .ok()?;
+    for access_point in access_points.iter().take(MAXIMUM_SCAN_RESULTS) {
+        // The SDK's public string view excludes invalid UTF-8 bytes.
+        let name = access_point.ssid.as_str().as_bytes();
+        if name.len() != access_point.ssid.len()
+            || name.iter().any(|byte| matches!(byte, 0 | b'\r' | b'\n'))
+        {
+            continue;
+        }
+        let Ok(ssid) = WifiSsid::new(name) else {
+            continue;
+        };
+        results.push(WifiAccessPoint {
+            ssid,
+            bssid: access_point.bssid,
+            channel: access_point.channel,
+            rssi: access_point.signal_strength,
+            authentication: access_point
+                .auth_method
+                .map_or(WifiAuthentication::UNSUPPORTED, authentication_kind),
+        });
+    }
+    Some(results)
 }
 
 async fn try_connect(
@@ -723,9 +762,13 @@ async fn try_connect(
         let information = associate(radio, station).await?;
         let addressing = match storage.address {
             Some(address) if address_for_station(preferred, Some(address), station).is_none() => {
-                configuration::switch_to_dhcp(storage.file_system, storage.task, address)
-                    .await
-                    .map(|()| storage.address = None)
+                boxed(configuration::switch_to_dhcp(
+                    storage.file_system,
+                    storage.task,
+                    address,
+                ))
+                .await
+                .map(|()| storage.address = None)
             }
             None if needs_dhcp_restart(
                 storage.last_association.as_ref(),
@@ -733,7 +776,11 @@ async fn try_connect(
                 information.bssid,
             ) =>
             {
-                configuration::restart_dhcp(storage.file_system, storage.task).await
+                boxed(configuration::restart_dhcp(
+                    storage.file_system,
+                    storage.task,
+                ))
+                .await
             }
             _ => Ok(()),
         };

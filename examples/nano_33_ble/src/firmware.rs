@@ -17,7 +17,7 @@ use xila::{
     little_fs, log,
     memory::ManagerTrait,
     task, time, users,
-    virtual_file_system::{File, mount_static},
+    virtual_file_system::{self, File, mount_static},
 };
 
 use crate::board;
@@ -103,11 +103,52 @@ fn entry() -> ! {
     })
 }
 
+/// What the start-up task keeps after the start.
+struct System {
+    time_manager: &'static time::Manager<'static>,
+    virtual_file_system: &'static virtual_file_system::VirtualFileSystem,
+    executable_context: &'static executable::ExecutableContext,
+}
+
 async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Peripherals) {
+    let task = task_manager.get_current_task_identifier().await;
+    // This task never ends, and a future keeps the size of its largest state.
+    // Give each large state its own heap block, which is free again while the
+    // shell runs.
+    let System {
+        time_manager,
+        virtual_file_system,
+        executable_context,
+    } = firmware_cortex_m::boxed(|| start(task_manager, task, peripherals)).await;
+
+    // - The shell, again whenever a session ends, until a lifecycle request.
+    let services = task_manager.get_children(task).unwrap_or_default();
+    while xila::lifecycle::SYSTEM.is_running() {
+        #[cfg(feature = "main-stack-report")]
+        board::log_main_stack_high_water();
+        let shell = firmware_cortex_m::boxed(|| async move {
+            firmware_cortex_m::start_shell!(virtual_file_system, executable_context, task)
+        })
+        .await;
+        let status = shell.join().await;
+        log::information!("The shell ended with status {status}");
+    }
+
+    // A privileged `reboot` ended the session: stop, commit, then reset.
+    firmware_cortex_m::boxed(|| async move {
+        firmware_cortex_m::shut_down!(virtual_file_system, time_manager, task, services);
+    })
+    .await;
+}
+
+/// Starts the console, the subsystems, the devices and the executables.
+async fn start(
+    task_manager: &'static task::Manager,
+    task: task::TaskIdentifier,
+    peripherals: embassy_nrf::Peripherals,
+) -> System {
     #[cfg(feature = "bring-up")]
     board::start_bootloader_fallback();
-
-    let task = task_manager.get_current_task_identifier().await;
 
     // - Console: the only link to the outside.
     let serial_number: &'static str =
@@ -132,9 +173,11 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
         drivers_shared::log_ring::install(&LOG_RING);
     }
     log::initialize(&usb_console::LOGGER).expect("logger already set");
-    let runner = console.runner;
+    // The task keeps one pointer: a closure that captures the runner would
+    // keep it beside its future.
+    let runner = Box::pin(console.runner.run());
     task_manager
-        .spawn(task, "USB console", None, async move |_| runner.run().await)
+        .spawn(task, "USB console", None, move |_| runner)
         .await
         .expect("Failed to spawn the USB console");
 
@@ -460,16 +503,11 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     // A start that got this far is not a crash loop.
     board::mark_stable();
 
-    // - The shell, again whenever a session ends, until a lifecycle request.
-    let services = task_manager.get_children(task).unwrap_or_default();
-    while xila::lifecycle::SYSTEM.is_running() {
-        #[cfg(feature = "main-stack-report")]
-        board::log_main_stack_high_water();
-        firmware_cortex_m::run_shell_session!(virtual_file_system, executable_context, task);
+    System {
+        time_manager,
+        virtual_file_system,
+        executable_context,
     }
-
-    // A privileged `reboot` ended the session: stop, commit, then reset.
-    firmware_cortex_m::shut_down!(virtual_file_system, time_manager, task, services);
 }
 
 #[cfg(feature = "native-linked")]

@@ -99,6 +99,9 @@ pub async fn initialize(
     let closed = interface.close(file_system).await;
     result.and(closed)?;
 
+    // A task keeps the values that its closure captures until it ends, and the
+    // station task needs this profile only at its start.
+    let profile = profile.map(Box::new);
     allocation::poll_internal(
         task_manager.spawn(task, "Wi-Fi station", None, move |task| {
             controller::run(peripherals, heap, file_system, task, profile)
