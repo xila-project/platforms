@@ -470,9 +470,10 @@ files has the network right `connect`.
 ## MQTT client
 
 The MQTT client is off by default. To include it, pass `--features mqtt`. The
-firmware then mounts `/devices/network/mqtt_client`. Every user can read and
-write this node, as for the HTTP client. Network launch rights do not apply to
-device nodes. Connections over TLS need the `transport_layer_security` feature
+firmware then mounts `/devices/network/mqtt_client`. Every account can read and
+write this node, as for the HTTP client. A packaged service needs the network
+right `connect`. The network rights of other programs do not apply to device
+nodes. Connections over TLS need the `transport_layer_security` feature
 and `XILA_TLS_ANCHOR_PUBLIC_KEY` at build time. An idle session holds about
 7.2 KiB of heap. A TLS session also holds one of the two TLS slots, which the
 HTTPS client shares. See the [firmware feature
