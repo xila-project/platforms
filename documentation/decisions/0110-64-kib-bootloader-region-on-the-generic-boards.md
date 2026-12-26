@@ -74,8 +74,9 @@ writes an eFuse. Secure Boot and flash encryption stay off.
 - The layout needs a test on a board of each chip before the first release.
   [Generic development boards](../../examples/boards/README.md#test-the-bootloader-layout-on-a-board)
   gives the commands. In the emulator, the continuous integration starts the
-  ESP32-S3 and ESP32-C3 images. It does not start the ESP32-C6 image, because
-  the emulator reads DIO flash incorrectly on this chip
+  three images. The ESP32-C6 test stops at the first line of the firmware,
+  because the emulator reads DIO flash incorrectly on this chip and the storage
+  does not mount
   ([platforms#130](https://github.com/xila-project/platforms/issues/130)).
 
 ## References

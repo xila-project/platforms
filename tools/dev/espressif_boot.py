@@ -1,11 +1,12 @@
 """Check the boot chain of a board flash image in QEMU.
 
-    espressif_boot.py QEMU MACHINE LAYOUT FLASH_IMAGE RUNS_DIRECTORY
+    espressif_boot.py [--last-line LINE] QEMU MACHINE LAYOUT FLASH_IMAGE RUNS_DIRECTORY
 
 FLASH_IMAGE is the merged flash image of the board: the bootloader, the
 partition table and the firmware. The bootloader must read the partition table
-and load the firmware at the offset of LAYOUT. The firmware must then mount the
-storage partition. The test stops there: the emulator has no radio.
+and load the firmware at the offset of LAYOUT. The firmware must then print
+LINE, by default the line after the mount of the storage partition. The test
+stops there: the emulator has no radio.
 """
 
 import argparse
@@ -32,6 +33,7 @@ def main():
     parser.add_argument("layout", type=Path)
     parser.add_argument("image", type=Path)
     parser.add_argument("runs", type=Path)
+    parser.add_argument("--last-line", default=MOUNTED)
     arguments = parser.parse_args()
 
     loaded = f"Loaded app from partition at offset {firmware_offset(arguments.layout):#x}"
@@ -51,14 +53,14 @@ def main():
         try:
             deadline = time.monotonic() + BOOT_TIMEOUT
             while time.monotonic() < deadline and emulator.poll() is None:
-                if log.exists() and MOUNTED in log.read_text(errors="replace"):
+                if log.exists() and arguments.last_line in log.read_text(errors="replace"):
                     break
                 time.sleep(0.2)
         finally:
             emulator.kill()
             emulator.wait()
     text = log.read_text(errors="replace") if log.exists() else ""
-    for marker in (loaded, MOUNTED):
+    for marker in (loaded, arguments.last_line):
         if marker not in text:
             print(text[-4000:], file=sys.stderr)
             raise SystemExit(f"{log}: no line {marker!r}")
