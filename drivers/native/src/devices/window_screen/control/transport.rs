@@ -1,10 +1,11 @@
+#[cfg(unix)]
+use std::os::unix::{
+    fs::{FileTypeExt, MetadataExt, PermissionsExt},
+    net::{UnixListener, UnixStream},
+};
 use std::{
     fs,
     io::{Read, Write},
-    os::unix::{
-        fs::{FileTypeExt, MetadataExt, PermissionsExt},
-        net::{UnixListener, UnixStream},
-    },
     path::PathBuf,
     sync::{
         Arc,
@@ -15,6 +16,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(windows)]
+use uds_windows::{UnixListener, UnixStream};
+
+use super::endpoint::endpoint_path;
 use debug_protocol::{MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES};
 
 const MAX_TRANSPORT_RESPONSE_BYTES: usize =
@@ -68,37 +73,24 @@ impl Drop for ControlServer {
     }
 }
 
-pub fn endpoint_path() -> Result<PathBuf, String> {
-    let uid = unsafe { libc::geteuid() };
-    let directory = std::env::temp_dir().join(format!("xila-debug-{uid}"));
-    match fs::create_dir(&directory) {
-        Ok(()) => fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))
-            .map_err(|error| format!("Failed to secure runtime directory: {error}"))?,
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            let metadata = fs::symlink_metadata(&directory)
-                .map_err(|error| format!("Failed to inspect runtime directory: {error}"))?;
-            if !metadata.is_dir() || metadata.uid() != uid || metadata.mode() & 0o077 != 0 {
-                return Err("Debug runtime directory is not private to the current user.".into());
-            }
-        }
-        Err(error) => return Err(format!("Failed to create debug runtime directory: {error}")),
-    }
+/// Accepts only a socket of the current user, because the caller removes it.
+#[cfg(unix)]
+fn is_own_socket(metadata: &fs::Metadata) -> bool {
+    metadata.file_type().is_socket() && metadata.uid() == unsafe { libc::geteuid() }
+}
 
-    let endpoint = std::env::var_os("XILA_UI_CONTROL_ENDPOINT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| directory.join("control.sock"));
-    if endpoint.parent() != Some(directory.as_path()) {
-        return Err(
-            "XILA_UI_CONTROL_ENDPOINT must be inside the private runtime directory.".into(),
-        );
-    }
-    Ok(endpoint)
+/// Windows stores a socket as a file with a reparse point.
+#[cfg(windows)]
+fn is_own_socket(metadata: &fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    metadata.is_file() && metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
 }
 
 fn bind_private_endpoint(endpoint: &std::path::Path) -> Result<UnixListener, String> {
     if let Ok(metadata) = fs::symlink_metadata(endpoint) {
-        let owner = metadata.uid();
-        if !metadata.file_type().is_socket() || owner != unsafe { libc::geteuid() } {
+        if !is_own_socket(&metadata) {
             return Err("Refusing to replace an unowned or non-socket endpoint.".into());
         }
         match UnixStream::connect(endpoint) {
@@ -113,6 +105,7 @@ fn bind_private_endpoint(endpoint: &std::path::Path) -> Result<UnixListener, Str
 
     let listener = UnixListener::bind(endpoint)
         .map_err(|error| format!("Failed to bind debug endpoint: {error}"))?;
+    #[cfg(unix)]
     fs::set_permissions(endpoint, fs::Permissions::from_mode(0o600))
         .map_err(|error| format!("Failed to secure debug endpoint: {error}"))?;
     Ok(listener)
@@ -248,8 +241,9 @@ fn write_response(stream: &mut UnixStream, response: &[u8], stop: &AtomicBool) {
         match stream.write(&response[offset..]) {
             Ok(0) => return,
             Ok(length) => offset += length,
+            // macOS takes 8 KiB at a time, and a screenshot has 2 MB.
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                thread::sleep(Duration::from_millis(10));
+                thread::sleep(Duration::from_millis(1));
             }
             Err(_) => return,
         }
@@ -260,6 +254,26 @@ fn write_response(stream: &mut UnixStream, response: &[u8], stop: &AtomicBool) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_new_endpoint_replaces_only_a_socket_without_a_listener() {
+        let directory = std::env::temp_dir().join(format!("xila-endpoint-{}", std::process::id()));
+        fs::create_dir(&directory).unwrap();
+        let endpoint = directory.join("socket");
+
+        let listener = bind_private_endpoint(&endpoint).unwrap();
+        assert!(bind_private_endpoint(&endpoint).is_err());
+        // The socket stays when a process ends.
+        drop(listener);
+        drop(bind_private_endpoint(&endpoint).unwrap());
+
+        fs::remove_file(&endpoint).unwrap();
+        fs::write(&endpoint, "text").unwrap();
+        assert!(bind_private_endpoint(&endpoint).is_err());
+        assert_eq!(fs::read_to_string(&endpoint).unwrap(), "text");
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[cfg(unix)]
     #[test]
     fn endpoint_directory_is_private_and_stable() {
         let endpoint = endpoint_path().unwrap();

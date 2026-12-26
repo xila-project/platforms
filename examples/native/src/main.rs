@@ -41,18 +41,17 @@ async fn main(task_manager: &'static xila::task::Manager) {
     use xila::executable;
     use xila::executable::Standard;
     use xila::executable::mount_executables;
-    use xila::file_system::AccessFlags;
     use xila::graphics::{self, screenshot::SCREEN_SNAPSHOT_MAX_PIXELS};
     use xila::log;
-    use xila::network::{self, ADD_DNS_SERVER, ADD_IP_ADDRESS, ADD_ROUTE};
+    use xila::network;
     use xila::users;
     use xila::virtual_file_system;
-    use xila::virtual_file_system::File;
 
     #[cfg(feature = "terminal-interrupt")]
     drivers_std::console::INTERRUPT.initialize(task_manager);
     drivers_std::console::install_terminal_restore_hook();
     power::install_signal_handlers();
+    drivers_std::console::enable_escape_sequences();
 
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let config = match cli::parse(arguments.iter().map(String::as_str)) {
@@ -107,6 +106,14 @@ async fn main(task_manager: &'static xila::task::Manager) {
     #[cfg(feature = "log-ring")]
     startup::install_log_ring();
     log::initialize(&drivers_std::log::Logger).unwrap();
+
+    // The network needs a TAP interface, which only Linux has (platforms#34).
+    let networking = config.networking && cfg!(target_os = "linux");
+    if config.networking && !networking {
+        log::information!(
+            "The network is available only on Linux for now. Xila starts without a network."
+        );
+    }
 
     let (users_manager, time_manager) = startup::initialize_users_and_time().unwrap();
 
@@ -178,7 +185,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
             if let Some(mut runner) = event_runner {
                 task_manager
                     .spawn(task, "Event Loop", None, async move |_| {
-                        runner.run().await;
+                        runner.run(power::request_power_off).await;
                     })
                     .await
                     .unwrap();
@@ -265,7 +272,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .await
         .expect("Failed to mount the virtual GPIO lines");
 
-    #[cfg(unix)]
     if graphics_manager.is_some() {
         virtual_file_system::hierarchy::ignore_already_exists_error(
             virtual_file_system
@@ -437,7 +443,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 )
                 .await
                 .expect("Failed to mount HTTPS client device");
-                if config.networking
+                if networking
                     && let Err(error) = network::sntp::Service::new(
                         task_manager,
                         network_manager,
@@ -461,7 +467,12 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .await
         .expect("Failed to mount the MQTT client device");
 
-    if config.networking {
+    #[cfg(target_os = "linux")]
+    if networking {
+        use xila::file_system::AccessFlags;
+        use xila::network::{ADD_DNS_SERVER, ADD_IP_ADDRESS, ADD_ROUTE};
+        use xila::virtual_file_system::File;
+
         let (interface_device, controller_device) =
             drivers_std::tuntap::new(&config.interface_name, false, true)
                 .expect("Failed to create network interface.");
@@ -544,7 +555,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
             users_manager,
             virtual_file_system,
             graphics_manager,
-            network_manager: (config.networking || config.mock_wifi).then_some(network_manager),
+            network_manager: (networking || config.mock_wifi).then_some(network_manager),
             formats: native_executables::FORMATS,
             time_manager,
         }));
@@ -592,13 +603,14 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 &"/applications/executables/package",
                 package::PackageExecutable
             ),
+            // The stack switch of the C sample exists only on Linux.
+            #[cfg(target_os = "linux")]
             (&"/applications/executables/c_demo", c_demo::CDemoExecutable),
             #[cfg(feature = "development_transfer")]
             (
                 &"/applications/executables/transfer",
                 transfer_application::TransferExecutable
             ),
-            #[cfg(unix)]
             (
                 &"/applications/executables/debug",
                 debug_application::DebugExecutable
@@ -662,9 +674,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // Headless sessions have no physical input with which to open the Debug
     // application. Start its subsystem-backed transport before the shell so
     // a host agent can inspect and control the UI immediately after boot.
-    if config.interface == cli::InterfaceMode::Graphical
-        && config.display_driver == cli::DisplayDriver::Headless
-    {
+    if config.interface == cli::InterfaceMode::Graphical && config.debug_transport {
         let debug_standard = Standard::open(
             &"/devices/standard_io/null",
             &"/devices/standard_io/null",

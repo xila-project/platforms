@@ -7,6 +7,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+// The linker of Windows requires this symbol also for functions that nobody calls.
+#[cfg(windows)]
+drivers_std::memory::instantiate_global_allocator!();
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const RATE: u32 = 48_000;
     const FRAMES: usize = 128;

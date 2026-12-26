@@ -552,6 +552,9 @@ async fn ensure_vfs_directory(
 mod tests {
     use super::*;
 
+    /// An absolute path of this system.
+    const HOST: &str = if cfg!(windows) { "C:/mnt" } else { "/mnt" };
+
     #[test]
     fn parses_repeated_mounts_environment_and_app_arguments() {
         let config = parse_args([
@@ -560,8 +563,8 @@ mod tests {
             "state.img",
             "--seed=base.img",
             "--mount",
-            "host=/mnt/in,xila=/input,ro,uid=12,gid=13,file_mode=0444,directory_mode=0555",
-            "--mount=host=/mnt/out,xila=/output,rw",
+            &format!("host={HOST},xila=/input,ro,uid=12,gid=13,file_mode=0444,directory_mode=0555"),
+            &format!("--mount=host={HOST},xila=/output,rw"),
             "--env",
             "MODE=production",
             "--network=none",
@@ -639,7 +642,7 @@ mod tests {
             "shell.img",
             "--network=none",
             "--mount",
-            "host=/mnt/apps,xila=/apps,ro",
+            &format!("host={HOST},xila=/apps,ro"),
             "--env",
             "MODE=development",
         ])

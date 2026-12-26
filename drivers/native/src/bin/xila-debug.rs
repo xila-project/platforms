@@ -1,20 +1,18 @@
-#[cfg(unix)]
 #[path = "xila-debug/text.rs"]
 mod text;
 
 use std::io::{BufReader, Read, Write};
 
-#[cfg(unix)]
 #[path = "xila-debug/connection.rs"]
 mod connection;
-#[cfg(unix)]
+#[path = "../devices/window_screen/control/endpoint.rs"]
+mod endpoint;
 #[path = "xila-debug/selector.rs"]
 mod selector;
-#[cfg(unix)]
 #[path = "xila-debug/wait.rs"]
 mod wait;
 
-use drivers_native::window_screen::control::protocol::{InputState, Request};
+use debug_protocol::{InputState, Request};
 
 fn main() {
     match run() {
@@ -62,11 +60,9 @@ fn run() -> Result<bool, String> {
     }
 
     let operation = arguments.next().ok_or_else(usage)?;
-    #[cfg(unix)]
     if operation == "wait-for" {
         return wait::run(endpoint, arguments, timeout_explicit.then_some(timeout_ms));
     }
-    #[cfg(unix)]
     if operation == "find" {
         return selector::find(endpoint, arguments, timeout_ms);
     }
@@ -79,110 +75,100 @@ fn run() -> Result<bool, String> {
         return Err(usage());
     }
 
-    #[cfg(unix)]
-    {
-        let endpoint = endpoint.unwrap_or_else(|| {
-            drivers_native::window_screen::control::transport::endpoint_path().unwrap_or_else(
-                |error| {
-                    eprintln!("xila-debug: {error}");
-                    std::process::exit(2);
-                },
-            )
-        });
-        if let Request::Text { text } = &request {
-            if let Err(error) = debug_protocol::validate_request(&request) {
-                println!(
-                    "{}",
-                    serde_json::json!({"ok": false, "error": {"code": error.code(), "message": "Request validation failed.", "confirmed_queued_bytes": 0, "last_request_status": "not_queued"}})
-                );
-                return Ok(false);
-            }
-            return Ok(text::send(
-                &endpoint,
-                text,
-                std::time::Duration::from_millis(timeout_ms),
-            ));
-        }
-        let mut stream = connection::Connection::new(
-            &endpoint,
-            std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms),
-        )
-        .map_err(|error| format!("Cannot connect to {}: {error}", endpoint.display()))?;
-        let mut bytes = serde_json::to_vec(&request).map_err(|error| error.to_string())?;
-        bytes.push(b'\n');
-        stream
-            .write_all(&bytes)
-            .map_err(|error| format!("Failed to send request: {error}"))?;
-
-        let mut reader = BufReader::new(stream);
-        let mut header = Vec::new();
-        loop {
-            let mut byte = [0];
-            reader
-                .read_exact(&mut byte)
-                .map_err(|error| format!("Failed to read response header: {error}"))?;
-            if byte[0] == b'\n' {
-                break;
-            }
-            if header.len() + 1 >= debug_protocol::MAX_RESPONSE_BYTES {
-                return Err("Response header exceeds the 64 KiB limit".into());
-            }
-            header.push(byte[0]);
-        }
-        let value: serde_json::Value = serde_json::from_slice(&header)
-            .map_err(|error| format!("Invalid response: {error}"))?;
-        let payload_bytes = value
-            .pointer("/result/payload_bytes")
-            .and_then(serde_json::Value::as_u64)
-            .map(usize::try_from)
-            .transpose()
-            .map_err(|_| "Invalid screenshot payload length")?
-            .unwrap_or(0);
-        if payload_bytes > debug_protocol::MAX_SCREENSHOT_BYTES {
-            return Err("Screenshot payload exceeds the 8 MiB limit".into());
-        }
-        if value["ok"] != true {
-            if payload_bytes != 0 {
-                return Err("Unexpected payload in an error response".into());
-            }
-            println!("{}", String::from_utf8_lossy(&header));
+    let endpoint = endpoint.unwrap_or_else(|| {
+        endpoint::endpoint_path().unwrap_or_else(|error| {
+            eprintln!("xila-debug: {error}");
+            std::process::exit(2);
+        })
+    });
+    if let Request::Text { text } = &request {
+        if let Err(error) = debug_protocol::validate_request(&request) {
+            println!(
+                "{}",
+                serde_json::json!({"ok": false, "error": {"code": error.code(), "message": "Request validation failed.", "confirmed_queued_bytes": 0, "last_request_status": "not_queued"}})
+            );
             return Ok(false);
         }
-        if let Some(path) = screenshot_path {
-            let metadata: debug_protocol::ScreenshotMetadata = serde_json::from_value(
-                value
-                    .get("result")
-                    .cloned()
-                    .ok_or("Screenshot response has no metadata")?,
-            )
-            .map_err(|error| format!("Invalid screenshot metadata: {error}"))?;
-            debug_protocol::validate_screenshot_metadata(metadata)
-                .map_err(|_| "Invalid screenshot dimensions or payload length")?;
-            if metadata.payload_bytes != payload_bytes
-                || metadata.format != debug_protocol::ScreenshotPixelFormat::Rgba8888
-            {
-                return Err("Unsupported screenshot pixel format or payload length".into());
-            }
-            let mut pixels = vec![0; payload_bytes];
-            reader
-                .read_exact(&mut pixels)
-                .map_err(|error| format!("Truncated screenshot payload: {error}"))?;
-            write_png(&path, metadata.width, metadata.height, &pixels)?;
-            println!("{}", String::from_utf8_lossy(&header));
-            eprintln!("Screenshot written to {path}");
-        } else {
-            if payload_bytes != 0 {
-                return Err("Unexpected binary payload in non-screenshot response".into());
-            }
-            println!("{}", String::from_utf8_lossy(&header));
+        return Ok(text::send(
+            &endpoint,
+            text,
+            std::time::Duration::from_millis(timeout_ms),
+        ));
+    }
+    let mut stream = connection::Connection::new(
+        &endpoint,
+        std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms),
+    )
+    .map_err(|error| format!("Cannot connect to {}: {error}", endpoint.display()))?;
+    let mut bytes = serde_json::to_vec(&request).map_err(|error| error.to_string())?;
+    bytes.push(b'\n');
+    stream
+        .write_all(&bytes)
+        .map_err(|error| format!("Failed to send request: {error}"))?;
+
+    let mut reader = BufReader::new(stream);
+    let mut header = Vec::new();
+    loop {
+        let mut byte = [0];
+        reader
+            .read_exact(&mut byte)
+            .map_err(|error| format!("Failed to read response header: {error}"))?;
+        if byte[0] == b'\n' {
+            break;
         }
-        Ok(value["ok"] == true)
+        if header.len() + 1 >= debug_protocol::MAX_RESPONSE_BYTES {
+            return Err("Response header exceeds the 64 KiB limit".into());
+        }
+        header.push(byte[0]);
     }
-    #[cfg(not(unix))]
-    {
-        let _ = endpoint;
-        Err("The native control client is not available on this platform yet.".into())
+    let value: serde_json::Value =
+        serde_json::from_slice(&header).map_err(|error| format!("Invalid response: {error}"))?;
+    let payload_bytes = value
+        .pointer("/result/payload_bytes")
+        .and_then(serde_json::Value::as_u64)
+        .map(usize::try_from)
+        .transpose()
+        .map_err(|_| "Invalid screenshot payload length")?
+        .unwrap_or(0);
+    if payload_bytes > debug_protocol::MAX_SCREENSHOT_BYTES {
+        return Err("Screenshot payload exceeds the 8 MiB limit".into());
     }
+    if value["ok"] != true {
+        if payload_bytes != 0 {
+            return Err("Unexpected payload in an error response".into());
+        }
+        println!("{}", String::from_utf8_lossy(&header));
+        return Ok(false);
+    }
+    if let Some(path) = screenshot_path {
+        let metadata: debug_protocol::ScreenshotMetadata = serde_json::from_value(
+            value
+                .get("result")
+                .cloned()
+                .ok_or("Screenshot response has no metadata")?,
+        )
+        .map_err(|error| format!("Invalid screenshot metadata: {error}"))?;
+        debug_protocol::validate_screenshot_metadata(metadata)
+            .map_err(|_| "Invalid screenshot dimensions or payload length")?;
+        if metadata.payload_bytes != payload_bytes
+            || metadata.format != debug_protocol::ScreenshotPixelFormat::Rgba8888
+        {
+            return Err("Unsupported screenshot pixel format or payload length".into());
+        }
+        let mut pixels = vec![0; payload_bytes];
+        reader
+            .read_exact(&mut pixels)
+            .map_err(|error| format!("Truncated screenshot payload: {error}"))?;
+        write_png(&path, metadata.width, metadata.height, &pixels)?;
+        println!("{}", String::from_utf8_lossy(&header));
+        eprintln!("Screenshot written to {path}");
+    } else {
+        if payload_bytes != 0 {
+            return Err("Unexpected binary payload in non-screenshot response".into());
+        }
+        println!("{}", String::from_utf8_lossy(&header));
+    }
+    Ok(value["ok"] == true)
 }
 
 fn write_png(path: &str, width: u16, height: u16, pixels: &[u8]) -> Result<(), String> {
@@ -206,7 +192,6 @@ fn parse_operation(
     match operation {
         "diagnostics" => Ok(Request::Diagnostics),
         "capabilities" => Ok(Request::Capabilities),
-        #[cfg(unix)]
         "click" => {
             let selector = selector::Selector::parse(arguments)?;
             selector.click_request()

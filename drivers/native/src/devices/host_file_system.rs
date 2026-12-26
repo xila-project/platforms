@@ -32,10 +32,8 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-#[cfg(any(unix, windows))]
-use cap_std::fs::MetadataExt;
 #[cfg(unix)]
-use cap_std::fs::OpenOptionsExt;
+use cap_std::fs::{MetadataExt, OpenOptionsExt};
 use cap_std::{
     ambient_authority,
     fs::{Dir, OpenOptions, ReadDir},
@@ -265,7 +263,15 @@ impl HostFileSystem {
             return Err(io_error::Kind::InvalidArgument);
         }
         let target = symlink_target(target)?;
-        directory.symlink(target, link).map_err(map_io_error)
+        #[cfg(unix)]
+        return directory.symlink(target, link).map_err(map_io_error);
+        // Windows has two types of links, for files and for directories, and only
+        // an administrator or a computer in developer mode can create them.
+        #[cfg(not(unix))]
+        {
+            let _ = (directory, target, link);
+            Err(io_error::Kind::Unsupported)
+        }
     }
 
     /// The pinned host directory of a parent context opened by this filesystem.
@@ -297,6 +303,7 @@ impl HostFileSystem {
     }
 
     fn open_options(&self) -> OpenOptions {
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut options = OpenOptions::new();
         #[cfg(unix)]
         options.custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW | libc::O_NOCTTY);
@@ -623,11 +630,8 @@ fn stable_inode(metadata: &cap_std::fs::Metadata) -> Option<u64> {
     {
         Some(MetadataExt::ino(metadata))
     }
-    #[cfg(windows)]
-    {
-        MetadataExt::file_index(metadata)
-    }
-    #[cfg(not(any(unix, windows)))]
+    // The standard library gives this value on Windows only in the nightly channel.
+    #[cfg(not(unix))]
     {
         let _ = metadata;
         None
@@ -639,11 +643,8 @@ fn link_count(metadata: &cap_std::fs::Metadata) -> Option<u64> {
     {
         Some(MetadataExt::nlink(metadata))
     }
-    #[cfg(windows)]
-    {
-        MetadataExt::number_of_links(metadata).map(u64::from)
-    }
-    #[cfg(not(any(unix, windows)))]
+    // The standard library gives this value on Windows only in the nightly channel.
+    #[cfg(not(unix))]
     {
         let _ = metadata;
         None
@@ -1346,7 +1347,9 @@ impl MountOperations for HostFileSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use file_system::{AccessFlags, AttributeFlags, CreateFlags, Flags};
+    #[cfg(target_os = "linux")]
+    use file_system::CreateFlags;
+    use file_system::{AccessFlags, AttributeFlags, Flags};
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1579,6 +1582,7 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
+    #[cfg(unix)]
     #[test]
     fn reports_stable_inode_and_synthetic_identity() {
         let root = temp_root();
@@ -1610,6 +1614,7 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlink_metadata_payload_and_directory_entry_are_no_follow() {
         let root = temp_root();
@@ -1669,13 +1674,17 @@ mod tests {
     fn satisfies_generic_filesystem_metadata_contract() {
         let root = temp_root();
         let filesystem = HostFileSystem::open(&root, HostFileSystemOptions::default()).unwrap();
+        let identity = if cfg!(unix) {
+            AttributeFlags::Inode | AttributeFlags::Links
+        } else {
+            AttributeFlags::empty()
+        };
         testing_support::file_system_tests::test_attribute_operations_with_capabilities(
             &filesystem,
             testing_support::file_system_tests::FileSystemTestCapabilities {
-                readable: AttributeFlags::Inode
+                readable: identity
                     | AttributeFlags::Kind
                     | AttributeFlags::Size
-                    | AttributeFlags::Links
                     | AttributeFlags::ModificationTime
                     | AttributeFlags::AccessTime
                     | AttributeFlags::Permissions
@@ -2618,6 +2627,7 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
+    #[cfg(unix)]
     #[test]
     fn create_symlink_handles_creation_attributes() {
         let root = temp_root();

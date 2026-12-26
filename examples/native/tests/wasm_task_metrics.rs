@@ -8,6 +8,10 @@
 
 testing_support::instantiate_global_allocator!();
 
+// Its C symbols are necessary to link the graphics library.
+#[cfg(windows)]
+use drivers_std as _;
+
 use std::num::NonZeroU32;
 
 use wasm::{GlobalStore, WasiContext, add_task_metrics_to_linker, execution::run};

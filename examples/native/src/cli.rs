@@ -25,12 +25,14 @@ pub struct Config {
     pub networking: bool,
     pub mock_wifi: bool,
     pub display_driver: DisplayDriver,
+    pub debug_transport: bool,
     pub resolution: (i16, i16),
     pub disk_path: String,
     #[cfg(feature = "crash")]
     pub crash_file: Option<String>,
     pub seed_image: String,
     pub disk_size: u64,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub interface_name: String,
 }
 
@@ -50,6 +52,9 @@ struct Arguments<'a> {
     /// Select the graphical output driver.
     #[arg(long = "display-driver", conflicts_with = "terminal", value_parser = parse_display_driver)]
     display_driver: Option<DisplayDriver>,
+    /// Start the Debug application in the background (always on with the headless driver).
+    #[arg(long = "debug-transport", conflicts_with = "terminal")]
+    debug_transport: bool,
     /// Enable networking (default).
     #[arg(short = 'n', long = "network", conflicts_with = "no_network")]
     network: bool,
@@ -128,6 +133,8 @@ where
         networking: arguments.network || !arguments.no_network,
         mock_wifi: arguments.mock_wifi,
         display_driver: arguments.display_driver.unwrap_or_default(),
+        debug_transport: arguments.debug_transport
+            || arguments.display_driver == Some(DisplayDriver::Headless),
         resolution: arguments.resolution,
         disk_path: arguments.disk_path.to_string(),
         #[cfg(feature = "crash")]
@@ -191,6 +198,8 @@ mod tests {
     fn parses_headless_display_driver() {
         let config = parse(["--display-driver", "headless"]).unwrap();
         assert_eq!(config.display_driver, DisplayDriver::Headless);
+        assert!(config.debug_transport);
+        assert!(!parse([] as [&str; 0]).unwrap().debug_transport);
         assert_eq!(
             parse(["--display-driver", "native"])
                 .unwrap()
