@@ -61,6 +61,7 @@ messages. The texts are those of the English locale.
 | --- | --- | --- |
 | `package: response from <host> failed: Permission denied` | No anchor in `/system/trust/anchors` validates the certificate chain of `<host>`. For example, the set does not contain the root of the host. An anchor file with an invalid signature and an expired certificate give the same message. | Compare `<host>` with the table above. Add its root to the set (see "Update the anchors"). |
 | `package: response from <host> failed: Invalid state for operation` | The clock has no valid network time. The log contains `TLS: failed to get current time`. | Connect the board to a network that reaches its time server, wait for the synchronization and try again. |
+| `package: response from <host> failed: Invalid state for operation` | The network time is before the lower limit that a verified certificate gave. The log contains `TLS: the network time` and `is before the limit`. | Correct the time server first. If the limit is in the future, remove `/system/trust/minimum_time` as root and restart the board. |
 
 The message starts with `response from`, because the HTTPS device accepts the
 request first and reports the TLS error on the next read. A host without an
