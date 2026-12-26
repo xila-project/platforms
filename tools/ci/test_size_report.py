@@ -12,7 +12,7 @@ from unittest import mock
 
 import feature_size
 import size_report
-from workflow_jobs import ci_jobs
+from workflow_jobs import board_jobs, ci_jobs
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -391,24 +391,13 @@ class RepositoryBudgets(unittest.TestCase):
         self.assertTrue(self.boards)
 
     def test_the_budgets_cover_the_boards_that_ci_reports(self):
-        jobs = ci_jobs()
-        reported = {
-            row["board"]
-            for job in ("espressif-boards", "raspberry-pi-boards")
-            for row in jobs[job]["strategy"]["matrix"]["include"]
-            if row.get("size-report")
-        }
-        reported.update(
-            row["size-report"] for row in jobs["espressif-emulator"]["strategy"]["matrix"]["include"]
-            if row.get("size-report")
-        )
-        reported.update(("nano-33-ble", "stm32f746g-discovery"))
-        self.assertEqual(set(self.boards), reported)
+        reported = [job["BOARD"] for job in board_jobs().values() if job.get("SIZE_REPORT")]
+        reported += ["nano-33-ble", "raspberry-pi-pico-2-w", "stm32f746g-discovery"]
+        self.assertCountEqual(self.boards, reported)
 
     def test_the_ci_jobs_report_before_they_end(self):
         jobs = ci_jobs()
-        for name in ("nano-33-ble", "stm32f746g-discovery", "espressif-boards", "espressif-emulator",
-                     "raspberry-pi-boards"):
+        for name in ("nano-33-ble", "raspberry-pi-pico-2-w", "stm32f746g-discovery", *board_jobs()):
             job = jobs[name]
             self.assertEqual(job["permissions"], {"contents": "read", "actions": "read"})
             commands = [step["run"] for step in job["steps"] if "run" in step]

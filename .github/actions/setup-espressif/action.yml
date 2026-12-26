@@ -13,6 +13,12 @@ inputs:
 runs:
   using: composite
   steps:
+    # Firmware from the build cache is then the same as firmware from a clean build.
+    - name: "Setup | Keep incremental compilation off"
+      shell: bash
+      run: |
+        echo 'MBX_EAGER_INCREMENTAL=0' >> "$GITHUB_ENV"
+        echo 'MBX_SHARED_INCREMENTAL=0' >> "$GITHUB_ENV"
     - name: "Setup | Espressif toolchain cache key"
       if: ${{ inputs.xtensa == 'true' }}
       id: pins

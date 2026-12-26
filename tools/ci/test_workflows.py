@@ -14,7 +14,7 @@ import yaml
 
 from locked_revision import locked_revision
 from validate_espressif_images import validate_image
-from workflow_jobs import ci_jobs
+from workflow_jobs import board_jobs, ci_jobs
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,9 +31,8 @@ BRANCH_RULE_JOBS = {
     'nano-33-ble': 'Build / Arduino Nano 33 BLE',
     'browser': 'Build & Test / Browser platform',
 }
-# The board jobs that a pull request can skip, and the only paths that skip
-# them: no board build reads these paths (decision 0089).
-BOARD_JOBS = {'stm32f746g-discovery', 'espressif-emulator', 'espressif-boards', 'raspberry-pi-boards'}
+# The only paths that skip the board jobs of a pull request: no board build reads
+# these paths (decision 0089).
 BOARD_IGNORED_PATHS = [
     'drivers/std/**',
     'drivers/wasm/**',
@@ -727,14 +726,14 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         # CI must measure the features that the releases build (decisions 0061
         # and 0088).
         ci = tomllib.loads(read('mise.ci.toml'))['tasks']
-        rows = ci_jobs()['espressif-boards']['strategy']['matrix']['include']
+        tasks = [task for job in board_jobs().values() for task in job['TASKS']]
         for board in ('esp32-generic', 'esp32-s3-generic', 'esp32-c6-generic'):
             with self.subTest(board=board):
                 build = f'build:{board}'
                 features = '--features development_transfer'
                 self.assertIn(f'{build} {features}', ci[f'release:{board}']['depends'])
                 self.assertEqual(
-                    [row['task'] for row in rows if row['task'].startswith(build)],
+                    [task for task in tasks if task.startswith(build)],
                     [f'{build} -- {features}'],
                 )
         # CI runs the WT32-SC01 release task itself. The literal load check
@@ -808,9 +807,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                                         'workflow_call': None})
         # The caller has its own group. The same group would cancel the call.
         self.assertEqual(boards['concurrency']['group'], 'boards-${{ github.ref }}')
-        self.assertEqual(set(boards['jobs']), BOARD_JOBS)
         ci = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']
-        self.assertFalse(set(ci) & BOARD_JOBS)
+        self.assertFalse(set(ci) & set(boards['jobs']))
         # Each other event builds all boards.
         self.assertEqual(ci['boards']['uses'], './.github/workflows/boards.yml')
         for name in ('boards', 'board-release'):
@@ -908,13 +906,10 @@ class PlatformWorkflowPolicy(unittest.TestCase):
     def test_board_release_files_reach_the_workspace_collector(self):
         jobs = ci_jobs()
         nano = jobs['nano-33-ble']
-        espressif = jobs['espressif-boards']
-        self.assertEqual(
-            {row['task'] for row in espressif['strategy']['matrix']['include']
-             if row['task'].startswith('release:')},
-            {'release:wt32-sc01', 'release:wt32-sc01-plus'},
-        )
-        for job in (nano, espressif):
+        released = {name: job['TASKS'] for name, job in board_jobs().items() if job.get('RELEASE')}
+        self.assertEqual(released, {'wt32-sc01': ['release:wt32-sc01'],
+                                    'wt32-sc01-plus': ['release:wt32-sc01-plus']})
+        for job in (nano, *(jobs[name] for name in released)):
             upload = next(step for step in job['steps']
                           if step.get('uses', '').startswith('actions/upload-artifact@'))
             self.assertTrue(upload['with']['name'].startswith('xila-board-'))
@@ -930,7 +925,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         # The workspace release accepts no unknown file in the CI bundles, so
         # only the development release puts the inventory beside the images.
         jobs = ci_jobs()
-        for name in ('nano-33-ble', 'espressif-boards'):
+        for name in ('nano-33-ble', 'wt32-sc01', 'wt32-sc01-plus'):
             commands = [step['run'] for step in jobs[name]['steps']
                         if 'release:inventory' in step.get('run', '')]
             self.assertEqual(len(commands), 1, name)
@@ -999,27 +994,51 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertIn('cache-mode: target', ci)
         self.assertIn('cache-mode: objects', read('.github/workflows/demo.yml'))
 
-    def test_espressif_emulator_job_is_advisory_and_uses_pinned_tasks(self):
-        job = ci_jobs()['espressif-emulator']
-        matrix = job['strategy']['matrix']['include']
-        self.assertEqual({row['chip']: row['task'] for row in matrix}, {
-            'esp32s3': 'test:esp32-s3-qemu',
-            'esp32c3': 'test:esp32-c3-qemu',
-            'esp32c6': 'test:esp32-c6-qemu',
+    def test_board_jobs_have_their_own_name_and_no_matrix(self):
+        # GitHub reports a skipped matrix job without the values of its matrix
+        # (decision 0111).
+        jobs = yaml.safe_load(read('.github/workflows/boards.yml'))['jobs']
+        self.assertEqual(len({job['name'] for job in jobs.values()}), len(jobs))
+        for name, job in jobs.items():
+            self.assertNotIn('strategy', job, name)
+            self.assertNotIn('${{', job['name'], name)
+
+    def test_each_task_of_a_board_job_runs_after_a_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mise = Path(directory) / 'mise'
+            mise.write_text('#!/bin/sh\necho "$*" >> "$CALLS"\n[ "$2" != broken ]\n')
+            mise.chmod(0o755)
+            calls = Path(directory) / 'calls'
+            for tasks, status in (('one -- --features two\nthree\n', 0), ('broken with-key\nthree', 1)):
+                calls.write_text('')
+                result = subprocess.run(
+                    ['bash', 'tools/ci/run_tasks.sh'], cwd=ROOT, capture_output=True,
+                    env=os.environ | {'PATH': f"{directory}:{os.environ['PATH']}",
+                                      'CALLS': str(calls), 'TASKS': tasks})
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual(calls.read_text().splitlines(),
+                                 [f'run {task}' for task in tasks.splitlines()])
+
+    def test_espressif_emulator_jobs_use_pinned_tasks(self):
+        emulators = {job['EMULATOR']: job['TASKS'] for job in board_jobs().values() if 'EMULATOR' in job}
+        self.assertEqual(emulators, {
+            'esp32s3': ['test:esp32-s3-qemu', 'test:esp32-s3-qemu-crash'],
+            'esp32c3': ['test:esp32-c3-qemu', 'test:esp32-c3-qemu-panic'],
+            'esp32c6': ['test:esp32-c6-qemu'],
         })
-        # Advisory while the emulator check settles: the branch rule does not name it.
-        self.assertNotIn('espressif-emulator', BRANCH_RULE_JOBS)
+        job = ci_jobs()['esp32-s3-qemu']
         self.assertIn('timeout-minutes', job)
         for step in job['steps']:
-            self.assertRegex(step['name'], r'^(Setup|Test|Report) \| ')
+            self.assertRegex(step['name'], r'^(Setup|Build|Validate|Report) \| ')
             self.assertNotIn('apt-get', step.get('run', ''))
             if 'run' in step:
-                self.assertTrue(step['run'].startswith('mise run '), step['name'])
+                self.assertRegex(step['run'], r'^(mise run |bash tools/ci/run_tasks\.sh$)')
         mise = tomllib.loads(read('mise.toml'))
         for task in ('setup:espressif-rust', 'setup:espressif-emulator',
                      'build:esp32-s3-qemu', 'setup:espressif-riscv-emulator',
-                     'build:esp32-c3-qemu', 'build:esp32-c6-qemu', *(row['task'] for row in matrix)):
-            self.assertIn(task, mise['tasks'])
+                     'build:esp32-c3-qemu', 'build:esp32-c6-qemu',
+                     *(task.split()[0] for job in board_jobs().values() for task in job['TASKS'])):
+            self.assertIn(task, mise['tasks'] | tomllib.loads(read('mise.ci.toml'))['tasks'])
         checkout = next(step for step in job['steps']
                         if step.get('uses', '').startswith('actions/checkout@'))
         self.assertIs(checkout['with'].get('persist-credentials'), False)
@@ -1067,9 +1086,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             {'display'},
             {'graphics'},
         ])
-        jobs = ci_jobs()
-        self.assertIn(task, [row['task'] for row in
-                             jobs['espressif-boards']['strategy']['matrix']['include']])
+        self.assertIn(task, board_jobs()['wt32-sc01-variants']['TASKS'])
 
     def test_every_board_binary_warns_on_unused_public_items(self):
         for manifest in sorted((ROOT / 'examples/boards').glob('*/Cargo.toml')):
@@ -1083,20 +1100,12 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         for board in boards:
             self.assertIn(f'build:{board}', mise['tasks'])
         jobs = ci_jobs()
-        emulated = {row['task'].removeprefix('test:')
-                    for row in jobs['espressif-emulator']['strategy']['matrix']['include']}
-        built = {row['board']
-                 for job in ('espressif-boards', 'raspberry-pi-boards')
-                 for row in jobs[job]['strategy']['matrix']['include']}
-        # Boards of other vendors without a build matrix have a job of their
-        # own, named after them.
-        separate = {'stm32f746g-discovery'}
-        self.assertLessEqual(separate, set(jobs))
-        # Each board is checked in CI once: booted in an emulator or built.
-        self.assertEqual(emulated | built | separate, boards)
-        self.assertFalse(emulated & built)
-        self.assertNotIn('espressif-boards', BRANCH_RULE_JOBS)
-        self.assertNotIn('raspberry-pi-boards', BRANCH_RULE_JOBS)
+        # The job of a board has its name.
+        self.assertLessEqual(boards, set(jobs))
+        for name, job in board_jobs().items():
+            self.assertIn(job['BOARD'], boards, name)
+            for task in job['TASKS']:
+                self.assertTrue(task.split(':')[1].startswith((job['BOARD'], 'espressif-firmware')), task)
 
     def test_raspberry_pi_tasks_share_one_rust_toolchain_request(self):
         mise = tomllib.loads(read('mise.toml'))
@@ -1106,9 +1115,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         rust = mise['task_templates']['cortex-m-rust']['tools']['rust']
         self.assertIn('llvm-tools', rust['components'])
         self.assertIn('thumbv8m.main-none-eabihf', rust['targets'])
-        job = ci_jobs()['raspberry-pi-boards']
-        tasks = {row['task'] for row in job['strategy']['matrix']['include']}
-        self.assertIn('release:raspberry-pi-pico-2-w-image', tasks)
+        commands = [step.get('run') for step in ci_jobs()['raspberry-pi-pico-2-w']['steps']]
+        self.assertIn('mise run release:raspberry-pi-pico-2-w-image', commands)
 
     def test_xila_checkouts_use_locked_revisions(self):
         # Checkouts of Core, Applications and package_manager follow Cargo.lock

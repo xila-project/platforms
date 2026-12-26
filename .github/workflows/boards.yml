@@ -93,260 +93,33 @@ jobs:
           if-no-files-found: ignore
       - name: "Build | STM32F746G-DISCO optional features"
         run: mise run check:stm32f746g-discovery-features
-  # The Espressif jobs cache the toolchain. A matrix row with `cache` also uses
-  # the build cache, and rows with the same value share one entry. The
-  # repository cache limit does not hold an entry for each row.
-  espressif-emulator:
-    # Advisory while the emulator check settles: the branch rule does not name it.
-    name: "Test / ${{ matrix.name }} emulator"
+  # GitHub reports a skipped matrix job without the values of its matrix, so each
+  # check is a job with its own name (decision 0111). The jobs share their steps.
+  # This job also lints the code that the Espressif boards share.
+  esp32-c3-generic:
+    name: "Build / ESP32-C3 development board firmware"
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    permissions:
-      contents: read
-      actions: read
-    env:
-      # Keep incremental compilation off, so that firmware from the build cache
-      # is the same as firmware from a clean build.
-      MBX_EAGER_INCREMENTAL: "0"
-      MBX_SHARED_INCREMENTAL: "0"
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - chip: esp32s3
-            name: ESP32-S3
-            task: test:esp32-s3-qemu
-            cache: esp32s3
-            sdk-packages: ci:packages-espressif-sdk
-          - chip: esp32c3
-            name: ESP32-C3
-            task: test:esp32-c3-qemu
-            size-report: esp32-c3-qemu
-          - chip: esp32c6
-            name: ESP32-C6
-            task: test:esp32-c6-qemu
-            sdk-packages: ci:packages-espressif-sdk-riscv
-    steps:
-      - name: "Setup | Checkout sources"
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: "Setup | Toolchain and build cache"
-        uses: ./.github/actions/setup-espressif
-        with:
-          xtensa: ${{ matrix.chip == 'esp32s3' }}
-          cache-generation: ${{ matrix.cache && format('v1-platforms-{0}', matrix.cache) || '' }}
-      - name: "Setup | Native QEMU libraries"
-        run: mise run ci:packages-espressif
-      - name: "Setup | Native SDK packages"
-        if: matrix.sdk-packages
-        run: mise run ${{ matrix.sdk-packages }}
-      - name: "Setup | Locked npm dependencies"
-        if: matrix.chip == 'esp32s3'
-        run: mise run ci:deps-npm
-      - name: "Test | Boot in QEMU"
-        run: mise run ${{ matrix.task }}
-      - name: "Test | Restart after a panic"
-        if: matrix.chip == 'esp32c3'
-        run: mise run test:esp32-c3-qemu-panic
-      - name: "Test | Retain crash report across reset"
-        if: matrix.chip == 'esp32s3'
-        run: mise run test:esp32-s3-qemu-crash
-      - name: "Report | Download the base branch size report"
-        if: matrix.size-report
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: mise run ci:size-base ${{ matrix.size-report }} target/size-base
-      - name: "Report | Image and static RAM budgets"
-        if: matrix.size-report
-        run: mise run ci:size-report ${{ matrix.size-report }} --base target/size-base
-      - name: "Report | Upload size report"
-        if: always() && matrix.size-report
-        uses: actions/upload-artifact@v7
-        with:
-          name: size-report-${{ matrix.size-report }}
-          path: target/size-report/${{ matrix.size-report }}.json
-          if-no-files-found: ignore
-          retention-days: 30
-      - name: "Report | Upload emulator logs and screenshot"
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.chip }}-emulator
-          path: |
-            target/espressif-emulator/runs/${{ matrix.chip }}.*/uart.log
-            target/espressif-emulator/runs/${{ matrix.chip }}.*/qemu.log
-            target/espressif-emulator/runs/${{ matrix.chip }}.*/screen.png
-            target/espressif-emulator/runs/${{ matrix.chip }}.*/*-kernel.xcr
-  espressif-boards:
-    # Advisory builds of the hardware boards; their boot is checked on the
-    # boards themselves.
-    name: "Build / ${{ matrix.name }} firmware"
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
+    permissions: &board-permissions
       contents: read
       # Read the size report of the base branch from its workflow runs.
       actions: read
     env:
-      # Keep incremental compilation off, so that release files from the build
-      # cache are the same as release files from a clean build.
-      MBX_EAGER_INCREMENTAL: "0"
-      MBX_SHARED_INCREMENTAL: "0"
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - board: esp32-c3-generic
-            name: ESP32-C3 development board
-            xtensa: false
-            graphics: false
-            task: build:esp32-c3-generic
-            size-report: true
-          - board: esp32-c6-generic
-            name: ESP32-C6 development board
-            xtensa: false
-            graphics: false
-            # The features of release:esp32-c6-generic (decision 0088).
-            task: build:esp32-c6-generic -- --features development_transfer
-            size-report: true
-          - board: esp32-s3-generic
-            name: ESP32-S3 development board
-            xtensa: true
-            graphics: false
-            # The features of release:esp32-s3-generic (decision 0088).
-            task: build:esp32-s3-generic -- --features development_transfer
-            size-report: true
-          - board: esp32-generic
-            name: ESP32 development board
-            xtensa: true
-            graphics: false
-            # The features of release:esp32-generic (decision 0088).
-            task: build:esp32-generic -- --features development_transfer
-            size-report: true
-          - board: esp32-generic
-            name: ESP32 development board (Wi-Fi only)
-            xtensa: true
-            graphics: false
-            task: check:esp32-generic-wifi
-          - board: esp32-p4-function-ev-board
-            name: ESP32-P4-Function-EV-Board
-            xtensa: false
-            graphics: false
-            task: build:esp32-p4-function-ev-board
-            size-report: true
-          - board: esp32-p4-function-ev-board
-            name: ESP32-P4-Function-EV-Board (watchdog)
-            xtensa: false
-            graphics: false
-            task: check:esp32-p4-function-ev-board-watchdog
-          - board: wt32-sc01
-            name: WT32-SC01
-            xtensa: true
-            graphics: true
-            task: release:wt32-sc01
-            size-report: true
-            stack-frames: true
-          - board: wt32-sc01
-            name: WT32-SC01 (Wi-Fi only)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-wifi
-          - board: wt32-sc01
-            name: WT32-SC01 (feature removal)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-feature-removal
-          - board: wt32-sc01
-            name: WT32-SC01 (DAC output)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-dac
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus
-            xtensa: true
-            graphics: true
-            task: release:wt32-sc01-plus
-            cache: esp32s3
-            size-report: true
-            stack-frames: true
-          - board: wt32-sc01
-            name: WT32-SC01 (literal loads)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-literal-loads
-            cache: wt32-sc01-literal-loads
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (literal loads)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-literal-loads
-            cache: wt32-sc01-plus-literal-loads
-            # Check stack frames with the HTTPS client enabled.
-            stack-frames: true
-            stack-frames-elf: target/espressif-emulator/wt32-sc01-plus-literal-loads.elf
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (release, literal loads)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-release-literal-loads
-            cache: wt32-sc01-plus-release-literal-loads
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (MQTT without a publisher key)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-mqtt without-key
-            cache: esp32s3
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (MQTT with a publisher key)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-mqtt with-key
-            cache: esp32s3
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (packaged services with TCP and MQTT)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-services
-            cache: esp32s3
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (USB serial)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-usb-serial
-            cache: esp32s3
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (USB human interface)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-usb-human-interface
-            cache: esp32s3
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (I2S node)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-i2s
-            cache: esp32s3
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (I2S board test)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-i2s-board-test
-            cache: esp32s3
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (Improv provisioning)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-improv
-            cache: esp32s3
-          - board: wt32-sc01-plus
-            name: WT32-SC01 Plus (linked C programs)
-            xtensa: true
-            graphics: true
-            task: check:wt32-sc01-plus-native-linked
-            cache: esp32s3
-            sdk-packages: ci:packages-espressif-sdk
-    steps:
+      BOARD: esp32-c3-generic
+      TASKS: |
+        clippy:espressif-firmware
+        build:esp32-c3-generic
+      SIZE_REPORT: "true"
+    # The variables of the job select its steps:
+    # - BOARD: the folder in examples/boards, also the name of its size budget.
+    # - TASKS: one mise task on each line. A job runs all of them, also after a
+    #   failure. The reports read the files of the last task of the board.
+    # - XTENSA, GRAPHICS: install the Xtensa toolchain, the font converter.
+    # - CACHE: use the build cache. Jobs with the same value share one entry,
+    #   because the repository cache limit does not hold an entry for each job.
+    # - SDK_PACKAGES: the task that installs the packages of the native SDK.
+    # - RELEASE, SIZE_REPORT, STACK_FRAMES, EMULATOR: the files to report.
+    steps: &espressif-steps
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
         with:
@@ -354,94 +127,313 @@ jobs:
       - name: "Setup | Toolchain and build cache"
         uses: ./.github/actions/setup-espressif
         with:
-          xtensa: ${{ matrix.xtensa }}
-          cache-generation: ${{ matrix.cache && format('v1-platforms-{0}', matrix.cache) || '' }}
-      - name: "Setup | Native build and flasher dependencies"
+          xtensa: ${{ env.XTENSA == 'true' }}
+          cache-generation: ${{ env.CACHE && format('v1-platforms-{0}', env.CACHE) || '' }}
+      - name: "Setup | Native build, flasher and QEMU packages"
         run: mise run ci:packages-espressif
       - name: "Setup | Native SDK packages"
-        # Boards that link C programs build the native SDK, which needs Zstandard.
-        if: matrix.sdk-packages
-        run: mise run ${{ matrix.sdk-packages }}
+        if: env.SDK_PACKAGES
+        run: mise run "$SDK_PACKAGES"
       - name: "Setup | Locked npm dependencies"
         # Xila's graphics converts its fonts with the locked `lv_font_conv`.
-        if: matrix.graphics
+        if: env.GRAPHICS
         run: mise run ci:deps-npm
-      - name: "Build | ${{ startsWith(matrix.task, 'check:') && 'Firmware check, no release files' || startsWith(matrix.task, 'release:') && 'Release files' || 'Flash image' }}"
-        run: mise run ${{ matrix.task }}
-      # One row is enough: the step lints the code that the boards share.
-      - name: "Lint | Shared Espressif firmware"
-        if: matrix.task == 'build:esp32-c3-generic'
-        run: mise run clippy:espressif-firmware
-      # The documented build of the Sensor Node (platforms#726), after the image of
-      # the release, which is its size baseline.
-      - name: "Build | Sensor Node features and their size"
-        if: matrix.board == 'esp32-s3-generic'
-        run: mise run check:esp32-s3-generic-sensor-node
+      - name: "Build | Board tasks"
+        run: bash tools/ci/run_tasks.sh
       - name: "Report | Upload board release files"
-        if: startsWith(matrix.task, 'release:')
+        if: env.RELEASE
         uses: actions/upload-artifact@v7
         with:
-          name: xila-board-${{ matrix.board }}
-          path: target/board-release/${{ matrix.board }}/
+          name: xila-board-${{ env.BOARD }}
+          path: target/board-release/${{ env.BOARD }}/
           if-no-files-found: error
       # Outside the board release files: the workspace release accepts no other file there.
       - name: "Build | Component inventory of the release files"
-        if: startsWith(matrix.task, 'release:')
-        run: mise run release:inventory ${{ matrix.board }} --output target/inventory
+        if: env.RELEASE
+        run: mise run release:inventory ${{ env.BOARD }} --output target/inventory
       - name: "Report | Upload component inventory"
-        if: startsWith(matrix.task, 'release:')
+        if: env.RELEASE
         uses: actions/upload-artifact@v7
         with:
-          name: inventory-${{ matrix.board }}
+          name: inventory-${{ env.BOARD }}
           path: |
-            target/inventory/${{ matrix.board }}.cdx.json
-            target/inventory/${{ matrix.board }}.licenses.txt
+            target/inventory/${{ env.BOARD }}.cdx.json
+            target/inventory/${{ env.BOARD }}.licenses.txt
           if-no-files-found: error
       - name: "Report | Download the base branch size report"
-        if: matrix.size-report
+        if: env.SIZE_REPORT
         env:
           GH_TOKEN: ${{ github.token }}
-        run: mise run ci:size-base ${{ matrix.board }} target/size-base
+        run: mise run ci:size-base ${{ env.BOARD }} target/size-base
       - name: "Report | Image and static RAM budgets"
-        if: matrix.size-report
-        run: mise run ci:size-report ${{ matrix.board }} --base target/size-base
+        if: env.SIZE_REPORT
+        run: mise run ci:size-report ${{ env.BOARD }} --base target/size-base
       - name: "Report | Upload size report"
-        if: always() && matrix.size-report
+        if: always() && env.SIZE_REPORT
         uses: actions/upload-artifact@v7
         with:
-          name: size-report-${{ matrix.board }}
-          path: target/size-report/${{ matrix.board }}.json
+          name: size-report-${{ env.BOARD }}
+          path: target/size-report/${{ env.BOARD }}.json
           if-no-files-found: ignore
           retention-days: 30
       - name: "Validate | Stack frames"
-        if: matrix.stack-frames
-        run: mise run ci:stack-frames ${{ matrix.board }} ${{ matrix.stack-frames-elf && format('--elf {0}', matrix.stack-frames-elf) || '' }}
+        if: env.STACK_FRAMES
+        run: mise run ci:stack-frames "$BOARD" --elf "$STACK_FRAMES"
       - name: "Build | WT32-SC01 Wasmi fallback ELF"
         # Run after the release reports that use the default firmware ELF.
-        if: matrix.task == 'release:wt32-sc01'
+        if: env.RELEASE && env.BOARD == 'wt32-sc01'
         run: mise run check:wt32-sc01-wasmi
+      - name: "Report | Upload emulator logs and screenshot"
+        if: always() && env.EMULATOR
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.EMULATOR }}-emulator
+          path: |
+            target/espressif-emulator/runs/${{ env.EMULATOR }}.*/uart.log
+            target/espressif-emulator/runs/${{ env.EMULATOR }}.*/qemu.log
+            target/espressif-emulator/runs/${{ env.EMULATOR }}.*/screen.png
+            target/espressif-emulator/runs/${{ env.EMULATOR }}.*/*-kernel.xcr
 
-  raspberry-pi-boards:
-    # Advisory builds: no Raspberry Pi board has booted Xila yet
-    # (platforms#456), and no emulator boots the RP2350.
-    name: "Build / ${{ matrix.name }} firmware"
+  wt32-sc01:
+    name: "Build / WT32-SC01 firmware"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: wt32-sc01
+      TASKS: release:wt32-sc01
+      XTENSA: "true"
+      GRAPHICS: "true"
+      RELEASE: "true"
+      SIZE_REPORT: "true"
+      STACK_FRAMES: target/espressif-emulator/wt32-sc01.elf
+    steps: *espressif-steps
+
+  wt32-sc01-plus:
+    name: "Build / WT32-SC01 Plus firmware"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: wt32-sc01-plus
+      TASKS: release:wt32-sc01-plus
+      XTENSA: "true"
+      GRAPHICS: "true"
+      CACHE: esp32s3
+      RELEASE: "true"
+      SIZE_REPORT: "true"
+      STACK_FRAMES: target/espressif-emulator/wt32-sc01-plus.elf
+    steps: *espressif-steps
+
+  # The builds with `development_transfer` have the features of the releases (decision 0088).
+  esp32-c6-generic:
+    name: "Build / ESP32-C6 development board firmware"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: esp32-c6-generic
+      TASKS: build:esp32-c6-generic -- --features development_transfer
+      SIZE_REPORT: "true"
+    steps: *espressif-steps
+
+  # The Sensor Node (platforms#726) comes after the image of the release, its size baseline.
+  esp32-s3-generic:
+    name: "Build / ESP32-S3 development board firmware"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: esp32-s3-generic
+      TASKS: |
+        build:esp32-s3-generic -- --features development_transfer
+        check:esp32-s3-generic-sensor-node
+      XTENSA: "true"
+      SIZE_REPORT: "true"
+    steps: *espressif-steps
+
+  esp32-generic:
+    name: "Build / ESP32 development board firmware"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: esp32-generic
+      TASKS: |
+        check:esp32-generic-wifi
+        build:esp32-generic -- --features development_transfer
+      XTENSA: "true"
+      SIZE_REPORT: "true"
+    steps: *espressif-steps
+
+  esp32-p4-function-ev-board:
+    name: "Build / ESP32-P4-Function-EV-Board firmware"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: esp32-p4-function-ev-board
+      TASKS: |
+        check:esp32-p4-function-ev-board-watchdog
+        build:esp32-p4-function-ev-board
+      SIZE_REPORT: "true"
+    steps: *espressif-steps
+
+  wt32-sc01-variants:
+    name: "Build / WT32-SC01 variants"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: *board-permissions
+    env:
+      BOARD: wt32-sc01
+      TASKS: |
+        check:wt32-sc01-wifi
+        check:wt32-sc01-feature-removal
+        check:wt32-sc01-dac
+      XTENSA: "true"
+      GRAPHICS: "true"
+    steps: *espressif-steps
+
+  wt32-sc01-literal-loads:
+    name: "Build / WT32-SC01 literal loads"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: wt32-sc01
+      TASKS: check:wt32-sc01-literal-loads
+      XTENSA: "true"
+      GRAPHICS: "true"
+      CACHE: wt32-sc01-literal-loads
+    steps: *espressif-steps
+
+  # This build has the HTTPS client, so it also checks the stack frames.
+  wt32-sc01-plus-literal-loads:
+    name: "Build / WT32-SC01 Plus literal loads"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: *board-permissions
+    env:
+      BOARD: wt32-sc01-plus
+      TASKS: check:wt32-sc01-plus-literal-loads
+      XTENSA: "true"
+      GRAPHICS: "true"
+      CACHE: wt32-sc01-plus-literal-loads
+      STACK_FRAMES: target/espressif-emulator/wt32-sc01-plus-literal-loads.elf
+    steps: *espressif-steps
+
+  wt32-sc01-plus-release-literal-loads:
+    name: "Build / WT32-SC01 Plus release literal loads"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: *board-permissions
+    env:
+      BOARD: wt32-sc01-plus
+      TASKS: check:wt32-sc01-plus-release-literal-loads
+      XTENSA: "true"
+      GRAPHICS: "true"
+      CACHE: wt32-sc01-plus-release-literal-loads
+    steps: *espressif-steps
+
+  wt32-sc01-plus-services:
+    name: "Build / WT32-SC01 Plus service variants"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: *board-permissions
+    env:
+      BOARD: wt32-sc01-plus
+      TASKS: |
+        check:wt32-sc01-plus-mqtt without-key
+        check:wt32-sc01-plus-mqtt with-key
+        check:wt32-sc01-plus-services
+      XTENSA: "true"
+      GRAPHICS: "true"
+      CACHE: esp32s3
+    steps: *espressif-steps
+
+  wt32-sc01-plus-peripherals:
+    name: "Build / WT32-SC01 Plus peripheral variants"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: *board-permissions
+    env:
+      BOARD: wt32-sc01-plus
+      TASKS: |
+        check:wt32-sc01-plus-usb-serial
+        check:wt32-sc01-plus-usb-human-interface
+        check:wt32-sc01-plus-i2s
+        check:wt32-sc01-plus-i2s-board-test
+      XTENSA: "true"
+      GRAPHICS: "true"
+      CACHE: esp32s3
+    steps: *espressif-steps
+
+  wt32-sc01-plus-programs:
+    name: "Build / WT32-SC01 Plus provisioning and C program variants"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: *board-permissions
+    env:
+      BOARD: wt32-sc01-plus
+      TASKS: |
+        check:wt32-sc01-plus-improv
+        check:wt32-sc01-plus-native-linked
+      XTENSA: "true"
+      GRAPHICS: "true"
+      CACHE: esp32s3
+      SDK_PACKAGES: ci:packages-espressif-sdk
+    steps: *espressif-steps
+
+  esp32-s3-qemu:
+    name: "Test / ESP32-S3 emulator"
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: read
-      # Read the size report of the base branch from its workflow runs.
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - board: raspberry-pi-pico-2-w
-            name: Raspberry Pi Pico 2 W
-            task: release:raspberry-pi-pico-2-w-image
-            size-report: true
-          - board: raspberry-pi-pico-2-w
-            name: Raspberry Pi Pico 2 W (UART console, watchdog, crash report)
-            task: check:raspberry-pi-pico-2-w-optional-features
+    permissions: *board-permissions
+    env:
+      BOARD: esp32-s3-qemu
+      TASKS: |
+        test:esp32-s3-qemu
+        test:esp32-s3-qemu-crash
+      XTENSA: "true"
+      GRAPHICS: "true"
+      CACHE: esp32s3
+      SDK_PACKAGES: ci:packages-espressif-sdk
+      EMULATOR: esp32s3
+    steps: *espressif-steps
+
+  esp32-c3-qemu:
+    name: "Test / ESP32-C3 emulator"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: esp32-c3-qemu
+      TASKS: |
+        test:esp32-c3-qemu
+        test:esp32-c3-qemu-panic
+      SIZE_REPORT: "true"
+      EMULATOR: esp32c3
+    steps: *espressif-steps
+
+  esp32-c6-qemu:
+    name: "Test / ESP32-C6 emulator"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: esp32-c6-qemu
+      TASKS: test:esp32-c6-qemu
+      SDK_PACKAGES: ci:packages-espressif-sdk-riscv
+      EMULATOR: esp32c6
+    steps: *espressif-steps
+
+  # No Raspberry Pi board has booted Xila yet (platforms#456), and no emulator
+  # boots the RP2350.
+  raspberry-pi-pico-2-w:
+    name: "Build / Raspberry Pi Pico 2 W firmware"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: *board-permissions
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
@@ -454,29 +446,28 @@ jobs:
           cache-generation: v1-platforms-raspberry-pi
       - name: "Setup | Clang and linker dependencies"
         run: mise run ci:packages-linker
-      - name: "Build | ${{ startsWith(matrix.task, 'release:') && 'UF2 file' || 'Firmware ELF with optional features' }}"
-        run: mise run ${{ matrix.task }}
+      - name: "Build | Firmware ELF with optional features"
+        run: mise run check:raspberry-pi-pico-2-w-optional-features
+      - name: "Build | UF2 file"
+        run: mise run release:raspberry-pi-pico-2-w-image
       - name: "Report | Upload UF2 file"
-        if: startsWith(matrix.task, 'release:')
         uses: actions/upload-artifact@v7
         with:
-          name: firmware-${{ matrix.board }}
-          path: target/release-artifacts/${{ matrix.board }}.uf2
+          name: firmware-raspberry-pi-pico-2-w
+          path: target/release-artifacts/raspberry-pi-pico-2-w.uf2
           if-no-files-found: error
           retention-days: 30
       - name: "Report | Download the base branch size report"
-        if: matrix.size-report
         env:
           GH_TOKEN: ${{ github.token }}
-        run: mise run ci:size-base ${{ matrix.board }} target/size-base
+        run: mise run ci:size-base raspberry-pi-pico-2-w target/size-base
       - name: "Report | Image and static RAM budgets"
-        if: matrix.size-report
-        run: mise run ci:size-report ${{ matrix.board }} --base target/size-base
+        run: mise run ci:size-report raspberry-pi-pico-2-w --base target/size-base
       - name: "Report | Upload size report"
-        if: always() && matrix.size-report
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: size-report-${{ matrix.board }}
-          path: target/size-report/${{ matrix.board }}.json
+          name: size-report-raspberry-pi-pico-2-w
+          path: target/size-report/raspberry-pi-pico-2-w.json
           if-no-files-found: ignore
           retention-days: 30
