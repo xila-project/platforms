@@ -3,7 +3,51 @@
 #[path = "../src/rgb_panel/logic.rs"]
 mod logic;
 
+use core::{
+    future::Future,
+    num::NonZeroU8,
+    pin::pin,
+    task::{Context, Poll, Waker},
+};
 use logic::*;
+
+/// Records the calls and fails the restart number `failing_restart`.
+struct Recorder {
+    calls: String,
+    failing_restart: usize,
+}
+
+impl Realignable for Recorder {
+    type Error = usize;
+
+    fn restart(&mut self) -> Result<(), usize> {
+        self.calls.push('R');
+        let restarts = self.calls.matches('R').count();
+        if restarts == self.failing_restart {
+            return Err(restarts);
+        }
+        Ok(())
+    }
+
+    async fn wait_for_vsync(&mut self) {
+        self.calls.push('v');
+    }
+}
+
+#[test]
+fn realignment_restarts_after_the_interval_until_a_restart_fails() {
+    for (frames, expected) in [(1, "RvvRvvR"), (3, "RvvvvRvvvvR")] {
+        let mut recorder = Recorder {
+            calls: String::new(),
+            failing_restart: 3,
+        };
+        let mut context = Context::from_waker(Waker::noop());
+        let frames = NonZeroU8::new(frames).unwrap();
+        let result = pin!(keep_aligned(&mut recorder, frames)).poll(&mut context);
+        assert_eq!(result, Poll::Ready(3));
+        assert_eq!(recorder.calls, expected);
+    }
+}
 
 fn area([left, top, width, height]: [usize; 4]) -> AreaBounds {
     AreaBounds {

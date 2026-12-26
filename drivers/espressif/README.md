@@ -23,11 +23,16 @@ RGB565 frame buffer in PSRAM (80 MHz octal PSRAM for 800x480 panels) and the
 `DirectCharacterDevice` screen contract. Boards pass timings in `PanelTiming`.
 With the feature off, it adds no code and no static data.
 
-Each underrun of the DMA engine shifts the picture, and it stays shifted until
-`RgbPanel::restart`. A flash read, a flash write and other PSRAM traffic can
-cause an underrun. The driver does not detect it, and no firmware code calls
-`restart` yet. No board uses this driver yet, and nobody has tested it on
-hardware (platforms#657).
+`RgbPanel::new` takes an asynchronous `Dpi` and returns the screen device and an
+`RgbScanout`. An underrun of the DMA engine shifts the picture. A flash read, a
+flash write and other PSRAM traffic can cause one, and the driver does not
+detect it. So a board must run `RgbScanout::run`, which restarts the scanout at
+a fixed interval of vertical synchronizations. Its documentation gives the
+necessary priority. A flash operation masks the interrupts, so the restart after
+it can be late and cut one frame.
+
+No board uses this driver yet, no firmware code calls `run`, and nobody has
+tested the driver on hardware (platforms#657).
 
 ## Design decisions
 

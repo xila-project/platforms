@@ -1,5 +1,7 @@
 //! Pure logic for the ESP32-S3 parallel RGB panel driver.
 
+use core::{future::Future, num::NonZeroU8};
+
 pub const BYTES_PER_PIXEL: usize = 2;
 /// Alignment in bytes for ESP32-S3 data cache lines and 64-byte PSRAM bursts.
 pub const FRAME_BUFFER_ALIGNMENT: usize = 64;
@@ -248,5 +250,31 @@ pub fn for_each_writeback_range(
     }
     if let Some((start, end)) = pending {
         emit(start, end);
+    }
+}
+
+/// A continuous scanout that [`keep_aligned`] restarts.
+pub trait Realignable {
+    type Error;
+
+    /// Starts the scanout again at the first pixel of a frame.
+    fn restart(&mut self) -> Result<(), Self::Error>;
+
+    /// Completes at a vertical synchronization.
+    fn wait_for_vsync(&mut self) -> impl Future<Output = ()>;
+}
+
+/// Restarts `scanout` at once, then after every `frames` complete frames.
+/// Returns only when a restart fails.
+pub async fn keep_aligned<T: Realignable>(scanout: &mut T, frames: NonZeroU8) -> T::Error {
+    loop {
+        if let Err(error) = scanout.restart() {
+            return error;
+        }
+        // The restarted frame raises a vertical synchronization of its own, so
+        // wait for one more. Else an interval of one restarts without an end.
+        for _ in 0..=frames.get() {
+            scanout.wait_for_vsync().await;
+        }
     }
 }

@@ -3,13 +3,14 @@
 //! platforms#657). Implements `DirectCharacterDevice`, writes back 64-byte
 //! cache lines after each area copy.
 //!
-//! An underrun of the DMA engine shifts the picture, and it stays shifted until
-//! [`RgbPanel::restart`]. A flash read, a flash write and other PSRAM traffic can
-//! cause an underrun. The driver does not detect it, and no firmware code calls
-//! [`RgbPanel::restart`] yet (platforms#657).
+//! An underrun of the DMA engine shifts the picture. A flash read, a flash write
+//! and other PSRAM traffic can cause one. The driver does not detect it:
+//! [`RgbScanout::run`] restarts the scanout at a fixed interval of vertical
+//! synchronizations, and no firmware code calls it yet (platforms#657).
 
 use core::{
     cell::UnsafeCell,
+    num::NonZeroU8,
     ptr::NonNull,
     sync::atomic::{AtomicBool, Ordering, fence},
     task::{Context, Poll},
@@ -18,7 +19,7 @@ use core::{
 use device::screen::{Area, GET_DENSITY, GET_RESOLUTION, Point, SET_DRAWING_AREA, WAS_RESIZED};
 use drivers_shared::devices::screen::check_area;
 use esp_hal::{
-    Blocking,
+    Async,
     dma::{
         BurstSize, DmaConfigError, DmaDescriptor, DmaError, DmaTxBuffer, Preparation,
         aligned::DmaAlignedRef,
@@ -99,7 +100,6 @@ pub enum RgbPanelError {
     InvalidDescriptors,
     InvalidFrameBuffer,
     Dma(DmaError),
-    Busy,
     Unavailable,
 }
 
@@ -138,51 +138,72 @@ unsafe impl DmaTxBuffer for CircularFrameBuffer {
 }
 
 enum Scanout {
-    Running(DpiTransfer<'static, CircularFrameBuffer, Blocking>),
-    Paused(Dpi<'static, Blocking>, CircularFrameBuffer),
+    Running(DpiTransfer<'static, CircularFrameBuffer, Async>),
+    Stopped(Dpi<'static, Async>, CircularFrameBuffer),
+}
+
+/// The LCD_CAM and DMA side of an [`RgbPanel`]. Dropping it stops the scanout.
+///
+/// It shares no state with the screen device, so a restart and a `write` do not
+/// block each other.
+pub struct RgbScanout(Option<Scanout>);
+
+impl RgbScanout {
+    /// Keeps the picture aligned: restarts the scanout at once, then after every
+    /// `frames` complete frames. Returns only when a restart fails. A dropped
+    /// future leaves the scanout running.
+    ///
+    /// The restart must occur during the vertical blanking, or it cuts a frame.
+    /// So run this future on an interrupt executor with a priority above all
+    /// work that can take longer than the blanking, on the core that called
+    /// `LcdCam::into_async`.
+    pub async fn run(&mut self, frames: NonZeroU8) -> RgbPanelError {
+        keep_aligned(self, frames).await
+    }
+}
+
+impl Realignable for RgbScanout {
+    type Error = RgbPanelError;
+
+    fn restart(&mut self) -> PanelResult<()> {
+        let (dpi, buffer) = match self.0.take().ok_or(RgbPanelError::Unavailable)? {
+            Scanout::Running(transfer) => transfer.stop(),
+            Scanout::Stopped(dpi, buffer) => (dpi, buffer),
+        };
+        match dpi.send(true, buffer) {
+            Ok(transfer) => {
+                self.0 = Some(Scanout::Running(transfer));
+                Ok(())
+            }
+            Err((error, dpi, buffer)) => {
+                self.0 = Some(Scanout::Stopped(dpi, buffer));
+                Err(RgbPanelError::Dma(error))
+            }
+        }
+    }
+
+    async fn wait_for_vsync(&mut self) {
+        if let Some(Scanout::Running(transfer)) = &mut self.0 {
+            transfer.wait_for_vsync().await;
+        }
+    }
 }
 
 struct State {
-    scanout: Option<Scanout>,
     area: Area,
     frame_buffer: NonNull<[u8]>,
     accesses_psram: bool,
 }
 
-// SAFETY: `State` is the only owner of the exclusive `'static` slice behind
-// `frame_buffer`, of the `Dpi` driver and of the descriptor pointer in `scanout`.
-// None of them is bound to a core or to a thread in blocking mode.
+// SAFETY: `State` is the only CPU owner of the exclusive `'static` slice behind
+// `frame_buffer`, which is not bound to a core or to a thread.
 unsafe impl Send for State {}
-
-impl State {
-    fn stop(&mut self) -> PanelResult<(Dpi<'static, Blocking>, CircularFrameBuffer)> {
-        match self.scanout.take().ok_or(RgbPanelError::Unavailable)? {
-            Scanout::Running(transfer) => Ok(transfer.stop()),
-            Scanout::Paused(dpi, buffer) => Ok((dpi, buffer)),
-        }
-    }
-
-    fn restart(&mut self) -> PanelResult<()> {
-        let (dpi, buffer) = self.stop()?;
-        match dpi.send(true, buffer) {
-            Ok(transfer) => {
-                self.scanout = Some(Scanout::Running(transfer));
-                Ok(())
-            }
-            Err((error, dpi, buffer)) => {
-                self.scanout = Some(Scanout::Paused(dpi, buffer));
-                Err(RgbPanelError::Dma(error))
-            }
-        }
-    }
-}
 
 /// Xila screen device for an ESP32-S3 parallel RGB panel with one frame buffer.
 ///
-/// Call [`RgbPanel::pause`] and [`RgbPanel::restart`] on the core and in the
-/// executor of the graphics subsystem, never in an interrupt. A `write` during
-/// one of these calls fails with `ResourceBusy`, and the graphics subsystem
-/// does not draw this area again.
+/// A `write` or a `SET_DRAWING_AREA` during another one fails with
+/// `ResourceBusy`, and the graphics subsystem does not draw this area again. So
+/// only the graphics subsystem must call them.
 pub struct RgbPanel {
     resolution: Point,
     density: u16,
@@ -195,12 +216,13 @@ unsafe impl Sync for RgbPanel {}
 
 impl RgbPanel {
     /// Starts continuous scanout within the 80 MHz octal PSRAM bandwidth limit.
+    /// Call [`RgbScanout::run`] to keep the picture aligned.
     pub fn new(
-        mut dpi: Dpi<'static, Blocking>,
+        mut dpi: Dpi<'static, Async>,
         timing: PanelTiming,
         frame_buffer: &'static mut [u8],
         descriptors: &'static mut [DmaDescriptor],
-    ) -> PanelResult<Self> {
+    ) -> PanelResult<(Self, RgbScanout)> {
         use RgbPanelError as Error;
         let limit = OCTAL_PSRAM_PEAK_LIMIT_BYTES_PER_SECOND;
         timing.check_bandwidth(limit).map_err(Error::Timing)?;
@@ -264,26 +286,25 @@ impl RgbPanel {
             )
             .map_err(|(error, _, _)| Error::Dma(error))?;
         let (x, y) = (timing.horizontal, timing.vertical);
-        Ok(Self {
+        let panel = Self {
             resolution: Point::new(x.active as i16, y.active as i16),
             density: 0,
             busy: AtomicBool::new(false),
             state: UnsafeCell::new(State {
-                scanout: Some(Scanout::Running(transfer)),
                 area: Area::default(),
                 frame_buffer,
                 accesses_psram,
             }),
-        })
+        };
+        Ok((panel, RgbScanout(Some(Scanout::Running(transfer)))))
     }
 
-    fn with_state<R, E>(
+    fn with_state<R>(
         &self,
-        busy: E,
-        run: impl FnOnce(&mut State) -> Result<R, E>,
-    ) -> Result<R, E> {
+        run: impl FnOnce(&mut State) -> io_error::Result<R>,
+    ) -> io_error::Result<R> {
         if self.busy.swap(true, Ordering::Acquire) {
-            return Err(busy);
+            return Err(Kind::ResourceBusy);
         }
         // SAFETY: `busy` was clear, so no other caller accesses `state`.
         let result = run(unsafe { &mut *self.state.get() });
@@ -295,27 +316,6 @@ impl RgbPanel {
         self.density = density;
         self
     }
-
-    /// Stops the scanout with `DpiTransfer::stop`.
-    ///
-    /// Returns [`RgbPanelError::Busy`] during another call on the panel: the
-    /// scanout did not change, so call again. See [`RgbPanel`] for the context.
-    pub fn pause(&self) -> PanelResult<()> {
-        self.with_state(RgbPanelError::Busy, |state| {
-            let (dpi, buffer) = state.stop()?;
-            state.scanout = Some(Scanout::Paused(dpi, buffer));
-            Ok(())
-        })
-    }
-
-    /// Starts or restarts the scanout from pixel `(0, 0)` with `Dpi::send`.
-    ///
-    /// A call in the middle of a frame cuts this frame. Returns
-    /// [`RgbPanelError::Busy`] during another call on the panel: the picture stays
-    /// as it was, so call again. See [`RgbPanel`] for the context.
-    pub fn restart(&self) -> PanelResult<()> {
-        self.with_state(RgbPanelError::Busy, State::restart)
-    }
 }
 
 impl DirectBaseOperations for RgbPanel {
@@ -325,7 +325,7 @@ impl DirectBaseOperations for RgbPanel {
 
     fn write(&self, _: &mut Context<'_>, buffer: &[u8], _: Size) -> Poll<io_error::Result<usize>> {
         file_system::ready(|| {
-            self.with_state(Kind::ResourceBusy, |state| {
+            self.with_state(|state| {
                 let (left, top) = state.area.get_point_1().split();
                 let bounds = AreaBounds {
                     left: left as usize,
@@ -365,7 +365,7 @@ impl DirectBaseOperations for RgbPanel {
             SET_DRAWING_AREA::IDENTIFIER => {
                 let area = *SET_DRAWING_AREA::cast_input(input)?;
                 check_area(&area, &self.resolution)?;
-                self.with_state(Kind::ResourceBusy, |state| {
+                self.with_state(|state| {
                     state.area = area;
                     Ok(())
                 })
