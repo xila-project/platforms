@@ -110,9 +110,6 @@ struct CircularFrameBuffer {
     accesses_psram: bool,
 }
 
-// SAFETY: only `State` behind `RgbPanel::busy` starts and stops transfers.
-unsafe impl Send for CircularFrameBuffer {}
-
 // SAFETY: descriptors and frame buffer are `'static`, linked in a fixed circle
 // before start and never re-linked while DMA runs. GDMA only reads the frame.
 unsafe impl DmaTxBuffer for CircularFrameBuffer {
@@ -154,9 +151,14 @@ impl RgbScanout {
     /// future leaves the scanout running.
     ///
     /// The restart must occur during the vertical blanking, or it cuts a frame.
-    /// So run this future on an interrupt executor with a priority above all
-    /// work that can take longer than the blanking, on the core that called
-    /// `LcdCam::into_async`.
+    /// So run this future on an interrupt executor, on the core that called
+    /// `LcdCam::into_async`. The LCD_CAM handler of esp-hal wakes the future at
+    /// the lowest interrupt priority, and esp-hal has no public function to
+    /// raise it. So no interrupt handler, interrupt executor or critical section
+    /// on that core may take longer than the blanking.
+    ///
+    /// `RgbScanout` is not `Send`: make the `Dpi`, call [`RgbPanel::new`] and
+    /// call this function in one task of that executor.
     pub async fn run(&mut self, frames: NonZeroU8) -> RgbPanelError {
         keep_aligned(self, frames).await
     }

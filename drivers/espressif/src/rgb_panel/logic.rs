@@ -271,8 +271,9 @@ pub async fn keep_aligned<T: Realignable>(scanout: &mut T, frames: NonZeroU8) ->
         if let Err(error) = scanout.restart() {
             return error;
         }
-        // The restarted frame raises a vertical synchronization of its own, so
-        // wait for one more. Else an interval of one restarts without an end.
+        // The restarted frame probably raises a vertical synchronization of its
+        // own, so wait for one more. Else an interval of one can restart without
+        // an end.
         for _ in 0..=frames.get() {
             scanout.wait_for_vsync().await;
         }
