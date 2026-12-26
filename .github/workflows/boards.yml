@@ -63,6 +63,8 @@ jobs:
           path: target/size-report/stm32f746g-discovery.json
           if-no-files-found: ignore
           retention-days: 30
+      - name: "Report | Asynchronous bodies with more than one copy"
+        run: mise run ci:copied-asynchronous-bodies stm32f746g-discovery
       - name: "Test | Boot in Renode"
         run: mise run test:stm32f746g-discovery-renode
       - name: "Test | Stack guard in Renode"
@@ -135,6 +137,8 @@ jobs:
           path: target/size-report/nano-33-ble.json
           if-no-files-found: ignore
           retention-days: 30
+      - name: "Report | Asynchronous bodies with more than one copy"
+        run: mise run ci:copied-asynchronous-bodies nano-33-ble
       - name: "Build | Arduino Nano 33 BLE with watchdog and GPIO"
         run: mise run build:nano-33-ble -- --features watchdog,gpio
   # GitHub reports a skipped matrix job without the values of its matrix, so each
@@ -220,6 +224,9 @@ jobs:
           path: target/size-report/${{ env.BOARD }}.json
           if-no-files-found: ignore
           retention-days: 30
+      - name: "Report | Asynchronous bodies with more than one copy"
+        if: env.SIZE_REPORT
+        run: mise run ci:copied-asynchronous-bodies ${{ env.BOARD }}
       - name: "Validate | Stack frames"
         if: env.STACK_FRAMES
         run: mise run ci:stack-frames "$BOARD" --elf "$STACK_FRAMES"
@@ -531,6 +538,8 @@ jobs:
           path: target/size-report/raspberry-pi-pico-2-w.json
           if-no-files-found: ignore
           retention-days: 30
+      - name: "Report | Asynchronous bodies with more than one copy"
+        run: mise run ci:copied-asynchronous-bodies raspberry-pi-pico-2-w
   board-release:
     name: "Report / Board release files"
     # Not in the branch rule: a required job has no `needs:`.

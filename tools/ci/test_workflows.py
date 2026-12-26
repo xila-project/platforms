@@ -901,6 +901,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             'mise run release:inventory nano-33-ble --output target/inventory',
             'mise run ci:size-base nano-33-ble target/size-base',
             'mise run ci:size-report nano-33-ble --base target/size-base',
+            'mise run ci:copied-asynchronous-bodies nano-33-ble',
             'mise run build:nano-33-ble -- --features watchdog,gpio',
         ])
 
