@@ -1,13 +1,17 @@
-name: WT32-SC01 Plus boot
+name: Espressif boot
 
-# Advisory boot chain checks for the WT32-SC01 Plus (platforms#582).
+# Advisory boot chain checks of the boards with an ESP-IDF bootloader
+# (platforms#582, decisions 0073 and 0110).
 #
-# Both jobs download large tools or build the full firmware, so they run only
+# The jobs download large tools or build the full firmware, so they run only
 # when a boot chain path changes, once a week, or on manual dispatch. The
 # branch rule "Protect main" does not require them.
 on:
   pull_request:
     paths:
+      - "examples/boards/*-generic/bootloader/**"
+      - "examples/boards/*-generic/bootloader.bin"
+      - "examples/boards/*-generic/layout.toml"
       - "examples/boards/wt32-sc01-plus/bootloader/**"
       - "examples/boards/wt32-sc01-plus/bootloader.bin"
       - "examples/boards/wt32-sc01-plus/layout.toml"
@@ -15,12 +19,14 @@ on:
       - "examples/boards/wt32-sc01-plus/Cargo.toml"
       - "examples/boards/wt32-sc01-plus/build.rs"
       - "examples/boards/wt32-sc01-plus/main_stack.x"
+      - "tools/dev/espressif_bootloader/**"
       - "tools/dev/build_espressif_bootloader.sh"
       - "tools/dev/build_espressif_image.sh"
+      - "tools/dev/espressif_boot.py"
       - "tools/dev/espressif_rollback.py"
       - "tools/dev/install_espressif_emulator.sh"
       - "mise.toml"
-      - ".github/workflows/wt32-sc01-plus-boot.yml"
+      - ".github/workflows/espressif-boot.yml"
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
@@ -29,7 +35,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: wt32-sc01-plus-boot-${{ github.ref }}
+  group: espressif-boot-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -40,9 +46,9 @@ env:
 jobs:
   bootloader:
     # Advisory: the branch rule "Protect main" does not name this job.
-    name: "Validate / WT32-SC01 Plus bootloader"
+    name: "Validate / ESP-IDF bootloaders"
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
@@ -52,8 +58,18 @@ jobs:
         uses: jdx/mise-action@v5.2.2
         with:
           version: "2026.12.0"
-      - name: "Validate | WT32-SC01 Plus bootloader matches ESP-IDF build"
-        run: mise run check:wt32-sc01-plus-bootloader
+      - name: "Validate | Committed bootloaders match the ESP-IDF builds"
+        run: mise run check:espressif-bootloaders
+      # The files to commit after a change of the ESP-IDF release or of a
+      # configuration.
+      - name: "Report | Upload the built bootloaders"
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: espressif-bootloaders
+          path: target/espressif-bootloader/*/build/bootloader/bootloader.bin
+          if-no-files-found: ignore
+          retention-days: 30
 
   rollback:
     # Advisory: the branch rule "Protect main" does not name this job.
@@ -88,5 +104,33 @@ jobs:
         with:
           name: wt32-sc01-plus-rollback-logs
           path: target/espressif-emulator/runs/rollback.*/*.log
+          if-no-files-found: ignore
+          retention-days: 30
+
+  generic:
+    # Advisory: the branch rule "Protect main" does not name this job.
+    name: "Test / Generic board boot in QEMU"
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: "Setup | Checkout sources"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Setup | Toolchain and build cache"
+        uses: ./.github/actions/setup-espressif
+        with:
+          xtensa: true
+          cache-generation: v1-platforms-esp32s3
+      - name: "Setup | Native build and flasher dependencies"
+        run: mise run ci:packages-espressif
+      - name: "Test | Bootloader, partition table and firmware start in QEMU"
+        run: mise run test:generic-boards-qemu
+      - name: "Report | Upload generic board emulator logs"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: generic-board-boot-logs
+          path: target/espressif-emulator/runs/boot.*/*.log
           if-no-files-found: ignore
           retention-days: 30

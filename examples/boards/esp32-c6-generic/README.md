@@ -8,12 +8,12 @@ build and flash steps and for the properties that every generic image has.
 | Property | Value |
 |---|---|
 | Console | UART0 at 115200 baud, TX GPIO16, RX GPIO17: the UART port of the development kit |
-| Flash layout | 4 MiB: 2.5 MiB firmware at `0x10000`, 1,472 KiB LittleFS at `0x290000` |
+| Flash layout | 4 MiB: 2,496 KiB firmware at `0x20000`, 1,472 KiB LittleFS at `0x290000` |
 | WebAssembly | Wasmi (`wasm-engine-wasmi`) and the package installer |
 | Wi-Fi | Not available: the ESP32-C6 has no radio support in `drivers/espressif` yet |
 | PSRAM | None: the ESP32-C6 has no PSRAM interface |
 | Release files | With the console file transfer (`development_transfer`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
-| Image | 1,662,944 bytes, 63.4 % of the firmware partition |
+| Image | 1,662,944 bytes, 65.1 % of the firmware partition |
 | Static RAM | 288,952 bytes, including the 256 KiB heap reservation |
 
 Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-23, with the

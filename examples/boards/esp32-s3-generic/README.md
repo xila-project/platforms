@@ -8,13 +8,13 @@ build and flash steps and for the properties that every generic image has.
 | Property | Value |
 |---|---|
 | Console | UART0 at 115200 baud, TX GPIO43, RX GPIO44: the UART port of the development kit (not the native USB port) |
-| Flash layout | 4 MiB: 3 MiB firmware at `0x10000`, 960 KiB LittleFS at `0x310000` |
+| Flash layout | 4 MiB: 3,008 KiB firmware at `0x20000`, 960 KiB LittleFS at `0x310000` |
 | WebAssembly | WAMR classic (`wasm-engine-wamr`) and the package installer |
 | Wi-Fi | Yes, with the `wifi` shell command (`wifi` feature, on by default) |
 | PSRAM | Not used by default. Opt-in `psram` feature, see below |
 | CPU clock | 240 MHz |
 | Release files | With the console file transfer (`development_transfer`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
-| Image | 1,807,136 bytes, 57.4 % of the firmware partition |
+| Image | 1,807,136 bytes, 58.7 % of the firmware partition |
 | Static RAM | 278,108 bytes: 233,340 bytes of data, including the 188 KiB heap reservation, and 44,768 bytes of code in the shared internal RAM. The main stack has 63,648 bytes |
 
 Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-23, with the

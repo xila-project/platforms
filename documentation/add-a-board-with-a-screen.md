@@ -209,26 +209,23 @@ the board. Two sources exist:
 
 | Source | Boards | Properties |
 |---|---|---|
-| The ESP-IDF project in [`bootloader/`](../examples/boards/wt32-sc01-plus/bootloader), built with the release that `mise.toml` pins (`esp_idf_version`) | `wt32-sc01-plus` | Trial boot and rollback for two slots. Partition table at `0x10000`. Decision [0073](decisions/0073-wt32-sc01-plus-two-firmware-slots.md) |
-| The bootloader in espflash 4.7.0, with the flash settings in its header | `wt32-sc01` and the generic boards | One slot. Partition table at `0x8000`. Decision [0039](decisions/0039-nanoflash-board-flashing.md) gives the commands that extract it |
+| The ESP-IDF build of [`bootloader/sdkconfig.defaults`](../examples/boards/wt32-sc01-plus/bootloader/sdkconfig.defaults), with the release that `mise.toml` pins (`esp_idf_version`) | `wt32-sc01-plus`, and the ESP32-S3, ESP32-C3 and ESP32-C6 generic boards | Partition table at `0x10000`, a bootloader region of 64 KiB. The WT32-SC01 Plus also has a trial boot and a rollback for two slots. Decisions [0073](decisions/0073-wt32-sc01-plus-two-firmware-slots.md) and [0110](decisions/0110-64-kib-bootloader-region-on-the-generic-boards.md) |
+| The bootloader in espflash 4.7.0, with the flash settings in its header | `wt32-sc01` and the ESP32 generic board | One slot. Partition table at `0x8000`. Decision [0039](decisions/0039-nanoflash-board-flashing.md) gives the commands that extract it |
 
-You can keep the copied file if the chip, the flash size, the flash mode, the
+You can keep the copied files if the chip, the flash size, the flash mode, the
 flash frequency and the offset of the partition table are the same as on the
 WT32-SC01 Plus. The manifests then stay correct, because they pin the SHA-256 of
-this file.
+`bootloader.bin`.
 
-If one value differs, change
-[`bootloader/sdkconfig.defaults`](../examples/boards/wt32-sc01-plus/bootloader/sdkconfig.defaults).
-Add a task that builds the file:
+If one value differs, change `bootloader/sdkconfig.defaults` of your board. Then
+build the file:
 
-```toml mise.toml
-[tasks."update:my-panel-bootloader"]
-description = "Build the My Panel bootloader from the pinned ESP-IDF release and replace the committed file"
-run = "bash tools/dev/build_espressif_bootloader.sh '{{ vars.esp_idf_version }}' '{{ vars.esp_idf_commit }}' my-panel update"
+```sh
+mise run update:espressif-bootloaders my-panel
 ```
 
-Run the task, then put the new SHA-256 in each manifest of the folder. The task
-downloads ESP-IDF and its compiler into `target/espressif-bootloader`.
+Put the new SHA-256 in each manifest of the folder. The task downloads ESP-IDF
+and its compiler into `target/espressif-bootloader`.
 
 ### 1.6 Describe the board in `src/firmware.rs`
 
