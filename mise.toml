@@ -9,7 +9,7 @@ espflash_version = "4.7.0"
 # (tools/dev/build_espressif_bootloader.sh, decision 0073), and its commit.
 esp_idf_version = "v6.1.1"
 esp_idf_commit = "051e4c4eb20346e043cdd47bc388fde75ff8af63"
-nanoflash_version = "0.1.2"
+nanoflash_version = "0.3.3"
 # Writes the CycloneDX component inventory of the board releases
 # (documentation/decisions/0082).
 cargo_cyclonedx_version = "0.5.10"
@@ -32,12 +32,12 @@ renode_version = "1.17.1"
 [tools."http:nanoflash"]
 version = "{{ vars.nanoflash_version }}"
 [tools."http:nanoflash".platforms]
-linux-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-unknown-linux-musl.tar.gz", checksum = "sha256:dfe499e77534bf3f16b503a5c7c69b7e7daf60c6a18322090b5f3e22d9688dbf", bin_path = "nanoflash-x86_64-unknown-linux-musl" }
-linux-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-unknown-linux-musl.tar.gz", checksum = "sha256:a98e5489a3f9b2765b2b905aa52236abbff6064680c7cde92cd9cbb48f61176e", bin_path = "nanoflash-aarch64-unknown-linux-musl" }
-macos-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-apple-darwin.tar.gz", checksum = "sha256:2a6cb15eb062cdd7ddbf09bb74612dfb4d5cf16779660e78c83ee1dbbf390faf", bin_path = "nanoflash-x86_64-apple-darwin" }
-macos-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-apple-darwin.tar.gz", checksum = "sha256:35d34b137f4b1df2168a0d0a1f42fdbe75b67bad62face5050aaa66abd85aa91", bin_path = "nanoflash-aarch64-apple-darwin" }
-windows-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-pc-windows-msvc.zip", checksum = "sha256:4227051404d5f7c43a6c59a86d43b863e9e09eff3cbb23400e423670402a4715", bin_path = "nanoflash-x86_64-pc-windows-msvc" }
-windows-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-pc-windows-msvc.zip", checksum = "sha256:a94888fc616dfe1b3aee2af95841b82e4f030251634f1590ea65384f574c0244", bin_path = "nanoflash-aarch64-pc-windows-msvc" }
+linux-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-unknown-linux-musl.tar.gz", checksum = "sha256:c5ecfa56b9071afbba8095bb29a02c227666d3c20460a4b2af3fa165d8706c0a", bin_path = "nanoflash-x86_64-unknown-linux-musl" }
+linux-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-unknown-linux-musl.tar.gz", checksum = "sha256:6f9c8d24e9e6ee7b38d557e14847e077afba5366bd6ce9d1239b9ca52ad28264", bin_path = "nanoflash-aarch64-unknown-linux-musl" }
+macos-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-apple-darwin.tar.gz", checksum = "sha256:7c22dc59768bc69e1dfc606aab25d8ecffe0cc48beb25db46c9e3e46615d9849", bin_path = "nanoflash-x86_64-apple-darwin" }
+macos-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-apple-darwin.tar.gz", checksum = "sha256:38e85479f9ad6caf98dd1c84db858cfaf09620c904d45ef529c9d6e582527665", bin_path = "nanoflash-aarch64-apple-darwin" }
+windows-x64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-x86_64-pc-windows-msvc.zip", checksum = "sha256:3517d267eb43177332c3888daa6c5aed23897bc5fad5439490ea46a2fbaae40a", bin_path = "nanoflash-x86_64-pc-windows-msvc" }
+windows-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/download/nanoflash-cli-v{{ vars.nanoflash_version }}/nanoflash-aarch64-pc-windows-msvc.zip", checksum = "sha256:19b9b20ac59b3a3c160352d5ba27eca36733433b11d2ef96257659a5526bc86a", bin_path = "nanoflash-aarch64-pc-windows-msvc" }
 
 [env]
 # Every build of this repository describes the final firmware, not Core: the

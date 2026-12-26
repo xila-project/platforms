@@ -42,4 +42,4 @@ name = "esp32_c3_generic"
 path = "src/main.rs"
 
 [build-dependencies]
-nanoflash = { version = "0.1.1", features = ["build"] }
+nanoflash = { version = "0.3.3", features = ["build"] }
