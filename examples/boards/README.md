@@ -755,10 +755,14 @@ alone needs 61 ms for a whole frame, so a 400 ms animation over most of the
 screen could only show three or four of its steps, each a full redraw.
 
 Build with `--features debug-log` to enable debug-level console logging,
-including a display summary every two seconds while the screen changes:
+including a display summary every two seconds while the screen changes. Write
+this build with `nanoflash`. The task `flash:wt32-sc01` builds the firmware
+again with the default features:
 
 ```sh
-mise run build:wt32-sc01 -- --features debug-log
+mise run build:wt32-sc01-application -- --features debug-log
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
+mise exec -- nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "$FLASH_PORT"
 ```
 
 A summary has this form (the figures here only show the format):
@@ -774,6 +778,15 @@ were invalidated, and their pixels count overlapping areas once each, so
 that sum can exceed the screen. The largest invalidation of the two seconds
 is named after the class of the deepest object that contains it. The
 WT32-SC01 Plus has the same feature.
+
+The feature also logs each task that holds the executor for more than 5 ms in
+one poll, when the poll is the longest one of that task since it started:
+
+```text
+Long poll: 12345 us in task 7 (Graphics)
+```
+
+`log --level warning` prints these lines again from the log ring.
 
 [classic-schematic]: https://robu-prod-media.s3.ap-south-1.amazonaws.com/uploads/2021/12/WT32-SC01DataSheetV3.4-with-nuts.pdf
 [classic-reference]: https://github.com/wireless-tag-com/WT32-SC01/blob/87f3c38dcfe6ee5a3d0f32776817e7d97576f240/main/board.h

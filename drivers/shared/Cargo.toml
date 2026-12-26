@@ -79,6 +79,9 @@ log-ring = [
   "dep:log",
   "drivers_core/log_device",
 ]
+# A log of the tasks that hold their executor for a long time. It needs the
+# task metrics of Core.
+long-poll-log = ["dep:embassy-time", "dep:log", "dep:task"]
 # The root file system mount of the firmware, which formats only blank storage.
 root-file-system = [
   "dep:little_fs",

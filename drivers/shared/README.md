@@ -13,6 +13,13 @@ Their writers wait for space. The logger queues whole lines and drops messages
 when the queue fills. During an interactive session, the log gate skips
 informational messages and limits warnings and errors.
 
+## Long poll log
+
+The `long-poll-log` Cargo feature provides `long_polls::log_long_polls`. A
+firmware runs it as a task to log the name of each task that holds its executor
+for more than 5 ms in one poll. It needs the `task_metrics` feature of Core. The
+module documentation gives its limitations.
+
 ## Virtual GPIO
 
 The `virtual-gpio` Cargo feature mounts four virtual GPIO lines at
