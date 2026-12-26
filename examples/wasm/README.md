@@ -432,4 +432,4 @@ Design decisions that concern this crate:
 - [0077. Stage browser application uploads on the selected disk](../../documentation/decisions/0077-stage-browser-application-uploads.md)
 - [0084. Test the browser demonstration before publication](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)
 - [0092. Show Dashboard with simulated data in the browser demonstration](../../documentation/decisions/0092-show-dashboard-with-simulated-data-in-the-browser.md)
-- [0098. Seed Hardware Lab in the browser and native images](../../documentation/decisions/0098-seed-hardware-lab-in-browser-and-native-images.md)
+- [0098. Seed Hardware Lab in the browser, native and WT32 images](../../documentation/decisions/0098-seed-hardware-lab-in-browser-and-native-images.md)

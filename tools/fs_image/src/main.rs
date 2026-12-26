@@ -459,7 +459,10 @@ mod tests {
     #[test]
     fn wt32_sc01_profile_seeds_the_native_application_shortcuts() {
         let profile = profile("wt32-sc01", NativeRuntime::host()).unwrap();
-        assert_eq!(profile.applications, ["calculator", "digits"]);
+        assert_eq!(
+            profile.applications,
+            ["calculator", "digits", "hardware_lab"]
+        );
         let shortcut_names: Vec<&str> = profile
             .shortcuts
             .iter()
@@ -493,7 +496,10 @@ mod tests {
             .and_then(|value| usize::from_str_radix(value, 16).ok())
             .unwrap();
         assert_eq!(capacity, 0xD0000);
-        assert_eq!(profile.applications, ["calculator", "digits"]);
+        assert_eq!(
+            profile.applications,
+            ["calculator", "digits", "hardware_lab"]
+        );
         assert_eq!(profile.shortcuts.len(), 4);
 
         // Next to the test executable, in the target directory: `/tmp` can be a
@@ -617,10 +623,9 @@ mod tests {
 
         let board_profile = profile("wt32-sc01-plus", NativeRuntime::Unix).unwrap();
         let browser_profile = profile("wasm", NativeRuntime::Unix).unwrap();
-        // Only the page of the browser answers the requests of Dashboard. No board image
-        // contains Hardware Lab (decision 0098).
+        // Only the page of the browser answers the requests of Dashboard.
         let mut browser_applications = browser_profile.applications;
-        browser_applications.retain(|name| name != "dashboard" && name != "hardware_lab");
+        browser_applications.retain(|name| name != "dashboard");
         assert_eq!(board_profile.applications, browser_applications);
         let shortcut_names: Vec<&str> = board_profile
             .shortcuts
