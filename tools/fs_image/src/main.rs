@@ -828,7 +828,7 @@ mod tests {
         fs::write(bundle.join("executables/clock.wasm"), b"\0asm").unwrap();
         let standard_profile = profile("wt32-sc01", NativeRuntime::Unix).unwrap();
         for name in &standard_profile.applications {
-            let bundle = root.join(format!("bundles/dev.xila.{name}"));
+            let bundle = root.join(format!("bundles/dev.xila.{}", name.replace('_', "-")));
             fs::create_dir_all(bundle.join(".xila")).unwrap();
             fs::create_dir_all(bundle.join("executables")).unwrap();
             fs::write(bundle.join(".xila/manifest.json"), b"{}").unwrap();
