@@ -1,0 +1,16 @@
+# Second-stage bootloader of the ESP32-C3 generic board (decision 0110). The
+# flash settings are those of the bootloader of espflash 4.7.0 that it replaces.
+CONFIG_IDF_TARGET="esp32c3"
+
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+# The bootloader takes the flash speed from its header: 40 MHz.
+CONFIG_ESPTOOLPY_FLASHFREQ_40M=y
+
+# The partition table follows the 64 KiB bootloader partition of layout.toml.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0x10000
+
+# No date, time or build path in the binary, so the build can be repeated.
+CONFIG_APP_REPRODUCIBLE_BUILD=y

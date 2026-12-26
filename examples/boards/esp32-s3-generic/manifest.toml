@@ -9,7 +9,7 @@ reset = "espressif-classic"
 [[board.image]]
 partition = "bootloader"
 path = "bootloader.bin"
-sha256 = "c6733c5eb97b062b219a1124dffb928768961301da30df88aa124263ae96b947"
+sha256 = "d1e00f6ac8bb0a8732a2869ca7c4be3f41c37c964871538d19faa16e9f7db8f3"
 
 [[board.image]]
 partition = "firmware"

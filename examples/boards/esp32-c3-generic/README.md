@@ -9,11 +9,11 @@ has.
 | Property | Value |
 |---|---|
 | Console | UART0 at 115200 baud, TX GPIO21, RX GPIO20: the UART port of the development kit |
-| Flash layout | 4 MiB: 2 MiB firmware at `0x10000`, 1,984 KiB LittleFS at `0x210000` |
+| Flash layout | 4 MiB: 1,984 KiB firmware at `0x20000`, 1,984 KiB LittleFS at `0x210000` |
 | WebAssembly | None: the ESP32-C3 has no atomic instructions, and `wasmi_core` does not build for it |
 | Wi-Fi | Yes, with the `wifi` shell command (`wifi` feature) |
 | PSRAM | None: the ESP32-C3 has no PSRAM interface |
-| Image | 1,300,432 bytes, 62.0 % of the firmware partition |
+| Image | 1,300,432 bytes, 64.0 % of the firmware partition |
 | Static RAM | 263,652 bytes, including the 188 KiB heap reservation and 36,724 bytes of code in RAM |
 
 Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-20.
