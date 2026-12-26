@@ -24,9 +24,10 @@ image does.
 Only an absent live disk is imported. Import validates a temporary copy before
 publishing it without replacement. Existing disks do not require a seed and are
 never resized or automatically reformatted, including empty or corrupt files.
-A mount error requires inspecting or restoring that disk; to start another
-installation, choose a different disk path. Do not delete a disk that contains
-data you want to keep.
+If a disk does not mount, the program names it, does not change it and stops.
+The disk can be damaged, or a different version of Xila wrote it. No tool
+converts it. To start another installation, choose a different disk path. Do
+not delete a disk that contains data you want to keep.
 
 A new installation has no account. The first login asks for a user name, a
 password and its confirmation, then creates that account and starts its

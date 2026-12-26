@@ -271,8 +271,9 @@ marks a disk whose fingerprint differs from the current seed as **older
 seed version**. Disks created before fingerprinting show **seed version
 unknown**. You can open either if it is still compatible with the runtime.
 If a disk fails to mount, the Help panel displays the error and offers
-**Rebuild from the current version** when the seed is available. Rebuilding
-requires confirmation and replaces the disk's files and settings once the
+**Rebuild from the current version** when the seed is available. Such a disk is
+damaged, or a different version of Xila wrote it. Rebuilding requires
+confirmation and replaces the disk's files and settings once the
 current seed mounts and saves successfully. You can turn off **Keep my files
 between visits** to restart in Memory, or create another saved disk while
 retaining the older disk.

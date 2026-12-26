@@ -101,7 +101,8 @@ test('turning saved files back on reopens the last saved disk that started', asy
   }
 });
 
-test('the start with Dashboard keeps the stored disk until a visitor chooses a disk', async () => {
+/** Installs the globals of a page that the disk manager uses. */
+function installPage(preferences, location) {
   const makeStorage = (values) => ({
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
@@ -119,8 +120,6 @@ test('the start with Dashboard keeps the stored disk until a visitor chooses a d
     }
     return elements.get(id);
   };
-  const location = { pathname: '/demonstration/', search: '?start=dashboard' };
-  const preferences = new Map([['xila.diskSelection', 'xila_drive.img']]);
   const page = {
     document: { getElementById: element, createElement: () => ({}) },
     localStorage: makeStorage(preferences),
@@ -138,6 +137,14 @@ test('the start with Dashboard keeps the stored disk until a visitor chooses a d
     }),
   };
   Object.assign(globalThis, page);
+  const remove = () => { for (const name of Object.keys(page)) delete globalThis[name]; };
+  return { element, page, remove };
+}
+
+test('the start with Dashboard keeps the stored disk until a visitor chooses a disk', async () => {
+  const location = { pathname: '/demonstration/', search: '?start=dashboard' };
+  const preferences = new Map([['xila.diskSelection', 'xila_drive.img']]);
+  const { element, page, remove } = installPage(preferences, location);
   try {
     const { diskManagerReady, takeDiskStartup } = await import('../disk_manager.mjs');
     const { name } = takeDiskStartup();
@@ -154,7 +161,45 @@ test('the start with Dashboard keeps the stored disk until a visitor chooses a d
     assert.deepEqual(location, { pathname: '/demonstration/', search: '' });
     assert.deepEqual(takeDiskStartup(), { name: 'xila_2026-10-16.img', rebuild: false });
   } finally {
-    for (const name of Object.keys(page)) delete globalThis[name];
+    remove();
+  }
+});
+
+test('a saved disk that does not mount can be rebuilt after a warning about its data', async (context) => {
+  const name = 'xila_2026-10-16.img';
+  let reloads = 0;
+  const location = { pathname: '/', search: '', reload() { reloads += 1; } };
+  const { element, page, remove } = installPage(new Map(), location);
+  page.window.toggleSidebar = () => {};
+  context.mock.getter(globalThis, 'navigator', () => ({
+    locks: {},
+    storage: {
+      getDirectory: async () => ({
+        async* entries() { yield [name, { kind: 'file' }]; },
+      }),
+    },
+  }));
+  try {
+    // The query gives this test its own copy of the module state.
+    const manager = await import('../disk_manager.mjs?mount-error');
+    const message = `Could not mount ${name}: Corrupt data`;
+    manager.diskManagerStartupFailed(name, message, true);
+    assert.equal(element('disk-status').textContent, message);
+
+    manager.setSeedVersion('current');
+    manager.diskManagerStartupFailed(name, message, true);
+    assert.ok(element('disk-status').textContent.startsWith(message));
+    assert.match(element('disk-status').textContent, /all files and settings of this disk are lost/);
+    await new Promise(setImmediate);
+    assert.equal(element('disk-list').value, name);
+    assert.equal(element('disk-rebuild').hidden, false);
+    assert.equal(element('disk-rebuild').disabled, false);
+
+    element('disk-rebuild').dispatchEvent(new Event('click'));
+    assert.equal(reloads, 1);
+    assert.deepEqual(manager.takeDiskStartup(), { name, rebuild: true });
+  } finally {
+    remove();
   }
 });
 

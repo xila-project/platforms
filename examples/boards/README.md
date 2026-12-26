@@ -356,12 +356,16 @@ An erased partition is blank. A partition that holds only data of another kind
 is also blank.
 
 In every other case the firmware does not write the partition. A read error, a
-damaged superblock and a volume with another block count are examples. The
-boot then stops, and the console repeats this message every 10 seconds:
+damaged superblock, a volume with another block count and a volume with
+another record format are examples. The boot then stops, and the console
+repeats this message every 10 seconds:
 
 ```text
-Cannot mount the storage (...). The boot stops. Only blank storage is formatted; erase it to format it
+Cannot mount the storage (...). The boot stops and does not change the storage. It is damaged, or a different firmware version wrote it. Erase it to use this firmware: all its data is lost
 ```
+
+After a read error, the message tells you to keep the storage: its data can be
+intact.
 
 To keep the files, copy the partition to the computer before you change it.
 The offset and the size are in the `storage` row of the board `layout.toml` or

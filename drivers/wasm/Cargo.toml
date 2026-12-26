@@ -105,6 +105,8 @@ js-sys = "0.3"
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 testing_support = { workspace = true }
 wasm-bindgen-test = "0.3"
+# `tests/opfs.rs` compiles the storage module of the browser example.
+drivers_shared = { workspace = true, features = ["root-file-system"] }
 little_fs = { workspace = true }
 xila = { workspace = true }
 

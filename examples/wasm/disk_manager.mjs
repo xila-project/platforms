@@ -242,7 +242,9 @@ export function diskManagerStartupFailed(name, message, canRebuild) {
   // Memory starts from the downloaded image only, and it has no recovery here.
   setStatus(name === MEMORY_DISK
     ? `Xila could not start. The disk image did not load, or it is damaged. Reload the page, or try another network. (${message})`
-    : message, true);
+    : canRebuild && currentSeedVersion
+      ? `${message}. The disk is damaged, or a different version of Xila wrote it. Rebuild from the current version to use it again: all files and settings of this disk are lost.`
+      : message, true);
   updateControls();
   if (isManagedDiskName(name)) {
     if (!sidebar.classList.contains('open')) window.toggleSidebar();

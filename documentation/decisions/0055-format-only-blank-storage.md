@@ -28,6 +28,12 @@ In every other case the firmware does not write the partition. It stops the
 boot and repeats a console message every 10 seconds. The executor continues to
 run the console.
 
+Since 2026-12-26, the mount also reads the record of the root directory:
+LittleFS mounts a volume with another record format (Core decision 0438), and
+the first access then fails. Without this read, the board restarts again and
+again. The message asks for an erase only after an error of the stored data.
+After another error, such as a read error, it says that the data can be intact.
+
 The policy is in `drivers/shared`, not in Core: it is a decision of the
 firmware boot. Host runtimes do not format a disk that fails to mount.
 

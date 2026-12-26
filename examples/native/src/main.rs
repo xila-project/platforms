@@ -196,10 +196,16 @@ async fn main(task_manager: &'static xila::task::Manager) {
         config.disk_size,
     )
     .expect("Failed to import reference disk; existing disks are never replaced");
-    let drive =
-        startup::open_disk(std::path::Path::new(&config.disk_path)).expect("Failed to open disk");
-    let file_system =
-        startup::mount_disk(drive).expect("Failed to mount existing disk; it was not reformatted");
+    let disk_path = std::path::Path::new(&config.disk_path);
+    let drive = startup::open_disk(disk_path).expect("Failed to open disk");
+    let file_system = match startup::mount_disk(disk_path, drive) {
+        Ok(file_system) => file_system,
+        // Not a panic: a panic saves a crash report for a later start.
+        Err(message) => {
+            eprintln!("{message}");
+            std::process::exit(1);
+        }
+    };
     #[cfg(feature = "crash")]
     let storage_capacity = {
         use xila::file_system::mbr::{Mbr, PartitionKind};

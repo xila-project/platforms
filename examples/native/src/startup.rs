@@ -21,8 +21,28 @@ pub(super) fn open_disk(path: &Path) -> std::io::Result<&'static FileDrive> {
     Ok(Box::leak(Box::new(FileDrive::open(path)?)))
 }
 
-pub(super) fn mount_disk(drive: &'static FileDrive) -> io_error::Result<little_fs::FileSystem> {
+/// Mounts the existing disk at `path`. The error is the message for the user.
+pub(super) fn mount_disk(
+    path: &Path,
+    drive: &'static FileDrive,
+) -> Result<little_fs::FileSystem, String> {
     little_fs::mount_disk(drive, little_fs::Options::new(256))
+        .and_then(|file_system| {
+            drivers_shared::root_file_system::check_root(&file_system)?;
+            Ok(file_system)
+        })
+        .map_err(|error| {
+            let advice = match error {
+                io_error::Kind::CorruptData | io_error::Kind::InvalidArgument => {
+                    "It is damaged, or a different version of Xila wrote it. To start a new installation, use another disk path. The files of this disk are not in the new installation"
+                }
+                _ => "Its data can be intact: do not delete it",
+            };
+            format!(
+                "Cannot mount the disk {} ({error}). The disk is not changed. {advice}.",
+                path.display()
+            )
+        })
 }
 
 pub(super) fn initialize_file_system(

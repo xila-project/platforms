@@ -7,7 +7,9 @@
 
 use core::time::Duration;
 
-use file_system::{DirectBlockDevice, Path, Size};
+use file_system::{
+    AttributeFlags, Attributes, DirectBlockDevice, FileSystemOperations, Path, Size,
+};
 use io_error::{Kind, Result};
 use little_fs::{FileSystem, Options};
 use task::TaskIdentifier;
@@ -25,10 +27,27 @@ pub async fn mount(device: &'static dyn DirectBlockDevice, options: Options) -> 
         Err(error) => loop {
             log::error!(
                 target: "storage",
-                "Cannot mount the storage ({error}). The boot stops. Only blank storage is formatted; erase it to format it"
+                "Cannot mount the storage ({error}). The boot stops and does not change the storage. {}",
+                advice(error)
             );
             task::Manager::sleep(Duration::from_secs(10)).await;
         },
+    }
+}
+
+/// What the owner of the board must do after `error` of
+/// [`mount_or_format_blank`].
+///
+/// Only an error of the stored data asks for an erase. After each other error,
+/// such as a read error, the data can be intact.
+pub const fn advice(error: Kind) -> &'static str {
+    match error {
+        Kind::CorruptData | Kind::InvalidArgument => {
+            "It is damaged, or a different firmware version wrote it. Erase it to use this firmware: all its data is lost"
+        }
+        _ => {
+            "Its data can be intact: do not erase it. Remove the power, then start the board again"
+        }
     }
 }
 
@@ -39,23 +58,50 @@ pub async fn mount(device: &'static dyn DirectBlockDevice, options: Options) -> 
 /// ([`Kind::CorruptData`]) and neither of the two superblock blocks holds the
 /// LittleFS magic. Erased storage is blank.
 ///
+/// This function also calls [`check_root`]. Without this check, the first access
+/// of the start panics, and the board restarts again and again.
+///
 /// # Errors
 ///
-/// Returns the mount error, and does not write the device, when the device is
-/// not blank or the magic cannot be read. Returns the format error when the
-/// firmware cannot format a blank device.
+/// Returns an error, and does not write the device, when the device is not
+/// blank:
+///
+/// - [`Kind::CorruptData`] for a damaged volume and for another record format;
+/// - [`Kind::InvalidArgument`] for a volume with another block count;
+/// - the error of the device when a read fails.
+///
+/// Returns the format error when the firmware cannot format a blank device.
 pub fn mount_or_format_blank(
     device: &'static dyn DirectBlockDevice,
     options: Options,
 ) -> Result<(FileSystem, bool)> {
     match FileSystem::new(device, options) {
-        Ok(file_system) => Ok((file_system, false)),
-        Err(Kind::CorruptData) if matches!(holds_magic(device), Ok(false)) => {
+        Ok(file_system) => {
+            check_root(&file_system)?;
+            Ok((file_system, false))
+        }
+        // A read error here must not look like damaged data.
+        Err(Kind::CorruptData) if !holds_magic(device)? => {
             log::warning!(target: "storage", "The storage is blank, formatting it");
             FileSystem::new_format(device, options).map(|file_system| (file_system, true))
         }
         Err(error) => Err(error),
     }
+}
+
+/// Reads the record of the root directory of a mounted `file_system`.
+///
+/// LittleFS also mounts a volume whose entries have another record format
+/// (core#1541). Each mount of an existing volume must thus call this function
+/// before the start uses the volume.
+///
+/// # Errors
+///
+/// Returns [`Kind::CorruptData`] for another record format, or the error of the
+/// device when a read fails.
+pub fn check_root(file_system: &FileSystem) -> Result<()> {
+    let mut attributes = Attributes::new().set_mask(AttributeFlags::Kind);
+    file_system.get_attributes(Path::ROOT, &mut attributes)
 }
 
 /// Whether block 0 or block 1, the LittleFS superblock pair, holds the magic.
