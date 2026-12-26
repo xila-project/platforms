@@ -84,7 +84,7 @@ QUEUE_CONDITION = "github.event_name != 'pull_request'"
 OTHER_JOBS = {
     'boards.yml': {'board-release'},
     'demo.yml': {'deploy'},
-    'runtime.yml': {'primary', 'boards', 'deep', 'runtime'},
+    'runtime.yml': {'primary', 'boards', 'locked-applications', 'deep', 'runtime'},
 }
 
 
@@ -330,6 +330,14 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(workflow, 'xila-project/core/.github/workflows/extended.yml')
         self.assertEqual(uses_revision, core, 'deep `uses:` revision')
         self.assertEqual(jobs['deep']['with']['core_ref'], core, 'deep `core_ref`')
+        # The Applications commit comes from the lock file in a job.
+        self.assertEqual(jobs['deep']['with']['applications_ref'],
+                         '${{ needs.locked-applications.outputs.revision }}')
+        self.assertEqual(jobs['deep']['needs'], 'locked-applications')
+        locked_job = jobs['locked-applications']
+        self.assertEqual(locked_job['if'], jobs['deep']['if'])
+        self.assertEqual(locked_job['outputs'],
+                         {'revision': '${{ steps.locked.outputs.applications }}'})
         comparisons = re.findall(r"needs\.deep\.outputs\.validated-sha\s*==\s*'([0-9a-f]*)'",
                                  jobs['runtime']['if'])
         self.assertEqual(comparisons, [core], 'runtime `validated-sha` comparison')
