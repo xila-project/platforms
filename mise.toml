@@ -700,6 +700,10 @@ XILA_FIRMWARE_NAME=esp32-s3-generic-sensor-node-enabled bash tools/dev/build_esp
 tools/dev/uv_run.sh python tools/ci/feature_size.py sensor-node
 '''
 
+[tasks."check:esp32-s3-generic-rgb-panel"]
+description = "Check the ESP32-S3 parallel RGB panel driver behind the rgb-panel feature (cargo check only, no firmware)"
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-s3-generic check --no-default-features --features drivers_espressif/esp32s3,drivers_espressif/rgb-panel,esp-bootloader-esp-idf/esp32s3,esp-hal/esp32s3"
+
 [tasks."build:esp32-p4-function-ev-board"]
 description = "Build the ESP32-P4X-Function-EV-Board firmware (examples/boards/esp32-p4-function-ev-board) and merge it into a 16 MiB flash image"
 depends = ["setup:espflash"]
