@@ -62,7 +62,8 @@ rustflags = [
 ] # Extending time_t for ESP IDF 5: https://github.com/esp-rs/rust/issues/110
 
 [target.thumbv7em-none-eabihf]
-runner = "nanoflash run --board examples/nano_33_ble/manifest.toml"
+# No runner: two boards use this target, and Cargo selects a runner by target.
+# Flash a board with its `flash:` task in mise.toml.
 # The default SHA-512 is fully unrolled (about 26 KB); the compact variant is a
 # loop, which saves program flash on the Nano 33 BLE.
 rustflags = ["--cfg", 'sha2_backend_soft="compact"']

@@ -39,9 +39,11 @@ Connect the ST-LINK USB connector (CN14). Use one of these tools.
 With [probe-rs](https://probe.rs):
 
 ```sh
-probe-rs download --chip STM32F746NGHx --verify target/release-artifacts/stm32f746g-discovery.elf
-probe-rs reset --chip STM32F746NGHx
+mise run flash:stm32f746g-discovery
 ```
+
+The task builds the firmware, writes it with `probe-rs` and resets the board.
+`cargo run` cannot flash this board: the target has no Cargo runner.
 
 With STM32CubeProgrammer:
 
