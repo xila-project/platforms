@@ -11,6 +11,8 @@ pub mod executor;
 pub mod heap;
 #[cfg(feature = "log-ring")]
 pub mod log_ring;
+#[cfg(feature = "long-poll-log")]
+pub mod long_polls;
 pub mod ring_buffer;
 #[cfg(feature = "root-file-system")]
 pub mod root_file_system;

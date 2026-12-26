@@ -143,6 +143,13 @@ address. The WT32-SC01 Plus enables the feature by default, and the classic
 WT32-SC01 enables it with its `wifi` feature: its Wi-Fi build still leaves
 889,008 bytes free in the firmware partition with the responder on.
 
+`long-poll-log` names each task that holds its executor for more than 5 ms in
+one poll ([platforms#591](https://github.com/xila-project/platforms/issues/591)).
+Every 100 ms, a task reads the task metrics of Core and logs a warning for each
+new longest poll. A shorter poll of the same task does not appear. The feature
+is off by default. The `debug-log` feature of the WT32-SC01 and WT32-SC01 Plus
+enables it.
+
 `power-management` enables the sleep policy and statistics commands on
 `/devices/power`. The WT32-SC01 Plus enables this feature by default.
 

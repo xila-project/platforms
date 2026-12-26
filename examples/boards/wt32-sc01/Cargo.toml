@@ -122,8 +122,8 @@ time-zone-names-pacific = ["firmware/time-zone-names-pacific"]
 time-zone-names-all = ["firmware/time-zone-names-all"]
 time-zone-names-legacy-aliases = ["firmware/time-zone-names-legacy-aliases"]
 # Enables debug-level serial logging, including periodic display flush,
-# frame-rate and invalidation summaries.
-debug-log = ["firmware/debug-log"]
+# frame-rate and invalidation summaries, and the name of each task with a long poll.
+debug-log = ["firmware/debug-log", "firmware/long-poll-log"]
 # Reports at boot what the hardware compare-and-set instruction does on a
 # word in PSRAM. The firmware never uses the instruction there; this is for
 # checking the chip.
