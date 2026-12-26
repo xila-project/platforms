@@ -20,7 +20,6 @@ use window::*;
 
 use crate::window_screen::event_loop::Runner;
 
-#[cfg(unix)]
 pub use control::device::DebugTransportDevice;
 pub use control::{ControlError, ControlOperations};
 pub use inner_window::FramebufferSnapshot;

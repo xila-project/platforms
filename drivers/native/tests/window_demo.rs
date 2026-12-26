@@ -1,6 +1,6 @@
 extern crate alloc;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use task::test;
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
@@ -49,7 +49,7 @@ async fn main() {
 
     task_instance
         .spawn(_task, "Window screen runner", None, async move |_| {
-            runner.run().await;
+            runner.run(|| exit(0)).await;
         })
         .await
         .unwrap();

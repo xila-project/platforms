@@ -1,14 +1,24 @@
 //! Host-side bounded polling of the existing UI-tree operation.
 use serde_json::{Value, json};
+#[cfg(unix)]
+use std::os::{
+    fd::{AsRawFd, FromRawFd},
+    unix::{ffi::OsStrExt, net::UnixStream},
+};
 use std::{
     io::{self, Read, Write},
-    os::{
-        fd::{AsRawFd, FromRawFd},
-        unix::{ffi::OsStrExt, net::UnixStream},
-    },
     path::Path,
     time::{Duration, Instant},
 };
+#[cfg(windows)]
+use uds_windows::UnixStream;
+
+/// The direction that [`ready`] waits for.
+#[derive(Clone, Copy)]
+pub(super) enum Direction {
+    Read,
+    Write,
+}
 
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 const MAX_TIMEOUT_MS: u64 = 60_000;
@@ -69,7 +79,7 @@ pub fn run(
     }
     let endpoint = match endpoint {
         Some(endpoint) => endpoint,
-        None => drivers_native::window_screen::control::transport::endpoint_path()?,
+        None => crate::endpoint::endpoint_path()?,
     };
     let deadline = Instant::now() + Duration::from_millis(timeout);
     let mut saw_truncation = false;
@@ -164,11 +174,38 @@ fn timed_out() -> io::Error {
     io::Error::new(io::ErrorKind::TimedOut, "wait deadline elapsed")
 }
 
+/// Waits a short time before the next attempt of a nonblocking operation. The
+/// callers try again when the socket is not ready.
+#[cfg(windows)]
+pub(super) fn ready(_: &UnixStream, _: Direction, deadline: Instant) -> io::Result<()> {
+    if Instant::now() >= deadline {
+        return Err(timed_out());
+    }
+    std::thread::sleep(Duration::from_millis(1));
+    Ok(())
+}
+
+#[cfg(windows)]
+pub(super) fn connect(endpoint: &Path, deadline: Instant) -> io::Result<UnixStream> {
+    if Instant::now() >= deadline {
+        return Err(timed_out());
+    }
+    // A local connection succeeds or fails at once.
+    let stream = UnixStream::connect(endpoint)?;
+    stream.set_nonblocking(true)?;
+    Ok(stream)
+}
+
+#[cfg(unix)]
 pub(super) fn ready(
     stream: &UnixStream,
-    event: libc::c_short,
+    direction: Direction,
     deadline: Instant,
 ) -> io::Result<()> {
+    let event = match direction {
+        Direction::Read => libc::POLLIN,
+        Direction::Write => libc::POLLOUT,
+    };
     loop {
         let remaining = deadline
             .checked_duration_since(Instant::now())
@@ -204,6 +241,7 @@ pub(super) fn ready(
     }
 }
 
+#[cfg(unix)]
 pub(super) fn connect(endpoint: &Path, deadline: Instant) -> io::Result<UnixStream> {
     let name = endpoint.as_os_str().as_bytes();
     // SAFETY: an all-zero sockaddr_un is valid and is populated before use.
@@ -254,7 +292,7 @@ pub(super) fn connect(endpoint: &Path, deadline: Instant) -> io::Result<UnixStre
         if error.raw_os_error() != Some(libc::EINPROGRESS) {
             return Err(error);
         }
-        ready(&stream, libc::POLLOUT, deadline)?;
+        ready(&stream, Direction::Write, deadline)?;
         if let Some(error) = stream.take_error()? {
             return Err(error);
         }
@@ -274,7 +312,7 @@ pub(super) fn exchange(endpoint: &Path, deadline: Instant, request: &[u8]) -> io
     let mut stream = connect(endpoint, deadline)?;
     let mut written = 0;
     while written < request.len() {
-        ready(&stream, libc::POLLOUT, deadline)?;
+        ready(&stream, Direction::Write, deadline)?;
         match stream.write(&request[written..]) {
             Ok(0) => return Err(io::Error::new(io::ErrorKind::WriteZero, "socket closed")),
             Ok(count) => written += count,
@@ -292,7 +330,7 @@ pub(super) fn exchange(endpoint: &Path, deadline: Instant, request: &[u8]) -> io
     let mut bytes = Vec::new();
     let mut chunk = [0; 1024];
     loop {
-        ready(&stream, libc::POLLIN, deadline)?;
+        ready(&stream, Direction::Read, deadline)?;
         let count = match stream.read(&mut chunk) {
             Ok(0) => {
                 return Err(io::Error::new(

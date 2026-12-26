@@ -1,10 +1,22 @@
 //! Native shutdown: host signals, the lifecycle supervisor and the process
 //! power device. Halting ends only this Xila process; the host is untouched.
-use core::time::Duration;
-use xila::lifecycle::{Action, SYSTEM, Supervisor};
+use core::{
+    sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
+};
+use xila::lifecycle::{Action, SYSTEM, State, Supervisor};
 
-/// Quiescence budget for tasks and guests after a request.
-const QUIESCE_BUDGET: Duration = Duration::from_secs(5);
+/// Quiescence budget for tasks and guests after a request, in seconds.
+static QUIESCE_BUDGET: AtomicU64 = AtomicU64::new(5);
+
+/// What the user can do when a shutdown failed.
+const FORCE_EXIT: &str = if cfg!(windows) {
+    "press Control+C or close the window again"
+} else if cfg!(target_os = "macos") {
+    "send SIGTERM or close the window again"
+} else {
+    "send SIGTERM"
+};
 
 #[cfg(unix)]
 unsafe extern "C" {
@@ -44,10 +56,65 @@ fn handler_of(_number: i32) -> extern "C" fn(i32) {
     on_signal
 }
 
+/// Handles the console events of Windows. Windows calls this function on its own
+/// thread, so it can use each function of the standard library.
+#[cfg(windows)]
+unsafe extern "system" fn on_console_event(event: u32) -> i32 {
+    use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT, CTRL_CLOSE_EVENT};
+
+    // The exit status of a program that Control+C ended on Unix.
+    const STATUS: u8 = 130;
+
+    if event == CTRL_C_EVENT && drivers_std::console::cancel_hidden_input() {
+        return 1;
+    }
+    if event == CTRL_CLOSE_EVENT {
+        // Windows ends the process 5 seconds after this event. Keep time to
+        // commit the storage.
+        QUIESCE_BUDGET.store(3, Ordering::Release);
+    }
+    let requested = SYSTEM.request(Action::PowerOff, STATUS).is_ok();
+    wasm::request_shutdown();
+    if matches!(event, CTRL_C_EVENT | CTRL_BREAK_EVENT) {
+        if !requested {
+            drivers_std::console::restore_terminal();
+            std::process::exit(i32::from(STATUS));
+        }
+    } else {
+        // Windows ends the process when the handler of a closed console
+        // returns. Xila ends the process itself before.
+        std::thread::sleep(Duration::MAX);
+    }
+    1
+}
+
+/// Stops Xila when the user closes the window. During a shutdown, this changes
+/// nothing. After a failed shutdown, it forces the exit.
+pub fn request_power_off() {
+    match SYSTEM.request(Action::PowerOff, 0) {
+        Ok(()) => wasm::request_shutdown(),
+        Err(State::Failed) => {
+            drivers_std::console::restore_terminal();
+            std::process::exit(1);
+        }
+        Err(_) => {}
+    }
+}
+
 /// Route SIGINT and SIGTERM to a lifecycle request (exit status 128 + signal).
 /// With `terminal-interrupt`, SIGQUIT does the same, and SIGINT does nothing
-/// when standard input is a terminal.
+/// when standard input is a terminal. On Windows, Control+C and the end of the
+/// console do the same. The end of a Windows session, and "Quit" in the Dock of
+/// macOS, still stop the process at once (xila-project/platforms#804).
 pub fn install_signal_handlers() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
+
+        // SAFETY: The handler is a function that is always valid.
+        let installed = unsafe { SetConsoleCtrlHandler(Some(on_console_event), 1) };
+        assert_ne!(installed, 0, "failed to install the console handler");
+    }
     #[cfg(unix)]
     for number in [
         2,
@@ -64,7 +131,7 @@ pub fn install_signal_handlers() {
 /// Run the shutdown pipeline, requesting power-off with `status` unless a
 /// request (command or signal) already won. On success the power device
 /// exits the process. Returns only if shutdown failed: the process then
-/// stays alive with every resource retained, and SIGTERM forces exit.
+/// stays alive with every resource retained, until the user forces the exit.
 pub async fn finish(
     virtual_file_system: &'static xila::virtual_file_system::VirtualFileSystem,
     time_manager: &'static xila::time::Manager<'static>,
@@ -78,12 +145,12 @@ pub async fn finish(
         time_manager,
         task,
         services,
-        budget: QUIESCE_BUDGET,
+        budget: Duration::from_secs(QUIESCE_BUDGET.load(Ordering::Acquire)),
     };
     if let Err(error) = supervisor.run(&SYSTEM, &mut ()).await {
         drivers_std::console::restore_terminal();
         eprintln!(
-            "Shutdown failed: {error}. Resources are retained; send SIGTERM to force exit (uncommitted data is lost)."
+            "Shutdown failed: {error}. Resources are retained; {FORCE_EXIT} to force exit (uncommitted data is lost)."
         );
     }
 }

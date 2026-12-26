@@ -148,7 +148,8 @@ screen capture, UI inspection, input injection, and diagnostics. The selected
 driver only supplies display output and any physical inputs. The host client
 receives a bounded raw RGBA screenshot and writes it as PNG to the requested
 path. JSON headers are limited to 64 KiB and screenshot data to 8 MiB. The
-transport is available on Unix hosts.
+transport is available on Linux, macOS and Windows. With the window driver, the
+option `--debug-transport` starts the Debug application in the same way.
 
 `wait-for --text TEXT` polls the UI tree for a case-sensitive substring of an
 individual element's text. Its timeout defaults to 3000 ms and must be between

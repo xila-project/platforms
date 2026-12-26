@@ -169,7 +169,7 @@ pub(super) fn find(
     let selector = Selector::parse(&mut args)?;
     let endpoint = endpoint
         .map(Ok)
-        .unwrap_or_else(drivers_native::window_screen::control::transport::endpoint_path)?;
+        .unwrap_or_else(crate::endpoint::endpoint_path)?;
     let response = super::wait::query(
         &endpoint,
         Instant::now() + Duration::from_millis(timeout_ms),
