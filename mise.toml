@@ -218,6 +218,8 @@ tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://gi
 run = """
 set -eu
 export XILA_STORED_PROGRAM="$PWD/target/renode/stored_program.elf"
+# Thumb address of STARTUP_ACCESSOR (0x0800_0200) in examples/boards/stm32f746g-discovery/build.rs.
+# The Renode test fails if the firmware places the function at another address.
 tools/dev/build_stored_program.sh 0x90f02000 0x08000201 "$XILA_STORED_PROGRAM"
 # Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
 remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
