@@ -406,11 +406,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
         task,
         &[
             (
-                &"/devices/standard_io/input",
-                CharacterDevice,
-                drivers_core::NullDevice
-            ),
-            (
                 &"/devices/standard_io/output",
                 CharacterDevice,
                 drivers_core::NullDevice
@@ -454,6 +449,16 @@ async fn main(task_manager: &'static xila::task::Manager) {
     )
     .await
     .unwrap();
+    // Only root can open the console input. A session gets it as an open file.
+    virtual_file_system
+        .mount_static_with_permissions(
+            task,
+            "/devices/standard_io/input",
+            virtual_file_system::ItemStatic::CharacterDevice(&drivers_core::NullDevice),
+            xila::file_system::Permissions::USER_READ_WRITE,
+        )
+        .await
+        .expect("Failed to mount the console input");
 
     #[cfg(feature = "application-upload")]
     application_upload::mount_output(virtual_file_system, task)
