@@ -20,6 +20,10 @@ xila = { workspace = true, features = [
   "multicast_dns",
   # No flash limit: programs can read the size and the free space of a volume.
   "volume_statistics",
+  # No flash limit: the packaged services and the network devices that they use.
+  "services",
+  "mqtt",
+  "tcp_client_device",
   # No flash limit: file names in every glyph set draw.
   "graphics_glyphs_french",
   "graphics_glyphs_german",
@@ -44,7 +48,11 @@ settings = { workspace = true, features = ["time-zone-names-all"] }
 debug_application = { workspace = true }
 activity = { workspace = true }
 # Verify Ed25519 plus SLH-DSA-SHA2-128s hybrid package signatures.
-package = { workspace = true, features = ["slh-dsa-sha2-128s"] }
+# The administrator approves the services of a package with `--allow-services`.
+package = { workspace = true, features = [
+  "slh-dsa-sha2-128s",
+  "package-services",
+] }
 drivers_core = { workspace = true, features = ["hash"] }
 drivers_peripherals = { workspace = true }
 drivers_std = { workspace = true }
