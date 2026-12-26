@@ -59,6 +59,9 @@ A board with `package-installer` also gets `package-services` of the installer.
 `package install --allow-services` then installs the services of a package
 ([Applications decision 0064](https://github.com/xila-project/applications/blob/main/documentation/decisions/0064-install-package-services-on-approval.md)).
 
+With `log-ring`, the messages of the services go to the log: read them with the
+`log` command. Without it, they go to the console.
+
 The services of each package run as their own user, which is not root
 ([Core decision 0410](https://github.com/xila-project/core/blob/main/documentation/decisions/0410-run-each-packaged-service-as-its-own-user.md)).
 Their home is `/users/service.<package identifier>`. The supervisor creates it

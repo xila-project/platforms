@@ -195,9 +195,12 @@ at each start. An administrator approves the services of a package:
 sudo package install /temporary/example.xpk --public-key /temporary/package.pub --allow-services
 ```
 
-The services start at the next start of the example. They write their messages to
-the standard error. `xila-runtime` can also install such a package, but it starts
-no service and has no network.
+The services start at the next start of the example. Their messages go to the log:
+read them with the `log` command, as `root` or as a member of `sudo`. With
+`--terminal`, a terminal shows only warnings and errors after the services start.
+If the standard input is not a terminal, the standard output shows the messages
+too. `xila-runtime` can also install such a package, but it starts no service and
+has no network.
 
 ## Inspecting the graphical UI
 
