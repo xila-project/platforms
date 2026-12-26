@@ -1,5 +1,5 @@
 use super::{
-    http_common::{send_request, split_host_port},
+    http_common::{copy_request, send_request, split_host_port},
     http_exchange::{ClientContext, Exchange, IO_TIMEOUT_SECONDS, read_response},
 };
 use alloc::{boxed::Box, vec::Vec};
@@ -10,13 +10,14 @@ use io_error::{Kind, Result};
 use network::tls::{Service, TrustPolicy};
 use portable_atomic_util::Arc;
 use xila_http::HttpRequestParser;
+use zeroize::Zeroizing;
 
 const DEFAULT_HTTPS_PORT: u16 = 443;
 
 async fn run_request(
     service: &'static Service,
     exchange: Arc<Exchange>,
-    request: Vec<u8>,
+    request: Zeroizing<Vec<u8>>,
     generation: u64,
 ) {
     let mut buffer = match exchange.take_buffer(generation).await {
@@ -40,7 +41,7 @@ async fn run_request(
             .connect(host, port, Duration::from_secs(IO_TIMEOUT_SECONDS))
             .await?;
         match select(
-            send_request(&mut tls, &request),
+            send_request(&mut tls, request),
             task::sleep(Duration::from_secs(IO_TIMEOUT_SECONDS)),
         )
         .await
@@ -48,7 +49,6 @@ async fn run_request(
             Either::First(result) => result?,
             Either::Second(_) => return Err(Kind::TimedOut),
         }
-        drop(request);
         read_response(&mut tls, &exchange, generation, &mut buffer, head_request).await
     };
     let result = match select(operation, exchange.cancelled.wait()).await {
@@ -140,7 +140,7 @@ impl BaseOperations for HttpsClientDevice {
                 .get_private_data_mutable_of_type::<ClientContext>()
                 .ok_or(Kind::InvalidState)?;
             let generation = client.exchange.begin()?;
-            let request = buffer.to_vec();
+            let request = copy_request(buffer);
             let exchange = client.exchange.clone();
             let service = self.service;
             if self

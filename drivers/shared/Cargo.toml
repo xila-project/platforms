@@ -24,6 +24,10 @@ virtual_file_system = { workspace = true, optional = true }
 xila_http = { workspace = true, optional = true }
 file_system = { workspace = true }
 log = { workspace = true, optional = true }
+# Overwrites the copy of an HTTP request when it is released.
+zeroize = { version = "1", default-features = false, features = [
+  "alloc",
+], optional = true }
 shared = { workspace = true }
 device = { workspace = true }
 time = { workspace = true }
@@ -91,6 +95,7 @@ network = [
   "dep:portable-atomic-util",
   "dep:network",
   "dep:xila_http",
+  "dep:zeroize",
   "dep:embedded-io",
   "dep:embedded-io-async",
   "dep:embassy-futures",

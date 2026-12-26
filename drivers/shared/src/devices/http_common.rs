@@ -1,6 +1,8 @@
+use alloc::vec::Vec;
 use io_error::{ResolveError, Result};
 use network::TcpSocket;
 use xila_http::HttpRequestParser;
+use zeroize::Zeroizing;
 
 /// Keep the failure kind of a DNS lookup. An unreachable network or host is a transport failure,
 /// never a missing file: `ResolveError` carries its own typed `Kind`.
@@ -134,13 +136,21 @@ pub(super) async fn create_tcp_connection(
     Err(last_error)
 }
 
+/// Copy the request of a program. A request can hold a password or a token, thus
+/// the copy is overwritten when it is released, also after an error or a stop.
+/// The copy never grows, because a reallocation does not overwrite the old block.
+pub(super) fn copy_request(request: &[u8]) -> Zeroizing<Vec<u8>> {
+    Zeroizing::new(request.to_vec())
+}
+
+/// Send `request` and release it.
 pub(super) async fn send_request<W: embedded_io_async::Write<Error = io_error::Kind>>(
     io: &mut W,
-    request: &[u8],
+    request: Zeroizing<Vec<u8>>,
 ) -> Result<()> {
     use embedded_io_async::Write;
-    let parser = HttpRequestParser::from_buffer(request);
-    let length = compute_request_length(request, parser)?;
+    let parser = HttpRequestParser::from_buffer(&request);
+    let length = compute_request_length(&request, parser)?;
     let payload = &request[..length];
     Write::write_all(io, payload).await?;
     if !payload.windows(4).any(|w| w == b"\r\n\r\n") {

@@ -7842,6 +7842,7 @@ dependencies = [
  "xila-users",
  "xila-virtual-file-system",
  "xila_http",
+ "zeroize",
 ]
 
 [[package]]
