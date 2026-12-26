@@ -170,8 +170,9 @@ firmware, is not measured.
   its bytes in order, so that the CRC-32 is the last part of an entry to
   change.
 - When both copies of the floor record are damaged, the device reads no stored
-  floor: only the build floors apply, and nothing is logged. A power loss
-  alone cannot damage both copies. platforms#586 tracks an error log.
+  floor: only the build floors apply, and `EspIdfSlot` logs an error once per
+  start. Two fully erased sectors look like a fresh partition and log nothing.
+  A power loss alone cannot damage both copies.
 - An interrupted erase of the sector of an `Aborted` entry can change its state
   word and keep its sequence number and CRC-32. The bootloader then starts the
   new, verified image without a trial boot. ESP-IDF has the same exposure.

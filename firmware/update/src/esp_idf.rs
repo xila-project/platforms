@@ -195,13 +195,18 @@ impl Record {
 pub struct EspIdfSlot<F> {
     flash: F,
     layout: Layout,
+    damaged_floors_reported: bool,
 }
 
 impl<F: Flash> EspIdfSlot<F> {
     /// `layout.slot_number` must be 0 or 1, and both data partitions must
     /// have two sectors.
     pub fn new(flash: F, layout: Layout) -> Self {
-        Self { flash, layout }
+        Self {
+            flash,
+            layout,
+            damaged_floors_reported: false,
+        }
     }
 
     fn running(&self) -> u32 {
@@ -244,18 +249,28 @@ impl<F: Flash> EspIdfSlot<F> {
         )
     }
 
-    /// The current record and its sector.
+    /// The current record and its sector. Logs an error once when no valid
+    /// record exists and at least one sector is not erased.
     fn record(&mut self) -> Result<(Option<usize>, Record), Error> {
         let mut current = (None, Record::default());
+        let mut damaged = false;
         for sector in 0..2 {
             let mut bytes = [0; RECORD_LENGTH];
             self.flash
                 .read(self.layout.floors + sector as u32 * SECTOR_SIZE, &mut bytes)?;
-            if let Some(record) = Record::decode(&bytes)
-                && (current.0.is_none() || record.sequence > current.1.sequence)
-            {
-                current = (Some(sector), record);
+            match Record::decode(&bytes) {
+                Some(record) => {
+                    if current.0.is_none() || record.sequence > current.1.sequence {
+                        current = (Some(sector), record);
+                    }
+                }
+                None if bytes.iter().any(|&byte| byte != 0xFF) => damaged = true,
+                None => {}
             }
+        }
+        if current.0.is_none() && damaged && !self.damaged_floors_reported {
+            self.damaged_floors_reported = true;
+            log::error!("No valid floor record in update-floors; using the build floors");
         }
         Ok(current)
     }
