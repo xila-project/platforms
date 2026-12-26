@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ import tomllib
 import unittest
 import yaml
 
+from inventory import bootloader_component
 from locked_revision import locked_revision
 from validate_espressif_images import validate_image
 from workflow_jobs import board_jobs, ci_jobs
@@ -21,6 +23,25 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def read(name):
     return (ROOT / name).read_text()
+
+
+def compiled_table_offset(image):
+    """The partition table offset in an ESP-IDF bootloader image.
+
+    The bootloader passes this offset and the table length, 0xC00, to
+    `bootloader_mmap`. Xtensa keeps the two values side by side in a literal
+    pool. RISC-V builds them with `lui a1, 1`, `addi a1, a1, -0x400` and
+    `lui a0, OFFSET`. A new compiler can change this code: then no offset is
+    found, and this function must learn the new form.
+    """
+    data = image.read_bytes()
+    if data[12] in (0, 2, 9):  # The Xtensa chips: ESP32, ESP32-S2 and ESP32-S3.
+        return {struct.unpack_from('<I', data, match.end())[0]
+                for match in re.finditer(re.escape(struct.pack('<I', 0xC00)), data)}
+    instructions = re.findall(
+        rb'\x85\x65(?:..){0,2}\x93\x85\x05\xc0(?:..){0,2}([\x01-\x7d]\x65)', data, re.DOTALL)
+    return {((int.from_bytes(instruction, 'little') >> 2) & 0x1F) << 12
+            for instruction in instructions}
 
 
 # The required checks of the branch rule "Protect main" (decision 0112). A pull
@@ -165,11 +186,12 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                     firmware = next(name for name in images if name not in ('bootloader', 'storage'))
                     self.assertNotIn('sha256', images[firmware])
 
-    def test_bootloader_configurations_match_their_layout(self):
+    def test_bootloaders_match_their_layout_and_the_pinned_release(self):
         configurations = sorted((ROOT / 'examples/boards').glob('*/bootloader/sdkconfig.defaults'))
         self.assertEqual([path.parent.parent.name for path in configurations],
                          ['esp32-c3-generic', 'esp32-c6-generic', 'esp32-s3-generic',
                           'wt32-sc01-plus'])
+        version = tomllib.loads(read('mise.toml'))['vars']['esp_idf_version']
         for configuration in configurations:
             board = configuration.parent.parent
             layout = tomllib.loads((board / 'layout.toml').read_text())
@@ -182,6 +204,11 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 self.assertEqual(table, 0x10000)
                 self.assertIn(f'CONFIG_PARTITION_TABLE_OFFSET={table:#x}\n',
                               configuration.read_text())
+                # The committed file, because the job that builds it again is
+                # advisory.
+                image = board / 'bootloader.bin'
+                self.assertEqual(bootloader_component(image)['version'], version)
+                self.assertEqual(compiled_table_offset(image), {table})
 
     def test_littlefs_configuration_is_owned_by_core(self):
         self.assertFalse((ROOT / 'config/littlefs/little_fs_config.h').exists())
