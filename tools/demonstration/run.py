@@ -294,9 +294,8 @@ class Meter:
         self.connections = set()
         self.coils = {3: True}
         self.words = {}
-        self.set("voltage", 230.1)
-        self.set("energy", 1234.567)
-        self.set("temperature", 21.5)
+        for name, value in {"voltage": 230.1, "energy": 1234.567, "temperature": 21.5}.items():
+            self.set(name, value)
 
     def set(self, name, value):
         if name == "voltage":
@@ -327,8 +326,7 @@ class Meter:
         try:
             while True:
                 transaction, _, length, unit = struct.unpack(">HHHB", await reader.readexactly(7))
-                request = await reader.readexactly(length - 1)
-                answer = self.answer(request)
+                answer = self.answer(await reader.readexactly(length - 1))
                 writer.write(struct.pack(">HHHB", transaction, 0, len(answer) + 1, unit) + answer)
                 await writer.drain()
         except (asyncio.IncompleteReadError, ConnectionError):
@@ -370,15 +368,13 @@ class Xila:
     def run(self, *command):
         """Run one command as root on the disk, while the system is off."""
         subprocess.run([
-            self.artifacts / "xila-runtime", "run", "--disk", self.disk,
-            "--seed", self.artifacts / "seed.img",
+            self.artifacts / "xila-runtime", "run", "--disk", self.disk, "--seed", self.artifacts / "seed.img",
             "--mount", f"host={self.share},xila=/share,ro", "--", *command,
         ], check=True, timeout=LIMIT)
 
     async def install(self):
-        package = f"/share/{self.application}.xpk"
-        key = ("--public-key", "/share/package.pub")
-        self.run("/applications/executables/package", "install", package, *key, "--allow-services")
+        options = f"install /share/{self.application}.xpk --public-key /share/package.pub --allow-services"
+        self.run("/applications/executables/package", *options.split())
         # The first start creates the directory of the configuration.
         await self.start()
         await self.process.message("configuration.json: ")
@@ -401,10 +397,9 @@ class Demonstration:
         self.directory = directory
         self.path = options.configuration or DIRECTORY / f"configurations/{name}.json"
         self.configuration = self.path.read_text()
-        self.is_device_real = options.device is not None
-        self.is_broker_real = options.broker is not None
+        self.options = options
         configuration = json.loads(self.configuration)
-        self.broker = Broker(directory, self.is_broker_real, configuration["broker"], own_topics(name, configuration))
+        self.broker = Broker(directory, options.broker is not None, configuration["broker"], own_topics(name, configuration))
         self.meter = Meter()
         self.xila = Xila(name, options.artifacts or directory.parent / "build", directory)
 
@@ -414,7 +409,7 @@ class Demonstration:
         self.xila.configure(self.configuration)
         step("Start the broker, the device and Xila")
         await self.broker.start()
-        if self.is_device_real:
+        if self.options.device:
             await start_relay(self.directory, "device", DEVICE_PORT)
         elif self.name == "modbus_mqtt":
             await self.meter.start()
@@ -428,7 +423,7 @@ class Demonstration:
 
     async def command(self, words):
         """Do one command of the user."""
-        if self.is_device_real and words[0] in ("set", "device") or self.is_broker_real and words[0] == "broker":
+        if self.options.device and words[0] in ("set", "device") or self.options.broker and words[0] == "broker":
             raise ValueError("this command changes a simulated part only")
         self.broker.position = len(self.broker.messages)
         match words:
@@ -445,24 +440,17 @@ class Demonstration:
                     await self.broker.start()
             case ["publish", topic, payload]:
                 await self.broker.client.publish(topic, payload.encode(), 0)
-            case ["restart"]:
+            case ["restart" | "configure" as name]:
                 await self.xila.process.stop()
-                await self.xila.start()
-            case ["configure"]:
-                await self.xila.process.stop()
-                self.xila.configure(self.path.read_text())
+                if name == "configure":
+                    self.xila.configure(self.path.read_text())
                 await self.xila.start()
             case _:
                 raise ValueError("unknown command")
 
     async def check_modbus_mqtt(self):
-        values = {
-            "modbus/meter/availability": "available",
-            "modbus/meter/voltage": "230.1",
-            "modbus/meter/energy": "1234.567",
-            "modbus/meter/temperature": "21.5",
-            "modbus/meter/pump": "ON",
-        }
+        values = {"availability": "available", "voltage": "230.1", "energy": "1234.567", "temperature": "21.5", "pump": "ON"}
+        values = {f"modbus/meter/{name}": value for name, value in values.items()}
         await self.broker.expect(values)
         step("The voltage changes")
         await self.command(["set", "voltage", "245.5"])
@@ -509,8 +497,7 @@ def step(text):
     print(f"\n== {text}", flush=True)
 
 
-COMMANDS = """
-Commands:
+COMMANDS = """Commands:
   set voltage|energy|temperature|pump VALUE   change a register of the simulated device
   device off|on                               stop or start the simulated device
   broker off|on                               stop or start the broker
@@ -583,13 +570,12 @@ async def inside(options, application, directory, control):
 def server(text):
     """Read `ADDRESS:PORT`, and check that something listens there."""
     host, _, port = text.rpartition(":")
-    address = host, port
     try:
         if INSIDE not in os.environ:
-            socket.create_connection(address, 5).close()
+            socket.create_connection((host, port), 5).close()
     except OSError as error:
         raise argparse.ArgumentTypeError(f"cannot connect to {text} (ADDRESS:PORT): {error}") from None
-    return address
+    return host, port
 
 
 def check_computer():
@@ -605,6 +591,19 @@ def check_computer():
             "this command permits them for all programs until the next restart:\n"
             "  sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0"
         )
+
+
+def build(directory):
+    """Build in a new session, whose processes all end when a signal ends this program."""
+    process = subprocess.Popen([DIRECTORY / "build.sh", directory], stdin=subprocess.DEVNULL, start_new_session=True)
+    try:
+        if process.wait():
+            sys.exit("The build failed.")
+    finally:
+        if process.returncode is None:
+            os.killpg(process.pid, signal.SIGTERM)
+            process.wait()
+    (directory / "package.seed").unlink()
 
 
 def main():
@@ -643,16 +642,18 @@ def main():
     parent = REPOSITORY / "target/demonstration"
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=parent, prefix="run-") as directory:
-        if not options.artifacts:
-            build = Path(directory, "build")
-            if subprocess.run([DIRECTORY / "build.sh", build], check=False, stdin=subprocess.DEVNULL).returncode:
-                sys.exit("The build failed.")
-            (build / "package.seed").unlink()
-        for application in applications:
-            work = Path(directory, application)
-            work.mkdir()
-            if status := asyncio.run(outside(options, application, work)):
-                sys.exit(status)
+        try:
+            if not options.artifacts:
+                build(Path(directory, "build"))
+            for application in applications:
+                work = Path(directory, application)
+                work.mkdir()
+                if status := asyncio.run(outside(options, application, work)):
+                    sys.exit(status)
+        finally:
+            # A second signal must not stop the removal of the directory.
+            for number in SIGNALS:
+                signal.signal(number, signal.SIG_IGN)
 
 
 if __name__ == "__main__":

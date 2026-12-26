@@ -1,14 +1,17 @@
 name: Service demonstrations
 
 # Advisory (decision 0102): a failure stops no publication, and the branch rule
-# "Protect main" does not name the job. The job follows the steps of
-# tools/demonstration/README.md. Cargo.lock selects the services.
+# "Protect main" does not name the job. The job prepares the computer as
+# tools/demonstration/README.md does. Cargo.lock selects the services.
 on:
   pull_request:
     paths:
       - "tools/demonstration/**"
       - "examples/native/**"
       - "drivers/std/src/tuntap/**"
+      - "tools/dev/install_xila_package.sh"
+      - "tools/dev/uv_run.sh"
+      - "mise*.toml"
       - "Cargo.lock"
       - ".github/workflows/demonstration.yml"
   schedule:

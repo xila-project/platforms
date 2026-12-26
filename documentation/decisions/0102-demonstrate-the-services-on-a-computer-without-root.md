@@ -27,7 +27,8 @@ on the host needs root and changes the firewall.
   `mise run test:demonstration` does each step and compares the messages.
 - Xila, the broker and the simulated device run in a new user and network
   namespace. This needs no root and changes nothing on the host. No other
-  computer can connect to the broker, which accepts each client.
+  computer can connect to the broker, which accepts each client. A process
+  namespace ends all of them together.
 - Xila has no address in `127.0.0.0/8`, so it sends packets for `127.0.0.1` to
   its gateway, which is the host side of the interface. The setting
   `route_localnet` lets Linux accept them. The servers listen on `127.0.0.1`
@@ -36,11 +37,8 @@ on the host needs root and changes the firewall.
   to a real broker. A socket in the file system connects the two sides.
 - The broker is aMQTT, whose client also shows the messages. `run.py.lock` holds
   the versions and the digests of the Python packages.
-- The namespaces include the processes, so none stays after an error.
 - With a real broker, the program reads only the topics of the service. At the
   end, it removes the retained messages that it created.
-- The package is not the release package: its size is not reduced, and a new key
-  signs it.
 - The test has its own workflow, so a failure stops no publication and no merge.
   It runs when the demonstration, the native example or the locked services
   change, and once a week.

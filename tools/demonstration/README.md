@@ -84,10 +84,10 @@ mise run run:demonstration -- modbus_mqtt --configuration "$PWD/meter.json" --de
 Add `--broker 192.168.1.10:1883` for your own broker, with `user_name` and
 `password` in the entry `broker`. Use a `topic_prefix` or a `name` that no other
 device of the broker uses: the demonstration replaces the values of a device with
-the same names. The program shows only the topics of the
-service. At the end, it removes the retained messages that were not on the broker
-before, for example the discovery messages for Home Assistant. After a forced end
-(signal 9), they stay. The service has no function that writes to a Modbus device.
+the same names. The program shows only the topics of the service. At the end, it
+removes the retained messages that were not on the broker before, for example the
+discovery messages for Home Assistant. After a forced end (signal 9), they stay.
+The service has no function that writes to a Modbus device.
 
 ## An output and an input
 
@@ -110,8 +110,8 @@ After `broker off`, the light goes off, because the configuration has
 ## Limits
 
 - The options `--device` and `--broker` are tested with a simulated device and
-  Mosquitto outside the network of the demonstration, not with a real meter.
-- Home Assistant is not tested.
+  Mosquitto outside the network of the demonstration, not with a real meter or
+  Home Assistant.
 - The native example has no one-wire bus, so `sensor_node` shows no temperature.
 
 `mise run test:demonstration` does the steps of both services and checks each
