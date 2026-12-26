@@ -1,0 +1,12 @@
+# Builds the UF2 file for the USB drive of the boot ROM. The chip names the UF2
+# family of Arm code in Secure mode, as embassy-rp marks its IMAGE_DEF block.
+[[board]]
+identifier = "raspberry-pi-pico-2-w-uf2"
+name = "Raspberry Pi Pico 2 W (UF2 file)"
+protocol = "uf2"
+chip = "uf2:0xe48bff59"
+layout = "layout.toml"
+
+[[board.image]]
+partition = "firmware"
+path = "../../../target/release-artifacts/raspberry-pi-pico-2-w.bin"
