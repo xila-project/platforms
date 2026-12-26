@@ -367,13 +367,17 @@ Cannot mount the storage (...). The boot stops and does not change the storage. 
 After a read error, the message tells you to keep the storage: its data can be
 intact.
 
-To keep the files, copy the partition to the computer before you change it.
-The offset and the size are in the `storage` row of the board `layout.toml` or
-`partitions.csv`:
+To keep the files, copy the partition to the computer before you change or
+erase it. Replace `BOARD` with the name of the board folder:
 
 ```sh
-mise run run:espflash -- read-flash --port "$FLASH_PORT" OFFSET SIZE storage.img
+nanoflash read --board examples/boards/BOARD/manifest.toml --port "$FLASH_PORT" \
+  --partition storage --output storage.img
 ```
+
+The command restarts the board at the end. It does not replace an existing
+file. A board without a `manifest.toml`, such as a QEMU board, has no such
+command.
 
 To delete the files, erase the partition. The firmware formats it at the next
 boot:
@@ -679,12 +683,13 @@ answers on its TAP interface the same way.
 partition at `0x10000` and 12,517,376 bytes of storage at `0x410000`. Revision 2
 has two 6 MiB firmware slots and 4,063,232 bytes of storage at `0xC20000`
 (decision 0073). The migration erases the existing storage data: the files are
-at another offset in the new layout. Back up the old storage partition first,
-with the board in download mode:
+at another offset in the new layout. Back up the old storage partition first.
+The manifest gives the new layout, so give the old offset and size:
 
 ```sh
-mise run run:espflash -- read-flash --chip esp32s3 --port "$FLASH_PORT" \
-  0x410000 0xBF0000 storage-backup.bin
+nanoflash read --board examples/boards/wt32-sc01-plus/manifest.toml \
+  --port "$FLASH_PORT" --address 0x410000 --size 0xBF0000 \
+  --output storage-backup.bin
 ```
 
 Then run `mise run flash:wt32-sc01-plus-erase-storage`, or run the firmware
