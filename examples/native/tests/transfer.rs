@@ -16,7 +16,8 @@ use std::{
 };
 
 use console_protocol::{
-    EntryKind, Event, LineDecoder, MAXIMUM_DATA, MAXIMUM_LINE, Message, VERSION, encode_frame,
+    EntryKind, Event, FailureCode, LineDecoder, MAXIMUM_DATA, MAXIMUM_LINE, Message, VERSION,
+    encode_frame,
 };
 use sha2::{Digest, Sha256};
 use xila::file_system::{
@@ -34,6 +35,7 @@ const PASSWORD: &str = "transfer-test-password";
 /// are shared.
 const TIMEOUT: Duration = Duration::from_secs(120);
 const PATH: &str = "/temporary/received.bin";
+const DIRECTORY: &str = "/temporary/registry";
 
 struct Directory(PathBuf);
 
@@ -240,6 +242,32 @@ impl Console {
     fn expect(&mut self, expected: Message<'_>) {
         self.receive(|message| assert_eq!(message, expected));
     }
+
+    /// Wait for the greeting, and return the maximum size of a data frame.
+    fn expect_greeting(&mut self) -> usize {
+        self.receive(|message| match message {
+            Message::Welcome {
+                version: VERSION,
+                privileged: true,
+                maximum_data,
+                services,
+            } if services.file_transfer => usize::from(maximum_data),
+            message => panic!("unexpected greeting: {message:?}"),
+        })
+    }
+
+    /// Run `mkdir` as `xila device push-directory` does, and return its status.
+    fn create_directory(&mut self, path: &str) -> i32 {
+        self.send(Message::Run {
+            path: "command_line_shell",
+            arguments: &format!("-c\0mkdir {path}"),
+        });
+        self.expect(Message::Done);
+        self.receive(|message| match message {
+            Message::Exited { status } => status,
+            message => panic!("unexpected response: {message:?}"),
+        })
+    }
 }
 
 #[test]
@@ -297,16 +325,7 @@ fn a_host_copies_a_file_over_the_console() {
     console.wait_for("$ ");
 
     console.sudo("transfer serve");
-    let data_size = console.receive(|message| match message {
-        Message::Welcome {
-            version: VERSION,
-            privileged: true,
-            maximum_data,
-            services,
-        } if services.file_transfer => usize::from(maximum_data),
-        message => panic!("unexpected greeting: {message:?}"),
-    });
-    assert_eq!(data_size, MAXIMUM_DATA);
+    assert_eq!(console.expect_greeting(), MAXIMUM_DATA);
 
     // Bytes of every value, in more than one chunk.
     let content: Vec<u8> = (0..3000u32)
@@ -362,6 +381,54 @@ fn a_host_copies_a_file_over_the_console() {
     });
     console.expect(Message::Done);
     console.expect(Message::Exited { status: 0 });
+
+    console.send(Message::End);
+    console.expect(Message::Done);
+    console.wait_for("$ ");
+
+    // `xila device push-directory` starts the session without `sudo`. The
+    // protocol has no request for a directory, so the shell creates it.
+    console.type_line("transfer serve");
+    console.expect_greeting();
+    console.send(Message::Statistics { path: DIRECTORY });
+    console.receive(|message| match message {
+        Message::Failure {
+            code: FailureCode::NotFound,
+            ..
+        } => {}
+        message => panic!("unexpected response: {message:?}"),
+    });
+    let nested = format!("{DIRECTORY}/packages");
+    assert_ne!(
+        console.create_directory(&nested),
+        0,
+        "the parent is missing"
+    );
+    assert_eq!(console.create_directory(DIRECTORY), 0);
+    assert_eq!(console.create_directory(&nested), 0);
+    console.send(Message::Statistics { path: &nested });
+    console.receive(|message| match message {
+        Message::FileStatistics {
+            kind: EntryKind::Directory,
+            ..
+        } => {}
+        message => panic!("unexpected response: {message:?}"),
+    });
+
+    // The session writes in the new directory.
+    let entry = b"entry";
+    console.send(Message::WriteBegin {
+        path: &format!("{nested}/1.0.0.json"),
+        size: entry.len() as u64,
+        mode: Some(0o644),
+    });
+    console.expect(Message::Done);
+    console.send(Message::WriteData { data: entry });
+    console.expect(Message::Done);
+    console.send(Message::WriteEnd {
+        digest: Sha256::digest(entry).into(),
+    });
+    console.expect(Message::Done);
 
     console.send(Message::End);
     console.expect(Message::Done);
