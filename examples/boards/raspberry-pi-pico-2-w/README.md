@@ -121,7 +121,16 @@ touch still works when the boot is stopped. The rule is in
 
 ## Erase the file system
 
-This deletes all files. With the board in the USB boot mode:
+This deletes all files. To save a copy of the file system first, run this with
+the board in the USB boot mode. The command starts the firmware at the end, so
+enter the USB boot mode again after it:
+
+```sh
+nanoflash read --board examples/boards/raspberry-pi-pico-2-w/manifest.toml \
+  --partition storage --output storage.img
+```
+
+Then, with the board in the USB boot mode:
 
 ```sh
 mise run flash:raspberry-pi-pico-2-w-erase-storage
