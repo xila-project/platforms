@@ -955,16 +955,17 @@ python3 -I tools/dev/espressif_rollback.py target/espressif-emulator/tools/qemu-
 description = "Boot the ESP32-S3, ESP32-C3 and ESP32-C6 generic board images in QEMU with their bootloader and partition table"
 extends = "espressif-riscv-rust"
 depends = ["setup:espressif-emulator", "setup:espressif-riscv-emulator"]
+tools.uv = "{{ vars.uv_version }}"
 run = """
 set -eu
 for board in esp32-s3-generic esp32-c3-generic esp32-c6-generic; do
   bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' "$board" image
 done
-python3 -I tools/dev/espressif_boot.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa esp32s3 examples/boards/esp32-s3-generic/layout.toml target/espressif-emulator/esp32-s3-generic-flash.bin target/espressif-emulator/runs
-python3 -I tools/dev/espressif_boot.py target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 esp32c3 examples/boards/esp32-c3-generic/layout.toml target/espressif-emulator/esp32-c3-generic-flash.bin target/espressif-emulator/runs
+tools/dev/uv_run.sh python -I tools/dev/espressif_boot.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa esp32s3 examples/boards/esp32-s3-generic/layout.toml target/espressif-emulator/esp32-s3-generic-flash.bin target/espressif-emulator/runs
+tools/dev/uv_run.sh python -I tools/dev/espressif_boot.py target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 esp32c3 examples/boards/esp32-c3-generic/layout.toml target/espressif-emulator/esp32-c3-generic-flash.bin target/espressif-emulator/runs
 # QEMU reads DIO flash wrong on the ESP32-C6 (platforms#130), so the storage does
 # not mount: stop at the first line of the firmware.
-python3 -I tools/dev/espressif_boot.py --last-line 'Xila ESP32 startup' target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 esp32c6 examples/boards/esp32-c6-generic/layout.toml target/espressif-emulator/esp32-c6-generic-flash.bin target/espressif-emulator/runs
+tools/dev/uv_run.sh python -I tools/dev/espressif_boot.py --last-line 'Xila ESP32 startup' target/espressif-emulator/tools/qemu-riscv32-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-riscv32 esp32c6 examples/boards/esp32-c6-generic/layout.toml target/espressif-emulator/esp32-c6-generic-flash.bin target/espressif-emulator/runs
 """
 
 [tasks."test:esp32-s3-qemu-crash"]
