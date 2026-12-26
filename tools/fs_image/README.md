@@ -47,6 +47,24 @@ signed. A new device then follows the later versions, also after a change of
 the root key. When you change the pinned key, set the version that the new key
 signed.
 
+## Add files to a profile
+
+`--root` together with `--bundle` adds the files of a directory to the seeded
+image. The directory maps to `/`. Directories merge. A file that the profile
+also contains stops the build, and the message gives its path in the image. Thus
+`--root` cannot replace a seeded file.
+
+```sh
+cargo run -p xila-fs-image -- headless.img --bundle headless --bundles-dir bundles \
+  --root ./root
+```
+
+The `image:headless-seed`, `image:wt32-sc01` and `image:wt32-sc01-plus` tasks
+pass `--root` on, as they do with the options of the next section.
+
+An image from `--root` alone has no account directories and no account
+initialization marker. Thus the device cannot create the first account.
+
 ## Other registries
 
 A profile (`--bundle`) seeds the `xila` repository. Two options change this:
@@ -72,8 +90,8 @@ printf '{"format_version":2,"name":"example","url":"https://packages.example.com
 `fs_image` checks each file with the decoder of the installer, which accepts an
 HTTPS URL only. It refuses a file whose name does not agree with `name`, and two
 repositories with the same name. A file named `xila.json` needs
-`--no-xila-repository`. Both options need `--bundle`; with `--root`, put the
-files in the directory itself.
+`--no-xila-repository`. Both options need `--bundle`; without `--bundle`, put
+the files in the `--root` directory itself.
 
 The `image:headless-seed`, `image:wt32-sc01` and `image:wt32-sc01-plus` tasks
 pass these options on. Give them after `--`, with a path that is absolute or

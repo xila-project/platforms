@@ -115,7 +115,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err("--repository and --no-xila-repository require --bundle".into());
     }
     let output = match (bundle, bundles) {
-        (Some(name), Some(directory)) if root.is_none() => {
+        (Some(name), Some(directory)) => {
             let name = name.to_str().ok_or("invalid bundle")?;
             if native_runtime.is_some() && name != "native" {
                 return Err("--native-runtime only applies to --bundle native".into());
@@ -130,6 +130,10 @@ fn run() -> Result<(), Box<dyn Error>> {
             {
                 seed_trust_anchors(staging.path(), std::path::Path::new(&directory))?;
             }
+            // Last, so that no seeding step overwrites an added file.
+            if let Some(directory) = &root {
+                staging.add_directory(directory)?;
+            }
             println!("Prepared {name} bundle: {}", profile.applications.join(","));
             tools_image::build_with(&output, size, Some(staging.path()), geometry)?
         }
@@ -138,7 +142,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         _ => {
             return Err(
-                "use --root or --bundle native|wasm|headless|nano-33-ble|wt32-sc01|wt32-sc01-plus|wt32-sc01-plus-clock --bundles-dir <directory> [--native-runtime unix|windows] [--layout mbr|raw] [--block-size <bytes>] [--repository <file>]... [--no-xila-repository]"
+                "use --root <directory>, or --bundle native|wasm|headless|nano-33-ble|wt32-sc01|wt32-sc01-plus|wt32-sc01-plus-clock --bundles-dir <directory> [--root <directory>] [--native-runtime unix|windows] [--layout mbr|raw] [--block-size <bytes>] [--repository <file>]... [--no-xila-repository]"
                     .into(),
             );
         }
