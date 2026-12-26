@@ -74,10 +74,89 @@ Cannot mount the storage (...). The boot stops and does not change the storage. 
 After a read error, the message tells you to keep the storage: its data can be
 intact.
 
-There is no documented way to erase the QSPI flash of this board yet. See
-[Platforms #482](https://github.com/xila-project/platforms/issues/482). The
-rule is in
+To start again, [erase the storage](#erase-the-storage). The rule is in
 [0055](../../../documentation/decisions/0055-format-only-blank-storage.md).
+
+## Erase the storage
+
+**Caution: you lose all the data of the storage**, also the accounts and the
+programs of the code store.
+
+**No person has run these procedures on a board yet**
+([Platforms #465](https://github.com/xila-project/platforms/issues/465)).
+
+The procedures erase only the start of the QSPI flash. The next start then finds
+no LittleFS magic, and formats the storage. With the `code_store` feature, it
+also erases the journal of the code store. The firmware in the internal flash
+does not change.
+
+`probe-rs erase` and `probe-rs download` cannot do this: the
+[probe-rs description of this chip](https://github.com/probe-rs/probe-rs/blob/v0.32.0/probe-rs/targets/STM32F7_Series.yaml)
+(version 0.32.0) has no memory region for the QSPI flash. `probe-rs erase`
+erases other memory, which includes the firmware.
+
+### With OpenOCD
+
+Use [OpenOCD](https://openocd.org) 0.12.0 or later. Its
+[board file](https://github.com/openocd-org/openocd/blob/v0.12.0/tcl/board/stm32f746g-disco.cfg)
+sets up the QSPI flash, and its
+[`stmqspi` driver](https://openocd.org/doc/html/Flash-Commands.html)
+identifies the flash chip.
+
+1. Connect the ST-LINK USB connector (CN14).
+2. Copy the storage to a file, if you want to keep its data:
+
+   ```sh
+   openocd -f board/stm32f746g-disco.cfg \
+     -c "init; reset init; flash probe stm32f7x.qspi" \
+     -c "flash read_bank stm32f7x.qspi storage.bin; reset run; shutdown"
+   ```
+
+3. Make sure that `storage.bin` has 16,777,216 bytes.
+4. Erase the first sector (64 KiB):
+
+   ```sh
+   openocd -f board/stm32f746g-disco.cfg \
+     -c "init; reset init; flash probe stm32f7x.qspi" \
+     -c "flash erase_sector stm32f7x.qspi 0 0; reset run; shutdown"
+   ```
+
+`storage.bin` is a raw copy of the flash, not a set of files. To put it back,
+erase all sectors and write it. Then write the firmware that used this storage.
+
+```sh
+openocd -f board/stm32f746g-disco.cfg \
+  -c "init; reset init; flash probe stm32f7x.qspi" \
+  -c "flash erase_sector stm32f7x.qspi 0 last" \
+  -c "flash write_bank stm32f7x.qspi storage.bin; reset run; shutdown"
+```
+
+### With STM32CubeProgrammer
+
+This tool needs an external loader for the flash chip. The loader for the
+N25Q128A is `N25Q128A_STM32F746G-DISCO.stldr`, in the `bin/ExternalLoader`
+directory of the tool. Some later boards have a different chip and need a
+different loader, as
+[a user reports](https://community.st.com/stm32-mcus-boards-and-hardware-tools-26/solved-i-cannot-flash-and-use-the-qspi-w25q128j-chip-on-the-new-stm32f746g-disco-version-c03-141871)
+for board revision C03 (Winbond W25Q128JV). The options are in
+[UM2237](https://www.st.com/resource/en/user_manual/um2237-stm32cubeprogrammer-software-description-stmicroelectronics.pdf).
+
+Set `LOADER` to the path of the loader. To copy the storage first:
+
+```sh
+STM32_Programmer_CLI -c port=SWD mode=UR reset=HWrst -el "$LOADER" \
+  -u 0x90000000 0x1000000 storage.bin
+```
+
+To erase the start of the storage, write 8 KiB of `0xFF` bytes. The tool erases
+the sectors before it writes them. The first command makes the file on Linux
+and macOS.
+
+```sh
+head -c 8192 /dev/zero | tr '\0' '\377' > blank.bin
+STM32_Programmer_CLI -c port=SWD mode=UR reset=HWrst -el "$LOADER" \
+  -w blank.bin 0x90000000 -v -rst
+```
 
 ## Features
 
@@ -105,9 +184,8 @@ size of an existing file system:
   Write the firmware without the feature again to read them.
 - A board that started with this feature stops in the same way without it.
 
-To change the feature on a board, first copy the files to a computer. Then erase the
-QSPI flash, which deletes all files. There is no documented procedure for this erase
-yet ([Platforms #482](https://github.com/xila-project/platforms/issues/482)).
+To change the feature on a board, first copy the files to a computer. Then
+[erase the storage](#erase-the-storage), which deletes all files.
 
 The store holds no program yet: the package manager does not install native programs.
 

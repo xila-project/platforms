@@ -47,8 +47,9 @@ firmware boot. Host runtimes do not format a disk that fails to mount.
   metadata. The user must then erase the partition.
 - A board that stops shows the reason on the console only. It shows nothing on
   its screen.
-- The STM32F746G-DISCO has no documented way to erase its storage yet
-  (https://github.com/xila-project/platforms/issues/482).
+- The STM32F746G-DISCO needs a debug tool to erase its storage. The README of
+  the board gives the procedure. No person has run it on a board yet
+  (https://github.com/xila-project/platforms/issues/465).
 
 ## Cost
 
