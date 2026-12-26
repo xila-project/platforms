@@ -451,6 +451,13 @@ async fn start(task_manager: &'static task::Manager) {
         drivers_shared::root_file_system::mount(drive, little_file_system_options).await;
     log::information!("Xila: LittleFS mounted");
     task::yield_now().await;
+    #[cfg(feature = "long-poll-log")]
+    task_manager
+        .spawn(task, "Long poll log", None, async move |_| {
+            drivers_shared::long_polls::log_long_polls(task_manager).await
+        })
+        .await
+        .expect("Failed to spawn the long poll log task");
 
     let virtual_file_system: &'static virtual_file_system::VirtualFileSystem = Box::leak(Box::new(
         virtual_file_system::initialize_with_options(

@@ -775,6 +775,15 @@ that sum can exceed the screen. The largest invalidation of the two seconds
 is named after the class of the deepest object that contains it. The
 WT32-SC01 Plus has the same feature.
 
+The feature also logs each task that holds the executor for more than 5 ms in
+one poll, when the poll is the longest one of that task since it started:
+
+```text
+Long poll: 12345 us in task 7 (Graphics)
+```
+
+`log --level warning` prints these lines again from the log ring.
+
 [classic-schematic]: https://robu-prod-media.s3.ap-south-1.amazonaws.com/uploads/2021/12/WT32-SC01DataSheetV3.4-with-nuts.pdf
 [classic-reference]: https://github.com/wireless-tag-com/WT32-SC01/blob/87f3c38dcfe6ee5a3d0f32776817e7d97576f240/main/board.h
 [st7796s]: https://dl.espressif.com/dl/schematics/ST7796S_SPEC_V1.0.pdf

@@ -256,6 +256,9 @@ native-linked = [
 # Enables debug-level logging on the serial console, including periodic display
 # flush, frame-rate and invalidation summaries.
 debug-log = ["drivers_espressif/debug-log"]
+# Logs the name of each task that holds its executor for more than 5 ms in one
+# poll (platforms#591).
+long-poll-log = ["drivers_shared/long-poll-log"]
 # CDC-ACM console and USB device status node (ESP32-S3).
 usb-serial = ["drivers_espressif/usb-serial", "drivers_peripherals/usb-device"]
 # Human interface emulation over USB: the board provides a composite USB device
