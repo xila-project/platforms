@@ -43,8 +43,8 @@ pub mod session;
 #[cfg(feature = "power-management")]
 mod power_configuration;
 
-use alloc::boxed::Box;
-use core::{cell::RefCell, mem::MaybeUninit, ptr::addr_of_mut, time::Duration};
+use alloc::{boxed::Box, vec::Vec};
+use core::{cell::RefCell, mem::MaybeUninit, pin::Pin, ptr::addr_of_mut, time::Duration};
 
 use critical_section::Mutex;
 use drivers_espressif::{
@@ -291,6 +291,89 @@ const BOOTSPLASH_MINIMUM_DURATION: Duration = Duration::from_secs(1);
     manager = &TASK_MANAGER
 )]
 async fn start(task_manager: &'static task::Manager) {
+    let task = task_manager.get_current_task_identifier().await;
+    // This task never ends, and a future keeps the size of its largest state.
+    // Give each large state its own heap block, which is free again while the
+    // sessions run.
+    let System {
+        time_manager,
+        virtual_file_system,
+        #[cfg(feature = "services")]
+        executable_context,
+        services,
+        #[cfg(feature = "services")]
+        mut services_unstable,
+    } = boxed(|| start_system(task_manager, task)).await;
+
+    #[cfg(feature = "crash")]
+    let mut stable = false;
+    while xila::lifecycle::SYSTEM.is_running() {
+        #[cfg(feature = "crash")]
+        if !stable {
+            stable = crash::mark_stable();
+        }
+        #[cfg(feature = "services")]
+        if let Some((since, started)) = services_unstable
+            && time_manager.monotonic_now().saturating_sub(since) >= SERVICE_STABLE_TIME
+        {
+            drivers_espressif::power::service_guard::clear();
+            // Skipped services start now, with a new stable time.
+            services_unstable = if started {
+                None
+            } else {
+                Some((
+                    time_manager.monotonic_now(),
+                    boxed(|| start_packaged_services(executable_context, task)).await,
+                ))
+            };
+        }
+        task::Manager::sleep(LIFECYCLE_POLL_INTERVAL).await;
+    }
+    console::set_interactive(false);
+
+    // A privileged `reboot` was requested: stop, commit, then reset.
+    let supervisor = xila::lifecycle::Supervisor {
+        virtual_file_system,
+        time_manager,
+        task,
+        services: &services,
+        budget: Duration::from_secs(5),
+    };
+    let hook = &mut ();
+    if let Err(error) = boxed(|| supervisor.run(&xila::lifecycle::SYSTEM, hook)).await {
+        log::error!("Shutdown failed: {error}; resources are retained");
+    }
+}
+
+/// Builds a future in its own heap block and hides its type.
+///
+/// The compiler can join the code of a future with the task that awaits it. The
+/// stack frame of the task then has the size of its largest step, also while
+/// another step runs. A virtual call keeps each step in its own frame.
+#[inline(never)]
+pub(crate) fn boxed<'a, F: Future + 'a>(
+    build: impl FnOnce() -> F,
+) -> Pin<Box<dyn Future<Output = F::Output> + 'a>> {
+    Box::pin(build())
+}
+
+/// What the start-up task keeps after the start.
+struct System {
+    time_manager: &'static time::Manager<'static>,
+    virtual_file_system: &'static virtual_file_system::VirtualFileSystem,
+    #[cfg(feature = "services")]
+    executable_context: &'static executable::ExecutableContext,
+    /// The runtime services, which stop after the sessions.
+    services: Vec<task::TaskIdentifier>,
+    /// The time of the last start attempt of the packaged services until its
+    /// stable run, and whether they started (decision 0095).
+    #[cfg(feature = "services")]
+    services_unstable: Option<(Duration, bool)>,
+}
+
+/// Starts the console, the subsystems, the devices, the executables and the
+/// sessions.
+async fn start_system(task_manager: &'static task::Manager, task: task::TaskIdentifier) -> System {
     let board = critical_section::with(|section| BOARD.borrow(section).borrow_mut().take())
         .expect("The board was already taken");
     let Board {
@@ -333,8 +416,6 @@ async fn start(task_manager: &'static task::Manager) {
         watchdog,
         sessions,
     } = board;
-
-    let task = task_manager.get_current_task_identifier().await;
 
     // - Console: serial input, output and logging over the board's port.
     log::initialize(&console::LOGGER).expect("Failed to initialize logger");
@@ -1113,10 +1194,8 @@ async fn start(task_manager: &'static task::Manager) {
     let services = task_manager.get_children(task).unwrap_or_default();
     // Shutdown must stop packaged services before it commits storage. Keep
     // them out of the runtime tasks captured above (platforms#554).
-    // The time of the last start attempt until its stable run, and whether
-    // the services started (decision 0095).
     #[cfg(feature = "services")]
-    let mut services_unstable = Some((
+    let services_unstable = Some((
         time_manager.monotonic_now(),
         start_packaged_services(executable_context, task).await,
     ));
@@ -1163,41 +1242,13 @@ async fn start(task_manager: &'static task::Manager) {
             .await;
         }
     }
-    #[cfg(feature = "crash")]
-    let mut stable = false;
-    while xila::lifecycle::SYSTEM.is_running() {
-        #[cfg(feature = "crash")]
-        if !stable {
-            stable = crash::mark_stable();
-        }
-        #[cfg(feature = "services")]
-        if let Some((since, started)) = services_unstable
-            && time_manager.monotonic_now().saturating_sub(since) >= SERVICE_STABLE_TIME
-        {
-            drivers_espressif::power::service_guard::clear();
-            // Skipped services start now, with a new stable time.
-            services_unstable = if started {
-                None
-            } else {
-                Some((
-                    time_manager.monotonic_now(),
-                    start_packaged_services(executable_context, task).await,
-                ))
-            };
-        }
-        task::Manager::sleep(LIFECYCLE_POLL_INTERVAL).await;
-    }
-    console::set_interactive(false);
-
-    // A privileged `reboot` was requested: stop, commit, then reset.
-    let supervisor = xila::lifecycle::Supervisor {
-        virtual_file_system,
+    System {
         time_manager,
-        task,
-        services: &services,
-        budget: Duration::from_secs(5),
-    };
-    if let Err(error) = supervisor.run(&xila::lifecycle::SYSTEM, &mut ()).await {
-        log::error!("Shutdown failed: {error}; resources are retained");
+        virtual_file_system,
+        #[cfg(feature = "services")]
+        executable_context,
+        services,
+        #[cfg(feature = "services")]
+        services_unstable,
     }
 }
