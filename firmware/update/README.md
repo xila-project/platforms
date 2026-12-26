@@ -39,7 +39,10 @@ application rollback, on any flash that implements its `Flash` trait. It
 writes the entries of the `ota` data partition itself, so that one write
 selects the slot and sets the trial state. It keeps the floors in two copies
 in the `update-floors` partition (type `0x40`, subtype `0x00`, two sectors).
-Decision 0075 gives the order of the flash writes.
+When no valid floor record exists and at least one sector is not erased, it
+logs one error message for each `EspIdfSlot` instance and returns zero stored
+floors (the build floors still apply). Two erased sectors look like a fresh
+partition and log nothing. Decision 0075 gives the order of the flash writes.
 
 The Cargo feature `slh-dsa-sha2-128s` accepts `root.json` signatures with the
 Ed25519 plus SLH-DSA-SHA2-128s hybrid suite.
