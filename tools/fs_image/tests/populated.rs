@@ -373,6 +373,13 @@ fn build_with_repositories(f: &Fixture, image: &str, arguments: &[&str]) -> std:
 
 /// The content of a repository file of a raw image, if the image has it.
 fn repository(image: &std::path::Path, name: &str) -> Option<Vec<u8>> {
+    let path = format!("/configuration/system/packages/repositories/{name}.json");
+    read_file(image, &path)
+}
+
+/// The content of a file of a raw image, if the image has it. The file must
+/// not be longer than 1024 bytes.
+fn read_file(image: &std::path::Path, path: &str) -> Option<Vec<u8>> {
     use file_system::{AccessFlags, BaseOperations, Context, FileSystemOperations};
     let drive: &'static tools_image::FileDrive = Box::leak(Box::new(
         tools_image::FileDrive::open_with_block_size(image, 4096)
@@ -382,13 +389,8 @@ fn repository(image: &std::path::Path, name: &str) -> Option<Vec<u8>> {
     let file_system =
         little_fs::FileSystem::new(drive, little_fs::Options::new(256).set_block_cycles(500))
             .unwrap();
-    let path = format!("/configuration/system/packages/repositories/{name}.json");
     let mut context = Context::new_empty();
-    let found = file_system.lookup_file(
-        &mut context,
-        path.as_str().as_ref(),
-        AccessFlags::Read.into(),
-    );
+    let found = file_system.lookup_file(&mut context, path.as_ref(), AccessFlags::Read.into());
     let content = found.is_ok().then(|| {
         let mut content = vec![0; 1024];
         let count = file_system
@@ -401,6 +403,40 @@ fn repository(image: &std::path::Path, name: &str) -> Option<Vec<u8>> {
     drop(file_system);
     drive.close();
     content
+}
+
+#[test]
+fn root_adds_files_to_a_bundle() {
+    let f = Fixture::new();
+    fs::create_dir_all(f.0.join("added/system/accounts")).unwrap();
+    fs::write(f.0.join("added/system/accounts/note"), b"added").unwrap();
+    let output = build_with_repositories(&f, "added.img", &["--root", "added"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let image = f.0.join("added.img");
+    assert_eq!(
+        read_file(&image, "/system/accounts/note").unwrap(),
+        b"added"
+    );
+    assert!(read_file(&image, "/system/accounts/.seed-pending").is_some());
+    assert!(repository(&image, "xila").is_some());
+}
+
+#[test]
+fn root_cannot_replace_a_file_of_a_bundle() {
+    let f = Fixture::new();
+    let path = "configuration/system/packages/repositories/xila.json";
+    let file = f.0.join("added").join(path);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, b"replacement").unwrap();
+    let output = build_with_repositories(&f, "bad.img", &["--root", "added"]);
+    assert!(!output.status.success());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains(&format!("/{path}")), "{error}");
+    assert!(!f.0.join("bad.img").exists());
 }
 
 #[test]
