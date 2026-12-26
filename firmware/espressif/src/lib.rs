@@ -462,7 +462,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
 
     // - Console: serial input, output and logging over the board's port.
     log::initialize(&console::LOGGER).expect("Failed to initialize logger");
-    #[cfg(feature = "usb-serial")]
+    #[cfg(feature = "usb-device-status")]
     let usb_console = matches!(&console_port, console::ConsolePort::UsbComposite);
     // The task keeps one pointer: a closure that captures the runner would
     // keep it beside its future.
@@ -714,7 +714,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     .await
     .expect("Failed to mount the watchdog device");
 
-    #[cfg(feature = "usb-serial")]
+    #[cfg(feature = "usb-device-status")]
     if usb_console {
         drivers_peripherals::usb_device::mount_usb_device(
             virtual_file_system,

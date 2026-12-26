@@ -171,6 +171,8 @@ native-dev = ["firmware/native-dev"]
 native-linked = ["firmware/native-linked"]
 # Run the console over CDC-ACM on USB OTG. Hold BOOT during reset for flashing.
 usb-serial = ["firmware/usb-serial"]
+# The status node of the USB device at `/devices/usb/usb0`.
+usb-device-status = ["usb-serial", "firmware/usb-device-status"]
 # Runs the console and the human interface emulation (USB keyboard, media
 # remote, mouse and system control toward the connected computer) over one
 # composite USB device on the USB OTG controller, instead of the USB
