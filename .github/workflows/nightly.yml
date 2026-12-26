@@ -1,0 +1,26 @@
+name: Nightly
+
+# Starts the checks on `main` each night. Only a run on `main` can save a build
+# cache that the pull requests and the queue can read, and the cache action does
+# not save on a schedule.
+on:
+  schedule:
+    - cron: "37 1 * * *"
+
+permissions:
+  actions: write
+
+jobs:
+  start:
+    name: "Validate / Start the checks on main"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: "Validate | Start the checks"
+        run: |
+          set -euo pipefail
+          for workflow in ci.yml boards.yml; do
+            gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref main
+          done

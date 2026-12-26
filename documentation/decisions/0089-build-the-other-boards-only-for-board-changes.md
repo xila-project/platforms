@@ -1,6 +1,6 @@
 # 0089. Build the other boards only when a board can change
 
-- Status: Accepted
+- Status: Superseded by [0112](0112-validate-pull-requests-in-a-merge-queue.md)
 - Date: 2026-12-23
 - Source: Recorded (https://github.com/xila-project/platforms/issues/694)
 - Crates: `all`

@@ -23,26 +23,48 @@ def read(name):
     return (ROOT / name).read_text()
 
 
-# The jobs that the branch rule "Protect main" requires, with their job names.
-# The rule names the check of `quality` as `Quality / Rust / quality`.
-BRANCH_RULE_JOBS = {
-    'quality': 'Quality / Rust',
-    'native': 'Build & Test / Native platform',
-    'nano-33-ble': 'Build / Arduino Nano 33 BLE',
-    'browser': 'Build & Test / Browser platform',
-}
-# The only paths that skip the board jobs of a pull request: no board build reads
-# these paths (decision 0089).
-BOARD_IGNORED_PATHS = [
-    'drivers/std/**',
-    'drivers/wasm/**',
-    'examples/native/**',
-    'examples/wasm/**',
-    'tests/container/**',
-    'documentation/**',
-    '**/README.md',
-    'AGENTS.md',
+# The required checks of the branch rule "Protect main" (decision 0112). A pull
+# request runs the first list. The merge queue runs both lists.
+PULL_REQUEST_CHECKS = [
+    'Quality / Rust / quality',
+    'Build & Test / Native platform',
+    'Build & Test / Browser platform',
+    'Build / Arduino Nano 33 BLE',
+    'Build / ESP32-C3 development board firmware',
+    'Build / WT32-SC01 firmware',
+    'Build / WT32-SC01 Plus firmware',
 ]
+QUEUE_CHECKS = [
+    'Test / Cross-repository integration',
+    'Build / Browser demonstrations',
+    'Test / Runtime image',
+    'Test / STM32F746G-DISCO in Renode',
+    'Build / ESP32-C6 development board firmware',
+    'Build / ESP32-S3 development board firmware',
+    'Build / ESP32 development board firmware',
+    'Build / ESP32-P4-Function-EV-Board firmware',
+    'Build / WT32-SC01 variants',
+    'Build / WT32-SC01 literal loads',
+    'Build / WT32-SC01 Plus literal loads',
+    'Build / WT32-SC01 Plus release literal loads',
+    'Build / WT32-SC01 Plus service variants',
+    'Build / WT32-SC01 Plus peripheral variants',
+    'Build / WT32-SC01 Plus provisioning and C program variants',
+    'Test / ESP32-S3 emulator',
+    'Test / ESP32-C3 emulator',
+    'Test / ESP32-C6 emulator',
+    'Build / Raspberry Pi Pico 2 W firmware',
+]
+# The only condition that a required job can have. GitHub counts a skipped job as
+# passed. This condition is false only for a pull request, where the merge queue
+# still has to run the job.
+QUEUE_CONDITION = "github.event_name != 'pull_request'"
+# The jobs that the queue does not need, in the workflows with a required job.
+OTHER_JOBS = {
+    'boards.yml': {'board-release'},
+    'demo.yml': {'deploy'},
+    'runtime.yml': {'primary', 'boards', 'deep', 'runtime'},
+}
 
 
 class PlatformWorkflowPolicy(unittest.TestCase):
@@ -204,30 +226,32 @@ class PlatformWorkflowPolicy(unittest.TestCase):
 
     def test_runtime_pr_has_no_publish_permissions_and_runs_smoke(self):
         workflow = read('.github/workflows/runtime.yml')
-        pr = workflow.split('  runtime-pr:', 1)[1].split('  runtime:', 1)[0]
+        pr = workflow.split('  image:', 1)[1].split('  runtime:', 1)[0]
         self.assertNotIn('packages: write', pr)
         self.assertNotIn('docker/login-action', pr)
         for check in ('Check image user and entrypoint', 'Build runtime smoke-test guest',
                       'Test read-only root, host mounts, state persistence, and exit status',
                       'Exercise Xila CLI shell over stdin'):
             self.assertIn(check, pr)
-        # The shell smoke checks the home of the account created at the first
-        # login, in the PR build and in the release build alike.
+        # The shell smoke checks the home of the account created at the first login.
         for home_check in (
             r"echo home=$HOME\ncd $HOME\npwd\n",
             "grep -Eq '(^|[[:space:]])home=/users/administrator[[:space:]]*$'",
             "grep -Eq '(^|[[:space:]])/users/administrator[[:space:]]*$'; then",
         ):
-            self.assertEqual(workflow.count(home_check), 2, home_check)
             self.assertIn(home_check, pr)
         self.assertIn('cache-from: type=gha', pr)
-        self.assertNotIn('cache-to:', pr)
+        # No other run can read the cache of a queue branch.
+        self.assertIn("cache-to: ${{ github.event_name != 'merge_group' && ", pr)
         self.assertIn('load: true', pr)  # Needed to execute the smoke suite.
 
     def test_runtime_release_is_gated_and_preserves_image_name(self):
         workflow = read('.github/workflows/runtime.yml')
         release = workflow.split('  runtime:', 1)[1]
         self.assertIn('packages: write', release)
+        # The publication does not build: it pushes the image that the tests used.
+        self.assertIn("needs.image.result == 'success'", release)
+        self.assertNotIn('docker/build-push-action', release)
         self.assertIn("github.event_name == 'workflow_run'", release)
         self.assertIn('needs.primary.result == \'success\'', release)
         self.assertIn('needs.deep.result == \'success\'', release)
@@ -237,14 +261,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
 
     def test_runtime_grants_board_report_permissions_to_primary_validation(self):
         workflow = yaml.safe_load(read('.github/workflows/runtime.yml'))
-        primary = workflow['jobs']['primary']
-        validation = yaml.safe_load(read(primary['uses']))
-        permissions = primary.get('permissions', workflow['permissions'])
-        for name in ('nano-33-ble', 'boards'):
-            with self.subTest(job=name):
-                self.assertLessEqual(validation['jobs'][name]['permissions'].items(),
-                                     permissions.items())
-        call = validation['jobs']['boards']
+        call = workflow['jobs']['boards']
         boards = yaml.safe_load(read(call['uses']))
         for name, job in boards['jobs'].items():
             with self.subTest(job=name):
@@ -281,7 +298,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertIn('COPY --from=applications / /bundles/', dockerfile)
         self.assertIn('--bundles-dir /bundles', dockerfile)
         runtime = read('.github/workflows/runtime.yml')
-        self.assertEqual(runtime.count('XILA_BUNDLES_DIR=.application-artifacts mise run ci:bundle-applications'), 2)
+        self.assertEqual(runtime.count('XILA_BUNDLES_DIR=.application-artifacts mise run ci:bundle-applications'), 1)
         self.assertNotIn('--package xila-calculator', dockerfile)
         self.assertIn('USER 10001:10001', dockerfile)
         self.assertIn('ENTRYPOINT ["/usr/bin/xila-runtime"]', dockerfile)
@@ -305,7 +322,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         demo = yaml.safe_load(read('.github/workflows/demo.yml'))
         build = demo['jobs']['build']
         locales_match = re.fullmatch(
-            r"\$\{\{\s*github\.event_name == 'pull_request' && '([^']+)' \|\| '([^']+)'\s*\}\}",
+            r"\$\{\{\s*github\.event_name == 'merge_group' && '([^']+)' \|\| '([^']+)'\s*\}\}",
             build['env']['XILA_DEMO_LOCALES'],
         )
         self.assertIsNotNone(locales_match, build['env']['XILA_DEMO_LOCALES'])
@@ -342,7 +359,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         )
         self.assertLess(locked_idx, core_idx)
         self.assertLess(core_idx, pages_idx)
-        self.assertEqual(core_checkout.get('if'), "github.event_name != 'pull_request'")
+        self.assertEqual(core_checkout.get('if'), "github.event_name != 'merge_group'")
         self.assertEqual(core_checkout['with'].get('ref'), '${{ steps.locked.outputs.core }}')
         self.assertIs(core_checkout['with'].get('persist-credentials'), False)
 
@@ -775,7 +792,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             self.assertTrue(85 <= path.stat().st_size <= 4096, path)
 
     def test_driver_and_seed_checks_are_required(self):
-        ci = read('.github/workflows/ci.yml')
+        ci = read('.github/workflows/ci.yml') + read('.github/workflows/boards.yml')
         for task in ('clippy:drivers', 'test:drivers', 'test:seed', 'firmware:test',
                      'ci:profiling', 'ci:profiling-runtime-tests', 'ci:profiling-native-tests',
                      'clippy:browser', 'check:browser', 'test:browser-http', 'test:browser-drivers',
@@ -792,61 +809,55 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         }
         self.assertEqual(wasm_bindgen_versions, {mise_vars['wasm_bindgen_version']})
 
-    def test_branch_rule_jobs_keep_their_names_and_cannot_skip(self):
-        jobs = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']
-        for job, name in BRANCH_RULE_JOBS.items():
-            self.assertEqual(jobs[job]['name'], name)
-            # A skipped job counts as passed.
-            for key in ('if', 'needs', 'continue-on-error', 'strategy'):
-                self.assertNotIn(key, jobs[job], f'{job}: {key}')
+    def test_required_jobs_keep_their_names_and_cannot_skip_in_the_queue(self):
+        checks = {'always': [], 'queue': []}
+        for file in ('ci.yml', 'boards.yml', 'integration.yml', 'demo.yml', 'runtime.yml'):
+            workflow = yaml.safe_load(read(f'.github/workflows/{file}'))
+            # YAML 1.1 reads the key `on` as `true`. A filter would leave a
+            # required check without a result.
+            self.assertIn('pull_request', workflow[True], file)
+            self.assertIsNone(workflow[True]['pull_request'], file)
+            self.assertEqual(workflow[True]['merge_group'], {'types': ['checks_requested']}, file)
+            others = OTHER_JOBS.get(file, set())
+            self.assertLessEqual(others, set(workflow['jobs']), file)
+            for name, job in workflow['jobs'].items():
+                if name in others:
+                    continue
+                with self.subTest(file=file, job=name):
+                    for key in ('needs', 'continue-on-error', 'strategy'):
+                        self.assertNotIn(key, job)
+                    self.assertEqual(job.get('if', QUEUE_CONDITION), QUEUE_CONDITION)
+                    check = job['name'] + (' / quality' if 'uses' in job else '')
+                    checks['queue' if 'if' in job else 'always'].append(check)
+        self.assertCountEqual(checks['always'], PULL_REQUEST_CHECKS)
+        self.assertCountEqual(checks['queue'], QUEUE_CHECKS)
+        names = PULL_REQUEST_CHECKS + QUEUE_CHECKS
+        self.assertEqual(len(set(names)), len(names))
 
-    def test_a_pull_request_skips_the_boards_only_for_the_ignored_paths(self):
-        boards = yaml.safe_load(read('.github/workflows/boards.yml'))
-        # YAML 1.1 reads the key `on` as `true`.
-        self.assertEqual(boards[True], {'pull_request': {'paths-ignore': BOARD_IGNORED_PATHS},
-                                        'workflow_call': None})
-        # The caller has its own group. The same group would cancel the call.
-        self.assertEqual(boards['concurrency']['group'], 'boards-${{ github.ref }}')
-        ci = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']
-        self.assertFalse(set(ci) & set(boards['jobs']))
-        # Each other event builds all boards.
-        self.assertEqual(ci['boards']['uses'], './.github/workflows/boards.yml')
-        for name in ('boards', 'board-release'):
-            self.assertEqual(ci[name]['if'], "github.event_name != 'pull_request'", name)
-        self.assertNotIn('needs', ci['boards'])
-        # A required check of a workflow that does not start blocks a merge without end.
-        self.assertNotIn('boards', BRANCH_RULE_JOBS)
+    def test_a_pull_request_fails_without_a_merge_queue(self):
+        native = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']['native']
+        gate = native['steps'][0]
+        self.assertEqual(gate['name'], 'Gate | The merge queue is active')
+        self.assertEqual(gate['if'], "github.event_name == 'pull_request'")
+        script = gate['run'].replace('sleep 10', ':')
+        with tempfile.TemporaryDirectory() as directory:
+            for name, body in (('timeout', 'shift; exec "$@"'), ('gh', '[ -n "$ANSWER" ] && echo "$ANSWER"')):
+                command = Path(directory) / name
+                command.write_text(f'#!/bin/sh\n{body}\n')
+                command.chmod(0o755)
+            for answer, status in (('true', 0), ('false', 1), ('', 1)):
+                result = subprocess.run(['bash', '-c', script], capture_output=True, env=os.environ | {
+                    'PATH': f"{directory}:{os.environ['PATH']}", 'ANSWER': answer,
+                    'GITHUB_REPOSITORY': 'xila-project/platforms'})
+                self.assertEqual(result.returncode, status, answer)
 
-    def test_no_board_build_depends_on_an_ignored_directory(self):
-        shared = tomllib.loads(read('Cargo.toml'))['workspace']['dependencies']
-        pending = [
-            *ROOT.glob('examples/boards/*/Cargo.toml'),
-            *ROOT.glob('firmware/*/Cargo.toml'),
-            ROOT / 'examples/nano_33_ble/Cargo.toml',
-            # The host tools that the board builds run.
-            ROOT / 'tools/fs_image/Cargo.toml',
-            ROOT / 'tools/artifacts/Cargo.toml',
-        ]
-        seen = set()
-        while pending:
-            manifest = pending.pop()
-            if manifest in seen:
-                continue
-            seen.add(manifest)
-            package = tomllib.loads(manifest.read_text())
-            for table in (package, *package.get('target', {}).values()):
-                # A build does not compile the development dependencies of a board.
-                for section in ('dependencies', 'build-dependencies'):
-                    for name, dependency in table.get(section, {}).items():
-                        base = manifest.parent
-                        if isinstance(dependency, dict) and dependency.get('workspace'):
-                            base, dependency = ROOT, shared[name]
-                        if isinstance(dependency, dict) and 'path' in dependency:
-                            pending.append((base / dependency['path'] / 'Cargo.toml').resolve())
-        directories = {manifest.parent.relative_to(ROOT).as_posix() for manifest in seen}
-        self.assertIn('drivers/shared', directories)
-        ignored = {path.removesuffix('/**') for path in BOARD_IGNORED_PATHS}
-        self.assertFalse(directories & ignored)
+    def test_main_publishes_only_a_commit_that_the_queue_tested(self):
+        validation = yaml.safe_load(read('.github/workflows/main-validation.yml'))
+        self.assertEqual(validation[True], {'push': {'branches': ['main']}})
+        for file, job in (('demo.yml', 'deploy'), ('runtime.yml', 'runtime')):
+            workflow = yaml.safe_load(read(f'.github/workflows/{file}'))
+            self.assertEqual(workflow[True]['workflow_run']['workflows'], [validation['name']])
+            self.assertIn("github.event.workflow_run.conclusion == 'success'", workflow['jobs'][job]['if'])
 
     def test_host_test_suites_use_pinned_nextest_and_run_doctests(self):
         self.assertRegex(tomllib.loads(read('mise.toml'))['vars']['nextest_version'], r'^\d+\.\d+\.\d+$')
@@ -882,7 +893,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(len(revisions), 1, revisions)
 
     def test_nano_build_installs_the_linker_package_set(self):
-        job = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']['nano-33-ble']
+        job = ci_jobs()['nano-33-ble']
         tasks = [step['run'] for step in job['steps'] if 'run' in step]
         self.assertEqual(tasks, [
             'mise run ci:packages-linker',
@@ -915,7 +926,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             self.assertTrue(upload['with']['name'].startswith('xila-board-'))
             self.assertEqual(upload['with']['if-no-files-found'], 'error')
         bundle = jobs['board-release']
-        self.assertCountEqual(bundle['needs'], ['nano-33-ble', 'boards'])
+        self.assertCountEqual(bundle['needs'], ['nano-33-ble', *released])
         merge = bundle['steps'][0]['with']
         self.assertEqual(merge['name'], 'xila-nano-33-ble')
         self.assertEqual(merge['pattern'], 'xila-board-*')
@@ -1202,7 +1213,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(workflow['permissions'], {'contents': 'read'})
         jobs = workflow['jobs']
         self.assertEqual(set(jobs), {'bootloader', 'rollback'})
-        self.assertFalse(set(jobs) & set(BRANCH_RULE_JOBS))
+        self.assertFalse({job['name'] for job in jobs.values()} & {*PULL_REQUEST_CHECKS, *QUEUE_CHECKS})
         for name, job in jobs.items():
             self.assertIn('timeout-minutes', job, name)
             checkout = next(step for step in job['steps']

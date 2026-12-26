@@ -1,25 +1,39 @@
 name: CI
+
+# A pull request runs the jobs without a condition. The merge queue runs every job
+# on the commit that becomes `main`, so a push to `main` does not run them again.
+# See documentation/decisions/0112-validate-pull-requests-in-a-merge-queue.md.
+#
+# The branch rule "Protect main" names each job of this workflow, each job of
+# `boards.yml` except `board-release`, and the jobs `integration` of
+# `integration.yml`, `build` of `demo.yml` and `image` of `runtime.yml`. Change the
+# rule when you change one of these names. A job that only the queue runs has
+# this condition and no other: `if: github.event_name != 'pull_request'`. GitHub
+# counts a skipped job as passed, so such a job has no `needs:`. It has no matrix,
+# because GitHub reports a skipped matrix job without the values of the matrix.
+# These workflows have no path filter, because GitHub waits without end for a
+# required check that does not start.
 on:
   pull_request:
-  push:
-    branches: [main]
   merge_group:
+    types: [checks_requested]
+  # `nightly.yml` and `main-validation.yml` start a run on `main`. Start a run on a
+  # branch to get the result of the jobs of the queue before the queue.
   workflow_dispatch:
+  # `runtime.yml` calls this workflow for a release tag.
   workflow_call:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # `github.workflow` is the name of the caller in a called workflow. The group of
+  # the caller would then block this workflow.
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   CARGO_BUILD_WARNINGS: deny
   MISE_ENV: ci
   CARGO_TERM_COLOR: always
 jobs:
-  # The branch rule "Protect main" names the checks of `quality`, `native`,
-  # `nano-33-ble` and `browser`. Change the rule when you change one of these
-  # job names. GitHub counts a skipped job as passed: do not add `if:` or
-  # `needs:` to these jobs.
   quality:
     name: "Quality / Rust"
     uses: xila-project/workspace/.github/workflows/quality.yml@3b8f009688cb47f14a85048f8174f4cc225a47c5
@@ -36,6 +50,29 @@ jobs:
       XILA_MBX: "1"
       XILA_FONT_CATALOG_ROOTS: ${{ github.workspace }}/.application-catalogs
     steps:
+      # Without the queue, the skipped jobs count as passed and nothing runs them
+      # before `main`. The token of a fork can also read the rules.
+      - name: "Gate | The merge queue is active"
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          queue() {
+            timeout 60 gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" --jq 'any(.[]; .type == "merge_queue")'
+          }
+          if ! active=$(queue); then
+            echo "::warning::GitHub did not give the branch rule of main. The step asks one more time."
+            sleep 10
+            if ! active=$(queue); then
+              echo "::error::GitHub did not give the branch rule of main, so the merge queue is not confirmed. Run this job again."
+              exit 1
+            fi
+          fi
+          if [[ "$active" != true ]]; then
+            echo "::error::The branch rule of main has no merge queue. The jobs that only the queue runs would not run before the merge."
+            exit 1
+          fi
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
         with:
@@ -45,6 +82,7 @@ jobs:
         with:
           cache-mode: target
           cache-generation: v1-platforms-host-line-tables
+          save-on-workflow-dispatch: ${{ github.ref == 'refs/heads/main' }}
       - name: "Setup | Resolve locked Xila revisions"
         id: locked
         run: mise run ci:locked-revisions
@@ -90,70 +128,15 @@ jobs:
       - name: "Build | Native platform"
         run: mise run build:native
       - name: "Build | Native release executable"
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request'
         run: mise run release:native
       - name: "Report | Upload native release input"
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: xila-native-linux-x86_64
           path: target/release/native_example
           if-no-files-found: error
-  nano-33-ble:
-    name: "Build / Arduino Nano 33 BLE"
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      # Read the size report of the base branch from its workflow runs.
-      actions: read
-    steps:
-      - name: "Setup | Checkout sources"
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: "Setup | Rust toolchain and build cache"
-        uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
-        with:
-          cache-mode: target
-          cache-generation: v1-platforms-nano-33-ble
-      - name: "Setup | Clang and linker dependencies"
-        run: mise run ci:packages-linker
-      - name: "Build | Arduino Nano 33 BLE release files"
-        run: mise run release:nano-33-ble
-      - name: "Report | Upload Arduino Nano 33 BLE release files"
-        uses: actions/upload-artifact@v7
-        with:
-          name: xila-board-nano-33-ble
-          path: target/board-release/nano-33-ble/
-          if-no-files-found: error
-      # Outside the board release files: the workspace release accepts no other file there.
-      - name: "Build | Component inventory of the release files"
-        run: mise run release:inventory nano-33-ble --output target/inventory
-      - name: "Report | Upload component inventory"
-        uses: actions/upload-artifact@v7
-        with:
-          name: inventory-nano-33-ble
-          path: |
-            target/inventory/nano-33-ble.cdx.json
-            target/inventory/nano-33-ble.licenses.txt
-          if-no-files-found: error
-      - name: "Report | Download the base branch size report"
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: mise run ci:size-base nano-33-ble target/size-base
-      - name: "Report | Image and static RAM budgets"
-        run: mise run ci:size-report nano-33-ble --base target/size-base
-      - name: "Report | Upload size report"
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: size-report-nano-33-ble
-          path: target/size-report/nano-33-ble.json
-          if-no-files-found: ignore
-          retention-days: 30
-      - name: "Build | Arduino Nano 33 BLE with watchdog and GPIO"
-        run: mise run build:nano-33-ble -- --features watchdog,gpio
   browser:
     name: "Build & Test / Browser platform"
     runs-on: ubuntu-latest
@@ -171,6 +154,7 @@ jobs:
         with:
           cache-mode: target
           cache-generation: v1-platforms-browser
+          save-on-workflow-dispatch: ${{ github.ref == 'refs/heads/main' }}
       - name: "Setup | Resolve locked Xila revisions"
         id: locked
         run: mise run ci:locked-revisions
@@ -195,31 +179,3 @@ jobs:
         run: mise run test:browser-http
       - name: "Test | Browser drivers in Chrome"
         run: mise run test:browser-drivers
-  # The board jobs that the branch rule does not name are in `boards.yml`. A
-  # pull request starts that workflow itself, unless it changes only paths that
-  # no board reads. This call builds all boards for each other event: a push to
-  # `main`, a merge group, a manual run and a release tag (`runtime.yml`).
-  boards:
-    name: "Boards"
-    if: github.event_name != 'pull_request'
-    permissions:
-      contents: read
-      # The board jobs download size reports from previous runs.
-      actions: read
-    uses: ./.github/workflows/boards.yml
-  board-release:
-    name: "Report / Board release files"
-    needs: [nano-33-ble, boards]
-    # A pull request builds the Espressif boards in another run, so this run
-    # has no files to combine.
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: "Report | Combine board release files"
-        uses: actions/upload-artifact/merge@v7
-        with:
-          # The workspace release workflow looks up this artifact by name.
-          name: xila-nano-33-ble
-          pattern: xila-board-*
-          separate-directories: false

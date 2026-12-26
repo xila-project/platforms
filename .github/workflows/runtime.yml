@@ -1,33 +1,15 @@
 name: Runtime image
 
 on:
+  # The rules at the start of `ci.yml` apply to the job `image`.
   pull_request:
-    paths:
-      - Dockerfile.runtime
-      - .dockerignore
-      - .github/workflows/runtime.yml
-      - Cargo.toml
-      - Cargo.lock
-      - .cargo/**
-      - "**/Cargo.toml"
-      - "**/build.rs"
-      - build/**
-      - core/**
-      - tests/**
-      - mise.toml
-      - "mise.*.toml"
-      - tools/mise/**
-      - examples/**
-      - assets/**
-      - drivers/**
-      - subsystems/**
-      - libraries/**
-      - executables/**
-      - tools/**
+  merge_group:
+    types: [checks_requested]
   push:
     tags: ["v*"]
   workflow_run:
-    workflows: ["CI"]
+    # It succeeds only when the merge queue tested the commit.
+    workflows: ["Main validation"]
     types: [completed]
     branches: [main]
 
@@ -47,11 +29,16 @@ jobs:
   primary:
     name: Primary validation for release tag
     if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/ci.yml
+
+  boards:
+    name: Boards for release tag
+    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: read
-      # The board jobs download size reports from previous CI runs.
+      # The board jobs download size reports from previous runs.
       actions: read
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/boards.yml
 
   deep:
     name: Deep validation for release tag
@@ -61,9 +48,9 @@ jobs:
       core_ref: d9221331067c2bc3c5258639677d6d061fd21514
     secrets: inherit
 
-  runtime-pr:
-    name: Build runtime image for PR
-    if: github.event_name == 'pull_request'
+  image:
+    name: "Test / Runtime image"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -71,6 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: jdx/mise-action@v5.2.2
         with:
@@ -87,6 +75,11 @@ jobs:
           persist-credentials: false
       - run: mise run ci:build-applications
       - run: XILA_BUNDLES_DIR=.application-artifacts mise run ci:bundle-applications
+      - name: Read runtime package version
+        id: version
+        run: |
+          version="$(python3 -c 'import pathlib, tomllib; print(tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"])')"
+          echo "value=$version" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
@@ -97,7 +90,14 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: xila-runtime:ci
+          build-args: |
+            XILA_VERSION=${{ steps.version.outputs.value }}
+            VCS_REF=${{ github.event.workflow_run.head_sha || github.sha }}
           cache-from: type=gha,scope=xila-runtime-linux-amd64
+          # No other run can read the cache of a queue branch. Cache uploads are
+          # best-effort: GitHub's cache service can time out after the image was
+          # already built successfully.
+          cache-to: ${{ github.event_name != 'merge_group' && 'type=gha,mode=max,scope=xila-runtime-linux-amd64,ignore-error=true' || '' }}
       - name: Check image user and entrypoint
         run: |
           test "$(docker inspect --format '{{.Config.User}}' xila-runtime:ci)" = '10001:10001'
@@ -173,55 +173,47 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,size=16m \
             --mount "type=bind,src=$PWD/runtime-shell-state,dst=/var/lib/xila" \
             xila-runtime:ci shell --network=none </dev/null
+      - name: Save the tested image for the publication
+        if: github.event_name != 'merge_group'
+        run: docker save xila-runtime:ci | zstd -T0 -o xila-runtime.tar.zst
+      - name: Upload the tested image
+        if: github.event_name != 'merge_group'
+        uses: actions/upload-artifact@v7
+        with:
+          name: xila-runtime-image
+          path: xila-runtime.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
   runtime:
-    name: Build and publish runtime image
+    name: Publish runtime image
     permissions:
       contents: read
       packages: write
-    needs: [primary, deep]
+    needs: [primary, boards, deep, image]
     if: >-
-      always() && (
+      always() && needs.image.result == 'success' && (
         (github.event_name == 'workflow_run' &&
          github.event.workflow_run.event == 'push' &&
          github.event.workflow_run.conclusion == 'success' &&
          github.event.workflow_run.head_branch == 'main') ||
         (startsWith(github.ref, 'refs/tags/v') &&
          needs.primary.result == 'success' &&
+         needs.boards.result == 'success' &&
          needs.deep.result == 'success' &&
          needs.deep.outputs.validated-sha == 'd9221331067c2bc3c5258639677d6d061fd21514')
       )
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      MISE_ENV: ci
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      # The job `image` tested this image.
+      - name: Download the tested image
+        uses: actions/download-artifact@v7
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-      - uses: jdx/mise-action@v5.2.2
-        with:
-          version: "2026.12.0"
-      - name: "Setup | Resolve locked Xila revisions"
-        id: locked
-        run: mise run ci:locked-revisions
-      - name: Check out the locked Applications revision
-        uses: actions/checkout@v7
-        with:
-          repository: xila-project/applications
-          ref: ${{ steps.locked.outputs.applications }}
-          path: .application-src
-          persist-credentials: false
-      - name: Build independent WASI guest artifacts
-        run: mise run ci:build-applications
-      - run: XILA_BUNDLES_DIR=.application-artifacts mise run ci:bundle-applications
-      - name: Read runtime package version
-        id: version
-        run: |
-          version="$(python3 -c 'import pathlib, tomllib; print(tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"])')"
-          echo "value=$version" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
+          name: xila-runtime-image
+      - name: Load the tested image
+        run: zstd -dc xila-runtime.tar.zst | docker load
       - name: Prepare image metadata
-        if: github.event_name != 'pull_request'
         id: meta
         uses: docker/metadata-action@v6
         with:
@@ -229,123 +221,19 @@ jobs:
           tags: |
             type=raw,value=latest,enable=${{ github.event_name == 'workflow_run' }}
             type=ref,event=tag,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
-            type=ref,event=pr,enable=${{ github.event_name == 'pull_request' }}
-            type=raw,value=sha-${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-      # PRs only compile the full Dockerfile: no local image load, image export,
-      # cache upload, smoke tests, or publication. Main/release runs retain all
-      # image-based validation and publication steps.
-      - name: Build runtime image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          build-contexts: |
-            applications=./.application-artifacts
-          file: Dockerfile.runtime
-          platforms: linux/amd64
-          load: ${{ github.event_name != 'pull_request' }}
-          # Explicitly keep PR build results in BuildKit only (no Docker/OCI export).
-          outputs: ${{ github.event_name == 'pull_request' && 'type=cacheonly' || '' }}
-          tags: |
-            xila-runtime:ci
-            ${{ steps.meta.outputs.tags }}
-          build-args: |
-            XILA_VERSION=${{ steps.version.outputs.value }}
-            VCS_REF=${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-          cache-from: type=gha,scope=xila-runtime-linux-amd64
-          # Cache uploads are best-effort: GitHub's cache service can time out
-          # after the image was already built successfully.
-          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=xila-runtime-linux-amd64,ignore-error=true' || '' }}
-      - name: Check image user and entrypoint
-        if: github.event_name != 'pull_request'
-        run: |
-          test "$(docker inspect --format '{{.Config.User}}' xila-runtime:ci)" = '10001:10001'
-          test "$(docker inspect --format '{{json .Config.Entrypoint}}' xila-runtime:ci)" = '["/usr/bin/xila-runtime"]'
-      - name: Build runtime smoke-test guest
-        if: github.event_name != 'pull_request'
-        run: mise run ci:runtime-smoke
-      - name: Test read-only root, host mounts, state persistence, and exit status
-        if: github.event_name != 'pull_request'
-        run: |
-          set -eu
-          fixture="$PWD"
-          mkdir -p "$fixture/runtime-input" "$fixture/runtime-output" "$fixture/runtime-state" "$fixture/runtime-fixtures"
-          cp runtime-smoke.wasm "$fixture/runtime-fixtures/runtime-smoke.wasm"
-          printf 'read-only input' > "$fixture/runtime-input/message.txt"
-          chmod 0777 "$fixture/runtime-input" "$fixture/runtime-output" "$fixture/runtime-state"
-          run_guest() {
-            docker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
-              --mount "type=bind,src=$fixture/runtime-input,dst=/mnt/xila/input,readonly" \
-              --mount "type=bind,src=$fixture/runtime-output,dst=/mnt/xila/output" \
-              --mount "type=bind,src=$fixture/runtime-state,dst=/var/lib/xila" \
-              --mount "type=bind,src=$fixture/runtime-fixtures,dst=/mnt/xila/fixtures,readonly" \
-              xila-runtime:ci run --network=none \
-              --mount host=/mnt/xila/input,xila=/input,ro \
-              --mount host=/mnt/xila/output,xila=/output,rw \
-              --mount host=/mnt/xila/fixtures,xila=/fixtures,ro \
-              -- /applications/executables/wasm --developer-mode /fixtures/runtime-smoke.wasm "$1"
-          }
-          run_guest create
-          test "$(cat "$fixture/runtime-output/result.txt")" = 'writable output'
-          run_guest verify
-          if run_guest fail; then echo 'guest failure incorrectly returned success' >&2; exit 1; else status=$?; test "$status" -eq 23; fi
-          docker run -d --name xila-runtime-signal-test --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
-            --mount "type=bind,src=$fixture/runtime-input,dst=/mnt/xila/input,readonly" \
-            --mount "type=bind,src=$fixture/runtime-output,dst=/mnt/xila/output" \
-            --mount "type=bind,src=$fixture/runtime-state,dst=/var/lib/xila" \
-            --mount "type=bind,src=$fixture/runtime-fixtures,dst=/mnt/xila/fixtures,readonly" \
-            xila-runtime:ci run --network=none \
-            --mount host=/mnt/xila/input,xila=/input,ro \
-            --mount host=/mnt/xila/output,xila=/output,rw \
-            --mount host=/mnt/xila/fixtures,xila=/fixtures,ro \
-            -- /applications/executables/wasm --developer-mode /fixtures/runtime-smoke.wasm wait
-          sleep 1
-          docker stop --time 5 xila-runtime-signal-test
-          signal_status="$(docker inspect --format '{{.State.ExitCode}}' xila-runtime-signal-test)"
-          docker rm xila-runtime-signal-test
-          test "$signal_status" -eq 143
-          run_guest verify
-      - name: Install a local package and run its guest
-        run: tests/container/package_smoke.sh xila-runtime:ci runtime-smoke.wasm
-      - name: Exercise Xila CLI shell over stdin
-        if: github.event_name != 'pull_request'
-        run: |
-          set -eu
-          mkdir -p "$PWD/runtime-shell-state"
-          chmod 0777 "$PWD/runtime-shell-state"
-          # Create the first account with a user name and a confirmed password.
-          # `$HOME` is literal here: the Xila shell expands it, not bash.
-          # shellcheck disable=SC2016
-          shell_output="$(printf 'administrator\nsmoke-password\nsmoke-password\necho shell-smoke-ok\necho home=$HOME\ncd $HOME\npwd\nexit\n' | \
-            docker run --rm -i --network none --read-only \
-              --tmpfs /tmp:rw,noexec,nosuid,size=16m \
-              --mount "type=bind,src=$PWD/runtime-shell-state,dst=/var/lib/xila" \
-              xila-runtime:ci shell --network=none)"
-          printf '%s\n' "$shell_output" | grep -Fq 'shell-smoke-ok'
-          # Login sets HOME to the home recorded in the account; the shell
-          # stays in `/`, so `cd $HOME` checks that the home exists. Prompts
-          # end the directory with `$ `, so only command output matches.
-          if ! printf '%s\n' "$shell_output" | grep -Eq '(^|[[:space:]])home=/users/administrator[[:space:]]*$' ||
-            ! printf '%s\n' "$shell_output" | grep -Eq '(^|[[:space:]])/users/administrator[[:space:]]*$'; then
-            echo "::error::HOME or pwd did not show the administrator's home /users/administrator"
-            printf '%s\n' "$shell_output" | sed -n l
-            exit 1
-          fi
-          timeout 20s docker run --rm -i --network none --read-only \
-            --tmpfs /tmp:rw,noexec,nosuid,size=16m \
-            --mount "type=bind,src=$PWD/runtime-shell-state,dst=/var/lib/xila" \
-            xila-runtime:ci shell --network=none </dev/null
+            type=raw,value=sha-${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Log in to GitHub Container Registry
-        if: github.event_name == 'workflow_run' || startsWith(github.ref, 'refs/tags/v')
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish image to GitHub Container Registry
-        if: github.event_name == 'workflow_run' || startsWith(github.ref, 'refs/tags/v')
         env:
           IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           while IFS= read -r image; do
-            [ -z "$image" ] || docker push "$image"
+            [ -n "$image" ] || continue
+            docker tag xila-runtime:ci "$image"
+            docker push "$image"
           done <<< "$IMAGE_TAGS"

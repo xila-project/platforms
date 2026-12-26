@@ -307,6 +307,7 @@ after the job `wt32-sc01-plus`:
 ```diff .github/workflows/boards.yml
 +  my-panel:
 +    name: "Build / My Panel firmware"
++    if: github.event_name != 'pull_request'
 +    runs-on: ubuntu-latest
 +    timeout-minutes: 25
 +    permissions: *board-permissions
@@ -321,6 +322,9 @@ after the job `wt32-sc01-plus`:
 +
 ```
 
+The condition makes the merge queue build the board, and not each pull request.
+Add the name of the job to `QUEUE_CHECKS` in `tools/ci/test_workflows.py`. Ask a
+maintainer to add it to the branch rule "Protect main" after the merge.
 Remove `XTENSA` for a RISC-V chip. `GRAPHICS` installs the font converter.
 `CACHE` shares the compiled files of the boards that have the same chip.
 
