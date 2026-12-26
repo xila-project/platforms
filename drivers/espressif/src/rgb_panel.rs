@@ -1,8 +1,12 @@
 //! Parallel RGB (DPI) panel driver over esp-hal's LCD_CAM peripheral with one
 //! PSRAM frame buffer (feature `rgb-panel`, ESP32-S3; untested on hardware,
 //! platforms#657). Implements `DirectCharacterDevice`, writes back 64-byte
-//! cache lines after each area copy, and exposes [`RgbPanel::pause`] and
-//! [`RgbPanel::restart`] to resynchronize after flash writes.
+//! cache lines after each area copy.
+//!
+//! An underrun of the DMA engine shifts the picture, and it stays shifted until
+//! [`RgbPanel::restart`]. A flash read, a flash write and other PSRAM traffic can
+//! cause an underrun. The driver does not detect it, and no firmware code calls
+//! [`RgbPanel::restart`] yet (platforms#657).
 
 use core::{
     cell::UnsafeCell,
@@ -139,14 +143,15 @@ enum Scanout {
 }
 
 struct State {
-    /// Declared first so `DpiTransfer::drop` stops DMA before other fields.
     scanout: Option<Scanout>,
     area: Area,
     frame_buffer: NonNull<[u8]>,
     accesses_psram: bool,
 }
 
-// SAFETY: `frame_buffer` is an exclusive `'static` slice owned by `State`.
+// SAFETY: `State` is the only owner of the exclusive `'static` slice behind
+// `frame_buffer`, of the `Dpi` driver and of the descriptor pointer in `scanout`.
+// None of them is bound to a core or to a thread in blocking mode.
 unsafe impl Send for State {}
 
 impl State {
@@ -173,6 +178,11 @@ impl State {
 }
 
 /// Xila screen device for an ESP32-S3 parallel RGB panel with one frame buffer.
+///
+/// Call [`RgbPanel::pause`] and [`RgbPanel::restart`] on the core and in the
+/// executor of the graphics subsystem, never in an interrupt. A `write` during
+/// one of these calls fails with `ResourceBusy`, and the graphics subsystem
+/// does not draw this area again.
 pub struct RgbPanel {
     resolution: Point,
     density: u16,
@@ -286,7 +296,10 @@ impl RgbPanel {
         self
     }
 
-    /// Stops scanout via `DpiTransfer::stop` before a flash write.
+    /// Stops the scanout with `DpiTransfer::stop`.
+    ///
+    /// Returns [`RgbPanelError::Busy`] during another call on the panel: the
+    /// scanout did not change, so call again. See [`RgbPanel`] for the context.
     pub fn pause(&self) -> PanelResult<()> {
         self.with_state(RgbPanelError::Busy, |state| {
             let (dpi, buffer) = state.stop()?;
@@ -295,7 +308,11 @@ impl RgbPanel {
         })
     }
 
-    /// Starts or restarts continuous scanout from pixel `(0, 0)` via `Dpi::send`.
+    /// Starts or restarts the scanout from pixel `(0, 0)` with `Dpi::send`.
+    ///
+    /// A call in the middle of a frame cuts this frame. Returns
+    /// [`RgbPanelError::Busy`] during another call on the panel: the picture stays
+    /// as it was, so call again. See [`RgbPanel`] for the context.
     pub fn restart(&self) -> PanelResult<()> {
         self.with_state(RgbPanelError::Busy, State::restart)
     }

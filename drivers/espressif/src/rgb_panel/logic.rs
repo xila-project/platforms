@@ -44,10 +44,16 @@ pub struct PanelTiming {
     pub horizontal: AxisTiming,
     pub vertical: AxisTiming,
     pub pixel_clock_hertz: u32,
+    /// HSYNC is low during the pulse.
     pub horizontal_synchronization_active_low: bool,
+    /// VSYNC is low during the pulse.
     pub vertical_synchronization_active_low: bool,
+    /// DE is low while the data is valid.
     pub data_enable_active_low: bool,
+    /// The panel reads the data on the falling clock edge (`PCLK` active negative
+    /// in a data sheet). `true` selects `Phase::ShiftHigh` in esp-hal.
     pub pixel_clock_active_negative: bool,
+    /// The level of `PCLK` when idle. `true` selects `Polarity::IdleHigh`.
     pub pixel_clock_idle_high: bool,
 }
 

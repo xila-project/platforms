@@ -15,7 +15,7 @@ fn area([left, top, width, height]: [usize; 4]) -> AreaBounds {
 }
 
 fn panel(horizontal: [u16; 4], vertical: [u16; 4], pixel_clock_hertz: u32) -> PanelTiming {
-    let axis = |[active, synchronization_width, back_porch, front_porch]| AxisTiming {
+    let axis = |[active, synchronization_width, back_porch, front_porch]: [u16; 4]| AxisTiming {
         active,
         synchronization_width,
         back_porch,

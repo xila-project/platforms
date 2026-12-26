@@ -21,10 +21,13 @@ The optional `rgb-panel` feature adds `drivers_espressif::rgb_panel::RgbPanel`
 over esp-hal's LCD_CAM peripheral on the ESP32-S3, with one 64-byte-aligned
 RGB565 frame buffer in PSRAM (80 MHz octal PSRAM for 800x480 panels) and the
 `DirectCharacterDevice` screen contract. Boards pass timings in `PanelTiming`.
-With the feature off, it adds no code and no static data. Flash writes stall
-the shared external memory bus and shift panel phase: call `RgbPanel::restart`
-afterwards, or `RgbPanel::pause` before and `RgbPanel::restart` after. No board
-uses this driver yet, and nobody has tested it on hardware (platforms#657).
+With the feature off, it adds no code and no static data.
+
+Each underrun of the DMA engine shifts the picture, and it stays shifted until
+`RgbPanel::restart`. A flash read, a flash write and other PSRAM traffic can
+cause an underrun. The driver does not detect it, and no firmware code calls
+`restart` yet. No board uses this driver yet, and nobody has tested it on
+hardware (platforms#657).
 
 ## Design decisions
 
