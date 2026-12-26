@@ -19,6 +19,7 @@ slh-dsa-sha2-128s = ["package_manager/slh-dsa-sha2-128s"]
 [dependencies]
 firmware_update = { workspace = true }
 firmware_manifest = { workspace = true }
+log = { workspace = true }
 package_manager = { workspace = true, features = ["firmware-update"] }
 verification = { workspace = true, features = ["sha256", "ed25519"] }
 
