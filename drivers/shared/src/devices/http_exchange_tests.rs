@@ -645,9 +645,6 @@ fn the_time_of_the_program_does_not_count() {
 #[test]
 fn the_deadline_of_a_very_large_body_saturates() {
     let start = Instant::from_ticks(0);
-    assert_eq!(
-        extend(start, MINIMUM_BODY_SPEED as usize),
-        Instant::from_secs(1)
-    );
+    assert_eq!(extend(start, 1024), Instant::from_secs(1));
     assert_eq!(extend(Instant::MAX, RESPONSE_BUFFER_SIZE), Instant::MAX);
 }

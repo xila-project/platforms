@@ -21,6 +21,20 @@ fn global_function(name: &str) -> Result<Function> {
         .ok_or(Kind::Unsupported)
 }
 
+/// Milliseconds of the monotonic clock of the page or the worker.
+pub(super) fn now() -> f64 {
+    let global = js_sys::global();
+    Reflect::get(&global, &JsValue::from_str("performance"))
+        .and_then(|performance| {
+            Reflect::get(&performance, &JsValue::from_str("now"))?
+                .unchecked_into::<Function>()
+                .call0(&performance)
+        })
+        .ok()
+        .and_then(|value| value.as_f64())
+        .unwrap_or(0.0)
+}
+
 /// A pending `setTimeout` cleared when dropped.
 struct Deadline {
     identifier: JsValue,

@@ -13,6 +13,8 @@ use io_error::{Kind, Result};
 use portable_atomic_util::Arc;
 use xila_http::framing::{BodyDecoder, parse_response_head};
 
+use crate::devices::{BODY_TIME_SECONDS, body_time};
+
 /// Must hold a whole response head. GitHub release downloads answer with a
 /// ~5.5 KB redirect head (a ~4 KB Content-Security-Policy line alone), which
 /// package installation has to follow.
@@ -22,14 +24,8 @@ pub(super) const IO_TIMEOUT_SECONDS: u64 = 15;
 /// Time for the complete head, with all interim answers, after the request is
 /// sent. The head has a maximum size, thus a fixed time is correct.
 const HEAD_TIME: Duration = Duration::from_secs(30);
-/// Time for the body, before the time for its received bytes.
-const BODY_TIME: Duration = Duration::from_secs(30);
-/// Lowest average speed of a body, in bytes each second, with its framing. A
-/// body at 2 KB each second is a legitimate download on a slow network, and this
-/// limit is half of that speed. A complete HTTPS record of 16 KB must arrive in
-/// `IO_TIMEOUT_SECONDS`, which already needs more than this speed (platforms#829).
-const MINIMUM_BODY_SPEED: u64 = 1024;
-// `extend` multiplies the size of one read with the clock rate.
+const BODY_TIME: Duration = Duration::from_secs(BODY_TIME_SECONDS);
+// `body_time` multiplies the size of one read with the clock rate.
 const _: () = assert!((RESPONSE_BUFFER_SIZE as u64).checked_mul(TICK_HZ).is_some());
 type Buffer = Box<[u8; RESPONSE_BUFFER_SIZE]>;
 
@@ -241,9 +237,7 @@ fn framing_error(error: xila_http::framing::Error) -> Kind {
 }
 /// Move the deadline of a body by the time that `received` bytes permit.
 fn extend(deadline: Instant, received: usize) -> Instant {
-    deadline.saturating_add(Duration::from_ticks(
-        received as u64 * TICK_HZ / MINIMUM_BODY_SPEED,
-    ))
+    deadline.saturating_add(Duration::from_ticks(body_time(received, TICK_HZ)))
 }
 /// Read until `deadline`, and for at most `IO_TIMEOUT_SECONDS`.
 async fn receive<R: embedded_io_async::Read<Error = Kind>>(
