@@ -1,6 +1,8 @@
 name: Desktop
 
 on:
+  # Many pull requests change `mise.toml`, and macOS has few runners. The daily
+  # run on `main` finds an error in the desktop tasks of that file.
   pull_request:
     paths:
       - ".cargo/config.toml"
@@ -8,7 +10,6 @@ on:
       - "config/lvgl/**"
       - "drivers/shared/**"
       - "drivers/std/**"
-      - "mise.toml"
   schedule:
     - cron: "23 4 * * *"
   workflow_dispatch:
