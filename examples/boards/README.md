@@ -755,10 +755,14 @@ alone needs 61 ms for a whole frame, so a 400 ms animation over most of the
 screen could only show three or four of its steps, each a full redraw.
 
 Build with `--features debug-log` to enable debug-level console logging,
-including a display summary every two seconds while the screen changes:
+including a display summary every two seconds while the screen changes. Write
+this build with `nanoflash`. The task `flash:wt32-sc01` builds the firmware
+again with the default features:
 
 ```sh
-mise run build:wt32-sc01 -- --features debug-log
+mise run build:wt32-sc01-application -- --features debug-log
+export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
+mise exec -- nanoflash flash --board examples/boards/wt32-sc01/manifest.toml --port "$FLASH_PORT"
 ```
 
 A summary has this form (the figures here only show the format):
