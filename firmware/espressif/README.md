@@ -21,6 +21,9 @@ enables all of these features:
 Set `default-features = false` on the firmware dependency to omit the `shell`
 group. List the shell features that the board needs.
 
+The feature `account-commands` adds the `passwd`, `id` and `groups` commands. It
+is not in the `shell` group, and no board enables it.
+
 The `graphics` group enables all of these features:
 
 | Feature | Behavior |
