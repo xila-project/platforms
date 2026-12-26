@@ -1268,7 +1268,7 @@ They run native executables only.
 Calculator and Digits on the WT32-SC01 require registered PSRAM. Other Espressif
 boards can enable the runner explicitly.
 
-Both engines have the `host.xila_task_metrics` import. By default it returns
+Both engines have the `xila_v1.task_metrics` import. By default it returns
 status 3 (unavailable) on the Espressif boards, and the guest continues. The
 board feature `wasm-task-metrics` turns the metrics on. With WAMR on the
 WT32-SC01 it adds 7,024 bytes to the application image and 136 bytes of static
