@@ -294,6 +294,7 @@ jobs:
       TASKS: |
         build:esp32-s3-generic -- --features development_transfer
         check:esp32-s3-generic-sensor-node
+        check:esp32-s3-generic-rgb-panel
       XTENSA: "true"
       SIZE_REPORT: "true"
     steps: *espressif-steps

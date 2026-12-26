@@ -107,6 +107,9 @@ const _: () = assert!(
     "the usb-serial feature requires the esp32s3 chip feature"
 );
 
+#[cfg(all(feature = "rgb-panel", not(feature = "esp32s3")))]
+compile_error!("the rgb-panel feature requires the esp32s3 chip feature");
+
 // The compare-and-set instruction is not supported on PSRAM. Every ESP32 board
 // adds PSRAM to the heap, so every build of the chip must disable the
 // instruction: `.cargo/config.toml` does. On the ESP32-S3, only the boards
@@ -158,6 +161,8 @@ pub mod power;
 pub mod random;
 #[cfg(feature = "real-time-clock")]
 pub mod real_time_clock;
+#[cfg(all(feature = "rgb-panel", feature = "esp32s3"))]
+pub mod rgb_panel;
 #[cfg(feature = "esp32")]
 pub mod rom_memory;
 #[cfg(all(feature = "sd-card", feature = "esp32s3"))]
