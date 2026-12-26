@@ -25,9 +25,12 @@ nanoflash `layout.toml` beside it. The shared build script
 (`examples/boards/build_support.rs`) passes the LittleFS partition to the
 firmware. The variables are `XILA_STORAGE_OFFSET` and `XILA_STORAGE_LENGTH`. The
 table and the firmware therefore cannot disagree. The partition tables are sized
-to the flash of the board. The 16 MiB WT32-SC01 Plus gets a 4 MiB application
-partition and the rest for LittleFS. The 4 MiB WT32-SC01 gets 2.25 MiB of
-application and 1.6875 MiB for LittleFS. The image script fails with a clear
+to the flash of the board. The first layout of the 16 MiB WT32-SC01 Plus had
+a 4 MiB application partition and the rest for LittleFS.
+[Record 0073](0073-wt32-sc01-plus-two-firmware-slots.md) supersedes it. The first layout of the 4 MiB WT32-SC01 had
+2.25 MiB of application and 1.6875 MiB for LittleFS. That layout is superseded:
+see [WebAssembly on the classic WT32-SC01](#webassembly-on-the-classic-wt32-sc01).
+The image script fails with a clear
 message when the firmware does not fit its factory partition. A new hardware
 board is a new folder with a `build:` task and exactly one CI entry. Board
 builds stay out of the required gate (platforms#171, platforms#175).
@@ -35,14 +38,17 @@ builds stay out of the required gate (platforms#171, platforms#175).
 ## Impact on the design priorities
 Maintainability: no chip or board branches in the shared crate; a new board adds
 one small folder. Flash memory: the tables now match the real flash sizes. The
-16 MiB WT32-SC01 Plus has a 4 MiB factory partition at `0x10000` and a storage
+16 MiB WT32-SC01 Plus had a 4 MiB factory partition at `0x10000` and a storage
 partition of 12,517,376 bytes (0xBF0000) at `0x410000` (platforms#187). The 4 MiB
-WT32-SC01 has a factory partition of 2,359,296 bytes (0x240000) at `0x10000` and
+WT32-SC01 had a factory partition of 2,359,296 bytes (0x240000) at `0x10000` and
 a storage partition of 1,769,472 bytes (0x1B0000) at `0x250000` (platforms#194).
+This classic layout is superseded: see
+[WebAssembly on the classic WT32-SC01](#webassembly-on-the-classic-wt32-sc01).
 Measured firmware sizes (`release-embedded`): ESP32-S3 833,856 bytes (53.0% of
 its 1,572,864-byte partition, 89% headroom), ESP32-C6 736,560 bytes (46.8%,
 114%), ESP32-P4 599,216 bytes (19.1% of 3,145,728 bytes, 425%) (platforms#171);
-WT32-SC01 1,553,360 bytes (65.84% of its factory partition) (platforms#194);
+WT32-SC01 1,553,360 bytes (65.84% of its earlier factory partition)
+(platforms#194);
 WT32-SC01 Plus 2,418,128 bytes (57.65% of its 4 MiB partition) (platforms#187).
 RAM, CPU time: none. Stability: the firmware and the table cannot disagree on
 the storage offset.
@@ -58,8 +64,9 @@ See [platforms#455](https://github.com/xila-project/platforms/issues/455).
 
 ## WebAssembly on the classic WT32-SC01
 
-The LittleFS start moves from `0x250000` to `0x330000` (platforms#197). The
-factory partition has 3,276,800 bytes and LittleFS has 851,968 bytes. The
+This section supersedes the classic WT32-SC01 layout in the sections above. The
+LittleFS start moves from `0x250000` to `0x330000` (platforms#197). The factory
+partition has 3,276,800 bytes and LittleFS has 851,968 bytes. The
 signed Calculator and Digits bundles contain 278,073 bytes of extracted files,
 and the release build verifies that the complete seeded image fits.
 
