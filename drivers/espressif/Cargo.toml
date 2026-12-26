@@ -165,6 +165,14 @@ console = [
 ]
 # 8080 parallel display bus over LCD_CAM with DMA (ESP32-S3), for `mipidsi`.
 lcd-i8080 = ["dep:drivers_shared", "drivers_shared/display-mipidsi"]
+# Parallel RGB (DPI) panel driver over LCD_CAM with a PSRAM frame buffer (ESP32-S3).
+rgb-panel = [
+  "dep:device",
+  "dep:drivers_shared",
+  "dep:file_system",
+  "dep:io_error",
+  "dep:shared",
+]
 # I2S playback through the Xila PCM mixer (ESP32-S3).
 speaker = [
   "esp32s3",
