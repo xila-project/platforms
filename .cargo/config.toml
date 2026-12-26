@@ -64,7 +64,7 @@ rustflags = [
 [target.thumbv7em-none-eabihf]
 runner = "nanoflash run --board examples/nano_33_ble/manifest.toml"
 # The default SHA-512 is fully unrolled (about 26 KB); the compact variant is a
-# loop, which fits the Nano 33 BLE's 448 KB of program flash.
+# loop, which saves program flash on the Nano 33 BLE.
 rustflags = ["--cfg", 'sha2_backend_soft="compact"']
 
 [target."thumbv8m.main-none-eabihf"]

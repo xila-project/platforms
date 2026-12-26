@@ -1,6 +1,6 @@
 # 0015. Nano 33 BLE flash and RAM layout behind the Arduino bootloader
 
-- Status: Accepted
+- Status: Accepted (flash layout superseded by 0105)
 - Date: 2026-11-11
 - Source: Recorded (https://github.com/xila-project/platforms/pull/71)
 - Crates: `xila-nano-33-ble-example, xila-drivers-nordic`

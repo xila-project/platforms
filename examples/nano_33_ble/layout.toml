@@ -13,11 +13,11 @@ size = "64 KiB"
 name = "firmware"
 role = "firmware"
 offset = 0x10000
-size = "448 KiB"
+size = "512 KiB"
 
 [[partition]]
 name = "storage"
 role = "storage"
-offset = 0x80000
-size = "512 KiB"
+offset = 0x90000
+size = "448 KiB"
 filesystem = "littlefs"

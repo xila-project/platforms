@@ -12,14 +12,7 @@ fn main() {
     } else {
         0
     };
-    let layout = if env::var_os("CARGO_FEATURE_NATIVE_DEV").is_some()
-        || env::var_os("CARGO_FEATURE_NATIVE_LINKED").is_some()
-    {
-        "layout-native.toml"
-    } else {
-        "layout.toml"
-    };
-    nanoflash::build::Build::layout(layout)
+    nanoflash::build::Build::layout("layout.toml")
         .memory("RAM", 0x2000_0000, 256 * 1024 - crash_record_size)
         .generate()
         .unwrap_or_else(|error| panic!("cannot generate the board layout: {error}"));
