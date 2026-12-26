@@ -1,5 +1,5 @@
 use super::{
-    http_common::{create_tcp_connection, send_request, split_host_port},
+    http_common::{copy_request, create_tcp_connection, send_request, split_host_port},
     http_exchange::{ClientContext, Exchange, IO_TIMEOUT_SECONDS, read_response},
 };
 use alloc::{boxed::Box, vec::Vec};
@@ -9,11 +9,12 @@ use file_system::{BaseOperations, CharacterDevice, Context, MountOperations, Siz
 use io_error::{Kind, Result};
 use portable_atomic_util::Arc;
 use xila_http::HttpRequestParser;
+use zeroize::Zeroizing;
 
 async fn run_request(
     manager: &'static network::Manager,
     exchange: Arc<Exchange>,
-    request: Vec<u8>,
+    request: Zeroizing<Vec<u8>>,
     generation: u64,
 ) {
     let mut buffer = match exchange.take_buffer(generation).await {
@@ -35,7 +36,7 @@ async fn run_request(
         let (host, port) = split_host_port(host, 80);
         let mut socket = create_tcp_connection(manager, host, port).await?;
         match select(
-            send_request(&mut socket, &request),
+            send_request(&mut socket, request),
             task::sleep(Duration::from_secs(IO_TIMEOUT_SECONDS)),
         )
         .await
@@ -43,7 +44,6 @@ async fn run_request(
             Either::First(result) => result?,
             Either::Second(_) => return Err(Kind::TimedOut),
         }
-        drop(request);
         let result = read_response(
             &mut socket,
             &exchange,
@@ -113,7 +113,7 @@ impl BaseOperations for HttpClientDevice {
                 .get_private_data_mutable_of_type::<ClientContext>()
                 .ok_or(Kind::InvalidState)?;
             let generation = client.exchange.begin()?;
-            let request = buffer.to_vec();
+            let request = copy_request(buffer);
             let exchange = client.exchange.clone();
             let manager = self.network_manager;
 

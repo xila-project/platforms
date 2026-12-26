@@ -198,6 +198,15 @@ mod memory {
         thread_local,
     };
     thread_local! { static COUNTERS: Cell<Option<(usize, usize)>> = const { Cell::new(None) }; }
+    /// The watched block size, then the number of released blocks of this size
+    /// that hold only zeros, and that hold other data.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    struct Released {
+        size: usize,
+        cleared: usize,
+        readable: usize,
+    }
+    thread_local! { static RELEASED: Cell<Option<Released>> = const { Cell::new(None) }; }
     struct Allocator;
     unsafe impl GlobalAlloc for Allocator {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
@@ -210,6 +219,21 @@ mod memory {
             unsafe { System.alloc(layout) }
         }
         unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+            let _ = RELEASED.try_with(|released| {
+                if let Some(mut value) = released.get()
+                    && value.size == layout.size()
+                {
+                    // SAFETY: only the copy of a request has the watched size,
+                    // and all its bytes are initialized.
+                    let block = unsafe { core::slice::from_raw_parts(ptr, layout.size()) };
+                    if block.iter().all(|byte| *byte == 0) {
+                        value.cleared += 1;
+                    } else {
+                        value.readable += 1;
+                    }
+                    released.set(Some(value));
+                }
+            });
             let _ = COUNTERS.try_with(|c| {
                 if let Some((live, peak)) = c.get() {
                     c.set(Some((live.saturating_sub(layout.size()), peak)));
@@ -287,6 +311,77 @@ mod memory {
             "exchange peak: {large}"
         );
         std::println!("HTTP exchange heap peak: {small} bytes (4 KiB and 4 MiB bodies)");
+    }
+
+    /// A size that no other block has while a test watches.
+    const REQUEST_SIZE: usize = 1237;
+
+    /// A request of `REQUEST_SIZE` bytes with a secret.
+    fn request() -> Vec<u8> {
+        let mut request =
+            b"GET / HTTP/1.1\r\nHost: localhost\r\nAuthorization: secret\r\nX: ".to_vec();
+        request.resize(REQUEST_SIZE - 4, b'x');
+        request.extend_from_slice(b"\r\n\r\n");
+        request
+    }
+    fn watch() {
+        RELEASED.set(Some(Released {
+            size: REQUEST_SIZE,
+            cleared: 0,
+            readable: 0,
+        }));
+    }
+    #[track_caller]
+    fn assert_one_cleared_copy() {
+        assert_eq!(
+            RELEASED.replace(None),
+            Some(Released {
+                size: REQUEST_SIZE,
+                cleared: 1,
+                readable: 0,
+            })
+        );
+    }
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Peer {
+        Receives,
+        Fails,
+        Waits,
+    }
+    impl embedded_io::ErrorType for Peer {
+        type Error = Kind;
+    }
+    impl embedded_io_async::Write for Peer {
+        async fn write(&mut self, bytes: &[u8]) -> core::result::Result<usize, Self::Error> {
+            match self {
+                Peer::Receives => Ok(bytes.len()),
+                Peer::Fails => Err(Kind::ConnectionReset),
+                Peer::Waits => core::future::pending().await,
+            }
+        }
+        async fn flush(&mut self) -> core::result::Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_request_is_overwritten_after_it_is_sent_or_stopped() {
+        use crate::devices::http_common::{copy_request, send_request};
+        let request = request();
+        for (mut peer, expected) in [
+            (Peer::Receives, Poll::Ready(Ok(()))),
+            (Peer::Fails, Poll::Ready(Err(Kind::ConnectionReset))),
+            (Peer::Waits, Poll::Pending),
+        ] {
+            watch();
+            {
+                let mut send = pin!(send_request(&mut peer, copy_request(&request)));
+                let mut cx = Context::from_waker(Waker::noop());
+                assert_eq!(send.as_mut().poll(&mut cx), expected);
+            }
+            assert_one_cleared_copy();
+        }
     }
 }
 
