@@ -84,4 +84,6 @@ writes an eFuse. Secure Boot and flash encryption stay off.
 - [platforms#350](https://github.com/xila-project/platforms/issues/350).
 - [ESP-IDF partition tables](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/partition-tables.html)
   and [Secure Boot v2](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/secure-boot-v2.html).
+- 0039: nanoflash board flashing. This record replaces its bootloaders of the
+  three generic boards.
 - 0073: WT32-SC01 Plus layout. 0080: generic images.
