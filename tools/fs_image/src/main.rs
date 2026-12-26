@@ -510,7 +510,7 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         let bundles = root.join("bundles");
         for application in &profile.applications {
-            let bundle = bundles.join(format!("dev.xila.{application}"));
+            let bundle = bundles.join(format!("dev.xila.{}", application.replace('_', "-")));
             fs::create_dir_all(bundle.join(".xila")).unwrap();
             fs::create_dir_all(bundle.join("executables")).unwrap();
             fs::write(bundle.join(".xila/manifest.json"), b"{}").unwrap();
