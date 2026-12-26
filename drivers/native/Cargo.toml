@@ -41,7 +41,6 @@ shared = { workspace = true }
 critical-section = { workspace = true, features = ["std"] }
 pixels = "0.17.1"
 winit = { version = "0.30", features = ["rwh_05"] }
-libc = { version = "0.2" }
 png = "0.18.1"
 serde_json = "1.0"
 debug_protocol = { workspace = true }
@@ -56,6 +55,17 @@ embassy-executor = { workspace = true, default-features = false, features = [
   "executor-thread",
 ] }
 arboard = { version = "3.6", features = ["wayland-data-control"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = { version = "0.2" }
+
+# Without the image formats, which the text clipboard does not need.
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+arboard = { version = "3.6", default-features = false }
+
+# The standard library has no Unix domain sockets on Windows.
+[target.'cfg(windows)'.dependencies]
+uds_windows = "1.2.1"
 
 [dev-dependencies]
 testing_support = { workspace = true }

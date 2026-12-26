@@ -1,6 +1,8 @@
 //! Host file system behaviour through the VFS (moved from Core's VFS tests,
 //! which no longer depend on platform drivers).
 
+#![cfg(target_os = "linux")]
+
 extern crate alloc;
 
 use drivers_native::host_file_system::{HostFileSystem, HostFileSystemOptions};
@@ -44,7 +46,6 @@ async fn initialize_with_time(
     (task, virtual_file_system)
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 async fn hostfs_absolute_link_uses_vfs_root_without_escaping_host_capability() {
     use std::{
@@ -99,7 +100,6 @@ async fn hostfs_absolute_link_uses_vfs_root_without_escaping_host_capability() {
     let _ = fs::remove_dir_all(root);
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 async fn hostfs_symlink_escaping_the_root_is_path_escapes_root() {
     use std::{
@@ -136,7 +136,6 @@ async fn hostfs_symlink_escaping_the_root_is_path_escapes_root() {
     let _ = fs::remove_dir_all(root);
 }
 
-#[cfg(target_os = "linux")]
 fn host_test_root(prefix: &str) -> std::path::PathBuf {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -152,7 +151,6 @@ fn host_test_root(prefix: &str) -> std::path::PathBuf {
     root
 }
 
-#[cfg(target_os = "linux")]
 async fn mount_host(
     vfs: &'static VirtualFileSystem,
     task: TaskIdentifier,
@@ -172,7 +170,6 @@ async fn mount_host(
 
 /// A WASI preopen on a host mount (`xila-runtime --mount host=...`) reads its
 /// input and writes its output through confined lookups.
-#[cfg(target_os = "linux")]
 #[test]
 async fn confined_lookups_enter_a_host_mount() {
     use file_system::{AccessFlags, CreateFlags, Flags};
@@ -268,7 +265,6 @@ async fn confined_lookups_enter_a_host_mount() {
 
 /// Host links pointing outside the host directory, or outside the confined
 /// root, and `..` chains cannot leave a preopen on a host mount.
-#[cfg(target_os = "linux")]
 #[test]
 async fn confined_lookups_cannot_escape_through_host_links() {
     use file_system::{AccessFlags, CreateFlags, Flags};
@@ -383,7 +379,6 @@ async fn confined_lookups_cannot_escape_through_host_links() {
 
 /// A host process keeps replacing a directory under a preopen with a link to
 /// an outside directory while the virtual file system creates entries in it.
-#[cfg(target_os = "linux")]
 #[test]
 async fn confined_creates_stay_inside_while_a_host_parent_is_replaced() {
     use file_system::{AccessFlags, CreateFlags, Flags};

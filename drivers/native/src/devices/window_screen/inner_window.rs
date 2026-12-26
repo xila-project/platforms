@@ -5,7 +5,7 @@ use drivers_shared::devices::screen::check_area;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, rwlock::RwLock};
 use graphics::color::{ColorRGBA8888, RenderingColor};
 use pixels::Pixels;
-use winit::window;
+use winit::{dpi::PhysicalSize, window};
 
 struct Inner {
     window: Arc<window::Window>,
@@ -42,7 +42,8 @@ impl InnerWindow {
         Ok(was_resized)
     }
 
-    pub async fn resize(&self, new_size: Point) -> Result<(), String> {
+    /// Sets the size of the frame, in Xila pixels, and of the window surface.
+    pub async fn resize(&self, new_size: Point, surface: PhysicalSize<u32>) -> Result<(), String> {
         let mut inner = self.0.write().await;
 
         let inner = inner
@@ -56,7 +57,7 @@ impl InnerWindow {
 
         inner
             .pixels
-            .resize_surface(new_size.get_x() as u32, new_size.get_y() as u32)
+            .resize_surface(surface.width, surface.height)
             .map_err(|error| format!("Pixels resize error: {error:?}"))?;
 
         inner.was_resized = true;
@@ -141,17 +142,14 @@ impl InnerWindow {
 
         let Inner {
             pixels,
-            window,
+            framebuffer_size,
             drawing_area,
             ..
         } = inner
             .as_mut()
             .ok_or_else(|| "Window is None.".to_string())?;
 
-        let (frame_width, _) = {
-            let size = window.inner_size();
-            (size.width as usize, size.height as usize)
-        };
+        let frame_width = framebuffer_size.get_x() as usize;
 
         let point_1 = drawing_area.get_point_1();
         let point_2 = drawing_area.get_point_2();

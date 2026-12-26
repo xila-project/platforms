@@ -1,11 +1,13 @@
-#![cfg(unix)]
-
 use std::{
     io::{BufRead, BufReader, Write},
-    os::unix::net::UnixListener,
     process::Command,
     thread,
 };
+
+#[cfg(unix)]
+use std::os::unix::net::UnixListener;
+#[cfg(windows)]
+use uds_windows::UnixListener;
 
 #[test]
 fn screenshot_prints_one_json_document_on_stdout() {

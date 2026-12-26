@@ -110,6 +110,18 @@ fn controls_schedule_work_and_cancel_without_runner_threads() {
 
 drivers_std::memory::instantiate_global_allocator!();
 
+/// Waits for a state of the simulated radio. A busy computer can need more time
+/// than the latency of the simulation.
+async fn wait_until(mut condition: impl AsyncFnMut() -> bool) {
+    for _ in 0..500 {
+        if condition().await {
+            return;
+        }
+        task::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("The state of the simulated radio did not change");
+}
+
 #[task::test]
 async fn vfs_scan_associate_fail_disconnect_and_cancel() {
     use virtual_file_system::File;
@@ -165,7 +177,11 @@ async fn vfs_scan_associate_fail_disconnect_and_cancel() {
         file.control(GET_WIFI_SCAN_STATE, &()).await.unwrap().phase,
         WifiScanPhase::SCANNING
     );
-    task::sleep(Duration::from_millis(60)).await;
+    wait_until(async || {
+        let count = file.control(GET_WIFI_SCAN_RESULT_COUNT, &()).await.unwrap();
+        count.count == 1
+    })
+    .await;
     let count = file.control(GET_WIFI_SCAN_RESULT_COUNT, &()).await.unwrap();
     assert_eq!(count.count, 1);
     let ap = file
@@ -202,13 +218,11 @@ async fn vfs_scan_associate_fail_disconnect_and_cancel() {
     )
     .unwrap();
     file.control(CONNECT_WIFI_CLIENT, &wrong).await.unwrap();
-    task::sleep(Duration::from_millis(60)).await;
-    assert_eq!(
-        file.control(GET_WIFI_LAST_CONNECTION_ERROR, &())
-            .await
-            .unwrap(),
-        WifiConnectionErrorKind::AUTHENTICATION
-    );
+    wait_until(async || {
+        let error = file.control(GET_WIFI_LAST_CONNECTION_ERROR, &()).await;
+        error.unwrap() == WifiConnectionErrorKind::AUTHENTICATION
+    })
+    .await;
     assert!(!bool::try_from(file.control(IS_LINK_UP, &()).await.unwrap()).unwrap());
     assert!(file.control(GET_WIFI_CONNECTION_INFO, &()).await.is_err());
     let good = WifiClientConfiguration::new(
@@ -218,8 +232,8 @@ async fn vfs_scan_associate_fail_disconnect_and_cancel() {
     )
     .unwrap();
     file.control(CONNECT_WIFI_CLIENT, &good).await.unwrap();
-    task::sleep(Duration::from_millis(60)).await;
-    assert!(bool::try_from(file.control(IS_LINK_UP, &()).await.unwrap()).unwrap());
+    wait_until(async || bool::try_from(file.control(IS_LINK_UP, &()).await.unwrap()).unwrap())
+        .await;
     assert_eq!(
         file.control(GET_WIFI_CONNECTION_INFO, &()).await.unwrap(),
         ap
@@ -238,16 +252,18 @@ async fn vfs_scan_associate_fail_disconnect_and_cancel() {
         file.control(GET_WIFI_SCAN_RESULT_COUNT, &()).await.unwrap(),
         count
     );
-    task::sleep(Duration::from_millis(60)).await;
-    assert_eq!(
-        file.control(GET_WIFI_SCAN_RESULT_COUNT, &())
-            .await
-            .unwrap()
-            .count,
-        0
-    );
+    wait_until(async || {
+        let count = file.control(GET_WIFI_SCAN_RESULT_COUNT, &()).await.unwrap();
+        count.count == 0
+    })
+    .await;
     file.control(DISCONNECT_WIFI_CLIENT, &()).await.unwrap();
-    task::sleep(Duration::from_millis(60)).await;
+    // The link is down before the end of the operation.
+    wait_until(async || {
+        let state = file.control(GET_WIFI_CONNECTION_STATE, &()).await;
+        state.unwrap() == WifiConnectionState::DISCONNECTED
+    })
+    .await;
     assert!(!bool::try_from(file.control(IS_LINK_UP, &()).await.unwrap()).unwrap());
     // Turning radio off while association waits cannot produce a stale link-up.
     file.control(CONNECT_WIFI_CLIENT, &good).await.unwrap();
@@ -264,7 +280,8 @@ async fn vfs_scan_associate_fail_disconnect_and_cancel() {
         .await
         .unwrap();
     file.control(CONNECT_WIFI_CLIENT, &good).await.unwrap();
-    task::sleep(Duration::from_millis(60)).await;
+    wait_until(async || bool::try_from(file.control(IS_LINK_UP, &()).await.unwrap()).unwrap())
+        .await;
     controller.simulate_disconnect(WifiConnectionErrorKind::ASSOCIATION);
     assert!(!bool::try_from(file.control(IS_LINK_UP, &()).await.unwrap()).unwrap());
     file.close(context.virtual_file_system).await.unwrap();
