@@ -1,6 +1,7 @@
 //! A host logs in on the console of the native runtime through a pseudo
-//! terminal, starts the `transfer` responder and copies a file to it with the
-//! console protocol.
+//! terminal. One test starts the `transfer` responder and copies a file to it
+//! with the console protocol. The other test checks who can open the console
+//! input.
 #![cfg(all(target_os = "linux", feature = "development_transfer"))]
 
 use std::{
@@ -270,11 +271,12 @@ impl Console {
     }
 }
 
-#[test]
-fn a_host_copies_a_file_over_the_console() {
+/// Starts the runtime on a new disk in the directory `name`, and creates and
+/// logs in the first account, which is a member of the `sudo` group.
+fn log_in(name: &str) -> (Directory, Runtime, Console) {
     let directory = Directory(
         std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-            .join(format!("xila-native-transfer-{}", std::process::id())),
+            .join(format!("xila-native-{name}-{}", std::process::id())),
     );
     fs::create_dir(&directory.0).unwrap();
     let seed_path = directory.0.join("seed.img");
@@ -298,7 +300,6 @@ fn a_host_copies_a_file_over_the_console() {
     );
     let mut console = Console::new(controller);
 
-    // The first account is a member of the `sudo` group.
     console.wait_for("User name: ");
     console.type_line(USER);
     console.wait_for("New password: ");
@@ -306,6 +307,34 @@ fn a_host_copies_a_file_over_the_console() {
     console.wait_for("Confirm the new password: ");
     console.type_line(PASSWORD);
     console.wait_for("$ ");
+    (directory, runtime, console)
+}
+
+#[test]
+fn the_console_input_belongs_to_root() {
+    let (_directory, _runtime, mut console) = log_in("console-input");
+
+    console.type_line("cat /devices/standard_io/input");
+    console.wait_for("Permission denied");
+    console.wait_for("$ ");
+
+    // A second shell gets the open input of the session. The quotes make the
+    // output different from the echo of the command.
+    console.type_line("command_line_shell");
+    console.wait_for("$ ");
+    console.type_line("echo second' 'shell");
+    console.wait_for("second shell");
+    console.wait_for("$ ");
+    console.type_line("exit");
+    console.wait_for("$ ");
+    console.type_line("echo first' 'shell");
+    console.wait_for("first shell");
+    console.wait_for("$ ");
+}
+
+#[test]
+fn a_host_copies_a_file_over_the_console() {
+    let (_directory, runtime, mut console) = log_in("transfer");
 
     // With `terminal-interrupt`, a Control+C that reaches Xila as a signal does
     // not power it off. The commands below then still get an answer.

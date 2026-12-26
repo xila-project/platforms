@@ -15,7 +15,7 @@ use xila::{
     little_fs, log,
     memory::ManagerTrait,
     task, time, users,
-    virtual_file_system::{File, mount_static},
+    virtual_file_system::{self, File, mount_static},
 };
 
 use crate::board;
@@ -206,7 +206,6 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
         virtual_file_system,
         task,
         &[
-            (&"/devices/standard_io/input", CharacterDevice, *terminal),
             (&"/devices/standard_io/output", CharacterDevice, *output),
             (&"/devices/standard_io/error", CharacterDevice, *output),
             (
@@ -229,6 +228,16 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
     )
     .await
     .expect("Failed to mount the devices");
+    // Only root can open the console input. A session gets it as an open file.
+    virtual_file_system
+        .mount_static_with_permissions(
+            task,
+            "/devices/standard_io/input",
+            virtual_file_system::ItemStatic::CharacterDevice(terminal),
+            xila::file_system::Permissions::USER_READ_WRITE,
+        )
+        .await
+        .expect("Failed to mount the console input");
     #[cfg(feature = "log-ring")]
     drivers_shared::log_ring::mount(virtual_file_system, task)
         .await
