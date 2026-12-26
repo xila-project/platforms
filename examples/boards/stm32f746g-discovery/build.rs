@@ -52,6 +52,19 @@ fn main() {
     );
     if code_store {
         let script = out.join("startup_accessor.x");
+        // Only builds with `test-code-store` enable `native_loader`'s `stored_image`
+        // feature and emit the function; other `code_store` builds reserve the empty
+        // 32-byte window so `_stext` stays fixed.
+        let required = if env::var_os("CARGO_FEATURE_TEST_CODE_STORE").is_some() {
+            format!(
+                "ASSERT(ADDR(xila_startup_accessor) == {STARTUP_ACCESSOR}, \
+                   \"The startup accessor moved\");\n\
+                 ASSERT(SIZEOF(xila_startup_accessor) > 0, \
+                   \"The startup accessor is missing\");\n"
+            )
+        } else {
+            String::new()
+        };
         fs::write(
             &script,
             format!(
@@ -60,6 +73,7 @@ fn main() {
                      KEEP(*(xila_startup_accessor))\n\
                    }} > FLASH\n\
                  }} INSERT AFTER .vector_table;\n\
+                 {required}\
                  ASSERT(SIZEOF(xila_startup_accessor) <= {STARTUP_ACCESSOR_SIZE}, \
                    \"The startup accessor is larger than its space\");\n"
             ),
