@@ -40,13 +40,18 @@ write a driver first.
 | Panel controller | ST7796 ([`panel.rs`](../firmware/espressif/src/panel.rs)) | Each other controller. The [`mipidsi`](https://github.com/almindor/mipidsi) library has a model for many of them: see [Use another panel](#use-another-panel) |
 | Resolution | 480 x 320, landscape, set in [`panel.rs`](../firmware/espressif/src/panel.rs) | Each other resolution needs your own panel module, as above |
 | Pixel format | RGB565, high byte first | RGB666 and RGB888 |
-| Touch controller | FT6336U on I2C at address `0x38`, one point, polled ([`ft6336.rs`](../drivers/shared/src/devices/touch/ft6336.rs)) | CST816, XPT2046 and other resistive controllers. The touch interrupt line is not used |
+| Touch controller | FT6336U on I2C at address `0x38`, one point, polled ([`ft6336.rs`](../drivers/shared/src/devices/touch/ft6336.rs)) | CST816. The touch interrupt line is not used |
 | Backlight | One pin with pulse-width modulation, active high ([`backlight.rs`](../firmware/espressif/src/backlight.rs)) | A backlight behind a power management chip or an I2C expander |
 | PSRAM of the ESP32-S3 | Quad SPI at 80 MHz ([`firmware.rs`](../examples/boards/wt32-sc01-plus/src/firmware.rs)) | Octal SPI. esp-hal has `PsramMode::OctalSpi`, but no board uses it and no test on hardware exists ([platforms#606](https://github.com/xila-project/platforms/issues/606)) |
 
 The [GT911 driver](../drivers/shared/README.md#capacitive-touch-controllers)
 is available with the `touch-gt911` feature. No board uses it yet. It still
 needs the [hardware tests in platforms#658](https://github.com/xila-project/platforms/issues/658).
+
+The [XPT2046 driver](../drivers/shared/README.md#resistive-touch-controller) for
+resistive panels is available with the `touch-xpt2046` feature. No board uses it
+yet, and no test on hardware exists
+([platforms#549](https://github.com/xila-project/platforms/issues/549)).
 
 [platforms#549](https://github.com/xila-project/platforms/issues/549) lists popular touch screen boards and the drivers that they need.
 
@@ -580,14 +585,18 @@ impl<I2C: I2c> TouchSensor for MyTouch<I2C> {
 Give the driver a Cargo feature, so that the other boards do not include it:
 
 ```diff drivers/shared/Cargo.toml
- touch-gt911 = ["dep:embedded-hal"]
+ touch-xpt2046 = ["dep:embedded-hal"]
 +# My Touch capacitive touch controller on I2C.
 +touch-my-touch = ["dep:embedded-hal"]
 ```
 
 ```diff drivers/shared/src/devices/mod.rs
--#[cfg(any(feature = "touch-ft6336", feature = "touch-gt911"))]
-+#[cfg(any(feature = "touch-ft6336", feature = "touch-gt911", feature = "touch-my-touch"))]
+ #[cfg(any(
+     feature = "touch-ft6336",
+     feature = "touch-gt911",
++    feature = "touch-my-touch",
+     feature = "touch-xpt2046"
+ ))]
  pub mod touch;
 ```
 

@@ -187,6 +187,8 @@ virtual-gpio = [
 touch-ft6336 = ["dep:embedded-hal"]
 # Goodix GT911 capacitive touch controller on I2C.
 touch-gt911 = ["dep:embedded-hal"]
+# XPT2046 resistive touch controller on SPI.
+touch-xpt2046 = ["dep:embedded-hal"]
 # Thread-mode executor of the bare-metal Cortex-M drivers.
 cortex-m-executor = ["dep:cortex-m", "dep:embassy-executor", "dep:task"]
 

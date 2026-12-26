@@ -70,6 +70,30 @@ or a release. A bus failure, a proximity record or an invalid report
 returns an error. No board in this repository uses the GT911 yet.
 The driver is untested on hardware.
 
+## Resistive touch controller
+
+Enable `touch-xpt2046` for the XPT2046. The feature is off by default. The driver
+implements `devices::touch::TouchSensor` on a blocking
+`embedded_hal::spi::SpiDevice`. Use SPI mode 0 and a clock of at most 2 MHz. The
+driver does not use the interrupt line of the controller.
+
+A resistive panel gives voltages, not pixels, so each board needs a calibration:
+
+1. Read the results of the X and Y axes at two opposite corners of the panel.
+2. Put the smaller and the larger result of each axis in a `RawRange`.
+3. Set the width and height in `TouchTransform` to the screen dimensions after
+   rotation. If an axis of the controller decreases on the screen, mirror it.
+
+The calibration is one linear scale for each axis. It does not correct a panel
+that is rotated by a small angle. No function of the user interface changes the
+calibration.
+
+The driver takes the median of three samples of each axis. If the samples differ
+too much, it keeps the last point. A touch starts at a higher pressure than the
+pressure that keeps it. No board in this repository uses the XPT2046 yet. The
+driver is untested on hardware.
+
 ## Design decisions
 
 - [0094. Read one point from the Goodix GT911](../../documentation/decisions/0094-read-one-point-from-the-goodix-gt911.md)
+- [0113. Read a resistive panel with an own XPT2046 driver](../../documentation/decisions/0113-read-a-resistive-panel-with-an-own-xpt2046-driver.md)
