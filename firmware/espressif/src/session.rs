@@ -132,45 +132,56 @@ async fn run(
     session: &Session,
 ) {
     while xila::lifecycle::SYSTEM.is_running() {
-        let standard = match Standard::open(
-            &session.input,
-            &session.output,
-            &session.error,
-            task,
-            executable_context.virtual_file_system,
-            executable_context,
-        )
-        .await
-        {
-            Ok(standard) => standard,
-            Err(error) => {
-                log::error!("{}: cannot open the terminal: {error:?}", session.name);
-                return;
-            }
+        // The state of a launch is large, and this task waits for the shell
+        // most of the time. A separate heap block is free again after the launch.
+        let Some(shell) = crate::boxed(|| launch(executable_context, task, session)).await else {
+            return;
         };
-        let arguments: Vec<String> = session
-            .arguments
-            .iter()
-            .copied()
-            .map(String::from)
-            .collect();
-        // The mark of a new console shell covers everything that ran before.
-        if session.output == CONSOLE.output {
-            drivers_espressif::console::request_main_stack_report();
-        }
-        let shell =
-            match executable::execute(executable_context, session.shell, arguments, standard, None)
-                .await
-            {
-                Ok(shell) => shell,
-                // The supervisor may already be stopping the system.
-                Err(_) if !xila::lifecycle::SYSTEM.is_running() => return,
-                Err(error) => {
-                    log::error!("{}: cannot start the shell: {error:?}", session.name);
-                    return;
-                }
-            };
         let status = shell.join().await;
         log::information!("{}: the shell ended with status {status}", session.name);
+    }
+}
+
+/// Opens the terminal of `session` and starts its shell. Returns `None` when
+/// the session cannot continue.
+async fn launch(
+    executable_context: &'static ExecutableContext,
+    task: task::TaskIdentifier,
+    session: &Session,
+) -> Option<task::JoinHandle<isize>> {
+    let standard = match Standard::open(
+        &session.input,
+        &session.output,
+        &session.error,
+        task,
+        executable_context.virtual_file_system,
+        executable_context,
+    )
+    .await
+    {
+        Ok(standard) => standard,
+        Err(error) => {
+            log::error!("{}: cannot open the terminal: {error:?}", session.name);
+            return None;
+        }
+    };
+    let arguments: Vec<String> = session
+        .arguments
+        .iter()
+        .copied()
+        .map(String::from)
+        .collect();
+    // The mark of a new console shell covers everything that ran before.
+    if session.output == CONSOLE.output {
+        drivers_espressif::console::request_main_stack_report();
+    }
+    match executable::execute(executable_context, session.shell, arguments, standard, None).await {
+        Ok(shell) => Some(shell),
+        // The supervisor may already be stopping the system.
+        Err(_) if !xila::lifecycle::SYSTEM.is_running() => None,
+        Err(error) => {
+            log::error!("{}: cannot start the shell: {error:?}", session.name);
+            None
+        }
     }
 }

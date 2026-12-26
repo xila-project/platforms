@@ -10,11 +10,13 @@ Each board keeps its own `run` function in `src/firmware.rs`. That function
 shows the order of the startup and holds the steps that are different on the
 board. It uses the macros of this crate for the steps that are the same:
 
-| Step | Macro |
+| Step | Macro or function |
 |---|---|
 | Create the virtual file system, mount the memory file systems and create the directories | `mount_virtual_file_system!` |
 | Give the power device to root and the sudo group | `delegate_power_device!` |
+| Start the shell and get its `JoinHandle` | `start_shell!` |
 | Run the shell for one session | `run_shell_session!` |
+| Run one step in its own heap block and stack frame | `boxed` |
 | Stop the system after a lifecycle request | `shut_down!` |
 
 A step comes here only when the flash memory and the static RAM of the three

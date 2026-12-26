@@ -89,9 +89,11 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
             },
         )
         .expect("USB console already taken");
-        let runner = console.runner;
+        // The task keeps one pointer: a closure that captures the runner would
+        // keep it beside its future.
+        let runner = Box::pin(console.runner.run());
         task_manager
-            .spawn(task, "USB console", None, async move |_| runner.run().await)
+            .spawn(task, "USB console", None, move |_| runner)
             .await
             .expect("Failed to spawn the USB console");
     }

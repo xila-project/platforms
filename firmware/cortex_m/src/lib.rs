@@ -16,8 +16,25 @@ pub extern crate alloc;
 #[doc(hidden)]
 pub use xila;
 
+use alloc::boxed::Box;
+use core::pin::Pin;
+
 /// Where the board mounts the command line shell.
 pub const SHELL_PATH: &str = "/system/executables/command_line_shell";
+
+/// Builds a future in its own heap block and hides its type.
+///
+/// The startup task never ends, and a future keeps the size of its largest
+/// state. A state in its own block is free again after its step. The compiler
+/// can also join the code of a step with the task, and the stack frame of the
+/// task then has the size of the largest step, also while another step runs. A
+/// virtual call keeps each step in its own frame.
+#[inline(never)]
+pub fn boxed<'a, F: Future + 'a>(
+    build: impl FnOnce() -> F,
+) -> Pin<Box<dyn Future<Output = F::Output> + 'a>> {
+    Box::pin(build())
+}
 
 /// Creates the virtual file system on the root file system, for the life of
 /// the firmware. Mounts the memory file systems of the devices and of the
@@ -92,14 +109,11 @@ macro_rules! delegate_power_device {
     }};
 }
 
-/// Runs the shell on the console until the session ends.
+/// Starts the shell on the console. Gives its `JoinHandle`.
 #[macro_export]
-macro_rules! run_shell_session {
+macro_rules! start_shell {
     ($virtual_file_system:ident, $executable_context:ident, $task:ident) => {{
-        use $crate::xila::{
-            executable::{self, Standard},
-            log,
-        };
+        use $crate::xila::executable::{self, Standard};
 
         let standard = Standard::open(
             &"/devices/standard_io/input",
@@ -111,7 +125,7 @@ macro_rules! run_shell_session {
         )
         .await
         .expect("Failed to open the console");
-        let shell = executable::execute(
+        executable::execute(
             $executable_context,
             $crate::SHELL_PATH,
             $crate::alloc::vec![],
@@ -119,7 +133,17 @@ macro_rules! run_shell_session {
             None,
         )
         .await
-        .expect("Failed to start the shell");
+        .expect("Failed to start the shell")
+    }};
+}
+
+/// Runs the shell on the console until the session ends.
+#[macro_export]
+macro_rules! run_shell_session {
+    ($virtual_file_system:ident, $executable_context:ident, $task:ident) => {{
+        use $crate::xila::log;
+
+        let shell = $crate::start_shell!($virtual_file_system, $executable_context, $task);
         let status = shell.join().await;
         log::information!("The shell ended with status {status}");
     }};

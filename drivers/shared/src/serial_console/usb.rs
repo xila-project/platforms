@@ -1,6 +1,6 @@
 //! USB CDC-ACM transport of the serial console, over any `embassy-usb` driver.
 
-use core::pin::pin;
+use core::{convert::Infallible, pin::pin};
 use embassy_futures::join::join3;
 use embassy_futures::select::{Either, select};
 use embassy_usb::class::cdc_acm::{CdcAcmClass, ControlChanged, Receiver, Sender, State};
@@ -67,66 +67,73 @@ pub struct UsbConsoleRunner<D: Driver<'static>> {
 
 impl<D: Driver<'static>> UsbConsoleRunner<D> {
     /// Run the USB device stack and pump bytes between endpoints and queues.
-    pub async fn run(self) -> ! {
-        let UsbConsoleRunner {
-            mut usb,
-            mut sender,
-            mut receiver,
-            control,
-            on_1200_bps_touch,
-        } = self;
+    ///
+    /// The future borrows the fields of `self`. Moving them out would keep each
+    /// field two times in the future, for its whole life.
+    #[expect(
+        clippy::manual_async_fn,
+        reason = "an `async fn` keeps `self` two times in its future (Core #1225)"
+    )]
+    pub fn run(mut self) -> impl Future<Output = Infallible> {
+        async move {
+            let UsbConsoleRunner {
+                usb,
+                sender,
+                receiver,
+                control,
+                on_1200_bps_touch,
+            } = &mut self;
 
-        let usb_fut = usb.run();
+            let usb_fut = usb.run();
 
-        let rx_fut = async {
-            let mut packet = [0u8; 64];
-            loop {
-                match receiver.read_packet(&mut packet).await {
-                    Ok(n) if n > 0 => receive(&packet[..n]).await,
-                    Ok(_) => {}
-                    Err(_) => {
-                        receiver.wait_connection().await;
+            let rx_fut = async {
+                let mut packet = [0u8; 64];
+                loop {
+                    match receiver.read_packet(&mut packet).await {
+                        Ok(n) if n > 0 => receive(&packet[..n]).await,
+                        Ok(_) => {}
+                        Err(_) => {
+                            receiver.wait_connection().await;
+                        }
                     }
                 }
-            }
-        };
+            };
 
-        // Transmission and line state share one task: only the sender can read
-        // the line coding, and a packet the host never reads must not hide the
-        // port being closed.
-        let tx_fut = async {
-            let mut packet = [0u8; 64];
-            loop {
-                let dtr = control.dtr();
-                set_host_connected(dtr);
-                if is_1200_bps_touch(sender.line_coding().data_rate(), dtr)
-                    && let Some(hook) = on_1200_bps_touch
-                {
-                    hook();
+            // Transmission and line state share one task: only the sender can read
+            // the line coding, and a packet the host never reads must not hide the
+            // port being closed.
+            let tx_fut = async {
+                let mut packet = [0u8; 64];
+                loop {
+                    let dtr = control.dtr();
+                    set_host_connected(dtr);
+                    if is_1200_bps_touch(sender.line_coding().data_rate(), dtr)
+                        && let Some(hook) = *on_1200_bps_touch
+                    {
+                        hook();
+                    }
+                    if !dtr {
+                        control.control_changed().await;
+                        continue;
+                    }
+
+                    let (count, ends_on_full_packet) = take_output(&mut packet);
+
+                    if count == 0 {
+                        select(wait_for_output(), control.control_changed()).await;
+                        continue;
+                    }
+
+                    if send(sender, control, &packet[..count]).await && ends_on_full_packet {
+                        // A transfer that ends on a full packet needs an empty one
+                        // for the host to deliver it.
+                        send(sender, control, &[]).await;
+                    }
                 }
-                if !dtr {
-                    control.control_changed().await;
-                    continue;
-                }
+            };
 
-                let (count, ends_on_full_packet) = take_output(&mut packet);
-
-                if count == 0 {
-                    select(wait_for_output(), control.control_changed()).await;
-                    continue;
-                }
-
-                if send(&mut sender, &control, &packet[..count]).await && ends_on_full_packet {
-                    // A transfer that ends on a full packet needs an empty one
-                    // for the host to deliver it.
-                    send(&mut sender, &control, &[]).await;
-                }
-            }
-        };
-
-        join3(usb_fut, rx_fut, tx_fut).await;
-        loop {
-            core::future::pending::<()>().await;
+            join3(usb_fut, rx_fut, tx_fut).await;
+            core::future::pending().await
         }
     }
 }
