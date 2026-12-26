@@ -340,6 +340,11 @@ description = "Report the image and static RAM sizes of a board build against it
 tools.uv = "{{ vars.uv_version }}"
 run = "tools/dev/uv_run.sh python tools/ci/size_report.py report"
 
+[tasks."ci:copied-asynchronous-bodies"]
+description = "List the asynchronous bodies that a board firmware ELF holds more than once (arguments: BOARD)"
+tools.uv = "{{ vars.uv_version }}"
+run = "tools/dev/uv_run.sh python tools/ci/copied_asynchronous_bodies.py"
+
 [tasks."ci:stack-frames"]
 description = "Fail when a function of a WT32 board firmware ELF has a stack frame above the limit (arguments: BOARD)"
 tools.uv = "{{ vars.uv_version }}"
