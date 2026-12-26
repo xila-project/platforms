@@ -354,6 +354,26 @@ superblock, so the firmware keeps it. Erase it to format it. A power loss
 during the first format can also leave the magic without a valid file system.
 Erase the partition in that case.
 
+### WT32-SC01 boards with the earlier layout
+
+The classic WT32-SC01 had its `storage` partition at `0x250000` with the size
+`0x1B0000`. It is now at `0x330000` with the size `0xD0000`. The firmware does
+not find the old file system, and `mise run flash:wt32-sc01` does not write a
+new one. If the firmware formats the new partition, the board starts without
+shortcuts and without seeded applications. If the boot stops with the message
+above, the new partition holds other data.
+
+The new firmware partition includes a part of the old storage. To keep the
+files, copy the old storage before you flash the new firmware:
+
+```sh
+mise run run:espflash -- read-flash --port "$FLASH_PORT" 0x250000 0x1B0000 storage.img
+```
+
+Do not write this copy to the new partition, which is smaller than the old file
+system. Then run `mise run flash:wt32-sc01-erase-storage`. It writes the
+firmware and the seeded storage image, and deletes all files.
+
 ## Build and flash the ESP32-P4 firmware
 
 Only chip revisions **v3.0 and later** are supported by `esp-hal` 1.3.0.
