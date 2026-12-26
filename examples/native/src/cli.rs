@@ -32,6 +32,8 @@ pub struct Config {
     pub seed_image: String,
     pub disk_size: u64,
     pub interface_name: String,
+    #[cfg(target_os = "linux")]
+    pub uart_ports: Vec<(String, String)>,
 }
 
 #[derive(GetArgs)]
@@ -89,6 +91,10 @@ struct Arguments<'a> {
     /// Host TUN/TAP interface.
     #[arg(short = 'i', long = "interface-name", default_value = "xila0", value_name = "NAME", value_parser = non_empty, allow_hyphen_values = true)]
     interface_name: &'a str,
+    /// Mount a host serial port at /devices/uart/<NAME> (Linux only).
+    #[cfg(target_os = "linux")]
+    #[arg(long = "uart", value_name = "NAME=PATH", value_parser = parse_uart_port)]
+    uart: getargs_derive::Values<(&'a str, &'a str), 16>,
 }
 
 fn parse_resolution(value: &str) -> Result<(i16, i16), ()> {
@@ -113,6 +119,16 @@ fn non_empty(value: &str) -> Result<&str, ()> {
     if value.is_empty() { Err(()) } else { Ok(value) }
 }
 
+#[cfg(target_os = "linux")]
+fn parse_uart_port(value: &str) -> Result<(&str, &str), ()> {
+    let (name, path) = value.split_once('=').ok_or(())?;
+    let invalid_name = name.is_empty() || matches!(name, "." | "..") || name.contains(['/', '\0']);
+    if invalid_name || path.is_empty() || path.contains('\0') {
+        return Err(());
+    }
+    Ok((name, path))
+}
+
 pub fn parse<'a, I>(arguments: I) -> Result<Config, getargs_derive::Error<'a>>
 where
     I: IntoIterator<Item = &'a str>,
@@ -135,6 +151,12 @@ where
         seed_image: arguments.seed_image.to_string(),
         disk_size: arguments.disk_size,
         interface_name: arguments.interface_name.to_string(),
+        #[cfg(target_os = "linux")]
+        uart_ports: arguments
+            .uart
+            .iter()
+            .map(|(n, p)| ((*n).to_string(), (*p).to_string()))
+            .collect(),
     })
 }
 
@@ -284,5 +306,16 @@ mod tests {
                 .to_string()
                 .contains("similar argument exists: '--resolution'")
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn parses_uart_port_mappings() {
+        let cfg = parse(["--uart", "rs485=/dev/ttyS0", "--uart", "modbus=/dev/ttyS1"]).unwrap();
+        assert_eq!(cfg.uart_ports[0], ("rs485".into(), "/dev/ttyS0".into()));
+        assert_eq!(cfg.uart_ports[1], ("modbus".into(), "/dev/ttyS1".into()));
+        for bad in ["", "x", "=/dev/x", "x=", "a/b=/dev/x", "..=/dev/x"] {
+            assert!(parse(["--uart", bad]).is_err(), "accepted {bad:?}");
+        }
     }
 }
