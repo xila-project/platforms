@@ -313,6 +313,21 @@ jobs:
       SIZE_REPORT: "true"
     steps: *espressif-steps
 
+  esp32-2432s028r:
+    name: "Build / ESP32-2432S028R firmware"
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: *board-permissions
+    env:
+      BOARD: esp32-2432s028r
+      TASKS: build:esp32-2432s028r
+      XTENSA: "true"
+      GRAPHICS: "true"
+      SIZE_REPORT: "true"
+      STACK_FRAMES: target/espressif-emulator/esp32-2432s028r.elf
+    steps: *espressif-steps
+
   esp32-p4-function-ev-board:
     name: "Build / ESP32-P4-Function-EV-Board firmware"
     if: github.event_name != 'pull_request'

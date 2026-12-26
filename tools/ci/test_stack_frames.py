@@ -253,8 +253,10 @@ class Policy(unittest.TestCase):
         ]
         # The release build of the WT32-SC01 Plus has no publisher key, so no
         # HTTPS client. Only the literal load check builds the client.
+        # The ESP32-2432S028R has no release files.
+        tasks = {"esp32-2432s028r": "build"}
         self.assertCountEqual(checked, [
-            *((board, [f"release:{board}"], f"target/espressif-emulator/{board}.elf")
+            *((board, [f"{tasks.get(board, 'release')}:{board}"], f"target/espressif-emulator/{board}.elf")
               for board in stack_frames.BOARDS),
             ("wt32-sc01-plus", ["check:wt32-sc01-plus-literal-loads"],
              "target/espressif-emulator/wt32-sc01-plus-literal-loads.elf"),

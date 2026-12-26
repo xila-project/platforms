@@ -244,6 +244,16 @@ description = "Build and flash the ESP32 generic development board firmware with
 depends = ["build:esp32-generic"]
 run = 'nanoflash flash --board examples/boards/esp32-generic/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the ESP32 development board port}"'
 
+[tasks."flash:esp32-2432s028r"]
+description = "Build and flash the ESP32-2432S028R firmware with nanoflash"
+depends = ["build:esp32-2432s028r"]
+run = 'nanoflash flash --board examples/boards/esp32-2432s028r/manifest.toml --port "${FLASH_PORT:?Set FLASH_PORT to the ESP32-2432S028R port}"'
+
+[tasks."flash:esp32-2432s028r-erase-storage"]
+description = "Erase ESP32-2432S028R storage and delete all files"
+depends = ["build:esp32-2432s028r", "image:esp32-2432s028r"]
+run = 'nanoflash flash --board examples/boards/esp32-2432s028r/manifest-erase-storage.toml --port "${FLASH_PORT:?Set FLASH_PORT to the ESP32-2432S028R port}"'
+
 [tasks."flash:esp32-c6-generic"]
 description = "Build and flash the ESP32-C6 generic development board firmware with nanoflash"
 depends = ["build:esp32-c6-generic"]
@@ -472,6 +482,10 @@ python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''
 
+[tasks."image:esp32-2432s028r"]
+description = "Create the raw LittleFS storage image of the ESP32-2432S028R with the shortcuts of the native applications"
+run = "mise run image:headless-seed esp32-2432s028r -- --bundle esp32-2432s028r"
+
 [tasks."image:wt32-sc01"]
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
 description = "Create a raw LittleFS storage image for the WT32-SC01 from signed bundles, or from XILA_BUNDLES_DIR"
@@ -674,6 +688,12 @@ description = "Build the ESP32-C6 firmware for development boards with a serial 
 extends = "espressif-riscv-rust"
 depends = ["setup:espflash"]
 run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-c6-generic application"
+
+[tasks."build:esp32-2432s028r"]
+tools.node = "{{ vars.node_version }}"
+description = "Build the ESP32-2432S028R firmware as an application image"
+depends = ["setup:espflash"]
+run = "bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' esp32-2432s028r application"
 
 [tasks."build:esp32-generic"]
 description = "Build the ESP32 firmware for development boards with a serial console only, as an application image"

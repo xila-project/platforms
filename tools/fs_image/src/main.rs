@@ -70,7 +70,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 ))
             }
             Some("--bundle") => bundle = Some(arguments.next().ok_or(
-                "--bundle requires native, wasm, headless, nano-33-ble, wt32-sc01, wt32-sc01-plus or wt32-sc01-plus-clock",
+                "--bundle requires native, wasm, headless, esp32-2432s028r, nano-33-ble, wt32-sc01, wt32-sc01-plus or wt32-sc01-plus-clock",
             )?),
             Some("--bundles-dir") => {
                 bundles = Some(PathBuf::from(
@@ -138,7 +138,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         _ => {
             return Err(
-                "use --root or --bundle native|wasm|headless|nano-33-ble|wt32-sc01|wt32-sc01-plus|wt32-sc01-plus-clock --bundles-dir <directory> [--native-runtime unix|windows] [--layout mbr|raw] [--block-size <bytes>] [--repository <file>]... [--no-xila-repository]"
+                "use --root or --bundle native|wasm|headless|esp32-2432s028r|nano-33-ble|wt32-sc01|wt32-sc01-plus|wt32-sc01-plus-clock --bundles-dir <directory> [--native-runtime unix|windows] [--layout mbr|raw] [--block-size <bytes>] [--repository <file>]... [--no-xila-repository]"
                     .into(),
             );
         }
@@ -197,7 +197,7 @@ impl NativeRuntime {
 }
 
 /// Platforms' seed profile: `native`, `wasm` (the browser profile),
-/// `headless`, `nano-33-ble`, `wt32-sc01`, `wt32-sc01-plus` or `wt32-sc01-plus-clock`, a
+/// `headless`, `esp32-2432s028r`, `nano-33-ble`, `wt32-sc01`, `wt32-sc01-plus` or `wt32-sc01-plus-clock`, a
 /// single-application WT32-SC01 Plus that boots into the Clock
 /// ([`startup_configuration`]).
 /// `native_runtime` only affects the `native` profile.
@@ -214,6 +214,8 @@ fn profile(name: &str, native_runtime: NativeRuntime) -> Result<Profile, Box<dyn
         ),
         // No graphical application: the registry and the time setting only.
         "headless" | "nano-33-ble" => ("", ""),
+        // No WebAssembly application: those of the WT32-SC01 need PSRAM.
+        "esp32-2432s028r" => ("", wt32_shortcuts),
         "wt32-sc01" => (include_str!("../profiles/wt32-sc01.txt"), wt32_shortcuts),
         "wt32-sc01-plus" => (
             include_str!("../profiles/wt32-sc01-plus.txt"),
@@ -227,7 +229,7 @@ fn profile(name: &str, native_runtime: NativeRuntime) -> Result<Profile, Box<dyn
         ),
         _ => {
             return Err(
-                "bundle must be native, wasm, headless, nano-33-ble, wt32-sc01, wt32-sc01-plus or wt32-sc01-plus-clock"
+                "bundle must be native, wasm, headless, esp32-2432s028r, nano-33-ble, wt32-sc01, wt32-sc01-plus or wt32-sc01-plus-clock"
                     .into(),
             );
         }
@@ -454,6 +456,18 @@ mod tests {
         assert!(profile.applications.is_empty());
         assert!(profile.shortcuts.is_empty());
         assert_eq!(profile.repositories[0].name, "xila.json");
+    }
+
+    #[test]
+    fn esp32_2432s028r_profile_seeds_the_native_application_shortcuts_only() {
+        let board = profile("esp32-2432s028r", NativeRuntime::host()).unwrap();
+        let wt32 = profile("wt32-sc01", NativeRuntime::host()).unwrap();
+        assert!(board.applications.is_empty());
+        let names = |profile: &Profile| -> Vec<String> {
+            let shortcuts = profile.shortcuts.iter();
+            shortcuts.map(|shortcut| shortcut.name.clone()).collect()
+        };
+        assert_eq!(names(&board), names(&wt32));
     }
 
     #[test]

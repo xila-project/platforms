@@ -1,0 +1,86 @@
+[package]
+name = "xila-board-esp32-2432s028r"
+version.workspace = true
+edition = "2024"
+rust-version.workspace = true
+license.workspace = true
+description = "The ESP32-2432S028R, the \"Cheap Yellow Display\" (ESP32, 4 MB flash, no PSRAM)."
+
+[lints]
+workspace = true
+
+# The board selects the chip: exactly one chip feature of each Espressif crate.
+[target.'cfg(all(target_os = "none", target_arch = "xtensa"))'.dependencies]
+drivers_espressif = { package = "xila-drivers-espressif", path = "../../../drivers/espressif", default-features = false, features = [
+  "esp32",
+  "spi-display",
+] }
+drivers_shared = { workspace = true, default-features = false, features = [
+  "touch-xpt2046",
+] }
+embedded-hal-bus = "0.3"
+esp-bootloader-esp-idf = { version = "0.7", features = ["esp32"] }
+esp-hal = { version = "=1.3.0", features = ["esp32", "unstable"] }
+esp-println = { version = "0.19", default-features = false, features = [
+  "esp32",
+  "uart",
+] }
+firmware = { package = "xila-firmware-espressif", path = "../../../firmware/espressif", features = [
+  "gpio",
+  "graphics",
+] }
+mipidsi = { workspace = true }
+static_cell = "2"
+
+[features]
+# The features of the WT32-SC01 without the neural-network loader, whose
+# models need PSRAM.
+default = [
+  "first-boot-assistant",
+  "heap-statistics",
+  "keyboard-azerty",
+  "keyboard-qwertz",
+  "log-ring",
+  "package-installer",
+  "package-slh-dsa-sha2-128s",
+  "screen-idle",
+  "time-zone-offset-form",
+  "wasm-engine-wamr",
+  "watchdog",
+]
+# The ST7789 panel of the board revision with two USB ports.
+panel-st7789 = []
+# The services of packages, started before login.
+services = ["firmware/services"]
+terminal-interrupt = ["firmware/terminal-interrupt"]
+# Recent log lines in RAM (2 KiB), `/devices/log` and the `log` command.
+log-ring = ["firmware/log-ring"]
+watchdog = ["firmware/watchdog"]
+# Console file transfer: the `transfer` executable (`xila device`).
+development_transfer = ["firmware/development_transfer"]
+# Dim, then turn off the backlight after inactivity.
+screen-idle = ["firmware/screen-idle"]
+# AZERTY and QWERTZ on-screen keyboard layouts, selected in Settings.
+keyboard-azerty = ["firmware/keyboard-azerty"]
+keyboard-qwertz = ["firmware/keyboard-qwertz"]
+# A sudo login asks for the time zone until the user closes the assistant once.
+first-boot-assistant = ["firmware/first-boot-assistant"]
+# WebAssembly engines, with the limits of a board without PSRAM.
+wasm-engine-wamr = ["firmware/wasm-engine-wamr"]
+wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
+# The on-device package installer, and the signatures of the official packages.
+package-installer = ["firmware/package-installer"]
+package-slh-dsa-sha2-128s = ["firmware/package-slh-dsa-sha2-128s"]
+# The free blocks of each heap region in System activity.
+heap-statistics = ["firmware/heap-statistics"]
+# The UTC offset form of Settings.
+time-zone-offset-form = ["firmware/time-zone-offset-form"]
+# Debug-level serial logging, including display flush and frame-rate summaries.
+debug-log = ["firmware/debug-log"]
+
+[[bin]]
+name = "esp32_2432s028r"
+path = "src/main.rs"
+
+[build-dependencies]
+nanoflash = { version = "0.1.1", features = ["build"] }

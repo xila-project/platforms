@@ -90,8 +90,8 @@ calibration.
 
 The driver takes the median of three samples of each axis. If the samples differ
 too much, it keeps the last point. A touch starts at a higher pressure than the
-pressure that keeps it. No board in this repository uses the XPT2046 yet. The
-driver is untested on hardware.
+pressure that keeps it. The ESP32-2432S028R uses the XPT2046. The driver is
+untested on hardware.
 
 ## Design decisions
 

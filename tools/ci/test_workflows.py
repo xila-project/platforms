@@ -42,6 +42,7 @@ QUEUE_CHECKS = [
     'Build / ESP32-C6 development board firmware',
     'Build / ESP32-S3 development board firmware',
     'Build / ESP32 development board firmware',
+    'Build / ESP32-2432S028R firmware',
     'Build / ESP32-P4-Function-EV-Board firmware',
     'Build / WT32-SC01 variants',
     'Build / WT32-SC01 literal loads',

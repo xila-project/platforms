@@ -60,7 +60,8 @@ yet, and no test on hardware exists
 | Your board | Copy |
 |---|---|
 | ESP32-S3 with an 8080 panel | [`wt32-sc01-plus`](../examples/boards/wt32-sc01-plus), the example of this guide |
-| ESP32 with an SPI panel | [`wt32-sc01`](../examples/boards/wt32-sc01). It has one firmware slot, no PSRAM, and other names for its partitions |
+| ESP32 with an SPI panel | [`wt32-sc01`](../examples/boards/wt32-sc01). It has one firmware slot and other names for its partitions |
+| ESP32 without PSRAM, with an SPI panel and an XPT2046 | [`esp32-2432s028r`](../examples/boards/esp32-2432s028r). No board has run it yet |
 | No screen | The generic board of the chip: see [Generic development boards](../examples/boards/README.md#generic-development-boards) |
 
 ### Collect the data of the board
@@ -157,7 +158,10 @@ quad I/O flash at 80 MHz, 16 MiB, PSRAM in the heap), share its entry:
          target=xtensa-esp32s3-none-elf
 ```
 
-If a value differs, copy the entry and change the value. Keep
+If a value differs, give the board its own settings in a file `image.sh` in its
+folder, as [`esp32-2432s028r`](../examples/boards/esp32-2432s028r/image.sh) does.
+The script then needs no entry. For the settings of an ESP32-S3 with PSRAM, copy
+the entry of the script instead and change the value. Keep
 `disable_s32c1i_in_profile`, `c_flags` and `check_esp32_atomics` on each
 ESP32-S3 board that adds PSRAM to its heap. The compare-and-set instruction of
 the chip does not work on PSRAM (decision
@@ -390,7 +394,9 @@ for example the ST7789 or the ILI9341. The controllers are in
 [`mipidsi::models`](https://github.com/almindor/mipidsi/tree/3bf5c6bd14e7cdfa3e3fffd94e0fdccbb416acae/src/models),
 at the revision that the root `Cargo.toml` pins.
 
-`firmware::panel` is for one panel, so give the board its own panel module. This
+If the bus sends the draw buffers with DMA, `firmware::panel::start_landscape`
+starts the panel: see [`screen.rs`](../examples/boards/esp32-2432s028r/src/firmware/screen.rs)
+of the ESP32-2432S028R. For another bus, give the board its own panel module. This
 example is for an ST7789 panel of 320 x 240 pixels in landscape. Set `DENSITY`
 for your panel: the user interface scales its controls with it, and assumes 130
 dots per inch without it. The fonts do not scale. If the text is too small, set
@@ -945,7 +951,7 @@ mise -E ci run ci:quality-extra
 |---|---|---|---|
 | `examples/boards/BOARD/` | Yes | Yes | |
 | `Cargo.toml`, `Cargo.lock` | Yes | | |
-| `tools/dev/build_espressif_image.sh` | Yes | | For verified HTTPS |
+| `tools/dev/build_espressif_image.sh`, or `image.sh` of the board | Yes | | For verified HTTPS |
 | `mise.toml` | `build:`, `flash:` | Test features of a new driver | `image:` |
 | `.github/workflows/boards.yml`, `tools/ci/size_budgets.toml` | Yes | | For versioned releases |
 | `examples/boards/README.md` | Yes | | |
