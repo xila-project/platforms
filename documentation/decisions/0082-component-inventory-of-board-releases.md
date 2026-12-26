@@ -43,6 +43,9 @@ for each board. `tools/ci/inventory.py` writes it
 - The script adds the Rust standard library of the toolchain, the ESP-IDF
   bootloader with the version that its image holds, and the application
   bundles of `bundles.lock.json` for the seed profile of the board.
+  The images link only `core`, `alloc` and `compiler_builtins`. On Rust 1.100
+  these have no package of another project, so the inventory lists none.
+- The script removes the email addresses of the package authors.
 - The inventory holds the SHA-256 digest of each released image, so that a
   reader can tie the document to the files.
 

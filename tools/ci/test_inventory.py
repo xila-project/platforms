@@ -166,7 +166,10 @@ class Document(unittest.TestCase):
     def test_links_the_image_to_its_components(self):
         root, _, edges = inventory.parse_tree(TREE)
         components = {
-            ROOT_KEY: described(*ROOT_KEY[:2], "pkg:cargo/xila-board-demo@0.1.0?download_url=file://."),
+            ROOT_KEY: {
+                **described(*ROOT_KEY[:2], "pkg:cargo/xila-board-demo@0.1.0?download_url=file://."),
+                "authors": [{"name": "A", "email": "a@example.org"}, {"email": "b@example.org"}],
+            },
             LITTLE_FS: described(*LITTLE_FS[:2]),
             LITTLEFS2_SYS: described(*LITTLEFS2_SYS[:2]),
             ATOMIC: described(*ATOMIC[:2]),
@@ -195,6 +198,8 @@ class Document(unittest.TestCase):
         )
         serialized = json.dumps(document)
         self.assertNotIn("file://", serialized)
+        self.assertNotIn("email", serialized)
+        self.assertIn([{"name": "A"}], [item.get("authors") for item in document["components"]])
         self.assertIn(f"xila-project/platforms%40{COMMIT}", serialized)
 
 

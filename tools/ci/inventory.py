@@ -326,6 +326,7 @@ def compose(board, commit, timestamp, tool_metadata, root_key, components, edges
     references = {key: package_reference(key) for key in components}
     listed = []
     for key, component in sorted(components.items()):
+        component = dict(component)
         component["bom-ref"] = references[key]
         # A local path says nothing to a reader: name the commit of this repository.
         if "download_url=file:" in component.get("purl", ""):
@@ -333,6 +334,11 @@ def compose(board, commit, timestamp, tool_metadata, root_key, components, edges
                 f"pkg:cargo/{key[0]}@{key[1]}?vcs_url=git%2B{REPOSITORY}%40{commit}"
             )
         component.pop("scope", None)
+        # A reader does not need the email addresses of the authors.
+        if "authors" in component:
+            component["authors"] = [
+                {"name": author["name"]} for author in component["authors"] if "name" in author
+            ]
         listed.append(component)
     listed += [native[key] for key in sorted(native)] + additional
     image_reference = f"image:{board}"
