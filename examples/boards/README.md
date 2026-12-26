@@ -20,6 +20,7 @@ random and power), backed by LittleFS in internal flash.
 | [`esp32-c3-qemu`](esp32-c3-qemu) | ESP32-C3 | 4 MB | UART0 | `mise run test:esp32-c3-qemu` (Espressif QEMU) |
 | [`esp32-c3-generic`](esp32-c3-generic) | ESP32-C3 | 4 MB or more | UART0 | `mise run build:esp32-c3-generic` |
 | [`esp32-generic`](esp32-generic) | ESP32 | 4 MB or more | UART0 | `mise run build:esp32-generic` |
+| [`esp32-2432s028r`](esp32-2432s028r) | ESP32 | 4 MB | UART0 via CH340C | `mise run build:esp32-2432s028r`. No board has run it yet |
 | [`esp32-s3-generic`](esp32-s3-generic) | ESP32-S3 | 4 MB or more | UART0 | `mise run build:esp32-s3-generic` |
 | [`esp32-c6-qemu`](esp32-c6-qemu) | ESP32-C6 | 4 MB | UART0 | `mise run test:esp32-c6-qemu` (Espressif QEMU) |
 | [`esp32-c6-generic`](esp32-c6-generic) | ESP32-C6 | 4 MB or more | UART0 | `mise run build:esp32-c6-generic` |
@@ -99,7 +100,7 @@ The board crate chooses the size of the ring, a power of two:
 | Board | Ring size |
 |---|---|
 | WT32-SC01 Plus, ESP32-S3 generic, ESP32-S3 QEMU, ESP32-P4, STM32F746G-DISCO, Raspberry Pi Pico 2 W | 4 KiB |
-| WT32-SC01, ESP32 generic, ESP32-C3 generic, ESP32-C3 QEMU, ESP32-C6 QEMU, ESP32-C6 generic | 2 KiB |
+| WT32-SC01, ESP32-2432S028R, ESP32 generic, ESP32-C3 generic, ESP32-C3 QEMU, ESP32-C6 QEMU, ESP32-C6 generic | 2 KiB |
 | Arduino Nano 33 BLE | 1 KiB |
 
 The native host targets and the browser keep 64 KiB.
@@ -171,6 +172,7 @@ The hardware boards mount these endpoints on their expansion connectors.
 | ESP32-C3 generic | Reserved for entropy | Unavailable |
 | ESP32-S3 generic | Reserved for entropy | Unavailable |
 | ESP32-C6 generic | Reserved for entropy | Unavailable |
+| ESP32-2432S028R | Reserved for entropy | Unavailable |
 | WT32-SC01 | Reserved for entropy | IO33 |
 | WT32-SC01 Plus | Reserved for entropy | J5 pin 4, GPIO 11 |
 | ESP32-P4X-Function-EV-Board | J1 pin 13, GPIO 20, ADC1 hardware channel 4 with `analog-input` | Unavailable |

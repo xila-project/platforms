@@ -135,6 +135,19 @@ flash_reason = "Measured 1,632,144 bytes on 2026-12-20 with Wasmi and the packag
 static_ram_budget_bytes = 294912
 static_ram_reason = "Measured 288,680 bytes on 2026-12-20 with Wasmi and the package installer on main at d4973f0e (14,168 bytes `.data`, 269,872 bytes `.bss`, 4,640 bytes `.trap` and `.rwtext*`), rounded up to the next 4 KiB, plus 4 KiB of growth. Static RAM includes the 256 KiB heap reservation `firmware_espressif::HEAP`, which leaves the main stack 164,376 bytes. platforms#472 tracks counting the code in RAM as static RAM."
 
+[board."esp32-2432s028r"]
+name = "ESP32-2432S028R"
+elf = "target/espressif-emulator/esp32-2432s028r.elf"
+image = "target/espressif-emulator/esp32-2432s028r-application.bin"
+layout = "examples/boards/esp32-2432s028r/layout.toml"
+partition = "firmware"
+ram_bytes = 196608
+ram_source = "The dram_seg of esp-bootloader-esp-idf 0.7.0 ld/esp32/memory.x without the Bluetooth reservation: 192 KiB."
+flash_budget_bytes = 2359296
+flash_reason = "Not measured yet. The WT32-SC01 image, which has more features, measured 2,086,784 bytes on main at 909cfa6. Round up to the next 64 KiB, then allow four more 64 KiB pages. Lower it after the first build."
+static_ram_budget_bytes = 147456
+static_ram_reason = "Not measured yet. The static data of the WT32-SC01 without its heap reservation is 10,507 bytes on main at 909cfa6, and this board reserves 128 KiB: 141,579 bytes. Round up to the next 4 KiB, plus 4 KiB of growth. That leaves the main stack at least 48 KiB. Correct it after the first build."
+
 [board."esp32-generic"]
 name = "ESP32 development board"
 elf = "target/espressif-emulator/esp32-generic.elf"

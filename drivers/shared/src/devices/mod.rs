@@ -19,7 +19,11 @@ mod random;
 pub mod screen;
 mod sector_block_device;
 pub mod terminal;
-#[cfg(any(feature = "touch-ft6336", feature = "touch-gt911"))]
+#[cfg(any(
+    feature = "touch-ft6336",
+    feature = "touch-gt911",
+    feature = "touch-xpt2046"
+))]
 pub mod touch;
 mod unsynchronized_time;
 #[cfg(feature = "virtual-gpio")]
