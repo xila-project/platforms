@@ -1,9 +1,13 @@
 name: Browser demonstrations
 run-name: Browser demonstrations for ${{ inputs.platform_ref || github.event.workflow_run.head_sha || github.sha }}
 on:
+  # The rules at the start of `ci.yml` apply to the job `build`.
   pull_request:
+  merge_group:
+    types: [checks_requested]
+  # It succeeds only when the merge queue tested the commit.
   workflow_run:
-    workflows: ["CI"]
+    workflows: ["Main validation"]
     types: [completed]
     branches: [main]
   workflow_call:
@@ -27,18 +31,15 @@ env:
 
 jobs:
   build:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_branch == 'main')
+    name: "Build / Browser demonstrations"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
       MISE_ENV: ci
       CARGO_TERM_COLOR: always
       XILA_MBX: "1"
-      XILA_DEMO_LOCALES: ${{ github.event_name == 'pull_request' && 'en' || 'en fr es de pt-BR it pl ja zh-CN' }}
+      XILA_DEMO_LOCALES: ${{ github.event_name == 'merge_group' && 'en' || 'en fr es de pt-BR it pl ja zh-CN' }}
       XILA_FONT_CATALOG_ROOTS: ${{ github.workspace }}/.application-src
     steps:
       - uses: actions/checkout@v7
@@ -62,7 +63,7 @@ jobs:
           path: .application-src
           persist-credentials: false
       - name: "Setup | Checkout locked Core font tooling"
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'merge_group'
         uses: actions/checkout@v7
         with:
           repository: xila-project/core

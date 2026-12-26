@@ -1,10 +1,12 @@
 """Tests of the board size report and of its budgets."""
 
+import argparse
 import contextlib
 import io
 import json
 from pathlib import Path
 import struct
+import subprocess
 import tempfile
 import textwrap
 import unittest
@@ -380,6 +382,31 @@ class Report(unittest.TestCase):
         """))
         board = {"name": "Test", "partition_table": "partitions.csv", "partition": "factory"}
         self.assertEqual(size_report.partition_capacity(board), 0x300000)
+
+
+class BaseReport(unittest.TestCase):
+    def test_the_base_report_comes_from_the_newest_commit_of_main(self):
+        def gh(command, **_):
+            output = ""
+            if "artifacts" in command[2]:
+                # The first line is a pull request. The queue tested `b`, then `a`.
+                output = "request 9\na 3\nb 2\nb 1\n"
+            elif "commits" in command[2]:
+                output = "untested\nb\na\n"
+            else:
+                downloads.append(command[3])
+                directory = Path(command[command.index("--dir") + 1])
+                (directory / "my-board.json").write_text("{}")
+            return subprocess.CompletedProcess(command, 0, output, "")
+
+        downloads = []
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": "xila-project/platforms"}), \
+                mock.patch.object(size_report.subprocess, "run", gh), \
+                contextlib.redirect_stdout(io.StringIO()):
+            arguments = argparse.Namespace(board="my-board", directory=directory)
+            self.assertEqual(size_report.run_fetch_base(arguments), 0)
+        self.assertEqual(downloads, ["2"])
 
 
 class RepositoryBudgets(unittest.TestCase):

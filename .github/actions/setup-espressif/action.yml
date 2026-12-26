@@ -45,3 +45,4 @@ runs:
         cache-enabled: ${{ inputs.cache-generation != '' }}
         cache-mode: objects
         cache-generation: ${{ inputs.cache-generation }}
+        save-on-workflow-dispatch: ${{ github.ref == 'refs/heads/main' }}

@@ -1,0 +1,38 @@
+name: Main validation
+
+# The merge queue tests each commit before it is on `main`. This workflow confirms
+# it, and its success starts the publication of the demonstrations and of the
+# runtime image. If a merge or a push bypassed the queue, the workflow starts the
+# checks on `main`, then fails, so nothing publishes the commit.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  actions: write
+
+jobs:
+  queue:
+    name: "Validate / The merge queue tested the commit"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: "Validate | Find the queue run of the commit"
+        run: |
+          set -euo pipefail
+          # The queue merges only after the required checks pass. GitHub can set the
+          # result of the run some seconds later, so do not ask for the result.
+          runs() {
+            timeout 60 gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=merge_group&head_sha=$GITHUB_SHA" --jq .total_count
+          }
+          # Without an answer, start the checks: this is the safe result.
+          count=$(runs) || { sleep 10; count=$(runs); } || count=0
+          if [[ "$count" == 0 ]]; then
+            for workflow in ci.yml boards.yml integration.yml; do
+              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref main
+            done
+            echo "::error::The merge queue did not test this commit. The checks run on main now. When they pass, start demo.yml by hand to publish the demonstrations."
+            exit 1
+          fi

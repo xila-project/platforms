@@ -1,6 +1,9 @@
 name: Cross-repository integration
 on:
+  # The rules at the start of `ci.yml` apply here too.
   pull_request:
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,6 +15,8 @@ env:
 
 jobs:
   integration:
+    name: "Test / Cross-repository integration"
+    if: github.event_name != 'pull_request'
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
       XILA_FONT_CATALOG_ROOTS: ${{ github.workspace }}/applications

@@ -1,25 +1,13 @@
 name: Boards
 
-# The board jobs that the branch rule "Protect main" does not require.
-#
-# A pull request that changes only the paths below cannot change a board, so it
-# does not start this workflow. Each other path starts all jobs: a new path is
-# safe. `ci.yml` calls this workflow for each other event.
-#
-# Do not add a check of this workflow to the branch rule while `paths-ignore`
-# exists. GitHub then waits without end for the check on a pull request that
-# does not start the workflow (platforms#614).
+# The board jobs. The rules at the start of `ci.yml` apply here too. A pull request
+# runs one board of each processor architecture and the boards with a release.
 on:
   pull_request:
-    paths-ignore:
-      - "drivers/std/**"
-      - "drivers/wasm/**"
-      - "examples/native/**"
-      - "examples/wasm/**"
-      - "tests/container/**"
-      - "documentation/**"
-      - "**/README.md"
-      - "AGENTS.md"
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+  # `runtime.yml` calls this workflow for a release tag.
   workflow_call:
 permissions:
   contents: read
@@ -32,9 +20,8 @@ env:
   CARGO_TERM_COLOR: always
 jobs:
   stm32f746g-discovery:
-    # Advisory, like the other boards that no test on hardware covers yet: the
-    # branch rule does not name it.
     name: "Test / STM32F746G-DISCO in Renode"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -51,6 +38,7 @@ jobs:
         with:
           cache-mode: target
           cache-generation: v1-platforms-stm32f746g-discovery
+          save-on-workflow-dispatch: ${{ github.ref == 'refs/heads/main' }}
       - name: "Setup | Clang and linker dependencies"
         run: mise run ci:packages-linker
       - name: "Build | STM32F746G-DISCO firmware"
@@ -93,6 +81,62 @@ jobs:
           if-no-files-found: ignore
       - name: "Build | STM32F746G-DISCO optional features"
         run: mise run check:stm32f746g-discovery-features
+  nano-33-ble:
+    name: "Build / Arduino Nano 33 BLE"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Read the size report of the base branch from its workflow runs.
+      actions: read
+    steps:
+      - name: "Setup | Checkout sources"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Setup | Rust toolchain and build cache"
+        uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
+        with:
+          cache-mode: target
+          cache-generation: v1-platforms-nano-33-ble
+          save-on-workflow-dispatch: ${{ github.ref == 'refs/heads/main' }}
+      - name: "Setup | Clang and linker dependencies"
+        run: mise run ci:packages-linker
+      - name: "Build | Arduino Nano 33 BLE release files"
+        run: mise run release:nano-33-ble
+      - name: "Report | Upload Arduino Nano 33 BLE release files"
+        uses: actions/upload-artifact@v7
+        with:
+          name: xila-board-nano-33-ble
+          path: target/board-release/nano-33-ble/
+          if-no-files-found: error
+      # Outside the board release files: the workspace release accepts no other file there.
+      - name: "Build | Component inventory of the release files"
+        run: mise run release:inventory nano-33-ble --output target/inventory
+      - name: "Report | Upload component inventory"
+        uses: actions/upload-artifact@v7
+        with:
+          name: inventory-nano-33-ble
+          path: |
+            target/inventory/nano-33-ble.cdx.json
+            target/inventory/nano-33-ble.licenses.txt
+          if-no-files-found: error
+      - name: "Report | Download the base branch size report"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run ci:size-base nano-33-ble target/size-base
+      - name: "Report | Image and static RAM budgets"
+        run: mise run ci:size-report nano-33-ble --base target/size-base
+      - name: "Report | Upload size report"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: size-report-nano-33-ble
+          path: target/size-report/nano-33-ble.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: "Build | Arduino Nano 33 BLE with watchdog and GPIO"
+        run: mise run build:nano-33-ble -- --features watchdog,gpio
   # GitHub reports a skipped matrix job without the values of its matrix, so each
   # check is a job with its own name (decision 0111). The jobs share their steps.
   # This job also lints the code that the Espressif boards share.
@@ -228,6 +272,7 @@ jobs:
   # The builds with `development_transfer` have the features of the releases (decision 0088).
   esp32-c6-generic:
     name: "Build / ESP32-C6 development board firmware"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: *board-permissions
@@ -240,6 +285,7 @@ jobs:
   # The Sensor Node (platforms#726) comes after the image of the release, its size baseline.
   esp32-s3-generic:
     name: "Build / ESP32-S3 development board firmware"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: *board-permissions
@@ -254,6 +300,7 @@ jobs:
 
   esp32-generic:
     name: "Build / ESP32 development board firmware"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: *board-permissions
@@ -268,6 +315,7 @@ jobs:
 
   esp32-p4-function-ev-board:
     name: "Build / ESP32-P4-Function-EV-Board firmware"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: *board-permissions
@@ -281,6 +329,7 @@ jobs:
 
   wt32-sc01-variants:
     name: "Build / WT32-SC01 variants"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions: *board-permissions
@@ -296,6 +345,7 @@ jobs:
 
   wt32-sc01-literal-loads:
     name: "Build / WT32-SC01 literal loads"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: *board-permissions
@@ -310,6 +360,7 @@ jobs:
   # This build has the HTTPS client, so it also checks the stack frames.
   wt32-sc01-plus-literal-loads:
     name: "Build / WT32-SC01 Plus literal loads"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions: *board-permissions
@@ -324,6 +375,7 @@ jobs:
 
   wt32-sc01-plus-release-literal-loads:
     name: "Build / WT32-SC01 Plus release literal loads"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions: *board-permissions
@@ -337,6 +389,7 @@ jobs:
 
   wt32-sc01-plus-services:
     name: "Build / WT32-SC01 Plus service variants"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: *board-permissions
@@ -353,6 +406,7 @@ jobs:
 
   wt32-sc01-plus-peripherals:
     name: "Build / WT32-SC01 Plus peripheral variants"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: *board-permissions
@@ -370,6 +424,7 @@ jobs:
 
   wt32-sc01-plus-programs:
     name: "Build / WT32-SC01 Plus provisioning and C program variants"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions: *board-permissions
@@ -386,6 +441,7 @@ jobs:
 
   esp32-s3-qemu:
     name: "Test / ESP32-S3 emulator"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions: *board-permissions
@@ -403,6 +459,7 @@ jobs:
 
   esp32-c3-qemu:
     name: "Test / ESP32-C3 emulator"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: *board-permissions
@@ -417,6 +474,7 @@ jobs:
 
   esp32-c6-qemu:
     name: "Test / ESP32-C6 emulator"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: *board-permissions
@@ -431,6 +489,7 @@ jobs:
   # boots the RP2350.
   raspberry-pi-pico-2-w:
     name: "Build / Raspberry Pi Pico 2 W firmware"
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions: *board-permissions
@@ -444,6 +503,7 @@ jobs:
         with:
           cache-mode: target
           cache-generation: v1-platforms-raspberry-pi
+          save-on-workflow-dispatch: ${{ github.ref == 'refs/heads/main' }}
       - name: "Setup | Clang and linker dependencies"
         run: mise run ci:packages-linker
       - name: "Build | Firmware ELF with optional features"
@@ -471,3 +531,18 @@ jobs:
           path: target/size-report/raspberry-pi-pico-2-w.json
           if-no-files-found: ignore
           retention-days: 30
+  board-release:
+    name: "Report / Board release files"
+    # Not in the branch rule: a required job has no `needs:`.
+    needs: [nano-33-ble, wt32-sc01, wt32-sc01-plus]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: "Report | Combine board release files"
+        uses: actions/upload-artifact/merge@v7
+        with:
+          # The workspace release workflow looks up this artifact by name.
+          name: xila-nano-33-ble
+          pattern: xila-board-*
+          separate-directories: false

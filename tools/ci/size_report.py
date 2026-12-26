@@ -7,8 +7,10 @@ the same table to the GitHub job summary and writes a JSON file for other
 tools. The file also has the largest symbols and the generic functions with
 more than one copy. It exits with status 1 only when a budget is exceeded.
 
-`fetch-base BOARD DIRECTORY` downloads the JSON file of the latest run on the
-base branch, so that `report` can print the change. It never fails the job.
+`fetch-base BOARD DIRECTORY` downloads the JSON file of the newest commit of the
+base branch that has one, so that `report` can print the change. The merge queue
+makes most of these files before the commit is on the branch. It never fails the
+job.
 """
 
 import argparse
@@ -404,28 +406,40 @@ def run_report(arguments):
 
 
 def run_fetch_base(arguments):
-    """Download the report of the latest run on the base branch. Never fail."""
+    """Download the report of the newest commit on the base branch. Never fail."""
     repository = os.environ.get("GITHUB_REPOSITORY")
     branch = os.environ.get("GITHUB_BASE_REF") or "main"
     if not repository:
         print("GITHUB_REPOSITORY is not set: no base branch report.")
         return 0
     directory = Path(arguments.directory)
-    listing = subprocess.run(
-        ["gh", "run", "list", "--repo", repository, "--workflow", "ci.yml", "--branch", branch,
-         "--event", "push", "--limit", "10", "--json", "databaseId", "--jq", ".[].databaseId"],
-        capture_output=True, text=True,
+    name = f"size-report-{arguments.board}"
+
+    def lines(path, query):
+        return subprocess.run(
+            ["gh", "api", f"repos/{repository}/{path}", "--jq", query],
+            capture_output=True, text=True,
+        ).stdout.splitlines()
+
+    # The run of the merge queue has the branch of the queue, so find the report
+    # by the commit. A run of a pull request has a commit that is not on the branch.
+    artifacts = lines(
+        f"actions/artifacts?name={name}&per_page=100",
+        '.artifacts[] | select(.expired | not) | "\\(.workflow_run.head_sha) \\(.workflow_run.id)"',
     )
-    for run in listing.stdout.split():
+    runs = dict(line.split() for line in reversed(artifacts))
+    for commit in lines(f"commits?sha={branch}&per_page=50", ".[].sha"):
+        if commit not in runs:
+            continue
         subprocess.run(
-            ["gh", "run", "download", run, "--repo", repository,
-             "--name", f"size-report-{arguments.board}", "--dir", str(directory)],
+            ["gh", "run", "download", runs[commit], "--repo", repository,
+             "--name", name, "--dir", str(directory)],
             capture_output=True, text=True,
         )
         if (directory / f"{arguments.board}.json").is_file():
-            print(f"Base branch report: run {run} on {branch}.")
+            print(f"Base branch report: commit {commit} on {branch}, run {runs[commit]}.")
             return 0
-    print(f"No size report found in the last runs on {branch}.")
+    print(f"No size report found for the last commits on {branch}.")
     return 0
 
 
