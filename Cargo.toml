@@ -182,6 +182,7 @@ members = [
   "examples/boards/wt32-sc01-plus",
   "examples/nano_33_ble",
   "examples/wasm",
+  "firmware/cortex_m",
   "firmware/espressif",
   "firmware/startup_application",
   "firmware/update",

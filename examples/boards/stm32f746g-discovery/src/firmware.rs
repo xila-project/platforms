@@ -2,7 +2,7 @@
 
 extern crate alloc;
 
-use alloc::{boxed::Box, vec};
+use alloc::boxed::Box;
 use core::time::Duration;
 
 use drivers_stmicroelectronics::{
@@ -11,12 +11,12 @@ use drivers_stmicroelectronics::{
 };
 use xila::{
     authentication,
-    executable::{self, Standard, mount_executables},
-    file_system::{AccessFlags, CreateFlags, Flags, Path},
+    executable::{self, mount_executables},
+    file_system::{AccessFlags, CreateFlags, Flags},
     little_fs, log,
     memory::ManagerTrait,
-    memory_file_system, task, time, users,
-    virtual_file_system::{self, AccessTimePolicy, File, MountOptions, mount_static},
+    task, time, users,
+    virtual_file_system::{File, mount_static},
 };
 
 use crate::board::{self, Board};
@@ -35,8 +35,6 @@ const BUILD_EPOCH: i64 = {
     }
     value
 };
-
-const SHELL_PATH: &str = "/system/executables/command_line_shell";
 
 static TASK_MANAGER: task::Manager = task::Manager::new();
 
@@ -138,34 +136,13 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
     #[cfg(feature = "code_store")]
     let _code_store = crate::code_store::open(code_region);
 
-    let virtual_file_system: &'static virtual_file_system::VirtualFileSystem = Box::leak(Box::new(
-        virtual_file_system::initialize_with_options(
-            task_manager,
-            users_manager,
-            time_manager,
-            file_system,
-            MountOptions::new().with_access_time_policy(AccessTimePolicy::Never),
-        )
-        .expect("Failed to initialize the virtual file system"),
-    ));
-    virtual_file_system
-        .mount_file_system(memory_file_system::FileSystem::new(), Path::DEVICES, task)
-        .await
-        .expect("Failed to mount the in-memory device file system");
-    virtual_file_system::hierarchy::create_default_hierarchy(virtual_file_system, task)
-        .await
-        .expect("Failed to create the default hierarchy");
-    virtual_file_system
-        .mount_file_system(
-            memory_file_system::FileSystem::new(),
-            Path::SYSTEM_EXECUTABLES,
-            task,
-        )
-        .await
-        .expect("Failed to mount the in-memory executable file system");
-    virtual_file_system::hierarchy::clear_temporary(virtual_file_system, task)
-        .await
-        .expect("Failed to clear temporary storage");
+    let virtual_file_system = firmware_cortex_m::mount_virtual_file_system!(
+        task_manager,
+        users_manager,
+        time_manager,
+        file_system,
+        task
+    );
 
     let terminal: &'static mut drivers_shared::devices::TerminalInputDevice<
         console::StandardInputDevice,
@@ -276,7 +253,10 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
         virtual_file_system,
         task,
         &[
-            (&SHELL_PATH, command_line_shell::ShellExecutable),
+            (
+                &firmware_cortex_m::SHELL_PATH,
+                command_line_shell::ShellExecutable
+            ),
             #[cfg(feature = "development_transfer")]
             (
                 &"/applications/executables/transfer",
@@ -317,25 +297,7 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
         .set_environment_variable(task, "Host", "xila")
         .expect("Failed to set the environment");
 
-    // Root and the sudo group may use the power device, and therefore
-    // request a restart through the lifecycle subsystem.
-    virtual_file_system
-        .set_ownership(
-            task,
-            xila::lifecycle::POWER_DEVICE_PATH,
-            None,
-            Some(users::names::SUDO_GROUP_IDENTIFIER),
-        )
-        .await
-        .expect("Failed to delegate the power device");
-    virtual_file_system
-        .set_permissions(
-            task,
-            xila::lifecycle::POWER_DEVICE_PATH,
-            xila::file_system::Permissions::from_octal(0o660).unwrap(),
-        )
-        .await
-        .expect("Failed to restrict the power device");
+    firmware_cortex_m::delegate_power_device!(virtual_file_system, task);
 
     log::information!(
         "File system ready (formatted: {formatted}); heap: {} bytes used, {} free",
@@ -354,34 +316,11 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
     // From now on a person may be typing on the console: keep the log quiet.
     console::set_interactive(true);
     while xila::lifecycle::SYSTEM.is_running() {
-        let standard = Standard::open(
-            &"/devices/standard_io/input",
-            &"/devices/standard_io/output",
-            &"/devices/standard_io/error",
-            task,
-            virtual_file_system,
-            executable_context,
-        )
-        .await
-        .expect("Failed to open the console");
-        let shell = executable::execute(executable_context, SHELL_PATH, vec![], standard, None)
-            .await
-            .expect("Failed to start the shell");
-        let status = shell.join().await;
-        log::information!("The shell ended with status {status}");
+        firmware_cortex_m::run_shell_session!(virtual_file_system, executable_context, task);
     }
 
     console::set_interactive(false);
 
     // A privileged `reboot` ended the session: stop, commit, then reset.
-    let supervisor = xila::lifecycle::Supervisor {
-        virtual_file_system,
-        time_manager,
-        task,
-        services: &services,
-        budget: Duration::from_secs(5),
-    };
-    if let Err(error) = supervisor.run(&xila::lifecycle::SYSTEM, &mut ()).await {
-        log::error!("Shutdown failed: {error}; resources are retained");
-    }
+    firmware_cortex_m::shut_down!(virtual_file_system, time_manager, task, services);
 }

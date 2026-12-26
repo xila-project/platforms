@@ -1,0 +1,18 @@
+[package]
+name = "xila-firmware-cortex-m"
+version.workspace = true
+edition = "2024"
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The startup steps that the headless Cortex-M boards share: the Arduino
+# Nano 33 BLE, the STM32F746G-DISCO and the Raspberry Pi Pico 2 W. The crate
+# selects no chip and has no driver: the board crate supplies them.
+[dependencies]
+xila = { workspace = true, default-features = false }
+
+[lib]
+name = "firmware_cortex_m"
