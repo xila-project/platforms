@@ -301,29 +301,31 @@ Replace the two budgets and the two reasons with your measurements. Decision
 
 ### 1.9 Add the build to continuous integration
 
-Add a row to the matrix of the job `espressif-boards` in
-`.github/workflows/boards.yml`:
+Add a job with the name of the board folder to `.github/workflows/boards.yml`,
+after the job `wt32-sc01-plus`:
 
 ```diff .github/workflows/boards.yml
-+          - board: my-panel
-+            name: My Panel
-+            xtensa: true
-+            graphics: true
-+            task: build:my-panel-application
-+            cache: esp32s3
-+            size-report: true
-           - board: wt32-sc01
-             name: WT32-SC01
-             xtensa: true
-             graphics: true
-             task: release:wt32-sc01
++  my-panel:
++    name: "Build / My Panel firmware"
++    runs-on: ubuntu-latest
++    timeout-minutes: 25
++    permissions: *board-permissions
++    env:
++      BOARD: my-panel
++      TASKS: build:my-panel-application
++      XTENSA: "true"
++      GRAPHICS: "true"
++      CACHE: esp32s3
++      SIZE_REPORT: "true"
++    steps: *espressif-steps
++
 ```
 
-`xtensa` is `false` for a RISC-V chip. `graphics` installs the font converter.
-`cache` shares the compiled files of the boards that have the same chip.
+Remove `XTENSA` for a RISC-V chip. `GRAPHICS` installs the font converter.
+`CACHE` shares the compiled files of the boards that have the same chip.
 
-Check the entries. The tests fail when a board has no `build:` task, no row, or a
-size budget without `size-report`:
+Check the entries. The tests fail when a board has no `build:` task, no job, or a
+size budget without `SIZE_REPORT`:
 
 ```sh
 mise -E ci run ci:quality-extra
@@ -866,19 +868,23 @@ stops on a file that this list does not have. Then let continuous integration
 build the release files:
 
 ```diff .github/workflows/boards.yml
--            task: build:my-panel-application
-+            task: release:my-panel
-             cache: esp32s3
-             size-report: true
-+            stack-frames: true
+-      TASKS: build:my-panel-application
++      TASKS: release:my-panel
+       XTENSA: "true"
+       GRAPHICS: "true"
+       CACHE: esp32s3
++      RELEASE: "true"
+       SIZE_REPORT: "true"
++      STACK_FRAMES: target/espressif-emulator/my-panel.elf
 ```
 
 ```diff tools/ci/test_workflows.py
--            {'release:wt32-sc01', 'release:wt32-sc01-plus'},
-+            {'release:my-panel', 'release:wt32-sc01', 'release:wt32-sc01-plus'},
+         self.assertEqual(released, {'wt32-sc01': ['release:wt32-sc01'],
++                                    'my-panel': ['release:my-panel'],
+                                     'wt32-sc01-plus': ['release:wt32-sc01-plus']})
 ```
 
-`stack-frames` finds functions that use too much of the main stack. It needs the
+`STACK_FRAMES` finds functions that use too much of the main stack. It needs the
 name and the chip of the board:
 
 ```diff tools/ci/stack_frames.py
