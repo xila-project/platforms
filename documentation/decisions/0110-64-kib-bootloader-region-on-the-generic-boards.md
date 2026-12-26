@@ -39,6 +39,13 @@ which the WT32-SC01 Plus uses too. The settings are those of the replaced
 bootloader: DIO flash, the same flash frequency and no rollback. No setting
 writes an eFuse. Secure Boot and flash encryption stay off.
 
+A signed bootloader does not fit on the ESP32 generic board. Its bootloader
+starts at `0x1000` and its table is at `0x8000`, so a signed image can be at
+most 24,576 bytes. The present file without Secure Boot is 25,856 bytes, which
+is 1,280 bytes too large. Secure Boot v2 also needs chip revision 3.0.
+[platforms#806](https://github.com/xila-project/platforms/issues/806) holds the
+options. The maintainer decides before version 0.1.
+
 ## Impact on the design priorities
 
 - Flash memory: each firmware partition loses 64 KiB. The storage keeps its
@@ -59,9 +66,8 @@ writes an eFuse. Secure Boot and flash encryption stay off.
 
 - Keep the table at `0x8000`. A board that gets Secure Boot later then needs a
   new full installation, or its bootloader must stay below 28,672 bytes.
-- The same change on the ESP32 generic board. The maintainer did not decide it.
-  Its bootloader starts at `0x1000` and measures 25,856 bytes, and Secure Boot
-  v2 needs chip revision 3.0.
+- The same change on the ESP32 generic board. The maintainer did not decide it
+  ([platforms#806](https://github.com/xila-project/platforms/issues/806)).
 
 ## Consequences
 
@@ -82,6 +88,8 @@ writes an eFuse. Secure Boot and flash encryption stay off.
 ## References
 
 - [platforms#350](https://github.com/xila-project/platforms/issues/350).
+- [platforms#806](https://github.com/xila-project/platforms/issues/806): the
+  ESP32 generic board.
 - [ESP-IDF partition tables](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/partition-tables.html)
   and [Secure Boot v2](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/secure-boot-v2.html).
 - 0039: nanoflash board flashing. This record replaces its bootloaders of the

@@ -13,7 +13,7 @@ has.
 | WebAssembly | None: the ESP32-C3 has no atomic instructions, and `wasmi_core` does not build for it |
 | Wi-Fi | Yes, with the `wifi` shell command (`wifi` feature) |
 | PSRAM | None: the ESP32-C3 has no PSRAM interface |
-| Image | 1,300,432 bytes, 62.0 % of the firmware partition |
+| Image | 1,300,432 bytes, 64.0 % of the firmware partition |
 | Static RAM | 263,652 bytes, including the 188 KiB heap reservation and 36,724 bytes of code in RAM |
 
 Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-20.
