@@ -162,8 +162,8 @@ time-zone-names-legacy-aliases = ["firmware/time-zone-names-legacy-aliases"]
 # self-test. Off by default so production boots stay fast and quiet.
 boot-benchmark = []
 # Enables debug-level serial logging, including periodic display flush,
-# frame-rate and invalidation summaries.
-debug-log = ["firmware/debug-log"]
+# frame-rate and invalidation summaries, and the name of each task with a long poll.
+debug-log = ["firmware/debug-log", "firmware/long-poll-log"]
 # Developer-only handler that runs raw ELF files from the file system as native
 # executables. It does not sandbox them.
 native-dev = ["firmware/native-dev"]
