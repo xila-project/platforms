@@ -3,9 +3,9 @@ use std::path::Path;
 use drivers_std::drive_file::FileDrive;
 use xila::{
     executable::{self, ExecutableContext, Standard},
-    file_system::CharacterDevice,
+    file_system::{CharacterDevice, Permissions},
     io_error, little_fs, task, time, users,
-    virtual_file_system::{self, VirtualFileSystem},
+    virtual_file_system::{self, ItemStatic, VirtualFileSystem},
 };
 
 pub(super) fn initialize_users_and_time()
@@ -75,13 +75,27 @@ pub(super) const HASH_DEVICE: DeviceMount = ("/devices/compute/hasher", &drivers
 
 /// Mounts the four standard devices first, in this order: input, output,
 /// error and clock. Then mounts the additional devices in the given order.
+/// Only root can open the input. A session gets it as an open file.
 pub(super) async fn mount_devices(
     file_system: &VirtualFileSystem,
     task: task::TaskIdentifier,
     additional_devices: &[DeviceMount],
 ) -> io_error::Result<()> {
     for &(path, device) in STANDARD_DEVICES.iter().chain(additional_devices) {
-        virtual_file_system::mount_static!(file_system, task, &[(path, CharacterDevice, *device)])
+        let permissions = if path == STANDARD_INPUT {
+            Permissions::USER_READ_WRITE
+        } else {
+            Permissions::DEVICE_DEFAULT
+        };
+        // A second call mounts the standard devices again.
+        let _ = file_system.remove(task, path).await;
+        file_system
+            .mount_static_with_permissions(
+                task,
+                path,
+                ItemStatic::CharacterDevice(device),
+                permissions,
+            )
             .await?;
     }
     Ok(())

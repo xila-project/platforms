@@ -615,11 +615,6 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         task,
         &[
             (
-                &"/devices/standard_io/input",
-                CharacterDevice,
-                *terminal_input
-            ),
-            (
                 &"/devices/standard_io/output",
                 CharacterDevice,
                 *terminal_output
@@ -645,6 +640,16 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     )
     .await
     .expect("Failed to mount the devices");
+    // Only root can open the console input. A session gets it as an open file.
+    virtual_file_system
+        .mount_static_with_permissions(
+            task,
+            "/devices/standard_io/input",
+            virtual_file_system::ItemStatic::CharacterDevice(terminal_input),
+            xila::file_system::Permissions::USER_READ_WRITE,
+        )
+        .await
+        .expect("Failed to mount the console input");
 
     #[cfg(feature = "neural-network")]
     {
