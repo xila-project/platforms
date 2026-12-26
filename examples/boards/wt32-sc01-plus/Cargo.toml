@@ -187,4 +187,4 @@ name = "wt32_sc01_plus"
 path = "src/main.rs"
 
 [build-dependencies]
-nanoflash = { version = "0.1.1", features = ["build"] }
+nanoflash = { version = "0.3.3", features = ["build"] }
