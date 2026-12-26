@@ -8,7 +8,6 @@ use std::process::Command;
 
 pub const IP_ADDRESSES: &[IpCidr] = &[
     IpCidr::new_ipv4([192, 168, 69, 1], 24),
-    IpCidr::new_ipv4([172, 0, 0, 1], 8),
     IpCidr::new_ipv6([0xfdaa, 0, 0, 0, 0, 0, 0, 1], 64),
     IpCidr::new_ipv6([0xfe80, 0, 0, 0, 0, 0, 0, 1], 64),
 ];
@@ -25,8 +24,20 @@ pub const DEFAULT_DNS_SERVERS: &[IpAddress] = &[
     IpAddress::new_ipv6([0x2606, 0x4700, 0x4700, 0, 0, 0, 0, 0x1001]),
 ];
 
+/// Return true if the network namespace of this process has the interface
+/// `name`. `/sys/class/net` shows the namespace that mounted it, which can be
+/// a different one.
 fn interface_exists(name: &str) -> bool {
-    std::fs::metadata(format!("/sys/class/net/{}", name)).is_ok()
+    std::fs::read_to_string("/proc/self/net/dev")
+        .is_ok_and(|interfaces| lists_interface(&interfaces, name))
+}
+
+/// Search `name` in the content of `/proc/self/net/dev`.
+fn lists_interface(interfaces: &str, name: &str) -> bool {
+    interfaces.lines().any(|line| {
+        line.split_once(':')
+            .is_some_and(|(interface, _)| interface.trim() == name)
+    })
 }
 
 /// Describe a command for the log without the name of the host user it may carry.
@@ -214,7 +225,19 @@ pub fn new(name: &str, tun: bool, tap: bool) -> Option<(TunTapInterface, TunTapC
 
 #[cfg(test)]
 mod tests {
-    use super::{describe_command, missing_host_setup};
+    use super::{describe_command, lists_interface, missing_host_setup};
+
+    #[test]
+    fn an_interface_is_found_by_its_complete_name() {
+        let interfaces = "Inter-|   Receive                |  Transmit\n \
+             face |bytes    packets errs drop|bytes    packets errs drop\n    \
+             lo:       0       0    0    0        0       0    0    0\n \
+             xila0:    1306      17    0    0     1306      17    0    0\n";
+        assert!(lists_interface(interfaces, "xila0"));
+        assert!(lists_interface(interfaces, "lo"));
+        assert!(!lists_interface(interfaces, "xila"));
+        assert!(!lists_interface(interfaces, "xila01"));
+    }
 
     #[test]
     fn an_interface_without_host_setup_is_reported() {
