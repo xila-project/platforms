@@ -84,7 +84,7 @@ pub struct Board {
     /// The real-time clock, mounted at `/devices/time/real_time_clock` through
     /// the upper half and used to seed UTC at start-up and to write UTC back.
     /// On the ESP32 family this is the internal RTC
-    /// (`drivers_espressif::real_time_clock::InternalRealTimeClock`); a board
+    /// ([`internal_real_time_clock`](crate::internal_real_time_clock)); a board
     /// with an external chip on an I2C bus passes
     /// `drivers_peripherals::real_time_clock::ExternalRealTimeClock` instead.
     /// `None` mounts no RTC device and keeps the build-date fallback.

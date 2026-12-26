@@ -14,9 +14,6 @@
 compile_error!("the `wifi` and `wasm-engine-wamr` features do not link together: enable one");
 
 #[cfg(all(target_os = "none", target_arch = "xtensa"))]
-extern crate alloc;
-
-#[cfg(all(target_os = "none", target_arch = "xtensa"))]
 mod firmware;
 
 #[cfg(not(all(target_os = "none", target_arch = "xtensa")))]

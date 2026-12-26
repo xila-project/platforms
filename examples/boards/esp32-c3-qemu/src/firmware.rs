@@ -1,8 +1,5 @@
 //! ESP32-C3 firmware for Espressif QEMU.
 
-extern crate alloc;
-use alloc::boxed::Box;
-
 use core::panic::PanicInfo;
 
 use drivers_espressif::random::RandomDevice;
@@ -40,19 +37,8 @@ fn main() -> ! {
         .with_tx(peripherals.GPIO21)
         .with_rx(peripherals.GPIO20);
 
-    let real_time_clock = Box::leak(Box::new(
-        drivers_espressif::real_time_clock::InternalRealTimeClock::new(
-            esp_hal::rtc_cntl::Rtc::new(peripherals.RTC_TIMER),
-            i64::try_from(firmware::BUILD_EPOCH)
-                .expect("the build date fits in a signed timestamp"),
-        ),
-    ));
-    #[cfg(feature = "log-ring")]
-    {
-        static LOG_RING: firmware::log_ring::RingBuffer<2048> =
-            firmware::log_ring::RingBuffer::new();
-        firmware::log_ring::install(&LOG_RING);
-    }
+    let real_time_clock = firmware::internal_real_time_clock(peripherals.RTC_TIMER);
+    firmware::install_log_ring!(2048);
 
     firmware::run(Board {
         name: "ESP32-C3 (Espressif QEMU)",
