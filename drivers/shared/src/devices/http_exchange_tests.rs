@@ -366,3 +366,193 @@ fn cancelling_receive_or_publication_returns_the_same_buffer() {
         fragment: 128,
     });
 }
+
+/// A clock for each test thread. It moves only when a test moves it.
+pub(super) mod clock {
+    use super::std;
+    use core::{cell::Cell, future::poll_fn, task::Poll};
+    use embassy_time::{Duration, Instant};
+
+    std::thread_local! { static NOW: Cell<Instant> = const { Cell::new(Instant::from_ticks(0)) }; }
+
+    pub fn now() -> Instant {
+        NOW.get()
+    }
+    pub fn advance(duration: Duration) {
+        NOW.set(now() + duration);
+    }
+    pub async fn wait_until(deadline: Instant) {
+        poll_fn(|_| {
+            if now() >= deadline {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        })
+        .await
+    }
+}
+
+/// A server that sends `first` at once, then `fragment` bytes in each `period`.
+struct Paced<'a> {
+    first: &'a [u8],
+    rest: Input<'a>,
+    period: Duration,
+}
+impl embedded_io::ErrorType for Paced<'_> {
+    type Error = Kind;
+}
+impl embedded_io_async::Read for Paced<'_> {
+    async fn read(&mut self, out: &mut [u8]) -> core::result::Result<usize, Self::Error> {
+        if !self.first.is_empty() {
+            let n = out.len().min(self.first.len());
+            out[..n].copy_from_slice(&self.first[..n]);
+            self.first = &self.first[n..];
+            return Ok(n);
+        }
+        clock::wait_until(clock::now() + self.period).await;
+        self.rest.read(out).await
+    }
+}
+
+/// Run one exchange with a program that waits `pause` seconds after each read.
+/// Return the number of bytes that the program got, and the elapsed seconds.
+fn play(
+    first: &[u8],
+    rest: &[u8],
+    fragment: usize,
+    period: u64,
+    pause: u64,
+) -> (Result<usize>, u64) {
+    let mut client = ClientContext::new();
+    let generation = client.exchange.begin().unwrap();
+    let exchange = client.exchange.clone();
+    let mut input = Paced {
+        first,
+        rest: Input {
+            wire: rest,
+            fragment,
+        },
+        period: Duration::from_secs(period),
+    };
+    let producer = async {
+        let mut buffer = exchange.take_buffer(generation).await.unwrap();
+        let result = read_response(&mut input, &exchange, generation, &mut buffer, false).await;
+        exchange.finish(generation, buffer, result).await;
+    };
+    let mut producer = pin!(producer);
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut out = [0; RESPONSE_BUFFER_SIZE];
+    let start = clock::now();
+    let mut next_read = start;
+    let mut received = 0;
+    let mut done = false;
+    let result = loop {
+        if !done {
+            done = producer.as_mut().poll(&mut cx).is_ready();
+        }
+        if clock::now() >= next_read {
+            match client.poll_read(&mut cx, &mut out) {
+                Poll::Ready(Ok(0)) => break Ok(received),
+                Poll::Ready(Ok(n)) => {
+                    received += n;
+                    next_read = clock::now() + Duration::from_secs(pause);
+                    continue;
+                }
+                Poll::Ready(Err(error)) => break Err(error),
+                Poll::Pending => {}
+            }
+        }
+        clock::advance(Duration::from_secs(1));
+        assert!((clock::now() - start).as_secs() < 10_000, "no end");
+    };
+    (result, (clock::now() - start).as_secs())
+}
+
+const INTERIM: &[u8] = b"HTTP/1.1 102 Processing\r\n\r\n";
+const EMPTY: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
+const UNTIL_CLOSE: &[u8] = b"HTTP/1.1 200 OK\r\n\r\n";
+
+/// The three framings of a body of `size` bytes: the head and the encoded body.
+fn framings(size: usize) -> [(Vec<u8>, Vec<u8>); 3] {
+    let body = std::vec![b'x'; size];
+    let chunk = std::format!("{size:x}\r\n");
+    [
+        (
+            std::format!("HTTP/1.1 200 OK\r\nContent-Length: {size}\r\n\r\n").into_bytes(),
+            body.clone(),
+        ),
+        (
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n".to_vec(),
+            [chunk.as_bytes(), &body, b"\r\n0\r\n\r\n"].concat(),
+        ),
+        (UNTIL_CLOSE.to_vec(), body),
+    ]
+}
+
+#[test]
+fn a_head_in_small_parts_stops() {
+    assert_eq!(play(b"", EMPTY, 1, 14, 0), (Err(Kind::TimedOut), 30));
+}
+#[test]
+fn interim_answers_use_the_time_of_the_head() {
+    let interim = INTERIM.repeat(20);
+    assert_eq!(
+        play(b"", &interim, INTERIM.len(), 8, 0),
+        (Err(Kind::TimedOut), 30)
+    );
+    let answer = [INTERIM, EMPTY].concat();
+    assert_eq!(
+        play(b"", &answer, INTERIM.len(), 5, 0),
+        (Ok(EMPTY.len()), 15)
+    );
+}
+#[test]
+fn a_slow_body_passes() {
+    // 1 MB at 2 KB each second needs more than 8 minutes.
+    for (head, body) in framings(1024 * 1024) {
+        let (result, seconds) = play(&head, &body, 2048, 1, 0);
+        assert_eq!(result, Ok(head.len() + 1024 * 1024));
+        assert!(seconds >= 512, "{seconds}");
+    }
+}
+#[test]
+fn a_body_below_the_lowest_speed_stops() {
+    for (head, body) in framings(1024 * 1024) {
+        // One byte in 14 seconds, then half of the lowest speed.
+        let (result, seconds) = play(&head, &body, 1, 14, 0);
+        assert_eq!(result, Err(Kind::TimedOut));
+        assert!(seconds <= 31, "{seconds}");
+        let (result, seconds) = play(&head, &body, 512, 1, 0);
+        assert_eq!(result, Err(Kind::TimedOut));
+        assert!((59..=62).contains(&seconds), "{seconds}");
+    }
+}
+#[test]
+fn a_silent_server_stops_after_the_limit_of_one_read() {
+    assert_eq!(play(b"", EMPTY, 64, 20, 0), (Err(Kind::TimedOut), 15));
+    assert_eq!(
+        play(UNTIL_CLOSE, b"body", 64, 20, 0),
+        (Err(Kind::TimedOut), 15)
+    );
+}
+#[test]
+fn the_time_of_the_program_does_not_count() {
+    let size = 5 * RESPONSE_BUFFER_SIZE;
+    for (head, body) in framings(size) {
+        let (result, seconds) = play(&head, &body, RESPONSE_BUFFER_SIZE, 1, 60);
+        assert_eq!(result, Ok(head.len() + size));
+        assert!(seconds >= 300, "{seconds}");
+        // A slow program does not give more time to a slow server.
+        assert_eq!(play(&head, &body, 1, 14, 60).0, Err(Kind::TimedOut));
+    }
+}
+#[test]
+fn the_deadline_of_a_very_large_body_saturates() {
+    let start = Instant::from_ticks(0);
+    assert_eq!(
+        extend(start, MINIMUM_BODY_SPEED as usize),
+        Instant::from_secs(1)
+    );
+    assert_eq!(extend(Instant::MAX, RESPONSE_BUFFER_SIZE), Instant::MAX);
+}

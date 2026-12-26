@@ -94,6 +94,7 @@ network = [
   "dep:embedded-io",
   "dep:embedded-io-async",
   "dep:embassy-futures",
+  "dep:embassy-time",
   "dep:task",
   "dep:log",
 ]

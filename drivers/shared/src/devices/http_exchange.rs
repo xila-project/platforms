@@ -5,10 +5,10 @@ use core::{
     future::Future,
     pin::pin,
     task::{Context, Poll},
-    time::Duration,
 };
 use embassy_futures::select::{Either, select};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex, signal::Signal};
+use embassy_time::{Duration, Instant, TICK_HZ};
 use io_error::{Kind, Result};
 use portable_atomic_util::Arc;
 use xila_http::framing::{BodyDecoder, parse_response_head};
@@ -19,7 +19,35 @@ use xila_http::framing::{BodyDecoder, parse_response_head};
 pub(super) const RESPONSE_BUFFER_SIZE: usize = 8192;
 const MAX_HEADERS: usize = 32;
 pub(super) const IO_TIMEOUT_SECONDS: u64 = 15;
+/// Time for the complete head, with all interim answers, after the request is
+/// sent. The head has a maximum size, thus a fixed time is correct.
+const HEAD_TIME: Duration = Duration::from_secs(30);
+/// Time for the body, before the time for its received bytes.
+const BODY_TIME: Duration = Duration::from_secs(30);
+/// Lowest average speed of a body, in bytes each second, with its framing. A
+/// body at 2 KB each second is a legitimate download on a slow network, and this
+/// limit is half of that speed. A complete HTTPS record of 16 KB must arrive in
+/// `IO_TIMEOUT_SECONDS`, which already needs more than this speed (platforms#829).
+const MINIMUM_BODY_SPEED: u64 = 1024;
+// `extend` multiplies the size of one read with the clock rate.
+const _: () = assert!((RESPONSE_BUFFER_SIZE as u64).checked_mul(TICK_HZ).is_some());
 type Buffer = Box<[u8; RESPONSE_BUFFER_SIZE]>;
+
+/// The clock of the time limits. The tests replace it with a clock that they
+/// control.
+#[cfg(not(test))]
+mod clock {
+    use embassy_time::{Instant, Timer};
+
+    pub fn now() -> Instant {
+        Instant::now()
+    }
+    pub fn wait_until(deadline: Instant) -> Timer {
+        Timer::at(deadline)
+    }
+}
+#[cfg(test)]
+use tests::clock;
 
 #[derive(Clone, Copy)]
 enum State {
@@ -211,13 +239,28 @@ fn framing_error(error: xila_http::framing::Error) -> Kind {
         _ => Kind::InputOutput,
     }
 }
+/// Move the deadline of a body by the time that `received` bytes permit.
+fn extend(deadline: Instant, received: usize) -> Instant {
+    deadline.saturating_add(Duration::from_ticks(
+        received as u64 * TICK_HZ / MINIMUM_BODY_SPEED,
+    ))
+}
+/// Read until `deadline`, and for at most `IO_TIMEOUT_SECONDS`.
 async fn receive<R: embedded_io_async::Read<Error = Kind>>(
     io: &mut R,
     buffer: &mut [u8],
+    deadline: Instant,
 ) -> Result<usize> {
+    let now = clock::now();
+    // `select` prefers data to the timer. Without this check, a server that
+    // always has data ready never reaches the deadline.
+    if now >= deadline {
+        return Err(Kind::TimedOut);
+    }
+    let read_deadline = now.saturating_add(Duration::from_secs(IO_TIMEOUT_SECONDS));
     match select(
         io.read(buffer),
-        task::sleep(Duration::from_secs(IO_TIMEOUT_SECONDS)),
+        clock::wait_until(deadline.min(read_deadline)),
     )
     .await
     {
@@ -233,6 +276,7 @@ pub(super) async fn read_response<R: embedded_io_async::Read<Error = Kind>>(
     head_request: bool,
 ) -> Result<()> {
     let mut filled = 0;
+    let mut deadline = clock::now().saturating_add(HEAD_TIME);
     let (head, prefix) = loop {
         let buffer = storage.as_mut().ok_or(Kind::InvalidState)?;
         if let Some(head) = parse_response_head::<MAX_HEADERS>(&buffer[..filled], head_request)
@@ -248,7 +292,7 @@ pub(super) async fn read_response<R: embedded_io_async::Read<Error = Kind>>(
         if filled == buffer.len() {
             return Err(Kind::FileTooLarge);
         }
-        let n = receive(io, &mut buffer[filled..]).await?;
+        let n = receive(io, &mut buffer[filled..], deadline).await?;
         if n == 0 {
             return Err(Kind::InputOutput);
         }
@@ -260,22 +304,27 @@ pub(super) async fn read_response<R: embedded_io_async::Read<Error = Kind>>(
     let mut decoder = BodyDecoder::new(head.body);
     let mut start = head.length;
     let mut end = prefix;
+    deadline = extend(clock::now().saturating_add(BODY_TIME), end - start);
     while !decoder.is_complete() {
         let buffer = storage.as_mut().ok_or(Kind::InvalidState)?;
         if start == end {
             start = 0;
-            end = receive(io, buffer.as_mut()).await?;
+            end = receive(io, buffer.as_mut(), deadline).await?;
             if end == 0 {
                 return decoder.finish().map_err(framing_error);
             }
+            deadline = extend(deadline, end);
         }
         let n = decoder
             .decode(&mut buffer[start..end])
             .map_err(framing_error)?;
         if n != 0 {
+            // The time that the program needs to read does not count.
+            let published = clock::now();
             exchange
                 .publish(generation, storage, start, start + n)
                 .await?;
+            deadline = deadline.saturating_add(clock::now().saturating_duration_since(published));
         }
         start = 0;
         end = 0;
