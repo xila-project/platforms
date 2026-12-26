@@ -16,6 +16,7 @@ use winit::{
     dpi::LogicalSize,
     event::{ElementState, WindowEvent},
     event_loop::ActiveEventLoop,
+    keyboard::{self, NamedKey},
     window::{self, WindowId},
 };
 
@@ -30,6 +31,51 @@ pub struct Window<'a> {
     #[cfg(feature = "pointer_wheel")]
     wheel: WheelSteps,
     clipboard: Clipboard,
+}
+
+/// Returns the Xila events of a key of the window.
+///
+/// A key with a text gives a press and a release at once. Xila has no code for
+/// some keys, for example Shift, and these give no event: an event for a held
+/// Shift key would make Xila ignore the character that comes with it.
+fn key_events(
+    text: Option<&str>,
+    key: &keyboard::Key,
+    state: ElementState,
+) -> [Option<(Key, State)>; 2] {
+    if let Some(text) = text {
+        if state == ElementState::Released {
+            return [None; 2];
+        }
+        let key = match text.as_bytes()[0] {
+            b'\n' | b'\r' => Key::Enter,
+            character => Key::Character(character),
+        };
+        return [Some((key, State::Pressed)), Some((key, State::Released))];
+    }
+    let keyboard::Key::Named(key) = key else {
+        return [None; 2];
+    };
+    let key = match key {
+        NamedKey::ArrowUp => Key::Up,
+        NamedKey::ArrowDown => Key::Down,
+        NamedKey::ArrowLeft => Key::Left,
+        NamedKey::ArrowRight => Key::Right,
+        NamedKey::Escape => Key::Escape,
+        NamedKey::Delete => Key::Delete,
+        NamedKey::Backspace => Key::Backspace,
+        NamedKey::Enter => Key::Enter,
+        NamedKey::PageDown | NamedKey::NavigateNext => Key::Next,
+        NamedKey::PageUp | NamedKey::NavigatePrevious => Key::Previous,
+        NamedKey::Home => Key::Home,
+        NamedKey::End => Key::End,
+        _ => return [None; 2],
+    };
+    let state = match state {
+        ElementState::Pressed => State::Pressed,
+        ElementState::Released => State::Released,
+    };
+    [Some((key, state)), None]
 }
 
 impl<'a> Window<'a> {
@@ -122,51 +168,17 @@ impl<'a> ApplicationHandler for Window<'a> {
                 event,
                 is_synthetic: _,
             } => {
-                if let Some(text) = event.text {
-                    if event.state == ElementState::Pressed {
-                        let key = text.as_bytes()[0];
-
-                        let key = match key {
-                            b'\n' | b'\r' => Key::Enter,
-                            _ => Key::Character(key),
-                        };
-
-                        if (Key::Character(b'v') == key || Key::Character(b'V') == key)
-                            && self.is_control_pressed
-                        {
-                            self.paste();
-                            return;
-                        }
-
-                        if send_input_event(&self.keyboard_receiver, (key, State::Pressed)) {
-                            send_input_event(&self.keyboard_receiver, (key, State::Released));
-                        }
+                let events = key_events(event.text.as_deref(), &event.logical_key, event.state);
+                if self.is_control_pressed
+                    && let [Some((Key::Character(b'v' | b'V'), _)), _] = events
+                {
+                    self.paste();
+                    return;
+                }
+                for event in events.into_iter().flatten() {
+                    if !send_input_event(&self.keyboard_receiver, event) {
+                        break;
                     }
-                } else if let winit::keyboard::Key::Named(key) = event.logical_key {
-                    let state = match event.state {
-                        ElementState::Pressed => State::Pressed,
-                        ElementState::Released => State::Released,
-                    };
-
-                    let key = match key {
-                        winit::keyboard::NamedKey::ArrowUp => Key::Up,
-                        winit::keyboard::NamedKey::ArrowDown => Key::Down,
-                        winit::keyboard::NamedKey::ArrowLeft => Key::Left,
-                        winit::keyboard::NamedKey::ArrowRight => Key::Right,
-                        winit::keyboard::NamedKey::Escape => Key::Escape,
-                        winit::keyboard::NamedKey::Delete => Key::Delete,
-                        winit::keyboard::NamedKey::Backspace => Key::Backspace,
-                        winit::keyboard::NamedKey::Enter => Key::Enter,
-                        winit::keyboard::NamedKey::PageDown
-                        | winit::keyboard::NamedKey::NavigateNext => Key::Next,
-                        winit::keyboard::NamedKey::PageUp
-                        | winit::keyboard::NamedKey::NavigatePrevious => Key::Previous,
-                        winit::keyboard::NamedKey::Home => Key::Home,
-                        winit::keyboard::NamedKey::End => Key::End,
-                        _ => Key::Character(0),
-                    };
-
-                    send_input_event(&self.keyboard_receiver, (key, state));
                 }
             }
             WindowEvent::ModifiersChanged(modifiers) => {
@@ -205,12 +217,47 @@ fn wheel_steps(wheel: &mut WheelSteps, delta: MouseScrollDelta) -> i16 {
     }
 }
 
-#[cfg(all(test, feature = "pointer_wheel"))]
+#[cfg(test)]
 mod tests {
+    #[cfg(feature = "pointer_wheel")]
     use winit::dpi::PhysicalPosition;
 
     use super::*;
 
+    #[test]
+    fn keys_without_a_code_give_no_event() {
+        use ElementState::{Pressed, Released};
+        use keyboard::Key::{Character, Dead, Named};
+
+        let events = |text, key, state| key_events(text, &key, state);
+        for state in [Pressed, Released] {
+            assert_eq!(events(None, Named(NamedKey::Shift), state), [None; 2]);
+            assert_eq!(events(None, Dead(Some('^')), state), [None; 2]);
+        }
+        let character = Key::Character(b'A');
+        assert_eq!(
+            events(Some("A"), Character("A".into()), Pressed),
+            [
+                Some((character, State::Pressed)),
+                Some((character, State::Released))
+            ]
+        );
+        assert_eq!(
+            events(Some("A"), Character("A".into()), Released),
+            [None; 2]
+        );
+        // An arrow key gives the same events with and without Shift.
+        assert_eq!(
+            events(None, Named(NamedKey::ArrowLeft), Pressed),
+            [Some((Key::Left, State::Pressed)), None]
+        );
+        assert_eq!(
+            events(None, Named(NamedKey::ArrowLeft), Released),
+            [Some((Key::Left, State::Released)), None]
+        );
+    }
+
+    #[cfg(feature = "pointer_wheel")]
     #[test]
     fn wheel_uses_vertical_line_and_accumulated_pixel_steps() {
         let mut wheel = WheelSteps::default();
