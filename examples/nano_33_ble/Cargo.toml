@@ -18,6 +18,9 @@ log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
 # The `processes` and `stop` shell commands (applications#527).
 shell-process-control = ["command_line_shell/process-control"]
 one_wire = ["drivers_nordic/one_wire", "drivers_peripherals/one_wire"]
+# GPIO line nodes at /devices/gpio. Off by default: no program of the default
+# firmware can configure a line.
+gpio = ["drivers_nordic/gpio", "drivers_peripherals/gpio", "peripherals/gpio"]
 default = ["log-ring", "shell-process-control", "main-stack-report"]
 watchdog = [
   "dep:embassy-sync",

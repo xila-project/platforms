@@ -163,19 +163,24 @@ channels for continuous reception.
 
 ## GPIO devices
 
+The `gpio` feature is off by default, because no program of the default
+firmware can configure a line and the shell has no GPIO command. Build with
+`mise run build:nano-33-ble -- --features gpio` to add the nodes. Without the
+feature, the firmware has no `/devices/gpio` directory and does not drive the
+RGB LEDs.
+
 Header pins reserved for peripherals do not have GPIO nodes. Other header
 pins are available as `/devices/gpio/d2` through `d4`, `d6` through `d9`,
 `a1` through `a3`, and `a6` through `a7`. The three RGB LEDs are mounted
 as `led_red`, `led_green`, and `led_blue` in the same directory. They are
-active-low and start off.
+active-low and are off after the start.
 
-Read the pin level with `cat /devices/gpio/d2`. To turn on the red LED,
-run `echo 0 > /devices/gpio/led_red`. To turn it off, write `1`.
-
-A write accepts one `0` or `1` as ASCII or a raw byte, with optional
-surrounding whitespace. To configure a GPIO pin, use the device control
-commands of kind `b'g'`: `CONFIGURE` (`0x00`), `RELEASE` (`0x01`), and
-`GET_CAPABILITIES` (`0x02`). Internal sensor buses and power-enable pins
+The nodes are Core's GPIO line nodes. A program opens a node and sends the
+control command `CONFIGURE` (kind `b'g'`, number `0x00`) before it reads or
+writes. A read returns one byte, `0` or `1`. A write to an output takes one
+byte, `0` or `1`. These bytes are binary values, not ASCII digits. The line
+returns to high impedance when the program closes the node. Thus `cat` and
+`echo` cannot read or set a line. Internal sensor buses and power-enable pins
 are reserved.
 
 ## Restart

@@ -1,5 +1,8 @@
 # Nordic drivers
 
+`gpio::NordicGpio` is the GPIO controller of the nRF52840 for the GPIO line
+nodes of Core. The board gives it a mask of the pins that other drivers own.
+
 The `uart` Cargo feature enables buffered UART endpoints on the nRF52840.
 It is enabled by default. Disable the default features and select `nrf52840`
 to build the driver without UART endpoints.

@@ -336,6 +336,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_nrf::Per
     )
     .await
     .expect("Failed to mount the watchdog device");
+    #[cfg(feature = "gpio")]
     crate::pins::mount_gpio_pins(virtual_file_system, task)
         .await
         .expect("Failed to mount GPIO pins");
