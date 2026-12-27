@@ -126,5 +126,4 @@ jobs:
         with:
           name: desktop-screenshots-${{ matrix.system }}
           path: target/desktop-start/
-          if-no-files-found: warn
           retention-days: 7

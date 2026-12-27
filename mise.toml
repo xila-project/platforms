@@ -598,7 +598,6 @@ tools/dev/uv_run.sh python tools/ci/desktop_archive.py "target/release/native_ex
 [tasks."check:desktop-licenses"]
 description = "Fail when a component of the Windows or macOS archive has no license text"
 tools.uv = "{{ vars.uv_version }}"
-env.PYTHONUTF8 = "1"
 run = "tools/dev/uv_run.sh python tools/ci/desktop_archive.py --check-licenses"
 
 [tasks."test:desktop-start"]

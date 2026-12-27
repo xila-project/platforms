@@ -80,7 +80,7 @@ def mappings(compiler, target, target_directory, build_std):
             pairs[directory] = f"{package['name']}-{package['version']}"
 
     return sorted(
-        ((str(directory), name) for directory, name in pairs.items()),
+        ((directory.as_posix(), name) for directory, name in pairs.items()),  # Git Bash removes "\\".
         key=lambda pair: len(pair[0]),
     )
 
