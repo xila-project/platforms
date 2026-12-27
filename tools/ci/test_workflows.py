@@ -742,7 +742,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
 
         release = [
             dependency for dependency in tasks['release:wt32-sc01-plus']['depends']
-            if dependency.startswith('build:wt32-sc01-plus-application')
+            if 'build:wt32-sc01-plus-application' in dependency
         ]
         self.assertEqual(len(release), 1)
         check = tasks['check:wt32-sc01-plus-release-literal-loads']
@@ -840,7 +840,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             with self.subTest(board=board):
                 build = f'build:{board}'
                 features = '--features development_transfer'
-                self.assertIn(f'{build} {features}', ci[f'release:{board}']['depends'])
+                self.assertIn(f'{build} {features}', ' '.join(ci[f'release:{board}']['depends']))
                 self.assertEqual(
                     [task for task in tasks if task.startswith(build)],
                     [f'{build} -- {features}'],
@@ -849,7 +849,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         # builds the same code.
         self.assertIn(
             'build:wt32-sc01-application --features development_transfer',
-            ci['release:wt32-sc01']['depends'],
+            ' '.join(ci['release:wt32-sc01']['depends']),
         )
         check = tomllib.loads(read('mise.toml'))['tasks']['check:wt32-sc01-literal-loads']
         self.assertIn(' --features development_transfer ', check['run'])
@@ -859,6 +859,26 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         for board in ('esp32-generic', 'esp32-s3-generic', 'esp32-c6-generic', 'wt32-sc01'):
             manifest = tomllib.loads(read(f'examples/boards/{board}/Cargo.toml'))
             self.assertNotIn('development_transfer', manifest['features']['default'])
+
+    def test_only_the_xtensa_releases_leave_out_the_panic_locations(self):
+        # Decision 0115: the option needs the compiler of the Xtensa boards,
+        # and a development or test build keeps the locations.
+        tasks = {name: task for file in ('mise.toml', 'mise.ci.toml')
+                 for name, task in tomllib.loads(read(file))['tasks'].items()}
+        variable = 'XILA_RELEASE_IMAGE'
+        self.assertEqual({name for name, task in tasks.items() if variable in repr(task)}, {
+            'release:esp32-generic', 'release:esp32-s3-generic', 'release:wt32-sc01',
+            'release:wt32-sc01-plus', 'check:wt32-sc01-literal-loads',
+            'check:wt32-sc01-plus-literal-loads', 'check:wt32-sc01-plus-release-literal-loads',
+        })
+        # These jobs measure the image of the release with a `build:*` task.
+        jobs = yaml.safe_load(read('.github/workflows/boards.yml'))['jobs']
+        self.assertEqual(
+            {name for name, job in jobs.items() if job.get('env', {}).get(variable) == '1'},
+            {'esp32-generic', 'esp32-s3-generic'})
+        script = read('tools/dev/build_espressif_image.sh')
+        self.assertEqual(script.count('-Zlocation-detail=none'), 1)
+        self.assertNotIn('RUSTC_BOOTSTRAP', script)
 
     def test_development_trust_store_has_a_public_key_and_anchor_files_only(self):
         # The image builder copies every file of trust/anchors to
@@ -990,6 +1010,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(tasks, [
             'mise run ci:packages-linker',
             'mise run release:nano-33-ble',
+            'mise run release:elf nano-33-ble --output target/elf',
             'mise run release:inventory nano-33-ble --output target/inventory',
             'mise run ci:size-base nano-33-ble target/size-base',
             'mise run ci:size-report nano-33-ble --base target/size-base',
@@ -1025,22 +1046,24 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(merge['pattern'], 'xila-board-*')
         self.assertFalse(merge['separate-directories'])
 
-    def test_component_inventory_stays_outside_the_board_release_files(self):
+    def test_component_inventory_and_elf_stay_outside_the_board_release_files(self):
         # The workspace release accepts no unknown file in the CI bundles, so
-        # only the development release puts the inventory beside the images.
+        # only the development release puts these files beside the images.
         jobs = ci_jobs()
         for name in ('nano-33-ble', 'wt32-sc01', 'wt32-sc01-plus'):
-            commands = [step['run'] for step in jobs[name]['steps']
-                        if 'release:inventory' in step.get('run', '')]
-            self.assertEqual(len(commands), 1, name)
-            self.assertTrue(commands[0].endswith(' --output target/inventory'), name)
+            for kind in ('inventory', 'elf'):
+                commands = [step['run'] for step in jobs[name]['steps']
+                            if f'release:{kind}' in step.get('run', '')]
+                self.assertEqual(len(commands), 1, name)
+                self.assertTrue(commands[0].endswith(f' --output target/{kind}'), name)
         steps = yaml.safe_load(
             read('.github/workflows/development-release.yml'))['jobs']['build']['steps']
         commands = [step.get('run', '') for step in steps]
-        self.assertLess(
-            commands.index('mise run ${{ matrix.task }}'),
-            commands.index('mise run release:inventory ${{ matrix.board }}'),
-        )
+        for kind in ('inventory', 'elf'):
+            self.assertLess(
+                commands.index('mise run ${{ matrix.task }}'),
+                commands.index(f'mise run release:{kind} ${{{{ matrix.board }}}}'),
+            )
 
     def test_development_release_workflow_policies(self):
         workflow = yaml.safe_load(read('.github/workflows/development-release.yml'))

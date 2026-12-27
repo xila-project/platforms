@@ -113,6 +113,14 @@ jobs:
           path: target/board-release/nano-33-ble/
           if-no-files-found: error
       # Outside the board release files: the workspace release accepts no other file there.
+      - name: "Build | ELF file of the release firmware"
+        run: mise run release:elf nano-33-ble --output target/elf
+      - name: "Report | Upload the ELF file"
+        uses: actions/upload-artifact@v7
+        with:
+          name: elf-nano-33-ble
+          path: target/elf/nano-33-ble.elf
+          if-no-files-found: error
       - name: "Build | Component inventory of the release files"
         run: mise run release:inventory nano-33-ble --output target/inventory
       - name: "Report | Upload component inventory"
@@ -165,6 +173,8 @@ jobs:
     # - XTENSA, GRAPHICS: install the Xtensa toolchain, the font converter.
     # - CACHE: use the build cache. Jobs with the same value share one entry,
     #   because the repository cache limit does not hold an entry for each job.
+    # - XILA_RELEASE_IMAGE: build as the releases do (decision 0115). The
+    #   `release:*` tasks do it themselves.
     # - SDK_PACKAGES: the task that installs the packages of the native SDK.
     # - RELEASE, SIZE_REPORT, STACK_FRAMES, EMULATOR: the files to report.
     steps: &espressif-steps
@@ -196,6 +206,16 @@ jobs:
           path: target/board-release/${{ env.BOARD }}/
           if-no-files-found: error
       # Outside the board release files: the workspace release accepts no other file there.
+      - name: "Build | ELF file of the release firmware"
+        if: env.RELEASE
+        run: mise run release:elf ${{ env.BOARD }} --output target/elf
+      - name: "Report | Upload the ELF file"
+        if: env.RELEASE
+        uses: actions/upload-artifact@v7
+        with:
+          name: elf-${{ env.BOARD }}
+          path: target/elf/${{ env.BOARD }}.elf
+          if-no-files-found: error
       - name: "Build | Component inventory of the release files"
         if: env.RELEASE
         run: mise run release:inventory ${{ env.BOARD }} --output target/inventory
@@ -303,6 +323,7 @@ jobs:
         check:esp32-s3-generic-sensor-node
         check:esp32-s3-generic-rgb-panel
       XTENSA: "true"
+      XILA_RELEASE_IMAGE: "1"
       SIZE_REPORT: "true"
     steps: *espressif-steps
 
@@ -318,6 +339,7 @@ jobs:
         check:esp32-generic-wifi
         build:esp32-generic -- --features development_transfer
       XTENSA: "true"
+      XILA_RELEASE_IMAGE: "1"
       SIZE_REPORT: "true"
     steps: *espressif-steps
 

@@ -24,6 +24,10 @@
 # optimization and debug information the check is slow: the
 # `check:*-literal-loads` tasks build without debug information.
 #
+# With XILA_RELEASE_IMAGE=1, an Xtensa build leaves the source locations out of
+# the panic messages (decision 0115). The `release:*` tasks set it. A RISC-V
+# build ignores it: the option needs the compiler of the Xtensa boards.
+#
 # XILA_FIRMWARE_NAME replaces BOARD in the names of the output files, so that
 # a check build does not replace the firmware of `build:BOARD`.
 set -euo pipefail
@@ -114,6 +118,21 @@ remap_rust_paths() {
     else
         flags=$(path_remapping config)
         build_args+=(--config "$flags")
+    fi
+}
+
+# Add compiler flags for the target crates to those of the build. Cargo takes
+# the flags from CARGO_ENCODED_RUSTFLAGS, which holds the flags of RUSTFLAGS
+# after remap_rust_paths, or from the target configuration.
+add_rust_flags() {
+    local flag
+    if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
+        for flag in "$@"; do
+            CARGO_ENCODED_RUSTFLAGS+=$'\x1f'"$flag"
+        done
+        export CARGO_ENCODED_RUSTFLAGS
+    else
+        build_args+=(--config "target.$target.rustflags=[$(printf '"%s",' "$@")]")
     fi
 }
 
@@ -251,26 +270,20 @@ build_xtensa() {
         prepare_native_sdk xtensa-esp32s3-elf
     fi
     remap_rust_paths
+    if [[ ${XILA_RELEASE_IMAGE:-0} == 1 ]]; then
+        # The locations cost 30 KB to 90 KB of flash. The message keeps its
+        # text and has the addresses of the calls, and the release holds the ELF
+        # file that gives their lines.
+        add_rust_flags -Zlocation-detail=none
+    fi
     # Stable Cargo needs to parse the workspace manifest for other targets.
     if [[ ${XILA_CHECK_LITERAL_LOADS:-0} == 1 ]]; then
         # Print the machine code of every target crate after instruction
         # selection, with one LLVM thread per compiler process so that the
         # lines of parallel codegen units do not mix (literal_loads.awk).
         # Cargo prints the stored output of crates that it does not compile
-        # again, so a build that reuses compiled crates is checked too. Cargo
-        # takes the flags from CARGO_ENCODED_RUSTFLAGS, which holds the flags
-        # of RUSTFLAGS here (remap_rust_paths), or from the target
-        # configuration, so add them there.
-        local check_flags=(-C llvm-args=-print-after=finalize-isel -Zunstable-options --jobs-backend=1)
-        if [[ -n ${CARGO_ENCODED_RUSTFLAGS:-} ]]; then
-            local flag
-            for flag in "${check_flags[@]}"; do
-                CARGO_ENCODED_RUSTFLAGS+=$'\x1f'"$flag"
-            done
-            export CARGO_ENCODED_RUSTFLAGS
-        else
-            build_args+=(--config "target.$target.rustflags=[\"-C\",\"llvm-args=-print-after=finalize-isel\",\"-Zunstable-options\",\"--jobs-backend=1\"]")
-        fi
+        # again, so a build that reuses compiled crates is checked too.
+        add_rust_flags -C llvm-args=-print-after=finalize-isel -Zunstable-options --jobs-backend=1
         CC_SHELL_ESCAPED_FLAGS=1 toolchain_cargo esp "${build_args[@]}" --target "$target" \
             -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size "${compiler_arguments[@]}" 2>&1 \
             | awk -f tools/dev/literal_loads.awk

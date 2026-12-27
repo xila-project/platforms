@@ -100,6 +100,7 @@ A development pre-release also holds these files:
 
 | File | Contents |
 |---|---|
+| `BOARD.elf` | Firmware with its debug information. It gives the [line of a panic](examples/boards/README.md#find-the-line-of-a-panic). Do not install it |
 | `BOARD.cdx.json` | CycloneDX 1.6 component inventory of the images of the board |
 | `BOARD.licenses.txt` | License and notice texts of the components of the inventory |
 | `SHA256SUMS` | SHA-256 digest of every other file of the pre-release |

@@ -24,11 +24,12 @@ COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 
 
 def board_file_names():
-    """The 55 file names of the combined board bundle (README, "Board release files")."""
+    """The 62 file names of the combined board bundle (README, "Board release files")."""
     names = set()
     for board in BOARDS:
         names |= {
             f"{board}.bin",
+            f"{board}.elf",
             f"{board}-storage.img",
             f"{board}-layout.toml",
             f"{board}-install.json",
@@ -108,6 +109,9 @@ def release_notes(tag, commit):
         "The Xila website pins one tag of this form and copies these files at build time, "
         "because GitHub release downloads send no CORS headers. Each manifest lists the "
         "SHA-256 digest of every image it references.\n\n"
+        "Each `<board>.elf` file is the firmware of that board with its debug information. "
+        "A crash report names it by its SHA-256 digest, and it gives the source line of "
+        "each address of a panic message. It is not for installation.\n\n"
         "Each `<board>.cdx.json` file is a CycloneDX component inventory of the images of "
         "that board. Each `<board>.licenses.txt` file holds the license and notice texts "
         "of those components, from their sources or their upstream projects, and names the "

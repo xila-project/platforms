@@ -33,11 +33,16 @@ def tools_of(task, templates):
     return tools | task.get('tools', {})
 
 
+def task_name(dependency):
+    """The task of a dependency, without its leading `NAME=value` words."""
+    return next(word for word in dependency.split() if '=' not in word)
+
+
 def closure(name, tasks):
     seen = set()
     pending = [name]
     while pending:
-        current = pending.pop().split()[0]
+        current = task_name(pending.pop())
         if current in seen:
             continue
         seen.add(current)

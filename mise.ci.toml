@@ -264,7 +264,7 @@ tools.uv = "{{ vars.uv_version }}"
 # Without a network, `xila device` is the way to give the board a package
 # (documentation/decisions/0088).
 depends = [
-  "build:wt32-sc01-application --features development_transfer",
+  "XILA_RELEASE_IMAGE=1 build:wt32-sc01-application --features development_transfer",
   "image:wt32-sc01",
 ]
 run = "tools/dev/uv_run.sh python tools/ci/package_board.py wt32-sc01"
@@ -275,7 +275,7 @@ tools.uv = "{{ vars.uv_version }}"
 # The package catalog of the website needs the console file transfer
 # (documentation/decisions/0061).
 depends = [
-  "build:wt32-sc01-plus-application --features development_transfer",
+  "XILA_RELEASE_IMAGE=1 build:wt32-sc01-plus-application --features development_transfer",
   "image:wt32-sc01-plus",
 ]
 run = "tools/dev/uv_run.sh python tools/ci/package_board.py wt32-sc01-plus"
@@ -284,7 +284,7 @@ run = "tools/dev/uv_run.sh python tools/ci/package_board.py wt32-sc01-plus"
 description = "Build and validate the ESP32 generic board release files"
 tools.uv = "{{ vars.uv_version }}"
 depends = [
-  "build:esp32-generic --features development_transfer",
+  "XILA_RELEASE_IMAGE=1 build:esp32-generic --features development_transfer",
   "image:headless-seed esp32-generic",
 ]
 run = "tools/dev/uv_run.sh python tools/ci/package_board.py esp32-generic"
@@ -293,7 +293,7 @@ run = "tools/dev/uv_run.sh python tools/ci/package_board.py esp32-generic"
 description = "Build and validate the ESP32-S3 generic board release files"
 tools.uv = "{{ vars.uv_version }}"
 depends = [
-  "build:esp32-s3-generic --features development_transfer",
+  "XILA_RELEASE_IMAGE=1 build:esp32-s3-generic --features development_transfer",
   "image:headless-seed esp32-s3-generic",
 ]
 run = "tools/dev/uv_run.sh python tools/ci/package_board.py esp32-s3-generic"
