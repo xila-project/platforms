@@ -923,11 +923,10 @@ as the default on main at 834e1f30, Core 168409e9 and Applications c130b25d;
 the Wasmi fallback build of the same features uses 2,821,664 bytes). The two
 signed bundles have 252,484 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
-has 208 blocks of 4096 bytes. After the first start and the first account, 34
+has 208 blocks of 4096 bytes. After the first start and the first account, 52
 blocks are free. The first launch of the two applications takes 18 of them.
-The space is sufficient for one account. For a second account, only one of the
-two applications starts.
-Hardware Lab takes 27 blocks, and with it no application starts
+A second account can also start the two applications, and 14 blocks then stay free.
+Hardware Lab takes 27 blocks, and with it only two of the three applications start
 ([#853](https://github.com/xila-project/platforms/issues/853)). Tile Merge takes
 23 and Serpent 26, so the seed leaves these games out too
 ([#411](https://github.com/xila-project/platforms/issues/411)). The task checks this space, see

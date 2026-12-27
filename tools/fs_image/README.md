@@ -127,14 +127,14 @@ Free blocks of the images of 2026-12-27:
 
 | Image | Blocks | After the first account | After the first launch of each application |
 | --- | ---: | ---: | ---: |
-| `wt32-sc01` (2 applications) | 208 | 34 | 16 |
-| `wt32-sc01-plus` (11 applications) | 992 | 440 | 350 |
-| `wt32-sc01-plus-clock` (1 application) | 992 | 863 | 853 |
-| `nano-33-ble` | 112 | 27 | 27 |
-| `headless`, `esp32-s3-generic` | 240 | 155 | 155 |
-| `headless`, `esp32-c6-generic` | 368 | 283 | 283 |
-| `headless`, `esp32-generic` and `esp32-c3-generic` | 496 | 411 | 411 |
-| `headless`, `raspberry-pi-pico-2-w` | 512 | 427 | 427 |
+| `wt32-sc01` (2 applications) | 208 | 52 | 34 |
+| `wt32-sc01-plus` (11 applications) | 992 | 458 | 368 |
+| `wt32-sc01-plus-clock` (1 application) | 992 | 881 | 871 |
+| `nano-33-ble` | 112 | 45 | 45 |
+| `headless`, `esp32-s3-generic` | 240 | 173 | 173 |
+| `headless`, `esp32-c6-generic` | 368 | 301 | 301 |
+| `headless`, `esp32-generic` and `esp32-c3-generic` | 496 | 429 | 429 |
+| `headless`, `raspberry-pi-pico-2-w` | 512 | 445 | 445 |
 
 ## Profile contents
 
