@@ -63,6 +63,7 @@ QUEUE_CHECKS = [
     'Build / ESP32-C6 development board firmware',
     'Build / ESP32-S3 development board firmware',
     'Build / ESP32 development board firmware',
+    'Build / ESP32-2432S028R firmware',
     'Build / ESP32-P4-Function-EV-Board firmware',
     'Build / WT32-SC01 variants',
     'Build / WT32-SC01 literal loads',
@@ -127,6 +128,11 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             arguments = directory / 'arguments'
             executable.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$NANOFLASH_ARGUMENTS"\n')
             executable.chmod(0o755)
+            # A task that passes build arguments starts its build itself.
+            build = directory / 'mise'
+            built = directory / 'built'
+            build.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$BUILD_ARGUMENTS"\n')
+            build.chmod(0o755)
             # The layout check reads the board with espflash: record its
             # arguments instead, and run every other script.
             check = directory / 'check'
@@ -144,12 +150,15 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 'FLASH_PORT': '/dev/test-port',
                 'NANOFLASH_ARGUMENTS': str(arguments),
                 'LAYOUT_CHECK_ARGUMENTS': str(check),
+                'BUILD_ARGUMENTS': str(built),
+                'usage_build_arguments': '--features panel-st7789',
             }
             # Only the nanoflash tasks: the STM32F746G-DISCO task uses probe-rs.
             for name in sorted(name for name, task in tasks.items()
                                if name.startswith('flash:') and 'nanoflash ' in task['run']):
                 arguments.unlink(missing_ok=True)
                 check.unlink(missing_ok=True)
+                built.unlink(missing_ok=True)
                 subprocess.run(['sh', '-eu', '-c', tasks[name]['run']], check=True,
                                cwd=ROOT, env=environment)
                 values = arguments.read_text().splitlines()
@@ -158,6 +167,11 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                     self.assertNotIn('--port', values, name)
                     continue
                 self.assertEqual(values[-2:], ['--port', '/dev/test-port'], name)
+                if 'arg "[build_arguments]"' in tasks[name].get('usage', ''):
+                    board = name.removeprefix('flash:').removesuffix('-erase-storage')
+                    self.assertEqual(
+                        built.read_text().splitlines(),
+                        ['run', f'build:{board}', '--', '--features', 'panel-st7789'], name)
                 # A WT32-SC01 Plus task that keeps the storage checks the
                 # partition table on the board first (decision 0073).
                 if name.startswith('flash:wt32-sc01-plus') and 'erase-storage' not in name:
@@ -165,7 +179,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                     self.assertIn('/dev/test-port', values, name)
                     self.assertIn('examples/boards/wt32-sc01-plus/layout.toml', values, name)
 
-        for board in ('wt32-sc01', 'wt32-sc01-plus', 'raspberry-pi-pico-2-w'):
+        for board in ('wt32-sc01', 'wt32-sc01-plus', 'raspberry-pi-pico-2-w', 'esp32-2432s028r'):
             normal = tomllib.loads(read(f'examples/boards/{board}/manifest.toml'))
             erased = tomllib.loads(read(f'examples/boards/{board}/manifest-erase-storage.toml'))
             self.assertNotIn('storage', [image['partition'] for image in normal['board'][0]['image']])

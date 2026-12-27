@@ -37,10 +37,10 @@ write a driver first.
 | Part | Supported | Not supported |
 |---|---|---|
 | Display bus | 8080 with 8 data lines, ESP32-S3 only ([`lcd.rs`](../drivers/espressif/src/lcd.rs)). 4-wire SPI, ESP32 only ([`spi_display.rs`](../drivers/espressif/src/spi_display.rs)) | Parallel RGB ([platforms#657](https://github.com/xila-project/platforms/issues/657)), 8080 with 16 data lines, SPI on the ESP32-S3, quad SPI, MIPI DSI |
-| Panel controller | ST7796 ([`panel.rs`](../firmware/espressif/src/panel.rs)) | Each other controller. The [`mipidsi`](https://github.com/almindor/mipidsi) library has a model for many of them: see [Use another panel](#use-another-panel) |
-| Resolution | 480 x 320, landscape, set in [`panel.rs`](../firmware/espressif/src/panel.rs) | Each other resolution needs your own panel module, as above |
+| Panel controller | ST7796 ([`panel.rs`](../firmware/espressif/src/panel.rs)). ILI9341 and ST7789 on 4-wire SPI ([`screen.rs`](../examples/boards/esp32-2432s028r/src/firmware/screen.rs)), without a test on hardware | Each other controller. The [`mipidsi`](https://github.com/almindor/mipidsi) library has a model for many of them: see [Use another panel](#use-another-panel) |
+| Resolution | 480 x 320 and 320 x 240, landscape. With DMA flushes, `start_landscape` of [`panel.rs`](../firmware/espressif/src/panel.rs) accepts each size up to 480 columns | More than 480 columns. A bus without DMA flushes needs your own panel module for each other size |
 | Pixel format | RGB565, high byte first | RGB666 and RGB888 |
-| Touch controller | FT6336U on I2C at address `0x38`, one point, polled ([`ft6336.rs`](../drivers/shared/src/devices/touch/ft6336.rs)) | CST816. The touch interrupt line is not used |
+| Touch controller | FT6336U on I2C at address `0x38`, one point, polled ([`ft6336.rs`](../drivers/shared/src/devices/touch/ft6336.rs)). XPT2046 on SPI, one point, polled ([`xpt2046.rs`](../drivers/shared/src/devices/touch/xpt2046.rs)), without a test on hardware | CST816. The touch interrupt line is not used |
 | Backlight | One pin with pulse-width modulation, active high ([`backlight.rs`](../firmware/espressif/src/backlight.rs)) | A backlight behind a power management chip or an I2C expander |
 | PSRAM of the ESP32-S3 | Quad SPI at 80 MHz ([`firmware.rs`](../examples/boards/wt32-sc01-plus/src/firmware.rs)) | Octal SPI. esp-hal has `PsramMode::OctalSpi`, but no board uses it and no test on hardware exists ([platforms#606](https://github.com/xila-project/platforms/issues/606)) |
 
@@ -49,8 +49,8 @@ is available with the `touch-gt911` feature. No board uses it yet. It still
 needs the [hardware tests in platforms#658](https://github.com/xila-project/platforms/issues/658).
 
 The [XPT2046 driver](../drivers/shared/README.md#resistive-touch-controller) for
-resistive panels is available with the `touch-xpt2046` feature. No board uses it
-yet, and no test on hardware exists
+resistive panels is available with the `touch-xpt2046` feature. The ESP32-2432S028R
+uses it. No test on hardware exists
 ([platforms#549](https://github.com/xila-project/platforms/issues/549)).
 
 [platforms#549](https://github.com/xila-project/platforms/issues/549) lists popular touch screen boards and the drivers that they need.
@@ -60,7 +60,8 @@ yet, and no test on hardware exists
 | Your board | Copy |
 |---|---|
 | ESP32-S3 with an 8080 panel | [`wt32-sc01-plus`](../examples/boards/wt32-sc01-plus), the example of this guide |
-| ESP32 with an SPI panel | [`wt32-sc01`](../examples/boards/wt32-sc01). It has one firmware slot, no PSRAM, and other names for its partitions |
+| ESP32 with an SPI panel | [`wt32-sc01`](../examples/boards/wt32-sc01). It has one firmware slot and other names for its partitions |
+| ESP32 without PSRAM, with an SPI panel and an XPT2046 | [`esp32-2432s028r`](../examples/boards/esp32-2432s028r). No board has run it yet |
 | No screen | The generic board of the chip: see [Generic development boards](../examples/boards/README.md#generic-development-boards) |
 
 ### Collect the data of the board
@@ -157,7 +158,10 @@ quad I/O flash at 80 MHz, 16 MiB, PSRAM in the heap), share its entry:
          target=xtensa-esp32s3-none-elf
 ```
 
-If a value differs, copy the entry and change the value. Keep
+If a value differs, give the board its own settings in a file `image.sh` in its
+folder, as [`esp32-2432s028r`](../examples/boards/esp32-2432s028r/image.sh) does.
+The script then needs no entry. For the settings of an ESP32-S3 with PSRAM, copy
+the entry of the script instead and change the value. Keep
 `disable_s32c1i_in_profile`, `c_flags` and `check_esp32_atomics` on each
 ESP32-S3 board that adds PSRAM to its heap. The compare-and-set instruction of
 the chip does not work on PSRAM (decision
@@ -387,7 +391,9 @@ for example the ST7789 or the ILI9341. The controllers are in
 [`mipidsi::models`](https://github.com/almindor/mipidsi/tree/3bf5c6bd14e7cdfa3e3fffd94e0fdccbb416acae/src/models),
 at the revision that the root `Cargo.toml` pins.
 
-`firmware::panel` is for one panel, so give the board its own panel module. This
+If the bus sends the draw buffers with DMA, `firmware::panel::start_landscape`
+starts the panel: see [`screen.rs`](../examples/boards/esp32-2432s028r/src/firmware/screen.rs)
+of the ESP32-2432S028R. For another bus, give the board its own panel module. This
 example is for an ST7789 panel of 320 x 240 pixels in landscape. Set `DENSITY`
 for your panel: the user interface scales its controls with it, and assumes 130
 dots per inch without it. The fonts do not scale. If the text is too small, set
@@ -942,7 +948,7 @@ mise -E ci run ci:quality-extra
 |---|---|---|---|
 | `examples/boards/BOARD/` | Yes | Yes | |
 | `Cargo.toml`, `Cargo.lock` | Yes | | |
-| `tools/dev/build_espressif_image.sh` | Yes | | For verified HTTPS |
+| `tools/dev/build_espressif_image.sh`, or `image.sh` of the board | Yes | | For verified HTTPS |
 | `mise.toml` | `build:`, `flash:` | Test features of a new driver | `image:` |
 | `.github/workflows/boards.yml`, `tools/ci/size_budgets.toml` | Yes | | For versioned releases |
 | `examples/boards/README.md` | Yes | | |
