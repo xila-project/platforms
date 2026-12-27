@@ -529,6 +529,7 @@ trap 'rm -rf -- "$staging"' EXIT
 eval "set -- ${usage_fs_image_arguments:-}"
 cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
   --layout raw --block-size 4096 --bundle headless --bundles-dir "$staging" "$@"
+cargo run --locked -p xila-fs-image --bin first_start -- "$staging/storage.img"
 python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''
@@ -563,6 +564,7 @@ fi
 eval "set -- ${usage_fs_image_arguments:-}"
 cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
   --layout raw --block-size 4096 --bundle wt32-sc01 --bundles-dir "$bundles" "$@"
+cargo run --locked -p xila-fs-image --bin first_start -- "$staging/storage.img"
 python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''
@@ -602,6 +604,7 @@ fi
 eval "set -- ${usage_fs_image_arguments:-}"
 cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
   --layout raw --block-size 4096 --bundle "$profile" --bundles-dir "$bundles" "$@"
+cargo run --locked -p xila-fs-image --bin first_start -- "$staging/storage.img"
 python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/storage.img"
 '''

@@ -477,10 +477,7 @@ mod tests {
     #[test]
     fn wt32_sc01_profile_seeds_the_native_application_shortcuts() {
         let profile = profile("wt32-sc01", NativeRuntime::host()).unwrap();
-        assert_eq!(
-            profile.applications,
-            ["calculator", "digits", "hardware_lab"]
-        );
+        assert_eq!(profile.applications, ["calculator", "digits"]);
         let shortcut_names: Vec<&str> = profile
             .shortcuts
             .iter()
@@ -514,10 +511,7 @@ mod tests {
             .and_then(|value| usize::from_str_radix(value, 16).ok())
             .unwrap();
         assert_eq!(capacity, 0xD0000);
-        assert_eq!(
-            profile.applications,
-            ["calculator", "digits", "hardware_lab"]
-        );
+        assert_eq!(profile.applications, ["calculator", "digits"]);
         assert_eq!(profile.shortcuts.len(), 4);
 
         // Next to the test executable, in the target directory: `/tmp` can be a

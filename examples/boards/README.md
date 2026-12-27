@@ -921,13 +921,20 @@ The default application image uses 2,125,600 bytes and leaves 1,151,200 bytes
 free in the factory partition (measured 2026-12-13 with the WAMR classic engine
 as the default on main at 834e1f30, Core 168409e9 and Applications c130b25d;
 the Wasmi fallback build of the same features uses 2,821,664 bytes). The two
-signed bundles have 244,122 bytes of
+signed bundles have 252,484 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
-fits the 851,968-byte storage partition with 44 free blocks of 4096 bytes. Tile
-Merge would use 21 of them and Serpent 24. Both games together do not fit, so
-the seed leaves them out
-([#411](https://github.com/xila-project/platforms/issues/411)). The installer lets users
-install packages on the board. The official registry and the official packages
+has 208 blocks of 4096 bytes. After the first start and the first account, 34
+blocks are free. The first launch of the two applications takes 18 of them.
+The space is sufficient for one account. For a second account, only one of the
+two applications starts.
+Hardware Lab takes 27 blocks, and with it no application starts
+([#853](https://github.com/xila-project/platforms/issues/853)). Tile Merge takes
+23 and Serpent 26, so the seed leaves these games out too
+([#411](https://github.com/xila-project/platforms/issues/411)). The task checks this space, see
+[Space for the first use](../../tools/fs_image/README.md#space-for-the-first-use).
+The installer lets users install packages on the board. An installation needs
+more space than the installed files: 52 free blocks were not sufficient for
+Calculator (95,744 bytes). Remove a seeded application first. The official registry and the official packages
 use Ed25519 plus SLH-DSA-SHA2-128s hybrid keys. The default features of the
 WT32-SC01 and WT32-SC01 Plus include `package-slh-dsa-sha2-128s`, which verifies
 them

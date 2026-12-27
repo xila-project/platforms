@@ -247,6 +247,7 @@ staging=$(mktemp -d "$output/.image.XXXXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$partition_size" \
   --layout raw --block-size 4096 --bundle nano-33-ble --bundles-dir "$staging"
+cargo run --locked -p xila-fs-image --bin first_start -- "$staging/storage.img"
 python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
   "$staging/storage.img" "$output/seed.img"
 '''
