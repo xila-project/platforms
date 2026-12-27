@@ -121,6 +121,7 @@ jobs:
           name: elf-nano-33-ble
           path: target/elf/nano-33-ble.elf
           if-no-files-found: error
+          retention-days: 30
       - name: "Build | Component inventory of the release files"
         run: mise run release:inventory nano-33-ble --output target/inventory
       - name: "Report | Upload component inventory"
@@ -216,6 +217,7 @@ jobs:
           name: elf-${{ env.BOARD }}
           path: target/elf/${{ env.BOARD }}.elf
           if-no-files-found: error
+          retention-days: 30
       - name: "Build | Component inventory of the release files"
         if: env.RELEASE
         run: mise run release:inventory ${{ env.BOARD }} --output target/inventory

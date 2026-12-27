@@ -19,7 +19,8 @@ def release_elf(board, output, root):
 
     espflash puts the digest of the ELF file into an Espressif image, and a
     crash report holds the same digest. Check it: a later build of the board
-    can replace the ELF file.
+    can replace the ELF file. The image of the Arduino Nano 33 BLE holds no
+    digest, so its ELF file is copied without a check.
     """
     budget = tomllib.loads((root / "tools/ci/size_budgets.toml").read_text())["board"][board]
     cargo_target = os.environ.get("CARGO_TARGET_DIR", "target")

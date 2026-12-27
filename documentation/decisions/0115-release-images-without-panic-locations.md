@@ -28,10 +28,16 @@ wrote only the message.
   message, at most 16. All builds write it, so the tests cover the code of the
   releases. The stack walk of the crash report moved to
   `drivers_espressif::backtrace`, and both use it.
+- The walk for the message reads only the internal data RAM, which holds the
+  stacks of both cores, of the Wi-Fi threads and of the native programs. Each
+  step must move toward the end of this RAM. A damaged stack thus stops the walk
+  and causes no second fault. The crash report keeps the bounds of its stack,
+  because it also copies the stack.
 - `mise run release:elf BOARD` copies the ELF file of the built image. For an
   Espressif image, it checks that the image holds the SHA-256 digest of the ELF
   file. Each development pre-release publishes `BOARD.elf` for each board. The
-  Boards workflow uploads it as the artifact `elf-BOARD`.
+  Boards workflow uploads the artifact `elf-BOARD` for the three boards of a Xila
+  version release: `nano-33-ble`, `wt32-sc01` and `wt32-sc01-plus`.
 - The jobs that report the size of the ESP32 and ESP32-S3 generic boards build as
   the releases do, so the size report describes the published images.
 
@@ -45,10 +51,10 @@ gives the procedure.
 
   | Board | Image before | Image after | Image change | Code and data change |
   | --- | ---: | ---: | ---: | ---: |
-  | ESP32 generic | 1,257,744 | 1,193,760 | -63,984 | -42,088 |
-  | ESP32-S3 generic | 1,794,912 | 1,728,960 | -65,952 | -65,956 |
-  | WT32-SC01 | 2,085,392 | 2,052,240 | -33,152 | -57,840 |
-  | WT32-SC01 Plus | 2,813,072 | 2,724,080 | -88,992 | -88,996 |
+  | ESP32 generic | 1,257,744 | 1,193,680 | -64,064 | -42,176 |
+  | ESP32-S3 generic | 1,794,912 | 1,728,880 | -66,032 | -66,044 |
+  | WT32-SC01 | 2,085,392 | 2,052,144 | -33,248 | -57,932 |
+  | WT32-SC01 Plus | 2,813,072 | 2,724,192 | -88,880 | -88,888 |
 
   The last column is the sum of the sections that the image loads. The two
   changes differ on the ESP32, because the image has padding to the pages of
@@ -85,11 +91,9 @@ gives the procedure.
   build. A rebuild of the commit on another machine can give other addresses.
 - 0050 states that the release files hold only binary images. They now also hold
   ELF files.
-- A panic on the stack of a native program gives one address, because the walk
-  stays in the main stack.
 - The release of a Xila version is assembled in the workspace repository
   (`scripts/release/assemble.py`), which accepts only known files. It must
-  download the `elf-BOARD` artifacts before version 0.1.
+  download the three `elf-BOARD` artifacts before version 0.1.
 
 ## References
 

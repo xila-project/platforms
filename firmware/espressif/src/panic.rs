@@ -47,11 +47,11 @@ impl fmt::Display for Backtrace {
             "\r\nBacktrace: {:#x}",
             link_register.saturating_sub(3)
         )?;
-        // On a coroutine stack, the line has only the first address.
-        let bounds = backtrace::main_stack_bounds();
-        // SAFETY: The bounds cover the main stack of this core, and the frame
-        // of the captured registers is active until the restart.
-        let calls = unsafe { backtrace::calls(stack_pointer, bounds) };
+        // The panic can come from any stack: a Wi-Fi thread, the second core or
+        // a native program. The bounds are thus the memory of all the stacks.
+        // SAFETY: The internal data RAM is readable, and the frame of the
+        // captured registers is active until the restart.
+        let calls = unsafe { backtrace::calls(stack_pointer, backtrace::INTERNAL_DATA_RAM) };
         for address in calls.take(Self::MAXIMUM_CALLS - 1) {
             write!(formatter, " {address:#x}")?;
         }

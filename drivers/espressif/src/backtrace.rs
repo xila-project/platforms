@@ -83,11 +83,23 @@ pub fn main_stack_bounds() -> Range<usize> {
     end..start
 }
 
+/// The internal data RAM of the chip, which holds every stack: the stacks of
+/// both cores, the Wi-Fi threads and the native programs.
+///
+/// All of it is readable at any time, so a walk inside it causes no fault, also
+/// when a stack is damaged. The range ends before the memory that the ESP32-S3
+/// can use as its data cache.
+pub const INTERNAL_DATA_RAM: Range<usize> = if cfg!(feature = "esp32") {
+    0x3ffa_e000..0x4000_0000
+} else {
+    0x3fc8_8000..0x3fcf_0000
+};
+
 /// Read the return address and previous stack pointer from the base save area.
-/// A frame must lie in the active stack and its caller must move toward the end.
+/// A frame must lie in the bounds and its caller must move toward the end.
 ///
 /// # Safety
-/// The bounds must cover readable memory on the calling core's active stack.
+/// The bounds must cover readable memory.
 unsafe fn caller(stack_pointer: usize, bounds: &Range<usize>) -> Option<(usize, usize)> {
     let base = stack_pointer.checked_sub(16)?;
     if base < bounds.start || stack_pointer > bounds.end || !stack_pointer.is_multiple_of(16) {
@@ -116,10 +128,11 @@ unsafe fn caller(stack_pointer: usize, bounds: &Range<usize>) -> Option<(usize, 
 }
 
 /// The addresses of the calls above the frame at `stack_pointer`, inner first.
-/// The walk stops at the first frame that is not in `bounds`.
+/// The walk stops at the first frame that is not in `bounds`. Each step moves
+/// toward the end of the bounds, so the walk always ends.
 ///
 /// # Safety
-/// The bounds must cover readable memory on the calling core's active stack.
+/// The bounds must cover readable memory.
 /// The frame at `stack_pointer` must stay active while the iterator is in use.
 pub unsafe fn calls(mut stack_pointer: usize, bounds: Range<usize>) -> impl Iterator<Item = usize> {
     core::iter::from_fn(move || {
