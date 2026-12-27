@@ -159,8 +159,9 @@ counts. The HardFault handler uses the main stack again from its top, so it
 does not write over the heap. With `crash-report`, the message is `stack
 overflow`. It gives the address only when the exception frame fitted above the
 limit: 32 bytes, or 104 bytes after the use of the floating-point unit. A panic
-removes the limit, so that its message is complete when the stack is almost
-full. The message can then write over the end of the heap before the reset.
+or an unexpected interrupt removes the limit, so that its message is complete
+when the stack is almost full. The message can then write over the end of the
+heap before the reset.
 
 ## Features
 
