@@ -61,7 +61,7 @@ For the text interface, add the option --terminal. For the other options, add
 the option --help.
 {network}
 LICENSE.txt is the license of Xila. THIRD-PARTY-LICENSES.txt holds the license
-texts of the other components.
+texts of the other components, and names the components without a text.
 """
 
 

@@ -27,7 +27,7 @@ SUFFIX = ".exe" if sys.platform == "win32" else ""
 
 
 def height(element: dict) -> int:
-    return element["bounds"][3] - element["bounds"][1]
+    return element["bounds"][3] - element["bounds"][1] if element else 0
 
 
 class Session:
@@ -102,19 +102,18 @@ class Session:
             self.host.character(character)
             time.sleep(0.03)
 
-    def terminal(self) -> dict:
-        """Return the label of Terminal with the commands and their output, or an empty one."""
+    def terminal(self) -> dict | None:
+        """Return the label of Terminal with the commands and their output."""
         for element in (self.debug("ui-tree") or {"elements": []})["elements"]:
             if element["role"] == "lv_label" and f"{USER}@" in (element["text"] or ""):
                 return element
-        return {"text": "", "bounds": [0, 0, 0, 0]}
 
     def prompt(self, what: str, condition=lambda text: True) -> int:
         """Wait until the output ends with a prompt and return its height. Short outputs only:
         the interface tree holds only the first 512 bytes of a text."""
         def shown():
             output = self.terminal()
-            if output["text"].endswith("$ ") and condition(output["text"]):
+            if output and output["text"].endswith("$ ") and condition(output["text"]):
                 return height(output)
 
         return self.wait_for(what, shown)
@@ -141,7 +140,7 @@ class Session:
 
         def stable():
             reads.append(self.terminal())
-            return reads[-1] if reads[-2] and reads[-1]["bounds"] == reads[-2]["bounds"] else None
+            return reads[-1] if all(reads[-2:]) and reads[-1]["bounds"] == reads[-2]["bounds"] else None
 
         return self.wait_for("a stable output", stable)
 
@@ -191,11 +190,11 @@ def first_run(session: Session) -> None:
         before = height(session.stable_terminal())
         session.enter(LIST)
         session.wait_for("one more list", lambda: height(session.terminal()) >= before + added)
-    top = session.stable_terminal()["bounds"][1]
+    output = session.stable_terminal()
     session.host.move(RESOLUTION[0] // 2, RESOLUTION[1] // 2)
     session.host.wheel(5)
     # A wheel step away from the user shows earlier lines: the output moves down.
-    session.wait_for("the earlier lines", lambda: session.terminal()["bounds"][1] > top, 30)
+    session.wait_for("the earlier lines", lambda: (session.terminal() or output)["bounds"][1] > output["bounds"][1], 30)
     session.screenshot("4-terminal-after-wheel")
     session.show_desk()
 

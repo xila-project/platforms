@@ -30,7 +30,7 @@ SOURCE_SUFFIXES = {".c", ".h", ".py", ".rs", ".sh"}
 # a name only after a check that the source of the component holds no license
 # or notice file. The output lists these components with their reason.
 EXCEPTIONS = {
-    "The published package and its repository hold no license or notice file.": """
+    "The package and its repository, at the commit of the release, hold no license or notice file.": """
         dispatch hexf-parse portable_atomic_enum sdio ultraviolet
     """.split(),
     "The application bundle holds no license file of its own.": """
