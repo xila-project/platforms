@@ -35,10 +35,10 @@ compiler flags that keep local source paths out of the image
 
 ## Board serial helpers
 
-All three helpers talk to the board's UART console (115200 baud, 8N1, raw)
-over a USB-to-UART bridge on the host, using only the standard library
-(`termios`, and `fcntl` for the modem lines), no pyserial or other
-dependency. Each helper restores the port's settings when it exits. Linux only.
+Both helpers talk to the board's UART console (115200 baud, 8N1, raw) over a
+USB-to-UART bridge on the host, using only the standard library (`termios`), no
+pyserial or other dependency. Each helper restores the port's settings when it
+exits. Linux only.
 
 ### `serial_shell.py` - run commands in the board's serial shell
 
@@ -65,18 +65,18 @@ Start the helper before the board prints the user name prompt. If the board has
 already printed that prompt before the port opens, reset the board with the
 port open.
 
-### `esp32_reset_capture.py` - reset an ESP32 and capture its boot log
+### Reset a board and capture its boot log
 
-Resets the chip through the RTS line of the USB-to-UART bridge and prints
-the boot log. It works for any ESP32 behind a bridge that follows the
-classic auto-reset circuit (RTS wired to EN, DTR wired to GPIO0): RTS is
-asserted to hold the chip in reset while DTR is lowered to keep GPIO0 high
-(normal boot), then RTS is released and the UART output is captured for the
-given number of seconds.
+nanoflash resets the board through its bootloader and then prints what the
+board sends. Give the manifest of the board and its port:
 
 ```sh
-python3 tools/dev/esp32_reset_capture.py /dev/ttyUSB0 5
+nanoflash monitor --board examples/boards/wt32-sc01/manifest.toml \
+  --port /dev/ttyUSB0 --reset --timeout 5s
 ```
+
+nanoflash opens the port again after the reset, so the first bytes of the ROM
+boot log can be lost.
 
 ### Provision Wi-Fi with `provision_wifi.py`
 
