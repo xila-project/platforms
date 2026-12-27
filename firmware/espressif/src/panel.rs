@@ -192,9 +192,17 @@ fn initialize_touch(
         },
     );
     Delay::new().delay_millis(TOUCH_START_MILLISECONDS);
-    let (chip, vendor) = controller.identifiers().map_err(|error| {
-        format!("the FT6336U touch controller does not answer at {FT6336_ADDRESS:#04x} ({error:?})")
-    })?;
+    // A reset of the chip does not reset the controller. If the reset interrupts
+    // a read, the controller holds the data line low and the first transfer can
+    // time out. The I²C driver then clears the bus, so one more attempt is enough.
+    let (chip, vendor) = controller
+        .identifiers()
+        .or_else(|_| controller.identifiers())
+        .map_err(|error| {
+            format!(
+                "the FT6336U touch controller does not answer at {FT6336_ADDRESS:#04x} ({error:?})"
+            )
+        })?;
     let touch: &'static Touch = Box::leak(Box::new(TouchInputDevice::new(controller)));
     Ok((touch, (chip, vendor)))
 }
