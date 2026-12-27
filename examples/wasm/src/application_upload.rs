@@ -20,8 +20,7 @@ use xila::{
     virtual_file_system::{File, VirtualFileSystem, mount_static},
 };
 use xila_package_manifest::{
-    self as package_manifest, IndexedManifest, MANIFEST_PATH, MAX_MANIFEST_BYTES,
-    MAX_SHORTCUT_BYTES, Manifest,
+    IndexedManifest, MANIFEST_PATH, MAX_MANIFEST_BYTES, MAX_SHORTCUT_BYTES, Manifest,
 };
 use xila_package_reader::StreamingVerifier;
 
