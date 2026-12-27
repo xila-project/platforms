@@ -503,6 +503,62 @@ async fn the_http_device_requests_http_urls() {
     assert_eq!(call(&mock, 0, "url"), "http://localhost:8080/ping");
 }
 
+/// Read the body of a server that sends `parts` parts of `size` bytes, each
+/// after `server` milliseconds, to a program that reads `program` milliseconds
+/// late. A replaced clock gives the times, thus the test does not wait.
+async fn read_paced(parts: u32, size: usize, server: u32, program: u32) -> Result<usize> {
+    let mock = mock();
+    handler(
+        &mock,
+        &format!(
+            "() => {{
+                mock.time = 0;
+                performance.now = () => mock.time;
+                let sent = 0;
+                return new Response(new ReadableStream({{
+                    pull(controller) {{
+                        mock.time += {server};
+                        if (sent++ < {parts}) controller.enqueue(new Uint8Array({size}));
+                        else controller.close();
+                    }},
+                }}, {{ highWaterMark: 0 }}));
+            }}"
+        ),
+    );
+    let device = HttpClientDevice::HTTPS;
+    let mut context = open(&device);
+    write(&device, &mut context, GET).unwrap();
+    let mut buffer = vec![0; 4096];
+    read(&device, &mut context, &mut buffer).await.unwrap();
+    let mut received = 0;
+    let result = loop {
+        match read(&device, &mut context, &mut buffer).await {
+            Ok(0) => break Ok(received),
+            Ok(count) => received += count,
+            Err(error) => break Err(error),
+        }
+        let time = field(&mock, "time").as_f64().unwrap() + f64::from(program);
+        Reflect::set(&mock, &"time".into(), &time.into()).unwrap();
+    };
+    Function::new_no_args("delete performance.now")
+        .call0(&JsValue::NULL)
+        .unwrap();
+    result
+}
+
+#[wasm_bindgen_test]
+async fn the_complete_body_has_a_time_limit() {
+    // One byte in 14 seconds: each read is in its own limit.
+    assert_eq!(read_paced(10, 1, 14_000, 0).await, Err(Kind::TimedOut));
+    // Each received 1,024 bytes give one more second.
+    assert_eq!(read_paced(100, 2048, 1_000, 0).await, Ok(100 * 2048));
+}
+
+#[wasm_bindgen_test]
+async fn the_time_of_the_program_does_not_use_the_body_limit() {
+    assert_eq!(read_paced(10, 1, 1_000, 60_000).await, Ok(10));
+}
+
 async fn yield_microtasks() {
     for _ in 0..4 {
         JsFuture::from(js_sys::Promise::resolve(&JsValue::NULL))

@@ -6,6 +6,10 @@
 //! return `Poll::Pending` while the browser works, so a guest's synchronous
 //! loop with a timeout keeps running and the main thread is never blocked.
 //!
+//! The head has 15 seconds. Each read of the body has 15 seconds, and the
+//! complete body has the limit of the native devices (`body_time`). Only the
+//! time of the reads counts.
+//!
 //! Memory is bounded: the head is copied once (at most 8 KiB, like the native
 //! response buffer) and the body is pulled from the browser's stream one chunk
 //! at a time, only when the guest asks for more. A chunk lives in the JavaScript
@@ -24,6 +28,7 @@ mod response;
 use ::alloc::boxed::Box;
 use alloc::{rc::Rc, vec::Vec};
 use core::cell::RefCell;
+use drivers_shared::devices::{BODY_TIME_SECONDS, body_time};
 use file_system::{
     BaseOperations, CharacterDevice, Context, MountOperations, Size, WaitQueue, Waiter,
 };
@@ -34,6 +39,8 @@ use web_sys::{AbortController, ReadableStreamDefaultReader, Url};
 
 /// Native devices wait 15 seconds for each network operation.
 const IO_TIMEOUT_MS: u32 = 15_000;
+/// Time for the body, before the time for its received bytes.
+const BODY_TIME_MS: u64 = BODY_TIME_SECONDS * 1000;
 
 enum Phase {
     Idle,
@@ -48,6 +55,8 @@ struct Exchange {
     generation: u64,
     phase: Phase,
     timeout_ms: u32,
+    /// Time that the reads of the body can still use.
+    body_time_ms: u64,
     head: Vec<u8>,
     head_cursor: usize,
     chunk: Option<(Uint8Array, u32)>,
@@ -70,6 +79,7 @@ impl Exchange {
             generation: 0,
             phase: Phase::Idle,
             timeout_ms,
+            body_time_ms: BODY_TIME_MS,
             head: Vec::new(),
             head_cursor: 0,
             chunk: None,
@@ -86,6 +96,7 @@ impl Exchange {
         if let Some(controller) = self.controller.take() {
             controller.abort();
         }
+        self.body_time_ms = BODY_TIME_MS;
         self.head = Vec::new();
         self.head_cursor = 0;
         self.chunk = None;
@@ -160,10 +171,20 @@ fn start_read(shared: &Shared, exchange: &mut Exchange) {
     };
     exchange.reading = true;
     let generation = exchange.generation;
-    let timeout_ms = exchange.timeout_ms;
+    // Only the time of this read counts against the body: the program can read
+    // as late as it wants.
+    let time_left = exchange.body_time_ms;
+    let timeout_ms = u64::from(exchange.timeout_ms).min(time_left) as u32;
     let shared = Rc::downgrade(shared);
     spawn_local(async move {
-        let result = fetch::read_chunk(&reader, &controller, timeout_ms).await;
+        let start = fetch::now();
+        // A ready chunk wins against the timer, thus check the limit first.
+        let result = if time_left == 0 {
+            Err(Kind::TimedOut)
+        } else {
+            fetch::read_chunk(&reader, &controller, timeout_ms).await
+        };
+        let elapsed = (fetch::now() - start) as u64;
         let Some(shared) = shared.upgrade() else {
             return;
         };
@@ -174,7 +195,12 @@ fn start_read(shared: &Shared, exchange: &mut Exchange) {
             } else {
                 exchange.reading = false;
                 match result {
-                    Ok(Some(chunk)) => exchange.chunk = Some((chunk, 0)),
+                    Ok(Some(chunk)) => {
+                        exchange.body_time_ms = time_left
+                            .saturating_add(body_time(chunk.length() as usize, 1000))
+                            .saturating_sub(elapsed);
+                        exchange.chunk = Some((chunk, 0));
+                    }
                     Ok(None) => exchange.body_done = true,
                     Err(error) => exchange.fail(error),
                 }

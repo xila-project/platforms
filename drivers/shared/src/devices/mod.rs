@@ -1,6 +1,8 @@
 #[cfg(feature = "display-mipidsi")]
 pub mod display;
 #[cfg(feature = "network")]
+mod http_body_time;
+#[cfg(feature = "network")]
 mod http_client;
 #[cfg(feature = "network")]
 mod http_common;
@@ -31,6 +33,8 @@ pub mod virtual_gpio;
 #[cfg(feature = "pointer_wheel")]
 mod wheel_steps;
 
+#[cfg(feature = "network")]
+pub use http_body_time::*;
 #[cfg(feature = "network")]
 pub use http_client::*;
 #[cfg(feature = "transport_layer_security")]

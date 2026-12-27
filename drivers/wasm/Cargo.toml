@@ -24,7 +24,7 @@ embassy-sync = { workspace = true }
 portable-atomic-util = { workspace = true }
 file_system = { workspace = true }
 io_error.workspace = true
-drivers_shared = { workspace = true, features = ["input-queue"] }
+drivers_shared = { workspace = true, features = ["input-queue", "network"] }
 time = { workspace = true }
 audio = { workspace = true, optional = true }
 nanoaudio-web = { workspace = true, optional = true }
