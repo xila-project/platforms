@@ -134,7 +134,8 @@ mod tests {
     #[test]
     fn taking_a_command_wipes_the_slot() {
         let mut input = Input::new();
-        let frame = Packet::new(3, &[1, 9, 1, b'x', 6, b's', b'e', b'c', b'r', b'e', b't']);
+        // A WPA2 passphrase has at least 8 characters.
+        let frame = Packet::new(3, b"\x01\x0b\x01x\x08password");
         assert!(accept(&mut input, frame.as_bytes(), 0).0);
 
         let (command, _) = input.poll(|| 0, |_| panic!("unexpected terminal byte"));
