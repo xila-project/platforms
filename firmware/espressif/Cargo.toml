@@ -259,8 +259,10 @@ debug-log = ["drivers_espressif/debug-log"]
 # Logs the name of each task that holds its executor for more than 5 ms in one
 # poll (platforms#591).
 long-poll-log = ["drivers_shared/long-poll-log"]
-# CDC-ACM console and USB device status node (ESP32-S3).
-usb-serial = ["drivers_espressif/usb-serial", "drivers_peripherals/usb-device"]
+# CDC-ACM console (ESP32-S3).
+usb-serial = ["drivers_espressif/usb-serial"]
+# The status node of the USB device at `/devices/usb/usb0`.
+usb-device-status = ["usb-serial", "drivers_peripherals/usb-device"]
 # Human interface emulation over USB: the board provides a composite USB device
 # (CDC-ACM console plus HID keyboard, media remote, mouse and system control) on
 # the USB OTG controller, mounted at `/devices/human_interface/emulation`.

@@ -212,8 +212,7 @@ them:
   reset the board into download mode over this controller.
 - With the `usb-serial` feature: the PHY is given to the USB OTG controller,
   and the console runs over a CDC-ACM interface (`1209:0001`, product
-  `Xila USB console`). The status of the bus is readable at
-  `/devices/usb/usb0`.
+  `Xila USB console`).
 - With the `usb-human-interface` feature: the PHY is given to the USB OTG
   controller, and one composite USB device carries both the console (CDC-ACM)
   and the human interface emulation (HID). The feature includes `usb-serial`.
@@ -221,9 +220,12 @@ them:
   control toward the computer it is plugged into, and applications drive it
   through `/devices/human_interface/emulation`.
 
-Both features are off by default: the default firmware keeps the USB
+The `usb-device-status` feature adds a node at `/devices/usb/usb0` that gives
+the status of the bus. It includes `usb-serial`.
+
+All these features are off by default: the default firmware keeps the USB
 Serial/JTAG console. The instructions below to enter download mode and to
-return to the default firmware apply to both features.
+return to the default firmware apply to all of them.
 
 Build as usual, with the feature:
 
@@ -280,8 +282,8 @@ Limits of both features:
     report, and the image has no `crash` command. Read the message with a
     terminal on the USB Serial/JTAG port. The message is lost if the terminal
     does not open the port in this time.
-- esp-hal forces VBUSVALID, so the `ENABLED` bit of `/devices/usb/usb0` is
-  always set while the firmware runs. A removed cable shows as `SUSPENDED`.
+- esp-hal forces VBUSVALID, so the `ENABLED` bit of `/devices/usb/usb0`
+  (feature `usb-device-status`) is always set while the firmware runs. A removed cable shows as `SUSPENDED`.
 
 Limits of the human interface emulation:
 
@@ -535,6 +537,13 @@ Use `GET_SLEEP_POLICY`, `SET_SLEEP_POLICY` and `GET_STATISTICS` on
 at run time. `SET_SLEEP_POLICY` requires write access and changes the policy
 until the next restart. `GET_WAKE` and `SET_WAKE` return `Unsupported`
 because the board has no configurable wake sources.
+
+With `usb-serial`, the USB device holds a sleep lock from a bus reset, a
+configuration or a resume until a suspend or a power removal. A removed cable
+shows as a suspend. The timer is the only wake source. A cable that you plug in
+during light sleep can thus fail to enumerate, and a resume of the host can be
+missed ([platforms#565](https://github.com/xila-project/platforms/issues/565)).
+No test on a board shows this behaviour yet.
 
 Light sleep does not occur after the first Wi-Fi start, also when the radio is
 off again. The scheduler deadlines are not yet preserved across light sleep
