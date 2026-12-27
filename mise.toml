@@ -166,6 +166,15 @@ CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-stm32f746g-discover
 """
 extends = "cortex-m-rust"
 
+[tasks."flash:stm32f746g-discovery"]
+description = "Build and flash the STM32F746G-DISCO firmware with probe-rs"
+depends = ["release:stm32f746g-discovery-image"]
+run = """
+set -eu
+probe-rs download --chip STM32F746NGHx --verify target/release-artifacts/stm32f746g-discovery.elf
+probe-rs reset --chip STM32F746NGHx
+"""
+
 [tasks."release:stm32f746g-discovery-image"]
 description = "Export the STM32F746G-DISCO firmware as ELF and raw images"
 depends = ["build:stm32f746g-discovery"]

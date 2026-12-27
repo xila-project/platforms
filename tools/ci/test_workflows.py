@@ -145,7 +145,9 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 'NANOFLASH_ARGUMENTS': str(arguments),
                 'LAYOUT_CHECK_ARGUMENTS': str(check),
             }
-            for name in sorted(name for name in tasks if name.startswith('flash:')):
+            # Only the nanoflash tasks: the STM32F746G-DISCO task uses probe-rs.
+            for name in sorted(name for name, task in tasks.items()
+                               if name.startswith('flash:') and 'nanoflash ' in task['run']):
                 arguments.unlink(missing_ok=True)
                 check.unlink(missing_ok=True)
                 subprocess.run(['sh', '-eu', '-c', tasks[name]['run']], check=True,

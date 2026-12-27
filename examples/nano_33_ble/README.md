@@ -9,7 +9,8 @@ mise run flash:nano-33-ble
 ```
 
 builds the firmware and writes it through the Arduino bootloader, which stays
-in place. Then open the serial port the board presents (any speed), for example
+in place. `cargo run` cannot flash this board: the target has no Cargo runner.
+Then open the serial port the board presents (any speed), for example
 `picocom /dev/ttyACM0`. On a fresh file system, choose a user name and enter and
 confirm a password. On an existing file system, use your saved credentials.
 
