@@ -917,9 +917,11 @@ signed bundles have 252,484 bytes of
 extracted content, including their hybrid signatures. The seeded LittleFS image
 has 208 blocks of 4096 bytes. After the first start and the first account, 34
 blocks are free. The first launch of the two applications takes 18 of them.
-Hardware Lab takes 26 blocks, and with it no application starts
+The space is sufficient for one account. For a second account, only one of the
+two applications starts.
+Hardware Lab takes 27 blocks, and with it no application starts
 ([#853](https://github.com/xila-project/platforms/issues/853)). Tile Merge takes
-22 and Serpent 25, so the seed leaves these games out too
+23 and Serpent 26, so the seed leaves these games out too
 ([#411](https://github.com/xila-project/platforms/issues/411)). The task checks this space, see
 [Space for the first use](../../tools/fs_image/README.md#space-for-the-first-use).
 The installer lets users install packages on the board. An installation needs

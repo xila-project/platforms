@@ -83,20 +83,17 @@ account. The first launch of an application needs 8 to 10 blocks for its
 directories, so the applications stopped with `No space left`
 ([platforms#853](https://github.com/xila-project/platforms/issues/853)).
 
-Free blocks of 4,096 bytes, measured with `first_start` on the image of the
-released applications:
+With the application releases of 2026-12-27, Hardware Lab takes 27 blocks of
+4,096 bytes. The image with it leaves 7 free blocks after the first account, and
+the image without it leaves 34. Each `image:` task of a board now runs
+`first_start`, which measures this space. The numbers of all images are in
+[Space for the first use](../../tools/fs_image/README.md#space-for-the-first-use).
+A larger storage partition would take flash memory from the firmware.
 
-| Image | Blocks | After the first account | After the first launch of each application |
-| --- | ---: | ---: | ---: |
-| WT32-SC01 with Hardware Lab | 208 | 8 | No application starts |
-| WT32-SC01 without Hardware Lab | 208 | 34 | 16 |
-| WT32-SC01 Plus | 992 | 440 | 350 |
-
-The board test used the releases before these. It gave about 8 free blocks with
-Hardware Lab and 36 after its removal. `first_start` gives 9 and 36 for them. Each
-`image:` task of a board now runs this check. A larger storage partition would
-take flash memory from the firmware.
-
-To use Hardware Lab on a WT32-SC01, remove another application, then install the
-package from the official registry. An installation needs more space than the
-installed files: 52 free blocks were not sufficient for Calculator (95,744 bytes).
+To use Hardware Lab on a WT32-SC01, first remove another application. The default
+firmware of this board has no network. Use a firmware with the Cargo feature
+`development_transfer`, copy the `.xpk` archive to the board, then run
+`package install ARCHIVE`
+([procedure](../../examples/boards/README.md#install-a-package-without-a-network)).
+An installation needs more space than the installed files: 52 free blocks were not
+sufficient for Calculator (95,744 bytes).
