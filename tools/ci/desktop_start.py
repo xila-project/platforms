@@ -190,11 +190,11 @@ def first_run(session: Session) -> None:
         before = height(session.stable_terminal())
         session.enter(LIST)
         session.wait_for("one more list", lambda: height(session.terminal()) >= before + added)
-    output = session.stable_terminal()
-    session.host.move(RESOLUTION[0] // 2, RESOLUTION[1] // 2)
-    session.host.wheel(5)
-    # A wheel step away from the user shows earlier lines: the output moves down.
-    session.wait_for("the earlier lines", lambda: (session.terminal() or output)["bounds"][1] > output["bounds"][1], 30)
+    top = session.stable_terminal()["bounds"][1]
+    # Click first: Windows can give a wheel step to Xila before the movement of the pointer.
+    session.press(RESOLUTION[0] // 2, RESOLUTION[1] // 2)
+    session.host.wheel(5)  # Away from the user: the output moves down and stays there.
+    session.wait_for("the earlier lines", lambda: session.stable_terminal()["bounds"][1] > top, 30)
     session.screenshot("4-terminal-after-wheel")
     session.show_desk()
 
