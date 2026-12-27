@@ -155,8 +155,13 @@ of the boot ROM, which also uses the watchdog.
 
 The stack limit register (MSPLIM) stops a stack overflow at the end of the
 heap. The overflow is then a hard fault: the board resets and the crash
-counts. The HardFault handler ignores the limit (`CCR.STKOFHFNMIGN`), so it
-uses some bytes at the end of the heap before the reset.
+counts. The HardFault handler uses the main stack again from its top, so it
+does not write over the heap. With `crash-report`, the message is `stack
+overflow`. It gives the address only when the exception frame fitted above the
+limit: 32 bytes, or 104 bytes after the use of the floating-point unit. A panic
+or an unexpected interrupt removes the limit, so that its message is complete
+when the stack is almost full. The message can then write over the end of the
+heap before the reset.
 
 ## Features
 

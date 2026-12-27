@@ -113,7 +113,8 @@ fn save_crash_message(arguments: fmt::Arguments) {
     }
 }
 
-/// Enters the USB boot mode after [`CRASH_LIMIT`] consecutive crashes.
+/// Restarts the board, or enters the USB boot mode after [`CRASH_LIMIT`]
+/// consecutive crashes. The stack limit must be zero.
 fn crash(#[cfg(feature = "crash-report")] arguments: fmt::Arguments) -> ! {
     cortex_m::interrupt::disable();
     #[cfg(feature = "crash-report")]
@@ -148,55 +149,117 @@ pub fn take_crash_message(buffer: &mut [u8; CRASH_MESSAGE_SIZE]) -> Option<&str>
     })
 }
 
-/// Lets the fault handlers run after a stack overflow.
-///
-/// cortex-m-rt sets the stack limit (MSPLIM) to the end of the heap. On an
-/// overflow, the core raises a fault with the stack pointer at the limit, so
-/// the handler needs stack below it. With `CCR.STKOFHFNMIGN` set, the
-/// HardFault handler ignores the limit: it writes over the end of the heap,
-/// then resets the board. Without it, the core locks up until the watchdog
-/// (if it runs) or a power cycle resets it.
-pub fn allow_fault_handlers_past_the_stack_limit() {
-    const STKOFHFNMIGN: u32 = 1 << 10;
-    // SAFETY: a read-modify-write of CCR at the start, before any interrupt is
-    // enabled. The bit only changes how a stack limit fault is handled.
-    unsafe {
-        (*cortex_m::peripheral::SCB::PTR)
-            .ccr
-            .modify(|value| value | STKOFHFNMIGN)
-    };
-}
-
 /// Forgets the crashes counted so far: this run stayed up.
 pub fn mark_stable() {
     reset::set_scratch(CRASH_COUNT_REGISTER, 0);
 }
 
+// The stack can be almost full after a panic, a fault or an unexpected interrupt.
+// Another overflow would replace the message, or lock up the processor in a handler of
+// a fault. The three entries below thus set the stack limit to zero, which permits all
+// addresses, before they use more stack.
+
 #[panic_handler]
-fn panic(_information: &core::panic::PanicInfo) -> ! {
+fn panic(information: &core::panic::PanicInfo) -> ! {
+    // SAFETY: the board restarts, thus nothing needs the limit again.
+    unsafe { cortex_m::register::msplim::write(0) };
+    cortex_m::asm::isb();
+    report_panic(information)
+}
+
+/// Has a frame of its own, because `panic` allocates its frame before it sets the limit.
+#[inline(never)]
+fn report_panic(_information: &core::panic::PanicInfo) -> ! {
     crash(
         #[cfg(feature = "crash-report")]
         format_args!("{_information}"),
     )
 }
 
-#[cortex_m_rt::exception]
-unsafe fn HardFault(_frame: &cortex_m_rt::ExceptionFrame) -> ! {
-    crash(
-        #[cfg(feature = "crash-report")]
-        format_args!(
-            "hard fault at {:#010x} (called from {:#010x})",
-            _frame.pc(),
-            _frame.lr()
-        ),
+/// The entry of the hard fault handler. It gives the address of the exception frame and
+/// the stack limit to [`report_hard_fault`].
+///
+/// The handler uses the main stack from its top, unless the fault occurred on the main
+/// stack and at least 2 KiB of its 32 KiB are free. The frame thus stays unchanged.
+#[unsafe(naked)]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn HardFault() -> ! {
+    core::arch::naked_asm!(
+        "mrs r0, MSP",
+        "mrs r1, MSPLIM",
+        "movs r2, #0",
+        "msr MSPLIM, r2",
+        "isb",
+        "ldr r2, =_stack_start",
+        "subs r3, r2, r0",
+        "cmp.w r3, #{MAXIMUM_USE}",
+        "it hi",
+        "msrhi MSP, r2",
+        "b {report}",
+        MAXIMUM_USE = const (32 - 2) * 1024,
+        report = sym report_hard_fault,
     )
 }
 
-/// An interrupt nothing handles: a bug.
-#[cortex_m_rt::exception]
-unsafe fn DefaultHandler(_interrupt: i16) -> ! {
+/// Reports the hard fault with the exception frame at `_frame`, if the processor wrote
+/// one. `_limit` was the stack limit.
+extern "C" fn report_hard_fault(_frame: *const cortex_m_rt::ExceptionFrame, _limit: usize) -> ! {
+    #[cfg(feature = "crash-report")]
+    {
+        /// `UFSR.STKOF` in `CFSR`.
+        const STACK_OVERFLOW: u32 = 1 << 20;
+        /// `MMFSR.MSTKERR` and `BFSR.STKERR` in `CFSR`.
+        const STACKING_ERRORS: u32 = 1 << 4 | 1 << 12;
+        const RAM_START: usize = 0x2000_0000;
+        const RAM_SIZE: usize = 520 * 1024;
+        // SAFETY: a read of the fault status has no effect.
+        let status = unsafe { (*cortex_m::peripheral::SCB::PTR).cfsr.read() };
+        let is_overflow = status & STACK_OVERFLOW != 0;
+        let kind = if is_overflow {
+            "stack overflow"
+        } else {
+            "hard fault"
+        };
+        // After an overflow, a frame at the limit did not fit above it.
+        let is_written = status & STACKING_ERRORS == 0 && !(is_overflow && _frame.addr() == _limit);
+        let is_in_ram = _frame.addr().wrapping_sub(RAM_START)
+            <= RAM_SIZE - size_of::<cortex_m_rt::ExceptionFrame>();
+        if is_written && is_in_ram && _frame.is_aligned() {
+            // SAFETY: the processor wrote the frame, which is aligned and in the RAM.
+            let frame = unsafe { &*_frame };
+            crash(format_args!(
+                "{kind} at {:#010x} (called from {:#010x})",
+                frame.pc(),
+                frame.lr()
+            ))
+        }
+        crash(format_args!("{kind} (frame unavailable)"))
+    }
+    #[cfg(not(feature = "crash-report"))]
+    crash()
+}
+
+/// The entry of an interrupt that nothing handles: a bug. It is also the entry of the
+/// non-maskable interrupt.
+#[unsafe(naked)]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn DefaultHandler() -> ! {
+    core::arch::naked_asm!(
+        "movs r0, #0",
+        "msr MSPLIM, r0",
+        "isb",
+        "b {}",
+        sym report_interrupt,
+    )
+}
+
+extern "C" fn report_interrupt() -> ! {
     crash(
         #[cfg(feature = "crash-report")]
-        format_args!("unhandled interrupt {_interrupt}"),
+        format_args!("unhandled interrupt {}", {
+            // SAFETY: a read of the interrupt state has no effect.
+            let state = unsafe { (*cortex_m::peripheral::SCB::PTR).icsr.read() };
+            (state & 0x1ff) as i16 - 16
+        }),
     )
 }
