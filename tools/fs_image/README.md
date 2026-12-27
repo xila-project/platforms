@@ -104,6 +104,37 @@ mise run image:wt32-sc01-plus -- --repository example.json
 Check that the firmware of the board supports the signature suite of the
 registry. The hybrid suite needs the Cargo feature `package-slh-dsa-sha2-128s`.
 
+## Space for the first use
+
+An image that fits its partition can still leave too little space for its first
+use. Then an application stops with `No space left` at its first start. Thus
+each `image:` task of a board runs `first_start` on the new image, and stops if
+the check fails:
+
+```sh
+cargo run -p xila-fs-image --bin first_start -- target/seed/wt32-sc01/storage.img
+```
+
+The program works on a copy of the raw image in memory. It uses the code of
+Core for the first start, the first account and the directories that the first
+launch of each application makes. An application takes 8 blocks of 4096 bytes
+for them, and the first one of an account takes two more. At least 8 blocks must
+then stay free, for the first save of two small files, each in a new directory:
+two blocks for the directory, one for the file and one for the temporary copy.
+
+Free blocks of the images of 2026-12-27:
+
+| Image | Blocks | After the first account | After the first launch of each application |
+| --- | ---: | ---: | ---: |
+| `wt32-sc01` (2 applications) | 208 | 34 | 16 |
+| `wt32-sc01-plus` (11 applications) | 992 | 440 | 350 |
+| `wt32-sc01-plus-clock` (1 application) | 992 | 863 | 853 |
+| `nano-33-ble` | 112 | 27 | 27 |
+| `headless`, `esp32-s3-generic` | 240 | 155 | 155 |
+| `headless`, `esp32-c6-generic` | 368 | 283 | 283 |
+| `headless`, `esp32-generic` and `esp32-c3-generic` | 496 | 411 | 411 |
+| `headless`, `raspberry-pi-pico-2-w` | 512 | 427 | 427 |
+
 ## Profile contents
 
 Each application is seeded as a self-contained bundle at
@@ -157,7 +188,7 @@ The `wt32-sc01` and `wt32-sc01-plus`
 profiles share the Activity, File Manager, Settings and Terminal shortcuts and
 seed the official registry. The Plus profile also includes the same eleven Wasm
 applications. The classic `wt32-sc01` profile includes
-Calculator, Digits and Hardware Lab. Each board task writes a raw 4096-byte-block LittleFS image to
+Calculator and Digits. Each board task writes a raw 4096-byte-block LittleFS image to
 `target/seed/<board>/storage.img` (`seed.img` for the Nano 33 BLE), sized to
 the `storage` partition in the board's nanoflash layout
 ([`nano-33-ble`](../../examples/nano_33_ble/layout.toml), [`wt32-sc01`](../../examples/boards/wt32-sc01/layout.toml),

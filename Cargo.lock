@@ -8138,6 +8138,9 @@ dependencies = [
 name = "xila-fs-image"
 version = "0.1.0"
 dependencies = [
+ "xila",
+ "xila-drivers-shared",
+ "xila-drivers-std",
  "xila-file-system",
  "xila-little-fs",
  "xila-local-time",

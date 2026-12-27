@@ -1,4 +1,4 @@
-# 0098. Seed Hardware Lab in the browser, native and WT32 images
+# 0098. Seed Hardware Lab in the browser, native and WT32-SC01 Plus images
 
 - Status: Accepted
 - Date: 2026-12-24
@@ -47,11 +47,13 @@ the seeded package and the package of the official repository are the same.
 
 ## References
 
-- `tools/fs_image/profiles/browser.txt`, `native.txt`, `wt32-sc01.txt`, `wt32-sc01-plus.txt` and `bundles.lock.json`.
+- `tools/fs_image/profiles/browser.txt`, `native.txt`, `wt32-sc01-plus.txt` and `bundles.lock.json`.
 - `drivers/shared/src/devices/virtual_gpio.rs`.
 - `examples/wasm/README.md`, section "Hardware Lab".
 
 ## Update (2026-12-26)
+
+The update of 2026-12-27 replaces this one for the WT32-SC01.
 
 Both WT32 profiles (`wt32-sc01.txt` and `wt32-sc01-plus.txt`) now seed the
 released `dev.xila.hardware-lab` 0.1.1 bundle. Both boards enable the `gpio`
@@ -70,3 +72,31 @@ block size 4,096 bytes):
   `.xpk` archives (11 applications), 1,322,384 bytes unpacked, 350 file blocks
   (1,433,600 bytes) worst case, 642 blocks (2,629,632 bytes) free before
   LittleFS metadata.
+
+## Update (2026-12-27)
+
+The profile `wt32-sc01.txt` does not seed Hardware Lab any more. The profile
+`wt32-sc01-plus.txt` keeps it. The count of 2026-12-26 did not include the
+metadata of LittleFS, where each directory takes two blocks. On a WT32-SC01, the
+image with the three applications had about 8 free blocks after the first
+account. The first launch of an application needs 8 to 10 blocks for its
+directories, so the applications stopped with `No space left`
+([platforms#853](https://github.com/xila-project/platforms/issues/853)).
+
+Free blocks of 4,096 bytes, measured with `first_start` on the image of the
+released applications:
+
+| Image | Blocks | After the first account | After the first launch of each application |
+| --- | ---: | ---: | ---: |
+| WT32-SC01 with Hardware Lab | 208 | 8 | No application starts |
+| WT32-SC01 without Hardware Lab | 208 | 34 | 16 |
+| WT32-SC01 Plus | 992 | 440 | 350 |
+
+The board test used the releases before these. It gave about 8 free blocks with
+Hardware Lab and 36 after its removal. `first_start` gives 9 and 36 for them. Each
+`image:` task of a board now runs this check. A larger storage partition would
+take flash memory from the firmware.
+
+To use Hardware Lab on a WT32-SC01, remove another application, then install the
+package from the official registry. An installation needs more space than the
+installed files: 52 free blocks were not sufficient for Calculator (95,744 bytes).
