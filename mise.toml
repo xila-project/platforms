@@ -376,11 +376,8 @@ mkdir -p target/release-artifacts
 "$system_root/lib/rustlib/$host/bin/llvm-objcopy" -O binary \
   "$target_directory/thumbv8m.main-none-eabihf/release-embedded/raspberry_pi_pico_2_w" \
   target/release-artifacts/raspberry-pi-pico-2-w.bin
-# The raw image starts at the firmware partition, at the start of the flash
-# (layout.toml), which the RP2350 maps at 0x10000000.
-python3 tools/dev/uf2.py --base 0x10000000 --family rp2350-arm-secure \
-  target/release-artifacts/raspberry-pi-pico-2-w.bin \
-  target/release-artifacts/raspberry-pi-pico-2-w.uf2
+nanoflash image build --board examples/boards/raspberry-pi-pico-2-w/manifest-uf2.toml \
+  --format uf2 --output target/release-artifacts/raspberry-pi-pico-2-w.uf2
 """
 
 # The board must be in BOOTSEL mode. nanoflash finds it by its USB identity.

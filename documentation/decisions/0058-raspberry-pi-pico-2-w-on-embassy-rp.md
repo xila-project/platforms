@@ -44,8 +44,9 @@ interrupts.
   `embassy-rp` panics on a CRNGT or von Neumann error and waits without a
   limit. The driver of Xila resets the TRNG at most four times in one read,
   then returns an error.
-- `tools/dev/uf2.py` writes the UF2 file. Nanoflash 0.1 has no UF2 and no
-  PICOBOOT writer.
+- `nanoflash image build --format uf2` writes the UF2 file, and nanoflash
+  writes the flash over PICOBOOT. Until 2026-12-26 a script of this
+  repository wrote the file, because nanoflash 0.1 had neither.
 - The CI job of the board is advisory until a board starts the firmware.
 
 ## Impact on the design priorities
