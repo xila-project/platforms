@@ -1,9 +1,12 @@
 """Write the desktop archive of this computer: Windows, macOS or Linux.
 
     desktop_archive.py PROGRAM SEED_IMAGE OUTPUT_DIRECTORY
+    desktop_archive.py --check-licenses
 
 The archive holds the program, the seed image, the license texts and a text
 file that tells how to start Xila. The script prints the path of the archive.
+The second form writes nothing. It fails when a component of the Windows or the
+macOS archive has no license text, and it runs on each system.
 """
 import json
 import os
@@ -16,23 +19,32 @@ import inventory
 import license_texts
 
 SYSTEMS = {"win32": ("windows", "Windows"), "darwin": ("macos", "macOS"), "linux": ("linux", "Linux")}
+# The targets of the archives of the workflow `desktop.yml`.
+TARGETS = ("x86_64-pc-windows-msvc", "aarch64-apple-darwin")
 START = {
-    "win32": """Open native_example.exe, or type this command in a terminal in this directory:
+    "win32": """Extract all files of the ZIP file first. A program that you open in the ZIP
+view of Windows does not find seed.img.
+
+Then open native_example.exe, or type this command in a terminal in this
+directory:
 
     native_example.exe
 
 This program has no signature. If Windows shows "Windows protected your PC",
 select "More info", then "Run anyway".
 """,
-    "darwin": """Open start.command, or type this command in a terminal in this directory:
+    "darwin": """This program has no signature. macOS blocks the files that a browser downloads.
+Before the first start, type this command one time in a terminal in this
+directory:
+
+    xattr -dr com.apple.quarantine .
+
+Then open start.command, or type this command:
 
     ./native_example
 
-This program has no signature. macOS blocks the files that a browser downloads.
-To start Xila, open System Settings, Privacy & Security, then select "Open
-Anyway". You can also type this command one time in this directory:
-
-    xattr -dr com.apple.quarantine .
+Without the first command, open System Settings, Privacy & Security and select
+"Open Anyway" for start.command, then for native_example.
 """,
     "linux": """Type this command in a terminal in this directory:
 
@@ -53,12 +65,14 @@ texts of the other components.
 """
 
 
-def licenses(name, root):
-    """The license texts of the packages and bundles that the archive holds."""
+def licenses(name, root, target=None):
+    """The license texts of the packages and bundles of the program for `target`, or this host."""
     # Continuous integration forces colors, which this script cannot read.
     environment = os.environ | {"CARGO_TERM_COLOR": "never"}
     information = inventory.run(["rustc", "-vV"])
-    target = next(line for line in information.splitlines() if line.startswith("host: "))[6:]
+    target = target or next(
+        line for line in information.splitlines() if line.startswith("host: ")
+    )[6:]
     # The Cargo wrapper of continuous integration uses `env`. On Windows, that
     # program changes the braces of the format below. Use Cargo itself.
     cargo = str(Path(inventory.run(["rustc", "--print", "sysroot"]).strip()) / "bin/cargo")
@@ -75,11 +89,8 @@ def licenses(name, root):
         (item["name"], item["version"], inventory.commit_of(item["source"])): item["license"]
         for item in metadata["packages"]
     }
-    native = {}
-    for key in packages:
-        if key[0] in inventory.NATIVE_LIBRARIES:
-            library = inventory.NATIVE_LIBRARIES[key[0]][0]
-            native[key] = {"name": library, "version": f"of {key[0]} {key[1]}", "bom-ref": library}
+    directories = inventory.package_directories(metadata, packages)
+    native = inventory.native_components(packages, directories)
     applications = inventory.profile_components("native", root)
     standard_library = inventory.standard_library(information, "stable")
     components = [
@@ -91,29 +102,30 @@ def licenses(name, root):
     ] + [*native.values(), standard_library, *applications]
     system_root = Path(inventory.run(["rustc", "--print", "sysroot"]).strip())
     texts = inventory.component_texts(
-        metadata, packages, inventory.package_directories(metadata, packages), native,
-        applications, system_root, root,
+        metadata, packages, directories, native, applications, system_root, root,
     )
-    without_file = [
-        item["name"] for item in components
-        if item["bom-ref"].startswith("cargo:") and not texts[item["bom-ref"]][1]
-    ]
-    exceptions = license_texts.EXCEPTIONS | {
-        "The published package holds no license file.": without_file,
-    }
     commit = inventory.run(["git", "rev-parse", "HEAD"]).strip()
-    return license_texts.render(name, commit, components, texts, exceptions, inventory=False)
+    return license_texts.render(name, commit, components, texts, inventory=False)
 
 
 def main():
-    program, seed, output = (Path(value) for value in sys.argv[1:])
     root = Path.cwd()
+    if sys.argv[1:] == ["--check-licenses"]:
+        for target in TARGETS:
+            licenses(target, root, target)  # Fails for a component without a text.
+            print(f"{target}: each component has a license text or an exception")
+        return
+    program, seed, output = (Path(value) for value in sys.argv[1:])
     identifier, system = SYSTEMS[sys.platform]
     architecture = {"amd64": "x86-64", "x86_64": "x86-64", "arm64": "arm64", "aarch64": "arm64"}[
         platform.machine().lower()
     ]
     name = f"xila-{identifier}-{architecture}"
     directory = output / name
+    if directory.exists():
+        raise SystemExit(f"{directory} exists and can hold a used drive.img: move it away first")
+    # This step can fail: run it before the script makes the directory.
+    third_party = licenses(name, root)
     directory.mkdir(parents=True)
     shutil.copy(program, directory)
     shutil.copy(seed, directory / "seed.img")
@@ -127,7 +139,7 @@ def main():
         system=system, architecture=architecture, start=START[sys.platform], network=network
     )
     (directory / "README.txt").write_text(text, encoding="utf-8")
-    (directory / "THIRD-PARTY-LICENSES.txt").write_text(licenses(name, root), encoding="utf-8")
+    (directory / "THIRD-PARTY-LICENSES.txt").write_text(third_party, encoding="utf-8")
     if sys.platform == "darwin":
         # Finder starts a program in the home directory of the user.
         start = directory / "start.command"

@@ -80,12 +80,12 @@ license texts and `README.txt`, which tells how to start Xila.
 | Debug application and `xila-debug` | yes | yes |
 | Network | yes | no: Xila logs one message and starts |
 | Native programs of packages, `c_demo` | yes | no |
-| Serial ports of the computer (`--uart`) | yes | no: the option has no effect |
+| Serial ports of the computer (`--uart`) | yes | no: the option does not exist, and Xila does not start with it |
 | Human interface emulation | yes | no: the device does not exist |
 
 On a dense display, each Xila pixel uses a whole number of display pixels: 2 on
-a display with a scale of 200%. The text stays sharp, and `--resolution` gives the
-size of the screen that Xila sees.
+a display with a scale of 200%, if the window then fits the display. The text
+stays sharp, and `--resolution` gives the size of the screen that Xila sees.
 
 To close Xila, close its window: Alt+F4 on Windows, Command+Q on macOS. If the
 shutdown fails, close the window again to force the exit. Xila then loses the
@@ -114,8 +114,9 @@ window, Windows stops the event loop and the screen of Xila does not change.
 ### Build on macOS
 
 Install the Command Line Tools with `xcode-select --install`. The program has no
-signature. macOS blocks an archive that a browser downloaded: open System
-Settings, Privacy & Security, then select "Open Anyway".
+signature. macOS blocks the files of an archive that a browser downloaded: before
+the first start, run `xattr -dr com.apple.quarantine .` in the extracted
+directory. `README.txt` of the archive gives the other method.
 
 ## Network
 
