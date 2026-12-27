@@ -92,8 +92,9 @@ A larger storage partition would take flash memory from the firmware.
 
 To use Hardware Lab on a WT32-SC01, first remove another application. The default
 firmware of this board has no network. Use a firmware with the Cargo feature
-`development_transfer`, copy the `.xpk` archive to the board, then run
-`package install ARCHIVE`
+`development_transfer`, copy the `.xpk` archive and the public key of its
+publisher to the board, then run
+`sudo package install ARCHIVE --public-key PUBLISHER_KEY`
 ([procedure](../../examples/boards/README.md#install-a-package-without-a-network)).
 An installation needs more space than the installed files: 52 free blocks were not
 sufficient for Calculator (95,744 bytes).
