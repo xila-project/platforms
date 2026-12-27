@@ -35,6 +35,9 @@ class Windows:
         self.user.GetClientRect(self.window, size)
         return corner[0], corner[1], size[2] / self.width
 
+    def factor(self) -> float:  # Display pixels on one side of an Xila pixel.
+        return self.origin()[2]
+
     def move(self, x: int, y: int) -> None:
         left, top, factor = self.origin()
         self.user.SetCursorPos(int(left + x * factor), int(top + y * factor))
@@ -82,13 +85,16 @@ class MacOS:
             ("CGEventCreateMouseEvent", [pointer, ctypes.c_uint32, Point, ctypes.c_uint32]),
             ("CGEventCreateKeyboardEvent", [pointer, ctypes.c_uint16, ctypes.c_bool]),
             ("CGEventCreateScrollWheelEvent2", [pointer] + [ctypes.c_uint32] * 2 + [ctypes.c_int32] * 3),
+            ("CGDisplayCopyDisplayMode", [ctypes.c_uint32]),
+            ("CGDisplayModeGetWidth", [pointer]),
+            ("CGDisplayModeGetPixelWidth", [pointer]),
         ):
             function = getattr(self.graphics, name)
-            function.argtypes, function.restype = arguments, pointer
+            function.argtypes, function.restype = arguments, pointer  # A size has the same width.
         self.graphics.CGEventPost.argtypes = [ctypes.c_uint32, pointer]
         self.graphics.CGEventSetFlags.argtypes = [pointer, ctypes.c_uint64]
         self.graphics.CGEventKeyboardSetUnicodeString.argtypes = [pointer, ctypes.c_ulong, pointer]
-        self.process, self.height = process, resolution[1]
+        self.process, (self.width, self.height) = process, resolution
         self.position = Point(0, 0)
         self.pressed = False
         self.ask("set frontmost to true")
@@ -101,6 +107,11 @@ class MacOS:
         return subprocess.run(
             ["osascript", "-e", script], check=True, capture_output=True, text=True, timeout=30
         ).stdout
+
+    def factor(self) -> float:  # Display pixels on one side of an Xila pixel.
+        mode = self.graphics.CGDisplayCopyDisplayMode(self.graphics.CGMainDisplayID())
+        scale = self.graphics.CGDisplayModeGetPixelWidth(mode) / self.graphics.CGDisplayModeGetWidth(mode)
+        return int(self.ask("get size of window 1").split(",")[0]) * scale / self.width
 
     def post(self, event) -> None:
         self.graphics.CGEventPost(0, event)

@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Start the desktop archive on Windows or macOS and use it like a person.
+"""Extract the desktop archive on Windows or macOS and use Xila like a person.
 
 The test makes the first account, uses a WebAssembly application, writes a file,
 closes the window, starts Xila again and reads the file. It writes screenshots of
 the real desktop. Usage:
 
-    desktop_start.py <directory of the archive> <xila-debug program> <output directory>
+    desktop_start.py <directory with the archive> <xila-debug program> <output directory>
 """
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 import desktop_host
@@ -19,18 +21,24 @@ RESOLUTION = (800, 600)
 DENSE_RESOLUTION = (800, 480)
 USER, PASSWORD, CONTENT = "alice", "desktop-test-1", "kept-after-restart"
 NOTE = f"/users/{USER}/note.txt"
+LIST = "ls /applications/executables"
+CLEAR = "\uf2ed"  # The name of the button of Terminal that removes the earlier lines.
 SUFFIX = ".exe" if sys.platform == "win32" else ""
+
+
+def height(element: dict) -> int:
+    return element["bounds"][3] - element["bounds"][1]
 
 
 class Session:
     """One run of Xila with its window."""
 
-    def __init__(self, directory: Path, client: Path, output: Path, *options: str):
+    def __init__(self, program: Path, directory: Path, client: Path, output: Path, *options: str):
         self.client, self.output = client, output
         self.log = output / f"xila-{len(list(output.glob('xila-*.log'))) + 1}.log"
         # Without options, the program uses the seed image and the disk beside it.
         self.process = subprocess.Popen(
-            [directory / f"native_example{SUFFIX}", "--debug-transport", *options],
+            [program, "--debug-transport", *options],
             cwd=directory,
             stdin=subprocess.DEVNULL,
             stdout=self.log.open("wb"),
@@ -94,16 +102,48 @@ class Session:
             self.host.character(character)
             time.sleep(0.03)
 
-    def command(self, text: str) -> None:
-        """Type a command in Terminal, which drops the text that comes before the prompt."""
+    def terminal(self) -> dict:
+        """Return the label of Terminal with the commands and their output, or an empty one."""
+        for element in (self.debug("ui-tree") or {"elements": []})["elements"]:
+            if element["role"] == "lv_label" and f"{USER}@" in (element["text"] or ""):
+                return element
+        return {"text": "", "bounds": [0, 0, 0, 0]}
+
+    def prompt(self, what: str, condition=lambda text: True) -> int:
+        """Wait until the output ends with a prompt and return its height. Short outputs only:
+        the interface tree holds only the first 512 bytes of a text."""
+        def shown():
+            output = self.terminal()
+            if output["text"].endswith("$ ") and condition(output["text"]):
+                return height(output)
+
+        return self.wait_for(what, shown)
+
+    def enter(self, text: str) -> None:
         self.type(text)
         self.host.key(self.host.ENTER)
-        time.sleep(2)
+
+    def command(self, text: str, expected: str = "") -> int:
+        """Run a command in an empty output. Return the height that it adds."""
+        self.prompt("the prompt")  # Terminal drops the text that comes before it.
+        self.click(CLEAR, "button")
+        empty = self.prompt("the empty output", lambda output: "\n" not in output)
+        self.enter(text)
+        # The first new line tells that the command went to the shell.
+        return self.prompt(f"the end of {text!r}", lambda output: f"\n{expected}" in output) - empty
 
     def read_note(self) -> None:
-        self.command(f"cat {NOTE}")
-        if f"\\n{CONTENT}\\n" not in json.dumps(self.debug("ui-tree")):
-            raise SystemExit(f"Terminal does not show the text of {NOTE}")
+        self.command(f"cat {NOTE}", f"{CONTENT}\n")
+
+    def stable_terminal(self) -> dict:
+        """Return the output after two reads with the same position."""
+        reads = [None]
+
+        def stable():
+            reads.append(self.terminal())
+            return reads[-1] if reads[-2] and reads[-1]["bounds"] == reads[-2]["bounds"] else None
+
+        return self.wait_for("a stable output", stable)
 
     def screenshot(self, name: str) -> None:
         time.sleep(1)  # The interface tree changes before the screen.
@@ -144,23 +184,24 @@ def first_run(session: Session) -> None:
     session.read_note()
     session.screenshot("3-terminal")
 
-    for _ in range(3):
-        session.command("ls /applications/executables")
-    before = session.debug("ui-tree")
+    # More lines than the window shows. The interface tree does not hold the
+    # text of so many lines: wait for the height of one more list each time.
+    added = session.command(LIST)
+    for _ in range(2):
+        before = height(session.stable_terminal())
+        session.enter(LIST)
+        session.wait_for("one more list", lambda: height(session.terminal()) >= before + added)
+    top = session.stable_terminal()["bounds"][1]
     session.host.move(RESOLUTION[0] // 2, RESOLUTION[1] // 2)
     session.host.wheel(5)
-    time.sleep(1)
+    # A wheel step away from the user shows earlier lines: the output moves down.
+    session.wait_for("the earlier lines", lambda: session.terminal()["bounds"][1] > top, 30)
     session.screenshot("4-terminal-after-wheel")
-    if [element["bounds"] for element in before["elements"]] == [
-        element["bounds"] for element in session.debug("ui-tree")["elements"]
-    ]:
-        raise SystemExit("the wheel did not move the text")
     session.show_desk()
 
     session.host.minimize(True)
     time.sleep(3)
-    if session.debug("resolution") is None:
-        raise SystemExit("Xila does not run while its window is minimized")
+    session.wait_for("an answer of the minimized Xila", lambda: session.debug("resolution"), 30)
     session.host.minimize(False)
     time.sleep(1)
 
@@ -186,34 +227,54 @@ def second_run(session: Session) -> None:
 
 def dense_run(session: Session) -> None:
     session.wait_for("the login", lambda: session.find("Password", "textbox"))
+    factor = session.host.factor()
+    if abs(factor - 2) > 0.05:
+        raise SystemExit(f"one Xila pixel uses {factor} display pixels and not 2")
     session.fill("User name", USER)
     session.wait_for("the user name", lambda: session.find(USER))
     session.screenshot("7-dense-display")
 
 
 def main() -> None:
-    directory, client, output = (Path(value).resolve() for value in sys.argv[1:])
+    release, client, output = (Path(value).resolve() for value in sys.argv[1:])
     client = client.with_suffix(SUFFIX)
     output.mkdir(parents=True, exist_ok=True)
-    for run in (first_run, second_run, dense_run):
-        options = []
-        if run is dense_run:
-            if not desktop_host.use_dense_display():
-                print("This computer has no dense display mode for the test.")
-                break
-            time.sleep(5)
-            options = ["--resolution", "x".join(map(str, DENSE_RESOLUTION))]
-        session = Session(directory, client, output, *options)
+    [archive] = [path for path in release.iterdir() if path.name.endswith((".zip", ".tar.gz"))]
+    # Use what a user gets: the files of the archive, in a new directory.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as extracted:
+        shutil.unpack_archive(archive, extracted)
+        [directory] = Path(extracted).iterdir()
+        for run in (first_run, second_run, dense_run):
+            start(run, directory, client, output)
+    print("The start test passed.")
+
+
+def start(run, directory: Path, client: Path, output: Path) -> None:
+    program, start_directory = directory / f"native_example{SUFFIX}", directory
+    if run is first_run and sys.platform == "darwin":
+        # Finder starts this script in another directory.
+        program, start_directory = directory / "start.command", output
+    options = []
+    if run is dense_run:
+        if not desktop_host.use_dense_display():
+            if sys.platform == "win32":
+                raise SystemExit("this computer has no dense display mode for the test")
+            print("This computer has no dense display mode for the test.")
+            return
+        time.sleep(5)
+        options = ["--resolution", "x".join(map(str, DENSE_RESOLUTION))]
+    session = Session(program, start_directory, client, output, *options)
+    try:
+        session.connect()
+        run(session)
+        session.close()
+    except BaseException:
         try:
-            session.connect()
-            run(session)
-            session.close()
-        except BaseException:
             session.record_failure()
+        finally:
             session.process.kill()
             print(session.log.read_text(encoding="utf-8", errors="replace"))
-            raise
-    print("The start test passed.")
+        raise
 
 
 if __name__ == "__main__":
