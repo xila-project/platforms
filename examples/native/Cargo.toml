@@ -33,7 +33,6 @@ xila = { workspace = true, features = [
   "graphics_glyphs_polish",
   "graphics_glyphs_cyrillic",
 ] }
-c_demo = { workspace = true }
 file_manager = { workspace = true, features = ["file-actions"] }
 command_line_shell = { workspace = true }
 graphical_shell = { workspace = true, features = ["application-failures"] }
@@ -64,6 +63,13 @@ transfer_application = { workspace = true, optional = true }
 audio = { workspace = true, optional = true }
 getargs = { version = "0.5" }
 getargs-derive = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+c_demo = { workspace = true }
+drivers_peripherals = { workspace = true, features = ["uart"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_System_Console"] }
 
 [features]
 terminal-interrupt = [
@@ -127,9 +133,6 @@ task = { workspace = true, features = ["test_harness"] }
 testing = { workspace = true }
 testing_support = { workspace = true }
 wasmi = { version = "2.0.2", default-features = false }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-drivers_peripherals = { workspace = true, features = ["uart"] }
 
 # The pseudo terminal test of the `development_transfer` feature.
 [target.'cfg(target_os = "linux")'.dev-dependencies]

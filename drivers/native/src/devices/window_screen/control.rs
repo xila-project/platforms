@@ -6,10 +6,9 @@ use task::block_on;
 
 use super::inner_window::InnerWindow;
 
-#[cfg(unix)]
 pub mod device;
+mod endpoint;
 pub mod protocol;
-#[cfg(unix)]
 pub mod transport;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

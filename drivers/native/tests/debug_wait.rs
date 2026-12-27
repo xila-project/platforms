@@ -1,11 +1,14 @@
-#![cfg(unix)]
 use std::{
     io::{BufRead, BufReader, Write},
-    os::unix::net::UnixListener,
     process::Command,
     thread,
     time::{Duration, Instant},
 };
+
+#[cfg(unix)]
+use std::os::unix::net::{UnixListener, UnixStream};
+#[cfg(windows)]
+use uds_windows::{UnixListener, UnixStream};
 
 #[test]
 fn wait_for_text_polls_until_text_appears() {
@@ -80,11 +83,15 @@ fn wait_for_text_times_out_even_if_server_stalls() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-fn accept(listener: &UnixListener) -> Option<std::os::unix::net::UnixStream> {
+fn accept(listener: &UnixListener) -> Option<UnixStream> {
     let deadline = Instant::now() + Duration::from_secs(3);
     loop {
         match listener.accept() {
-            Ok((stream, _)) => return Some(stream),
+            Ok((stream, _)) => {
+                // On Windows and macOS, the stream takes the mode of the listener.
+                stream.set_nonblocking(false).unwrap();
+                return Some(stream);
+            }
             Err(error)
                 if error.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < deadline =>
             {
