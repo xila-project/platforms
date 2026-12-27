@@ -43,7 +43,6 @@ type StorageDevice = FlashPartitionDevice<{ board::FLASH_SIZE }>;
 
 #[cortex_m_rt::entry]
 fn entry() -> ! {
-    board::allow_fault_handlers_past_the_stack_limit();
     let (start, size) = board::heap_region();
     // SAFETY: the linker reserves this RAM for the heap, and nothing has
     // allocated yet.

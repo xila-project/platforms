@@ -113,9 +113,26 @@ fn save_crash_message(arguments: fmt::Arguments) {
     }
 }
 
-/// Enters the USB boot mode after [`CRASH_LIMIT`] consecutive crashes.
+/// Ends the run after a panic, a fault or an unexpected interrupt.
+///
+/// The stack that is in use can be almost full. A fault while the message is
+/// formatted would replace the message, so this function removes the stack limit.
+/// Its own frame must stay small: the limit still applies when it starts.
 fn crash(#[cfg(feature = "crash-report")] arguments: fmt::Arguments) -> ! {
     cortex_m::interrupt::disable();
+    // SAFETY: a limit of zero permits all addresses, and the board resets soon.
+    unsafe { cortex_m::register::msplim::write(0) };
+    cortex_m::asm::isb();
+    restart(
+        #[cfg(feature = "crash-report")]
+        arguments,
+    )
+}
+
+/// Restarts the board, or enters the USB boot mode after [`CRASH_LIMIT`]
+/// consecutive crashes.
+#[inline(never)]
+fn restart(#[cfg(feature = "crash-report")] arguments: fmt::Arguments) -> ! {
     #[cfg(feature = "crash-report")]
     save_crash_message(arguments);
     let count = reset::scratch(CRASH_COUNT_REGISTER).saturating_add(1);
@@ -148,25 +165,6 @@ pub fn take_crash_message(buffer: &mut [u8; CRASH_MESSAGE_SIZE]) -> Option<&str>
     })
 }
 
-/// Lets the fault handlers run after a stack overflow.
-///
-/// cortex-m-rt sets the stack limit (MSPLIM) to the end of the heap. On an
-/// overflow, the core raises a fault with the stack pointer at the limit, so
-/// the handler needs stack below it. With `CCR.STKOFHFNMIGN` set, the
-/// HardFault handler ignores the limit: it writes over the end of the heap,
-/// then resets the board. Without it, the core locks up until the watchdog
-/// (if it runs) or a power cycle resets it.
-pub fn allow_fault_handlers_past_the_stack_limit() {
-    const STKOFHFNMIGN: u32 = 1 << 10;
-    // SAFETY: a read-modify-write of CCR at the start, before any interrupt is
-    // enabled. The bit only changes how a stack limit fault is handled.
-    unsafe {
-        (*cortex_m::peripheral::SCB::PTR)
-            .ccr
-            .modify(|value| value | STKOFHFNMIGN)
-    };
-}
-
 /// Forgets the crashes counted so far: this run stayed up.
 pub fn mark_stable() {
     reset::set_scratch(CRASH_COUNT_REGISTER, 0);
@@ -180,16 +178,49 @@ fn panic(_information: &core::panic::PanicInfo) -> ! {
     )
 }
 
-#[cortex_m_rt::exception]
-unsafe fn HardFault(_frame: &cortex_m_rt::ExceptionFrame) -> ! {
-    crash(
-        #[cfg(feature = "crash-report")]
-        format_args!(
-            "hard fault at {:#010x} (called from {:#010x})",
-            _frame.pc(),
-            _frame.lr()
-        ),
+/// The entry of the hard fault handler.
+///
+/// After a stack overflow, the stack pointer is at the stack limit or a few bytes
+/// above it, and a push in the handler would lock up the processor. The handler
+/// thus uses the main stack again from its top. It reads the registers to report
+/// from the exception frame before that, because the main stack can hold the frame.
+#[unsafe(naked)]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn HardFault() -> ! {
+    core::arch::naked_asm!(
+        "mrs r0, MSP",
+        "ldrd r1, r2, [r0, #20]",
+        "ldr r3, =_stack_start",
+        "msr MSP, r3",
+        "b {}",
+        sym report_hard_fault,
     )
+}
+
+/// Reports the hard fault with the exception frame at `_frame`, which holds the link
+/// register `_caller` and the program counter `_address`.
+extern "C" fn report_hard_fault(_frame: u32, _caller: u32, _address: u32) -> ! {
+    #[cfg(feature = "crash-report")]
+    {
+        /// `UFSR.STKOF` in `CFSR`.
+        const STACK_OVERFLOW: u32 = 1 << 20;
+        // SAFETY: a read of the fault status has no effect.
+        let status = unsafe { (*cortex_m::peripheral::SCB::PTR).cfsr.read() };
+        let kind = if status & STACK_OVERFLOW == 0 {
+            "hard fault"
+        } else if _frame == cortex_m::register::msplim::read() {
+            // The frame did not fit above the limit, thus the processor did not
+            // write it. The memory there holds other data.
+            crash(format_args!("stack overflow (frame unavailable)"))
+        } else {
+            "stack overflow"
+        };
+        crash(format_args!(
+            "{kind} at {_address:#010x} (called from {_caller:#010x})"
+        ))
+    }
+    #[cfg(not(feature = "crash-report"))]
+    crash()
 }
 
 /// An interrupt nothing handles: a bug.
