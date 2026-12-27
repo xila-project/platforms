@@ -87,9 +87,10 @@ pub fn main_stack_bounds() -> Range<usize> {
 /// both cores, the Wi-Fi threads and the native programs.
 ///
 /// All of it is readable at any time, so a walk inside it causes no fault, also
-/// when a stack is damaged. The range ends before the memory that the ESP32-S3
-/// can use as its data cache.
-pub const INTERNAL_DATA_RAM: Range<usize> = if cfg!(feature = "esp32") {
+/// when a stack is damaged. The register spill before the walk can still fault
+/// when a register holds a damaged stack pointer. The range ends before the
+/// memory that the ESP32-S3 can use as its data cache.
+pub const STACK_MEMORY: Range<usize> = if cfg!(feature = "esp32") {
     0x3ffa_e000..0x4000_0000
 } else {
     0x3fc8_8000..0x3fcf_0000

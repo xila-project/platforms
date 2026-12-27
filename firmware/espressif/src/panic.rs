@@ -51,7 +51,7 @@ impl fmt::Display for Backtrace {
         // a native program. The bounds are thus the memory of all the stacks.
         // SAFETY: The internal data RAM is readable, and the frame of the
         // captured registers is active until the restart.
-        let calls = unsafe { backtrace::calls(stack_pointer, backtrace::INTERNAL_DATA_RAM) };
+        let calls = unsafe { backtrace::calls(stack_pointer, backtrace::STACK_MEMORY) };
         for address in calls.take(Self::MAXIMUM_CALLS - 1) {
             write!(formatter, " {address:#x}")?;
         }

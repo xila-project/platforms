@@ -31,8 +31,9 @@ wrote only the message.
 - The walk for the message reads only the internal data RAM, which holds the
   stacks of both cores, of the Wi-Fi threads and of the native programs. Each
   step must move toward the end of this RAM. A damaged stack thus stops the walk
-  and causes no second fault. The crash report keeps the bounds of its stack,
-  because it also copies the stack.
+  and the walk causes no fault. The register spill before it can still fault
+  when a register holds a damaged stack pointer. The crash report keeps the
+  bounds of its stack, because it also copies the stack.
 - `mise run release:elf BOARD` copies the ELF file of the built image. For an
   Espressif image, it checks that the image holds the SHA-256 digest of the ELF
   file. Each development pre-release publishes `BOARD.elf` for each board. The
