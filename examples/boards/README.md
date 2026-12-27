@@ -165,17 +165,22 @@ mise run flash:BOARD
 
 ### Bootloader and partition table
 
-The ESP32-S3, ESP32-C3 and ESP32-C6 generic boards have a bootloader region of
-64 KiB, the partition table at `0x10000` and the firmware at `0x20000`
-([decision 0110](../../documentation/decisions/0110-64-kib-bootloader-region-on-the-generic-boards.md)).
-Their `bootloader.bin` is built from ESP-IDF with the configuration in
-`bootloader/sdkconfig.defaults`. The ESP32 generic board has the table at
-`0x8000` and the bootloader of espflash.
+The bootloader region of the generic boards ends at the partition table and has
+room for a signed bootloader:
+
+| Boards | Bootloader | Partition table | Firmware | Decision |
+|---|---|---|---|---|
+| ESP32-S3, ESP32-C3, ESP32-C6 | `0x0`, 64 KiB | `0x10000` | `0x20000` | [0110](../../documentation/decisions/0110-64-kib-bootloader-region-on-the-generic-boards.md) |
+| ESP32 | `0x1000`, 52 KiB | `0xE000` | `0x10000` | [0116](../../documentation/decisions/0116-52-kib-bootloader-region-on-the-esp32-generic-board.md) |
+
+Each `bootloader.bin` is built from ESP-IDF with the configuration in
+`bootloader/sdkconfig.defaults`.
 
 A board that was installed with the table at `0x8000` needs a new full
 installation. `mise run flash:BOARD` does it and keeps the storage, which does
 not move. Do not use a release update file on such a board: it writes only the
-firmware, and the board then does not start.
+firmware, and the board then does not start. The ESP32 is an exception: its
+firmware did not move, so the update file starts and the old table stays.
 
 To build the bootloaders again and compare them with the committed files, run
 `mise run check:espressif-bootloaders`. Name one board or more to build only
@@ -184,9 +189,10 @@ those.
 ### Test the bootloader layout on a board
 
 This layout has not run on a board. Do this test with one board of each chip
-before the first release. Replace `BOARD` with `esp32-s3-generic`,
-`esp32-c3-generic` or `esp32-c6-generic`, and `CHIP` with `esp32s3`, `esp32c3`
-or `esp32c6`. The first command deletes everything on the board.
+before the first release. Replace `BOARD` with `esp32-generic`,
+`esp32-s3-generic`, `esp32-c3-generic` or `esp32-c6-generic`, and `CHIP` with
+`esp32`, `esp32s3`, `esp32c3` or `esp32c6`. The first command deletes everything
+on the board.
 
 ```sh
 export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
@@ -198,7 +204,7 @@ mise run run:espflash -- monitor --chip CHIP --port "$FLASH_PORT"
 The test passes when all these conditions are true:
 
 - The bootloader lists the partition table and prints
-  `Loaded app from partition at offset 0x20000`.
+  `Loaded app from partition at offset 0x20000`, or `0x10000` on the ESP32.
 - The firmware prints `Xila: LittleFS mounted`.
 - The first login creates an account.
 - After a reset, the account is still there.

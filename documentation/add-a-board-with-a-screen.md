@@ -214,8 +214,8 @@ the board. Two sources exist:
 
 | Source | Boards | Properties |
 |---|---|---|
-| The ESP-IDF build of [`bootloader/sdkconfig.defaults`](../examples/boards/wt32-sc01-plus/bootloader/sdkconfig.defaults), with the release that `mise.toml` pins (`esp_idf_version`) | `wt32-sc01-plus`, and the ESP32-S3, ESP32-C3 and ESP32-C6 generic boards | Partition table at `0x10000`, a bootloader region of 64 KiB. The WT32-SC01 Plus also has a trial boot and a rollback for two slots. Decisions [0073](decisions/0073-wt32-sc01-plus-two-firmware-slots.md) and [0110](decisions/0110-64-kib-bootloader-region-on-the-generic-boards.md) |
-| The bootloader in espflash 4.7.0, with the flash settings in its header | `wt32-sc01` and the ESP32 generic board | One slot. Partition table at `0x8000`. Decision [0039](decisions/0039-nanoflash-board-flashing.md) gives the commands that extract it |
+| The ESP-IDF build of [`bootloader/sdkconfig.defaults`](../examples/boards/wt32-sc01-plus/bootloader/sdkconfig.defaults), with the release that `mise.toml` pins (`esp_idf_version`) | `wt32-sc01-plus` and the generic boards | Partition table at `0x10000` after a bootloader region of 64 KiB. On the ESP32, the table is at `0xE000` after 52 KiB. The WT32-SC01 Plus also has a trial boot and a rollback for two slots. Decisions [0073](decisions/0073-wt32-sc01-plus-two-firmware-slots.md), [0110](decisions/0110-64-kib-bootloader-region-on-the-generic-boards.md) and [0116](decisions/0116-52-kib-bootloader-region-on-the-esp32-generic-board.md) |
+| The bootloader in espflash 4.7.0, with the flash settings in its header | `wt32-sc01` | One slot. Partition table at `0x8000`. Decision [0039](decisions/0039-nanoflash-board-flashing.md) gives the commands that extract it |
 
 You can keep the copied files if the chip, the flash size, the flash mode, the
 flash frequency and the offset of the partition table are the same as on the

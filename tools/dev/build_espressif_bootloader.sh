@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the ESP-IDF second-stage bootloader of each board that has a
 # examples/boards/BOARD/bootloader/sdkconfig.defaults, with a pinned ESP-IDF
-# release (decisions 0073 and 0110).
+# release (decisions 0073, 0110 and 0116).
 #
 #   tools/dev/build_espressif_bootloader.sh ESP_IDF_VERSION ESP_IDF_COMMIT check|update [BOARD...]
 #

@@ -7,6 +7,9 @@ partition table and the firmware. The bootloader must read the partition table
 and load the firmware at the offset of LAYOUT. The firmware must then print
 LINE, by default the line after the mount of the storage partition. The test
 stops there: the emulator has no radio.
+
+The ESP32 of QEMU has revision 0.0 without a file of eFuses, and the firmware
+needs revision 1.0. The test gives QEMU a file with the bits of revision 3.0.
 """
 
 import argparse
@@ -19,6 +22,12 @@ import tomllib
 
 BOOT_TIMEOUT = 120
 MOUNTED = "Xila: LittleFS mounted"
+# The eFuse registers of an emulated ESP32 of revision 3.0, as in ESP-IDF
+# (tools/idf_py_actions/qemu_ext.py): CHIP_VER_REV1 is bit 15 of word 3 of block
+# 0, and CHIP_VER_REV2 is bit 20 of word 5.
+ESP32_EFUSES = bytearray(124)
+ESP32_EFUSES[13] = 0x80
+ESP32_EFUSES[22] = 0x10
 
 
 def firmware_offset(layout):
@@ -48,6 +57,13 @@ def main():
         "-nic", "none", "-serial", f"file:{log}", "-no-reboot",
         "-drive", f"file={flash},if=mtd,format=raw",
     ]
+    if arguments.machine == "esp32":
+        efuses = directory / "efuses.bin"
+        efuses.write_bytes(ESP32_EFUSES)
+        command += [
+            "-drive", f"file={efuses},if=none,format=raw,id=efuse",
+            "-global", "driver=nvram.esp32.efuse,property=drive,value=efuse",
+        ]
     with (directory / "qemu.log").open("wb") as diagnostics:
         emulator = subprocess.Popen(command, stdout=diagnostics, stderr=diagnostics)
         try:
