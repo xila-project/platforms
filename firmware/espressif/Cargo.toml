@@ -77,6 +77,7 @@ storage_format = { workspace = true, optional = true }
 terminal-interrupt = [
   "drivers_espressif/terminal-interrupt",
   "command_line_shell/terminal-interrupt",
+  "transfer_application?/terminal-interrupt",
 ]
 default = ["shell"]
 # The installer must also install the services of a package. It does so only if
@@ -98,6 +99,9 @@ shell-history = ["shell-line-editing", "command_line_shell/history"]
 shell-line-editing = ["command_line_shell/line-editing"]
 # The `processes` and `stop` shell commands (applications#527).
 shell-process-control = ["command_line_shell/process-control"]
+# The `passwd`, `id` and `groups` shell commands (applications#296). No board
+# enables them.
+account-commands = ["command_line_shell/account-commands"]
 # Recent log lines in a RAM ring, `/devices/log` and the `log` shell command.
 # The board crate chooses the size of the ring with `install_log_ring!`.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
@@ -180,7 +184,7 @@ heap-statistics = [
 # manifest in its bundle. It does not need the installer.
 wasm-engine-wasmi = ["dep:wasm", "wasm/engine_wasmi"]
 wasm-engine-wamr = ["dep:wasm", "wasm/engine_wamr"]
-# Give the task metrics to guests through the `host.xila_task_metrics` import, on
+# Give the task metrics to guests through the `xila_v1.task_metrics` import, on
 # both engines. Without it, the import returns status 3 and the guest continues
 # (platforms#478). The `task_metrics` feature of Core above is for the native
 # applications.

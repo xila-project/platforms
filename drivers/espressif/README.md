@@ -37,3 +37,4 @@ tested the driver on hardware (platforms#657).
 ## Design decisions
 
 - [0095. Guard packaged services after a reset](../../documentation/decisions/0095-guard-packaged-services-after-a-reset.md)
+- [0106. Keep the Wi-Fi profile in a versioned JSON file without an address](../../documentation/decisions/0106-wifi-profile-without-address.md)

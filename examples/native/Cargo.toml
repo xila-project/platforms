@@ -75,6 +75,7 @@ windows-sys = { version = "0.61.2", features = ["Win32_System_Console"] }
 terminal-interrupt = [
   "drivers_std/terminal-interrupt",
   "command_line_shell/terminal-interrupt",
+  "transfer_application?/terminal-interrupt",
 ]
 # Recent log lines in RAM (64 KiB), `/devices/log` and the `log` command.
 log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]

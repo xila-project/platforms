@@ -22,6 +22,25 @@ const BLOCK_SIZE: usize = 4096;
 const BLOCK_COUNT: usize = 64;
 const OPTIONS: Options = Options::new(256).set_block_cycles(500);
 
+/// The first two blocks of an empty volume that Core d9221331 formatted with
+/// [`OPTIONS`]. The other bytes of the volume are erased. The last byte of the
+/// root record is 0: this format has no version (core#1541).
+const EARLIER_VOLUME: [&[u8]; 2] = [
+    b"\x01\0\0\0\xF0\x0F\xFF\xF7littlefs\
+      /\xE0\0\x10\x01\0\x02\0\0\x10\0\0@\0\0\0\
+      \xFF\0\0\0\xFF\xFF\xFF\x7F\xFE\x03\0\0\x7F\xEF\xFC\x10\
+      \x10\0\0\0\xE59L\xC0\x0F\xF0\0\x0Cg\xFE\x93\xC8",
+    b"\x02\0\0\0\xF0\x0F\xFF\xF7littlefs\
+      /\xE0\0\x10\x01\0\x02\0\0\x10\0\0@\0\0\0\
+      \xFF\0\0\0\xFF\xFF\xFF\x7F\xFE\x03\0\0\x7F\xEF\xFC\x10\
+      \x10\0\0\0\xE59L\xC0\x0F\xF0\0\x0C\xB7k\x96L\
+      `\x1F\xFC4\0\0\0\0\0\0\0\0\0\0\0\0\
+      \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\
+      \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\
+      \0\0\x02\0o\xEF\xFC8\x10\0\0\0\xE59L\xC0\
+      \x0F\xF0\0\x04\x0C{\x1F\xE3",
+];
+
 /// NOR flash: an erase sets all bits of a block, a write only clears bits.
 struct Flash(Mutex<State>);
 
@@ -185,6 +204,18 @@ fn a_corrupted_superblock_is_kept() {
     let flash = Flash::formatted();
     corrupt_superblock(flash, 0);
     corrupt_superblock(flash, 1);
+    flash.assert_kept(Kind::CorruptData);
+}
+
+#[test]
+fn a_volume_with_the_earlier_record_format_is_kept() {
+    let mut data = vec![0xFF; BLOCK_COUNT * BLOCK_SIZE];
+    for (block, bytes) in data.chunks_mut(BLOCK_SIZE).zip(EARLIER_VOLUME) {
+        block[..bytes.len()].copy_from_slice(bytes);
+    }
+    let flash = Flash::holding(data);
+    // LittleFS itself mounts it.
+    assert!(FileSystem::new(flash, OPTIONS).is_ok());
     flash.assert_kept(Kind::CorruptData);
 }
 

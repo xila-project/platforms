@@ -101,6 +101,6 @@ If the network is open and the passphrase file is not empty, the helper runs
 
 The helper sends passwords only after matching the corresponding prompts.
 It reports the result without printing the serial transcript. New profiles
-use DHCP. The firmware still reads static IPv4 profiles from
-`/configuration/system/wifi`. See [Platforms issue 355](https://github.com/xila-project/platforms/issues/355)
-for static IPv4 provisioning through the helper.
+use DHCP. The profile in `/configuration/system/wifi.json` holds no address. See
+[Platforms issue 355](https://github.com/xila-project/platforms/issues/355)
+about static IPv4 provisioning.

@@ -17,8 +17,8 @@ use std::{
 };
 
 use console_protocol::{
-    EntryKind, Event, FailureCode, LineDecoder, MAXIMUM_DATA, MAXIMUM_LINE, Message, VERSION,
-    encode_frame,
+    EntryKind, Event, FailureCode, HashAlgorithm, LineDecoder, MAXIMUM_DATA, MAXIMUM_LINE, Message,
+    VERSION, encode_frame,
 };
 use sha2::{Digest, Sha256};
 use xila::file_system::{
@@ -374,7 +374,10 @@ fn a_host_copies_a_file_over_the_console() {
         console.send(Message::WriteData { data: chunk });
         console.expect(Message::Done);
     }
-    console.send(Message::WriteEnd { digest });
+    console.send(Message::WriteEnd {
+        algorithm: HashAlgorithm::Sha256,
+        digest,
+    });
     console.expect(Message::Done);
 
     console.send(Message::Statistics { path: PATH });
@@ -391,7 +394,10 @@ fn a_host_copies_a_file_over_the_console() {
                 stored.extend_from_slice(data);
                 false
             }
-            Message::DataEnd { digest: received } => {
+            Message::DataEnd {
+                algorithm: HashAlgorithm::Sha256,
+                digest: received,
+            } => {
                 assert_eq!(received, digest);
                 true
             }
@@ -455,6 +461,7 @@ fn a_host_copies_a_file_over_the_console() {
     console.send(Message::WriteData { data: entry });
     console.expect(Message::Done);
     console.send(Message::WriteEnd {
+        algorithm: HashAlgorithm::Sha256,
         digest: Sha256::digest(entry).into(),
     });
     console.expect(Message::Done);

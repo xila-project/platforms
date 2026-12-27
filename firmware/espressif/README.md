@@ -21,6 +21,9 @@ enables all of these features:
 Set `default-features = false` on the firmware dependency to omit the `shell`
 group. List the shell features that the board needs.
 
+The feature `account-commands` adds the `passwd`, `id` and `groups` commands. It
+is not in the `shell` group, and no board enables it.
+
 The `graphics` group enables all of these features:
 
 | Feature | Behavior |
@@ -67,11 +70,13 @@ directories in the program path. Do not use symbolic links in that path. All
 users must be able to execute the program.
 
 A service can use the device nodes that all users can open, for example the
-buses, the sensors and the HTTP, HTTPS and MQTT clients. It cannot use the power
-device. It can open `/devices/network/tcp_client` only if a service file of the
-package has the network right `connect`. The other values of `network` limit only
-the socket calls of a native program. **A native program can still take full
-control of the board**, because Xila has no memory protection.
+buses and the sensors. It cannot use the power device. It can open the devices in
+`/devices/network`, for example the HTTP, HTTPS, MQTT and TCP clients, only if a
+service file of the package has the network right `connect`
+([Core decision 0429](https://github.com/xila-project/core/blob/main/documentation/decisions/0429-refuse-the-network-devices-to-services-without-the-right.md)).
+The other values of `network` limit only the socket calls of a native program.
+**A native program can still take full control of the board**, because Xila has
+no memory protection.
 
 For example, after installing a program at `/applications/executables/sensor`,
 place the following file at `/system/services/sensor.json` and run `reboot`.
@@ -163,7 +168,7 @@ with `network-settings` and a Wi-Fi interface, a Wi-Fi step. It needs
 `graphical-shell`. Both WT32-SC01 boards enable it.
 
 `wasm-task-metrics` gives the task metrics to WebAssembly guests through the
-`host.xila_task_metrics` import, with either engine
+`xila_v1.task_metrics` import, with either engine
 ([platforms#478](https://github.com/xila-project/platforms/issues/478)). Without
 it, the import returns status 3 (unavailable) and the guest continues. No board
 enables it by default.
@@ -229,9 +234,10 @@ node (mode `0660`). They can reach any host and port. The device does not suppor
 See [Core decision 0399](https://github.com/xila-project/core/blob/main/documentation/decisions/0399-add-a-tcp-client-device.md).
 
 `mqtt` mounts the MQTT client device at `/devices/network/mqtt_client`. It
-needs `wifi`. Each opening of the device is one MQTT session. Every user can
-read and write `/devices/network/mqtt_client`, as for the HTTP client. Network
-launch rights do not apply to device nodes. The [frame
+needs `wifi`. Each opening of the device is one MQTT session. Every account can
+read and write `/devices/network/mqtt_client`, as for the HTTP client. A packaged
+service needs the network right `connect`. The network rights of other programs
+do not apply to device nodes. The [frame
 layouts](https://github.com/xila-project/core/blob/main/devices/src/mqtt.rs)
 and the
 [limits](https://github.com/xila-project/core/blob/main/subsystems/network/src/mqtt.rs)

@@ -20,7 +20,7 @@ use xila::{
     virtual_file_system::{File, VirtualFileSystem, mount_static},
 };
 use xila_package_manifest::{
-    self as package_manifest, MANIFEST_PATH, MAX_MANIFEST_BYTES, MAX_SHORTCUT_BYTES, Manifest,
+    IndexedManifest, MANIFEST_PATH, MAX_MANIFEST_BYTES, MAX_SHORTCUT_BYTES, Manifest,
 };
 use xila_package_reader::StreamingVerifier;
 
@@ -303,7 +303,9 @@ async fn installed_version(
     File::read_slice_from_path(filesystem, task, path.as_str(), &mut contents)
         .await
         .ok()?;
-    Some(package_manifest::decode(&contents).ok()?.version)
+    // The installer verified the manifest. It can have members of a later version.
+    let manifest = IndexedManifest::decode_signed(contents).ok()?;
+    Some(manifest.version().to_string())
 }
 
 /// Install the staged archive. When a bundle of that name exists, ask the user

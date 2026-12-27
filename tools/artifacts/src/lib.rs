@@ -115,6 +115,8 @@ pub fn origin(
         name: name.into(),
         version: version.into(),
         archive_sha256: archive_sha256.into(),
+        previous_version: None,
+        previous_archive_sha256: None,
         package_key: Some(package_key),
     })
     .map_err(|_| "invalid package origin")

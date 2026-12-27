@@ -83,8 +83,10 @@ only. It does not compile the board crate, link firmware or measure sizes.
 
 The `terminal-interrupt` feature of a board stops the foreground command when
 the serial console receives Control+C, also when the command does not read its
-input. It is off on each board. Add `--features terminal-interrupt` to the
-build of the board. [Decision 0093](../../documentation/decisions/0093-interrupt-a-command-at-console-input.md)
+input. With `development_transfer`, it also stops a program that `xila device run`
+started, and ends the transfer session. It is off on each board. Add
+`--features terminal-interrupt` to the build of the board.
+[Decision 0093](../../documentation/decisions/0093-interrupt-a-command-at-console-input.md)
 gives the limits.
 
 ## Log ring
@@ -1271,7 +1273,7 @@ They run native executables only.
 Calculator and Digits on the WT32-SC01 require registered PSRAM. Other Espressif
 boards can enable the runner explicitly.
 
-Both engines have the `host.xila_task_metrics` import. By default it returns
+Both engines have the `xila_v1.task_metrics` import. By default it returns
 status 3 (unavailable) on the Espressif boards, and the guest continues. The
 board feature `wasm-task-metrics` turns the metrics on. With WAMR on the
 WT32-SC01 it adds 7,024 bytes to the application image and 136 bytes of static

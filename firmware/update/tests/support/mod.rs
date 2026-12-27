@@ -89,7 +89,10 @@ pub fn update_file(
     .unwrap()
     .encode();
     let signature = firmware
-        .sign(&firmware_manifest::signed_message(&body))
+        .sign(&firmware_manifest::signed_message(
+            &firmware.verifying_key().to_bytes(),
+            &body,
+        ))
         .to_bytes();
     [&body[..], &signature, image].concat()
 }
