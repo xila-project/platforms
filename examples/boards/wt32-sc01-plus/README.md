@@ -16,7 +16,7 @@ Build with `native-linked` to mount `c_demo` and `hexdump` under
 before building the SDK. See the [SDK requirements](../README.md#linked-c-programs).
 On layout revision 1, the `native-linked` release build left 41,760 bytes free
 in the 4 MiB factory partition (about 1 %). Each firmware slot of layout
-revision 2 has 6 MiB, 2 MiB more.
+revision 3 has 5.5 MiB, 1.5 MiB more.
 
 ```sh
 export XILA_SDK_DIRECTORY="$(mise run --quiet setup:native-sdk xtensa-esp32s3-elf)"
@@ -372,9 +372,9 @@ default. The firmware contains the HTTPS client only when
 Set it to the trust store publisher's 64-digit hexadecimal Ed25519 public
 key, then run the board build task, for example
 `mise run build:wt32-sc01-plus-application`. The firmware mounts the client
-at `/devices/network/https_client`. The client fits the 6 MiB firmware slots
-of layout revision 2
-([decision 0073](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)).
+at `/devices/network/https_client`. The client fits the 5.5 MiB firmware
+slots of layout revision 3
+([decision 0117](../../../documentation/decisions/0117-code-store-partition-on-the-wt32-sc01-plus.md)).
 
 - Without the variable, the build prints a warning that verified HTTPS is
   not built. The image has no TLS code. Its size differs from the image
@@ -812,11 +812,12 @@ Design decisions that concern this crate:
 - [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
 - [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)
 - [0073. Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus](../../../documentation/decisions/0073-wt32-sc01-plus-two-firmware-slots.md)
+- [0117. A code store partition on the WT32-SC01 Plus](../../../documentation/decisions/0117-code-store-partition-on-the-wt32-sc01-plus.md)
 - [0079. Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set](../../../documentation/decisions/0079-wt32-sc01-plus-verified-https.md)
 - [0081. Build verified HTTPS into the WT32-SC01 Plus development releases](../../../documentation/decisions/0081-verified-https-in-wt32-sc01-plus-development-releases.md)
 
 ## Flashing with nanoflash
 
-The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01-plus`. The default task writes the bootloader, partition table and firmware into `firmware-a`, erases `update-state` and preserves storage. It first reads the partition table on the board and stops if the table differs from the layout, because the firmware would then format the storage partition. See the migration from layout revision 1 in [the board guide](../README.md). To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-plus-erase-storage`.
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01-plus`. The default task writes the bootloader, partition table and firmware into `firmware-a`, erases `update-state` and preserves storage. It first reads the partition table on the board and stops if the storage partition has another offset or size than in the layout, because the files would then be lost. See the migrations from layout revisions 1 and 2 in [the board guide](../README.md). To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-plus-erase-storage`.
 
-The layout is revision 2 (decision 0073): two firmware slots of 6 MiB for over-the-air updates, the boot state (`update-state`) and the update floors (`update-floors`, 8 KiB at `0x13000`) of the over-the-air update, and 4,063,232 bytes of storage at `0xC20000`. The bootloader in `bootloader.bin` is built from ESP-IDF v6.1.1 with the configuration in `bootloader/sdkconfig.defaults`. It has the trial boot and the rollback of the ESP-IDF bootloader. To build it again and compare it with the committed file, run `mise run check:espressif-bootloaders wt32-sc01-plus`. The task downloads ESP-IDF, its Xtensa GCC and its Python packages into `target/espressif-bootloader`.
+The layout is revision 3 (decisions 0073 and 0117): two firmware slots of 5.5 MiB for over-the-air updates, the boot state (`update-state`) and the update floors (`update-floors`, 8 KiB at `0x13000`) of the over-the-air update, 1 MiB at `0xB20000` for native programs that run from the flash (`code-store`, no firmware uses it yet), and 4,063,232 bytes of storage at `0xC20000`. The bootloader in `bootloader.bin` is built from ESP-IDF v6.1.1 with the configuration in `bootloader/sdkconfig.defaults`. It has the trial boot and the rollback of the ESP-IDF bootloader. To build it again and compare it with the committed file, run `mise run check:espressif-bootloaders wt32-sc01-plus`. The task downloads ESP-IDF, its Xtensa GCC and its Python packages into `target/espressif-bootloader`.

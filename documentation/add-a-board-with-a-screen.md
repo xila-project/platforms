@@ -191,8 +191,9 @@ run = 'nanoflash flash --board examples/boards/my-panel/manifest.toml --port "${
 ### 1.4 Check the partitions
 
 [`layout.toml`](../examples/boards/wt32-sc01-plus/layout.toml) of the example is
-for 16 MiB of flash. It has two firmware slots of 6 MiB, for updates with a
-rollback, and a storage partition of 3,968 KiB.
+for 16 MiB of flash. It has two firmware slots of 5.5 MiB, for updates with a
+rollback, 1 MiB for native programs that run from the flash (`code-store`, not
+used yet), and a storage partition of 3,968 KiB.
 
 For another flash size, change `size` in `[flash]` and the partitions. The
 layout has these rules:

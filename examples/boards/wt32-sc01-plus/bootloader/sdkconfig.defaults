@@ -1,4 +1,4 @@
-# Second-stage bootloader of the WT32-SC01 Plus, layout revision 2 (decision 0073).
+# Second-stage bootloader of the WT32-SC01 Plus, layout revision 3 (decisions 0073 and 0117).
 CONFIG_IDF_TARGET="esp32s3"
 
 # 16 MiB of flash at 80 MHz. With QIO, ESP-IDF keeps the header of

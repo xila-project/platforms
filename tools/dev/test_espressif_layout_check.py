@@ -1,4 +1,5 @@
 import argparse
+import struct
 import unittest
 
 from espressif_layout_check import (
@@ -6,10 +7,12 @@ from espressif_layout_check import (
     DEFAULT_TABLE_OFFSET,
     DIFFERENT,
     SAME,
+    STORAGE_KEPT,
     TABLE_LENGTH,
     compare,
     parse_region,
     refusal,
+    storage_region,
 )
 
 OFFSET = 0x10000
@@ -19,6 +22,11 @@ ERASED = b"\xff" * TABLE_LENGTH
 def table(*entries):
     """A made-up partition table with one 32-byte entry for each byte value."""
     return b"".join(bytes([0xAA, 0x50, value]) + bytes(29) for value in entries)
+
+
+def entry(label, offset, size):
+    """One partition table entry with a label."""
+    return struct.pack("<2sBBII16sI", b"\xaa\x50", 1, 0x83, offset, size, label, 0)
 
 
 def board(**regions):
@@ -74,6 +82,25 @@ class CompareTest(unittest.TestCase):
     def test_another_table_differs(self):
         read = board(at_10000=table(1, 3).ljust(TABLE_LENGTH, b"\xff"))
         self.assertEqual(compare(read, OFFSET, table(1, 2)), (DIFFERENT, OFFSET))
+
+    def test_another_table_with_the_same_storage_keeps_the_storage(self):
+        storage = entry(b"storage", 0xC20000, 0x3E0000)
+        present = entry(b"firmware-b", 0x620000, 0x600000) + storage
+        layout = entry(b"firmware-b", 0x5A0000, 0x580000) + storage
+        read = board(at_10000=present.ljust(TABLE_LENGTH, b"\xff"))
+        self.assertEqual(compare(read, OFFSET, layout), (STORAGE_KEPT, OFFSET))
+
+    def test_a_storage_with_another_offset_or_size_differs(self):
+        layout = entry(b"storage", 0xC20000, 0x3E0000)
+        for region in [(0x410000, 0x3E0000), (0xC20000, 0x2E0000)]:
+            present = entry(b"storage", *region).ljust(TABLE_LENGTH, b"\xff")
+            self.assertEqual(
+                compare(board(at_10000=present), OFFSET, layout), (DIFFERENT, OFFSET),
+            )
+
+    def test_a_table_without_storage_has_no_region(self):
+        self.assertIsNone(storage_region(entry(b"firmware", 0x20000, 0x1000)))
+        self.assertIsNone(storage_region(ERASED))
 
     def test_a_change_after_the_entries_differs(self):
         changed = bytearray(table(1).ljust(TABLE_LENGTH, b"\xff"))

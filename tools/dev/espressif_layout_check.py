@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Stop a flash that keeps storage when the board has another partition table.
 
-A flash task that keeps the storage partition is safe only when the board
-already uses the partition table of the layout. With another table, the new
-storage partition is at another offset: it has no LittleFS superblock, and the
-firmware formats it at the next boot. All accounts and files are lost.
+A flash task that keeps the storage partition is safe only when the storage
+partition of the board has the offset and the size of the layout. With another
+offset, the new storage partition has no LittleFS superblock, and the firmware
+formats it at the next boot: all accounts and files are lost. With another
+size, the file system does not mount.
 
 The tool reads the partition table from the board with espflash and compares
 it with the table that nanoflash generates from the layout:
@@ -13,7 +14,8 @@ it with the table that nanoflash generates from the layout:
         --port /dev/ttyACM0 --layout examples/boards/wt32-sc01-plus/layout.toml \\
         --previous-storage 0x410000:0xBF0000
 
-The tool continues when the tables are equal or when the board has no table.
+The tool continues when the tables are equal, when only other partitions
+differ, or when the board has no table.
 When the flash at the table offset of the layout is erased, the tool also
 reads the default ESP-IDF table offset (0x8000): a table there is another
 layout. Otherwise it prints the backup command and stops, unless the
@@ -23,6 +25,7 @@ environment variable XILA_ACCEPT_LAYOUT_CHANGE is 1.
 import argparse
 import json
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -34,9 +37,12 @@ TABLE_LENGTH = 0xC00
 DEFAULT_TABLE_OFFSET = 0x8000
 # First bytes of an ESP-IDF partition table entry (ESP_PARTITION_MAGIC).
 ENTRY_MAGIC = b"\xaa\x50"
+ENTRY_LENGTH = 32
+STORAGE_LABEL = b"storage"
 ACCEPT_VARIABLE = "XILA_ACCEPT_LAYOUT_CHANGE"
 
 SAME = "same"
+STORAGE_KEPT = "storage kept"
 BLANK = "blank"
 DIFFERENT = "different"
 
@@ -50,6 +56,17 @@ def check_length(data, offset):
     return data
 
 
+def storage_region(table):
+    """The offset and the size of the storage partition of a table, or None."""
+    for start in range(0, len(table), ENTRY_LENGTH):
+        entry = table[start:start + ENTRY_LENGTH]
+        if not entry.startswith(ENTRY_MAGIC):
+            return None
+        if entry[12:28].rstrip(b"\0") == STORAGE_LABEL:
+            return struct.unpack_from("<II", entry, 4)
+    return None
+
+
 def compare(read, offset, expected_table):
     """Compare the board with the generated table.
 
@@ -61,6 +78,9 @@ def compare(read, offset, expected_table):
     if board == expected:
         return SAME, offset
     if board != b"\xff" * TABLE_LENGTH:
+        storage = storage_region(expected)
+        if storage is not None and storage_region(board) == storage:
+            return STORAGE_KEPT, offset
         return DIFFERENT, offset
     if offset != DEFAULT_TABLE_OFFSET:
         other = check_length(read(DEFAULT_TABLE_OFFSET), DEFAULT_TABLE_OFFSET)
@@ -116,8 +136,9 @@ def refusal(arguments, offset):
     lines = [
         f"The partition table at {offset:#x} on the board differs from {arguments.layout}.",
         "This task keeps the storage partition, but the storage partition of the",
-        "new layout is at another offset. The firmware formats it at the next",
-        "boot: all accounts and files are lost. A firmware update cannot keep them.",
+        "new layout has another offset or size. The firmware cannot use the files",
+        "of the board: all accounts and files are lost. A firmware update cannot",
+        "keep them.",
         "A full installation is necessary. The board stays in download mode.",
     ]
     if arguments.previous_storage:
@@ -160,6 +181,10 @@ def main():
         )
     if state == SAME:
         print("The board has the partition table of the layout: the storage is kept.")
+        return 0
+    if state == STORAGE_KEPT:
+        print("The board has another partition table with the same storage partition: "
+              "the task replaces the table, and the storage is kept.")
         return 0
     if state == BLANK:
         print("The board has no partition table: the firmware formats the storage partition.")

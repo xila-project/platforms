@@ -76,7 +76,9 @@ firmware at the offset of that layout and cannot read the partition table on
 the board. A release that changes the layout of a board needs a full
 installation on that board, and the update file of that release makes a board
 with the old layout unable to start. Layout revision 2 of the WT32-SC01 Plus
-is such a change (decision 0073). The partition table at `0x10000` of the
+is such a change (decision 0073). Layout revision 3 also needs a full
+installation, but its update file still starts on a board with revision 2
+(decision 0117). The partition table at `0x10000` of the
 generic ESP32-S3, ESP32-C3 and ESP32-C6 boards is another one (decision 0110).
 The partition table at `0xE000` of the ESP32 generic board is different: the
 update file also starts on a board with the old table, and `mise run

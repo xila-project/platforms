@@ -1,6 +1,6 @@
 # 0073. Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus
 
-- Status: Accepted (supersedes the WT32-SC01 Plus layout of 0023 and the WT32-SC01 Plus bootloader of 0039)
+- Status: Accepted (supersedes the WT32-SC01 Plus layout of 0023 and the WT32-SC01 Plus bootloader of 0039; partition table superseded by 0117)
 - Date: 2026-12-19
 - Source: Recorded in [platforms#349](https://github.com/xila-project/platforms/issues/349)
 - Crates: `xila-board-wt32-sc01-plus`
