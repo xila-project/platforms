@@ -93,9 +93,6 @@ After login, `hexdump /file.txt` reads `file.txt` in your home directory.
 
 - Opening the port at 1200 baud and closing it reboots into the bootloader
   (`stty -F /dev/ttyACM0 1200 hupcl`). The nanoflash task performs this touch and waits for the bootloader.
-- nanoflash 0.1.1 can connect before the bootloader is ready after the 1200 baud
-  reset. If it reports `Protocol error while connecting`, run the same task a
-  second time.
 - A panic or fault resets the board. After three consecutive crashes, the
   board stays in the bootloader.
 - Double-tapping the reset button always enters the bootloader.
