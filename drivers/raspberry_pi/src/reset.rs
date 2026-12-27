@@ -51,7 +51,7 @@ pub(crate) fn set_watchdog_marker(running: bool) {
 
 /// Whether the watchdog of the firmware timed out before the last reset, then
 /// forgets it. A reset that [`restart`] requested does not count. The boot ROM
-/// also uses the watchdog to reboot (after a UF2 copy or `picotool load -x`):
+/// also uses the watchdog to reboot (after a UF2 copy or a PICOBOOT flash):
 /// the marker of a running watchdog tells such a reboot from a timeout.
 pub fn take_watchdog_timeout() -> bool {
     let running = watchdog().get_scratch(WATCHDOG_MARKER_REGISTER) == WATCHDOG_MARKER;
@@ -74,7 +74,7 @@ pub fn restart() -> ! {
 
 /// Resets the chip into the USB boot mode of its ROM (BOOTSEL): the board
 /// appears as a USB drive that takes UF2 files, and as a PICOBOOT device for
-/// `picotool`.
+/// nanoflash.
 pub fn enter_bootloader() -> ! {
     cortex_m::interrupt::disable();
     // The boot ROM resets through the watchdog: this reset is no timeout.
