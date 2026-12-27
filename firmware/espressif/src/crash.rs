@@ -3,7 +3,10 @@
 use alloc::boxed::Box;
 use core::{ops::Range, panic::PanicInfo};
 
-use drivers_espressif::crash::{self as retention, Registers};
+use drivers_espressif::{
+    backtrace::{self, Registers},
+    crash as retention,
+};
 use esp_hal::system::{Cpu, software_reset};
 use xila::{
     crash::{
@@ -12,6 +15,8 @@ use xila::{
     },
     log, task,
 };
+
+use crate::panic::Backtrace;
 
 pub struct Metadata {
     pub target: &'static str,
@@ -97,7 +102,11 @@ pub fn mark_stable() -> bool {
 
 #[cold]
 #[inline(never)]
-pub fn panic(information: &PanicInfo<'_>, metadata: Metadata, summary: impl FnOnce()) -> ! {
+pub fn panic(
+    information: &PanicInfo<'_>,
+    metadata: Metadata,
+    summary: impl FnOnce(Backtrace),
+) -> ! {
     let mut retention = retention::claim_for_panic();
     let registers = Registers::capture();
     let core = Cpu::current() as usize;
@@ -144,7 +153,8 @@ pub fn panic(information: &PanicInfo<'_>, metadata: Metadata, summary: impl FnOn
         let slot = retention.slot_raw();
         write_record_raw(slot, &header, &registers, &bounds, information);
     }
-    summary();
+    // SAFETY: This function never returns.
+    summary(unsafe { Backtrace::new(registers) });
     if count < CRASH_LOOP_LIMIT {
         software_reset();
     }
@@ -229,14 +239,12 @@ impl FrameSink for RawWriter {
 
 /// Walk the captured frames into the record writer.
 fn write_frames(sink: &mut impl FrameSink, registers: &Registers, bounds: &Range<usize>) {
-    let mut frame_pointer = registers.stack_pointer;
     // SAFETY: A main or coroutine stack range is used only after validating
     // the captured stack pointer against that range.
-    while let Some((address, parent)) = unsafe { retention::caller(frame_pointer, bounds) } {
+    for address in unsafe { backtrace::calls(registers.stack_pointer, bounds.clone()) } {
         if !sink.push_frame(address as u64) {
             break;
         }
-        frame_pointer = parent;
     }
 }
 
@@ -248,7 +256,7 @@ fn stack_bounds(core: usize, pointer: usize) -> Range<usize> {
         return bounds.start..bounds.end;
     }
     let _ = core;
-    let bounds = retention::main_stack_bounds();
+    let bounds = backtrace::main_stack_bounds();
     if bounds.contains(&pointer) {
         bounds
     } else {

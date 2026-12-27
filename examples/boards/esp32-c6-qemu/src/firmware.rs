@@ -78,5 +78,5 @@ fn main() -> ! {
 
 #[panic_handler]
 fn panic(information: &PanicInfo<'_>) -> ! {
-    firmware::panic::restart(|| esp_println::println!("Xila panic: {information}"))
+    firmware::panic::restart(|_| esp_println::println!("Xila panic: {information}"))
 }

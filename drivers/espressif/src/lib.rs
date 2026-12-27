@@ -130,6 +130,8 @@ compile_error!(
     all(feature = "esp32s3", not(target_feature = "s32c1i")),
 ))]
 pub mod atomics;
+#[cfg(any(feature = "esp32", feature = "esp32s3"))]
+pub mod backtrace;
 pub mod chips;
 #[cfg(feature = "console")]
 pub mod console;
