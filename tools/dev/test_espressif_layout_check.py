@@ -12,7 +12,7 @@ from espressif_layout_check import (
     compare,
     parse_region,
     refusal,
-    storage_region,
+    storage_entry,
 )
 
 OFFSET = 0x10000
@@ -24,9 +24,9 @@ def table(*entries):
     return b"".join(bytes([0xAA, 0x50, value]) + bytes(29) for value in entries)
 
 
-def entry(label, offset, size):
-    """One partition table entry with a label."""
-    return struct.pack("<2sBBII16sI", b"\xaa\x50", 1, 0x83, offset, size, label, 0)
+def entry(label, offset, size, subtype=0x83, flags=0):
+    """One data partition table entry with a label."""
+    return struct.pack("<2sBBII16sI", b"\xaa\x50", 1, subtype, offset, size, label, flags)
 
 
 def board(**regions):
@@ -98,9 +98,22 @@ class CompareTest(unittest.TestCase):
                 compare(board(at_10000=present), OFFSET, layout), (DIFFERENT, OFFSET),
             )
 
-    def test_a_table_without_storage_has_no_region(self):
-        self.assertIsNone(storage_region(entry(b"firmware", 0x20000, 0x1000)))
-        self.assertIsNone(storage_region(ERASED))
+    def test_a_storage_with_another_type_or_flags_differs(self):
+        layout = entry(b"storage", 0xC20000, 0x3E0000)
+        for change in [{"subtype": 0x81}, {"flags": 1}]:
+            present = entry(b"storage", 0xC20000, 0x3E0000, **change)
+            read = board(at_10000=present.ljust(TABLE_LENGTH, b"\xff"))
+            self.assertEqual(compare(read, OFFSET, layout), (DIFFERENT, OFFSET))
+
+    def test_a_partly_written_table_differs(self):
+        storage = entry(b"storage", 0xC20000, 0x3E0000)
+        layout = entry(b"firmware-a", 0x20000, 0x580000) + storage
+        read = board(at_10000=layout[:-32].ljust(TABLE_LENGTH, b"\xff"))
+        self.assertEqual(compare(read, OFFSET, layout), (DIFFERENT, OFFSET))
+
+    def test_a_table_without_storage_has_no_entry(self):
+        self.assertIsNone(storage_entry(entry(b"firmware", 0x20000, 0x1000)))
+        self.assertIsNone(storage_entry(ERASED))
 
     def test_a_change_after_the_entries_differs(self):
         changed = bytearray(table(1).ljust(TABLE_LENGTH, b"\xff"))
@@ -138,6 +151,7 @@ class RefusalTest(unittest.TestCase):
         self.assertIn("--chip esp32s3", message)
         self.assertIn("0x410000 0xbf0000 storage-backup.bin", message)
         self.assertIn("full installation", message)
+        self.assertIn("stopped before its end", message)
         self.assertIn("XILA_ACCEPT_LAYOUT_CHANGE=1", message)
 
 

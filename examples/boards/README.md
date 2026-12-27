@@ -570,14 +570,16 @@ Connect the board's USB-C port and set `FLASH_PORT` to its device path
 (`/dev/ttyACM0` on Linux).
 
 The task keeps the storage partition. This is safe only when the storage
-partition of the board has the offset and the size of
+partition of the board has the same table entry as in
 [layout.toml](wt32-sc01-plus/layout.toml). Before it writes, the task reads the
 partition table at `0x10000` with espflash and compares it with the table of the
 layout. If only other partitions differ, the task replaces the table and the
 files stay. If the storage partition differs, the task stops, because the files
 would be lost. It then prints the command that backs up the old storage and the
-full installation command (see the migration below). A board with an erased
-partition table passes the check.
+command that continues (see the migration below). A board with an erased
+partition table passes the check. If a write of the table stopped before its
+end, the task also stops, but the files are still in their place: run it again
+with `XILA_ACCEPT_LAYOUT_CHANGE=1`.
 
 Flash the board with nanoflash:
 
@@ -698,7 +700,8 @@ answers on its TAP interface the same way.
 Revision 3 has two 5.5 MiB slots and the `code-store` partition
 ([decision 0117](../../documentation/decisions/0117-code-store-partition-on-the-wt32-sc01-plus.md)).
 The storage partition does not move. Run `mise run flash:wt32-sc01-plus` once:
-it writes the new partition table, starts `firmware-a` and keeps the files. An
+it writes the new partition table, starts `firmware-a` and keeps the files. Do not
+use `wt32-sc01-plus-install.json` for this migration: it deletes the storage. An
 over-the-air update cannot change the table. The update manifest names the
 table by its SHA-256, so a board refuses an update for the other revision.
 
@@ -724,13 +727,19 @@ Do not use a release update file (`wt32-sc01-plus-update.json`) across a
 layout change. An update file writes only the firmware and keeps the partition
 table that is on the board, and nanoflash cannot read that table to check it.
 Between revisions 2 and 3, the board starts, but it keeps the table of the
-other revision. The update file of a revision 2 or 3 release erases `0x11000`
-to `0x13000` and writes the firmware at `0x20000`. On a revision 1 board, both
-ranges are inside the factory application at `0x10000`, so the board does not
-start. The update file of an older release writes the firmware at `0x10000`. On
-a revision 2 or 3 board, this overwrites the partition table, so the board does
-not start. In each case, run the full
-installation (`wt32-sc01-plus-install.json`).
+other revision. To replace the table and keep the files, run
+`mise run flash:wt32-sc01-plus`.
+
+In two cases, the board does not start after the update file:
+
+- The update file of a revision 2 or 3 release on a revision 1 board. It erases
+  `0x11000` to `0x13000` and writes the firmware at `0x20000`. Both ranges are
+  inside the factory application at `0x10000`.
+- The update file of a revision 1 release on a revision 2 or 3 board. It writes
+  the firmware at `0x10000`, over the partition table.
+
+In these two cases, run the full installation (`wt32-sc01-plus-install.json`),
+which deletes the files and accounts.
 
 ```sh
 XILA_BUNDLES_DIR=/path/to/bundles mise run image:wt32-sc01-plus

@@ -50,8 +50,9 @@ The SHA-256 of the 3,072-byte table changes from
 `e5cce13cacf3cbf5adbd58305a6194f54311a2aa9a7f512057eb69c1608d8ec6`.
 
 `flash:wt32-sc01-plus` stopped when the table of the board was different. It now
-compares the storage partition of the two tables. If the storage partition has
-the same offset and size, the task replaces the table and keeps the files.
+compares the entry of the storage partition in the two tables: type, offset,
+size, label and flags. If the entries are equal, the task replaces the table and
+keeps the files.
 
 ## Impact on the design priorities
 
@@ -90,8 +91,10 @@ Decision 0073 rejected slots of 5.5 MiB, because the image with TLS had
 - A board with revision 1 loses its files, as with decision 0073.
 - A release update file writes the firmware at the same offset as before. A
   board with revision 2 starts with it, but keeps its old table.
-- The new `code-store` range holds the end of the old slot `firmware-b`. The code
-  store must accept or erase old bytes there at its first start.
+- The new `code-store` range can hold old bytes: the end of the slot `firmware-b`
+  of revision 2, or user files of a board that had revision 1, whose storage was
+  at `0x410000` to the end of the flash. The code store must not trust these
+  bytes. It must accept or erase them at its first start.
 - The migration needs a test on a board before the first release.
 
 ## References
