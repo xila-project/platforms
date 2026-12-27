@@ -9,11 +9,20 @@ use crate::devices::terminal::{EchoBuffer, EchoSink, LogAdmission, LogGate, LogI
 pub type LineOutput<const CAPACITY: usize, const WAITERS: usize, PortState = ()> =
     OutputState<CAPACITY, MultiWakerRegistration<WAITERS>, LineState<PortState>>;
 
+/// Where the last queued byte left the line. The first variant is zero, so
+/// that an empty queue takes no flash memory.
+#[derive(Clone, Copy, PartialEq)]
+enum Position {
+    Start,
+    AfterCarriageReturn,
+    Inside,
+}
+
 #[doc(hidden)]
 pub struct LineState<PortState> {
     log_gate: LogGate,
     transmitting: bool,
-    in_line: bool,
+    position: Position,
     port_state: PortState,
 }
 
@@ -28,7 +37,7 @@ impl<const CAPACITY: usize, const WAITERS: usize, PortState>
             LineState {
                 log_gate: LogGate::new(),
                 transmitting: false,
-                in_line: false,
+                position: Position::Start,
                 port_state,
             },
         )
@@ -47,14 +56,22 @@ impl<const CAPACITY: usize, const WAITERS: usize, PortState>
     fn push(&mut self, bytes: &[u8]) -> usize {
         let written = self.queue.push_slice(bytes);
         if written != 0 {
-            self.mode.in_line = !matches!(bytes[written - 1], b'\n' | b'\r');
+            self.mode.position = match bytes[written - 1] {
+                b'\n' => Position::Start,
+                b'\r' => Position::AfterCarriageReturn,
+                _ => Position::Inside,
+            };
         }
         written
     }
 
     /// Queues a complete line, starting on a new line if necessary.
     pub fn push_line(&mut self, bytes: &[u8]) -> bool {
-        let separator: &[u8] = if self.mode.in_line { b"\r\n" } else { b"" };
+        let separator: &[u8] = if self.mode.position == Position::Inside {
+            b"\r\n"
+        } else {
+            b""
+        };
         if self.queue.available_space() < separator.len() + bytes.len() + 2 {
             return false;
         }
@@ -244,10 +261,16 @@ impl<const CAPACITY: usize, const WAITERS: usize, PortState>
 impl<const CAPACITY: usize, const WAITERS: usize, PortState>
     LineOutput<CAPACITY, WAITERS, PortState>
 {
-    /// Queues a complete binary frame on a new line. Waits if the frame and
-    /// any leading line ending do not fit. The frame gets no trailing bytes.
+    /// Queues a complete binary frame after a line feed, because Improv
+    /// clients split their input at line feeds. A lone carriage return thus
+    /// gets one. Waits if the frame and any leading line ending do not fit.
+    /// The frame gets no trailing bytes.
     pub fn write_frame(&mut self, context: &Context<'_>, frame: &[u8]) -> Poll<()> {
-        let separator: &[u8] = if self.mode.in_line { b"\r\n" } else { b"" };
+        let separator: &[u8] = match self.mode.position {
+            Position::Start => b"",
+            Position::AfterCarriageReturn => b"\n",
+            Position::Inside => b"\r\n",
+        };
         if self.queue.available_space() < separator.len() + frame.len() {
             self.writers.register(context.waker());
             return Poll::Pending;
@@ -279,5 +302,32 @@ mod tests {
         assert_eq!(output.write_frame(&context, b"\0"), Poll::Ready(()));
         assert_eq!(output.poll_next(&context, &mut bytes), Poll::Ready(3));
         assert_eq!(&bytes[..3], b"\r\n\0");
+    }
+
+    #[test]
+    fn binary_frame_follows_a_line_feed() {
+        let context = Context::from_waker(Waker::noop());
+        let mut output = LineOutput::<8, 1>::new_line(());
+        let mut bytes = [0; 8];
+
+        for (before, expected) in [
+            (&b""[..], &b"F"[..]),
+            (b"a\n", b"a\nF"),
+            (b"a\r", b"a\r\nF"),
+            (b"a", b"a\r\nF"),
+        ] {
+            if !before.is_empty() {
+                assert_eq!(output.write(&context, before), Poll::Ready(before.len()));
+            }
+            assert_eq!(output.write_frame(&context, b"F"), Poll::Ready(()));
+            assert_eq!(
+                output.poll_next(&context, &mut bytes),
+                Poll::Ready(expected.len())
+            );
+            assert_eq!(&bytes[..expected.len()], expected);
+            // End the line for the next case.
+            assert_eq!(output.write(&context, b"\n"), Poll::Ready(1));
+            assert_eq!(output.poll_next(&context, &mut bytes), Poll::Ready(1));
+        }
     }
 }

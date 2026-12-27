@@ -2,6 +2,10 @@
 
 use device::wifi::{WifiAuthentication, WifiClientConfiguration};
 
+mod input;
+
+pub use input::Input;
+
 const HEADER: &[u8; 6] = b"IMPROV";
 const VERSION: u8 = 1;
 const RPC_COMMAND: u8 = 3;

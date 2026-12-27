@@ -3,7 +3,6 @@
 use core::{
     cell::RefCell,
     future::poll_fn,
-    mem::MaybeUninit,
     sync::atomic::{AtomicBool, Ordering},
 };
 
@@ -12,7 +11,7 @@ use device::wifi::{
     WifiAuthentication, WifiClientConfiguration, WifiConnectionErrorKind, WifiConnectionState,
     WifiScanPhase,
 };
-use drivers_shared::improv::{Command, Error, Filter, Packet, State};
+use drivers_shared::improv::{Command, Error, Input, Packet, State};
 use embassy_futures::select::select;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, Instant, Timer, with_timeout};
@@ -35,44 +34,7 @@ const WIFI_NETWORKS: u8 = 4;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(1);
 
-struct Input {
-    filter: Filter,
-    deadline: Option<Instant>,
-    command: MaybeUninit<Command>,
-    command_pending: bool,
-}
-
-impl Input {
-    fn expire(&mut self, now: Instant) {
-        if self.deadline.is_some_and(|deadline| now >= deadline) {
-            self.filter.expire(|byte| queue_terminal_input(&[byte]));
-            self.deadline = None;
-        }
-    }
-
-    fn take_command(&mut self) -> Option<Command> {
-        if !self.command_pending {
-            return None;
-        }
-        // SAFETY: A pending slot contains an initialized command. The critical
-        // section excludes readers and writers until the moved slot is wiped.
-        let command = unsafe { self.command.assume_init_read() };
-        let bytes = self.command.as_mut_ptr().cast::<u8>();
-        for index in 0..size_of::<Command>() {
-            // SAFETY: The slot is now uninitialized and index is within it.
-            unsafe { bytes.add(index).write_volatile(0) };
-        }
-        self.command_pending = false;
-        Some(command)
-    }
-}
-
-static INPUT: Mutex<RefCell<Input>> = Mutex::new(RefCell::new(Input {
-    filter: Filter::new(),
-    deadline: None,
-    command: MaybeUninit::uninit(),
-    command_pending: false,
-}));
+static INPUT: Mutex<RefCell<Input<Instant>>> = Mutex::new(RefCell::new(Input::new()));
 static INPUT_CHANGED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
 pub(super) fn enabled() -> bool {
@@ -108,35 +70,15 @@ pub(crate) async fn initialize(file_system: &VirtualFileSystem, task: TaskIdenti
 
 pub(super) fn accept_input(bytes: &mut [u8]) {
     critical_section::with(|section| {
-        let mut input = INPUT.borrow(section).borrow_mut();
         let now = Instant::now();
-        input.expire(now);
-        let was_idle = input.deadline.is_none();
-        let Input {
-            filter,
-            command,
-            command_pending,
-            ..
-        } = &mut *input;
-        let mut queued = false;
-        for stored in bytes {
-            let byte = *stored;
-            // SAFETY: Clear the receive buffer before processing the next byte.
-            unsafe { core::ptr::write_volatile(stored, 0) };
-            filter.feed(
-                byte,
-                |text| queue_terminal_input(&[text]),
-                |incoming| {
-                    if !*command_pending {
-                        command.write(incoming);
-                        *command_pending = true;
-                        queued = true;
-                    }
-                },
-            );
-        }
-        input.deadline = input.filter.in_progress().then(|| now + FRAME_TIMEOUT);
-        if queued || (was_idle && input.deadline.is_some()) {
+        let wake =
+            INPUT
+                .borrow(section)
+                .borrow_mut()
+                .accept(bytes, now, now + FRAME_TIMEOUT, |text| {
+                    queue_terminal_input(&[text])
+                });
+        if wake {
             INPUT_CHANGED.signal(());
         }
     })
@@ -145,11 +87,10 @@ pub(super) fn accept_input(bytes: &mut [u8]) {
 async fn next_command() -> Command {
     loop {
         let (command, deadline) = critical_section::with(|section| {
-            let mut input = INPUT.borrow(section).borrow_mut();
-            if input.deadline.is_some() {
-                input.expire(Instant::now());
-            }
-            (input.take_command(), input.deadline)
+            INPUT
+                .borrow(section)
+                .borrow_mut()
+                .poll(Instant::now, |byte| queue_terminal_input(&[byte]))
         });
         if let Some(command) = command {
             return command;
