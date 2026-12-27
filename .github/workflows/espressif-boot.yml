@@ -1,7 +1,7 @@
 name: Espressif boot
 
 # Advisory boot chain checks of the boards with an ESP-IDF bootloader
-# (platforms#582, decisions 0073 and 0110).
+# (platforms#582, decisions 0073, 0110 and 0116).
 #
 # The jobs download large tools or build the full firmware, so they run only
 # when a boot chain path changes, once a week, or on manual dispatch. The

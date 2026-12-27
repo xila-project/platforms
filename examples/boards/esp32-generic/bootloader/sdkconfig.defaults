@@ -1,0 +1,17 @@
+# Second-stage bootloader of the ESP32 generic board (decision 0116). The flash
+# settings are those of the bootloader of espflash 4.7.0 that it replaces.
+CONFIG_IDF_TARGET="esp32"
+
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+# The bootloader takes the flash speed from its header: 40 MHz.
+CONFIG_ESPTOOLPY_FLASHFREQ_40M=y
+
+# The partition table follows the bootloader region of layout.toml, which ends
+# at 0xe000.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0xe000
+
+# No date, time or build path in the binary, so the build can be repeated.
+CONFIG_APP_REPRODUCIBLE_BUILD=y

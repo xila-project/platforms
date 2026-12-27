@@ -6,17 +6,19 @@ size = "4 MiB"
 alignment = "4 KiB"
 base-address = 0x0
 
-# The ESP32 ROM loads the bootloader from 0x1000.
+# The ESP32 ROM loads the bootloader from 0x1000. With Secure Boot v2, it accepts
+# at most 48 KiB and the signature sector of 4 KiB, which this region holds
+# (decision 0116). The 4 KiB from 0xF000 are free.
 [[partition]]
 name = "bootloader"
 role = "bootloader"
 offset = 0x1000
-size = "28 KiB"
+size = "52 KiB"
 
 [[partition]]
 name = "partition-table"
 role = "partition-table"
-offset = 0x8000
+offset = 0xE000
 size = "4 KiB"
 
 [[partition]]

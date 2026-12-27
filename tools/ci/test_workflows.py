@@ -194,8 +194,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
     def test_bootloaders_match_their_layout_and_the_pinned_release(self):
         configurations = sorted((ROOT / 'examples/boards').glob('*/bootloader/sdkconfig.defaults'))
         self.assertEqual([path.parent.parent.name for path in configurations],
-                         ['esp32-c3-generic', 'esp32-c6-generic', 'esp32-s3-generic',
-                          'wt32-sc01-plus'])
+                         ['esp32-c3-generic', 'esp32-c6-generic', 'esp32-generic',
+                          'esp32-s3-generic', 'wt32-sc01-plus'])
         version = tomllib.loads(read('mise.toml'))['vars']['esp_idf_version']
         for configuration in configurations:
             board = configuration.parent.parent
@@ -204,9 +204,13 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                           if entry['role'] in ('bootloader', 'partition-table')}
             table = partitions['partition-table']['offset']
             with self.subTest(board=board.name):
-                # The room of a Secure Boot v2 bootloader (decisions 0073 and 0110).
-                self.assertEqual(partitions['bootloader']['size'], '64 KiB')
-                self.assertEqual(table, 0x10000)
+                # The room of a Secure Boot v2 bootloader (decisions 0073, 0110
+                # and 0116). The ROM of the ESP32 loads it from 0x1000 and accepts
+                # at most 48 KiB and the signature sector.
+                expected = ((0x1000, '52 KiB', 0xE000) if board.name == 'esp32-generic'
+                            else (0, '64 KiB', 0x10000))
+                self.assertEqual((partitions['bootloader']['offset'],
+                                  partitions['bootloader']['size'], table), expected)
                 self.assertIn(f'CONFIG_PARTITION_TABLE_OFFSET={table:#x}\n',
                               configuration.read_text())
                 # The committed file, because the job that builds it again is

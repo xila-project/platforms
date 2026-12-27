@@ -4,12 +4,12 @@ ESP-IDF
 Copyright Espressif Systems
 SPDX-License-Identifier: Apache-2.0
 
-The WT32-SC01 Plus and the generic ESP32-S3, ESP32-C3 and ESP32-C6 bootloader
-images are built from ESP-IDF v6.1.1 by
+The WT32-SC01 Plus and the generic ESP32, ESP32-S3, ESP32-C3 and ESP32-C6
+bootloader images are built from ESP-IDF v6.1.1 by
 `tools/dev/build_espressif_bootloader.sh`.
 
-The WT32-SC01 and generic ESP32 bootloader images are extracted from images
-created with the espflash 4.7.0 crate resources:
+The WT32-SC01 bootloader image is extracted from an image created with the
+espflash 4.7.0 crate resources:
 
 - `espflash-4.7.0/resources/bootloaders/esp32-bootloader.bin`
 
