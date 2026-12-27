@@ -106,21 +106,28 @@ fn the_wt32_sc01_image_leaves_space_for_the_first_launches() {
     assert_eq!(fs::read(&image).unwrap(), before);
 }
 
-/// The image of platforms#853: it fits, but no application starts.
+/// The image of platforms#853: it fits, but its first use does not.
 #[test]
 fn hardware_lab_leaves_too_little_space_on_the_wt32_sc01() {
     let fixture = Fixture::new("full");
     let output = first_start(&fixture.build(&[HARDWARE_LAB], 0));
     assert_eq!(output.status.code(), Some(1), "{}", text(&output));
-    assert!(text(&output).contains("No space left"), "{}", text(&output));
+    assert!(text(&output).contains("first launch"), "{}", text(&output));
 }
 
 /// The applications start, but the first saves have no space.
 #[test]
 fn an_image_below_the_margin_is_refused() {
+    let output = first_start(&Fixture::new("base").build(&[], 0));
+    let report = text(&output);
+    let free: usize = report
+        .lines()
+        .find_map(|line| line.strip_suffix(" necessary)")?.split(' ').nth(2))
+        .and_then(|count| count.parse().ok())
+        .unwrap();
+    // This file leaves about four blocks.
     let fixture = Fixture::new("margin");
-    // The profile alone leaves 18 blocks. This file takes 12 of them.
-    let output = first_start(&fixture.build(&[], 12 * 4096));
+    let output = first_start(&fixture.build(&[], (free - 4) * 4096));
     assert_eq!(output.status.code(), Some(1), "{}", text(&output));
     assert!(
         text(&output).contains("at least 8 are necessary. Remove"),
