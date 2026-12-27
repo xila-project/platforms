@@ -34,7 +34,7 @@ password and its confirmation, then creates that account and starts its
 session. The account's primary group is its own private group, and it also
 gets membership in the `sudo` group.
 
-On Linux and macOS, Ctrl+C cancels a password prompt. Ctrl+D on an empty line
+Ctrl+C cancels a password prompt. On Linux and macOS, Ctrl+D on an empty line
 does the same. At the login prompt, this stops Xila.
 
 Existing accounts and passwords load on subsequent starts, except on disks made
@@ -65,9 +65,62 @@ PIPEWIRE_NODE=xila-test cargo run -p xila-native-example --bin native_example --
 ```
 See [Synth](https://github.com/xila-project/applications/blob/main/executables/synth/README.md) for controls, silent mode and checks.
 
+## Windows and macOS
+
+The example also runs on Windows (x86-64) and macOS (Apple processors). The
+workflow [`desktop.yml`](../../.github/workflows/desktop.yml) builds it, runs its
+tests, uses it with the mouse and the keyboard, and keeps an archive for each
+system as a workflow artifact. The archive holds the program, `seed.img`, the
+license texts and `README.txt`, which tells how to start Xila.
+
+| Function | Linux | Windows and macOS |
+|---|---|---|
+| Window, mouse, wheel, keyboard, clipboard, audio | yes | yes |
+| WebAssembly applications, storage, `--terminal` | yes | yes |
+| Debug application and `xila-debug` | yes | yes |
+| Network | yes | no: Xila logs one message and starts |
+| Native programs of packages, `c_demo` | yes | no |
+| Serial ports of the computer (`--uart`) | yes | no: the option does not exist, and Xila does not start with it |
+| Human interface emulation | yes | no: the device does not exist |
+
+On a dense display, each Xila pixel uses a whole number of display pixels: 2 on
+a display with a scale of 200%, if the window then fits the display. The text
+stays sharp, and `--resolution` gives the size of the screen that Xila sees.
+
+To close Xila, close its window: Alt+F4 on Windows, Command+Q on macOS. If the
+shutdown fails, close the window again to force the exit. Xila then loses the
+data that it did not commit.
+
+Close Xila before you end the session or stop the computer, and do not use "Quit"
+in the Dock of macOS. These stop Xila without the storage commit, and data of open
+files can be lost ([issue 804](https://github.com/xila-project/platforms/issues/804)).
+
+The socket of the Debug application is in `%LOCALAPPDATA%\xila-debug` on Windows.
+Only the default Cargo features of the example are supported on Windows and macOS.
+
+### Build on Windows
+
+Install the Microsoft C++ build tools, Clang and Git for Windows. The tasks of
+mise are shell scripts. Run them in Git Bash with this setting:
+
+```sh
+export MISE_WINDOWS_DEFAULT_INLINE_SHELL_ARGS="bash -c"
+```
+
+The program has no signature. If Windows shows "Windows protected your PC",
+select "More info", then "Run anyway". While the user moves or resizes the
+window, Windows stops the event loop and the screen of Xila does not change.
+
+### Build on macOS
+
+Install the Command Line Tools with `xcode-select --install`. The program has no
+signature. macOS blocks the files of an archive that a browser downloaded: before
+the first start, run `xattr -dr com.apple.quarantine .` in the extracted
+directory. `README.txt` of the archive gives the other method.
+
 ## Network
 
-Without `--no-network`, the example connects through the TAP interface `xila0`
+The network is available only on Linux. Without `--no-network`, the example connects through the TAP interface `xila0`
 (`--interface-name` selects another one). Xila uses `192.168.69.1` and the host
 uses `192.168.69.100`. Prepare the host once after each start of the computer:
 
@@ -582,3 +635,4 @@ Design decisions that concern this crate:
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
 - [0064. Seed Story Writer in the browser and native images](../../documentation/decisions/0064-seed-story-writer-in-browser-and-native-images.md)
+- [0103. Run the desktop program on Windows and macOS](../../documentation/decisions/0103-run-the-desktop-program-on-windows-and-macos.md)

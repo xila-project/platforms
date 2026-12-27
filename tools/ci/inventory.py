@@ -32,7 +32,12 @@ NATIVE_SUFFIXES = {".a", ".c", ".cc", ".cpp", ".s", ".S"}
 # Packages whose native code has no version other than the version of the
 # package: Espressif ROM and radio libraries, a C formatting function and the
 # Rust interface of the WebAssembly runtime, whose C code `wamr-sys` builds.
-PART_OF_PACKAGE = re.compile(r"esp-rom-sys|esp-wifi-sys-\w+|tinyrlibc|wamr-rust-sdk")
+# The Linux desktop program also has a C file of the Wayland library, and two
+# packages with test tools in C that no build compiles.
+PART_OF_PACKAGE = re.compile(
+    r"esp-rom-sys|esp-wifi-sys-\w+|tinyrlibc|wamr-rust-sdk"
+    r"|ttf-parser|wayland-backend|wayland-protocols-plasma"
+)
 TREE_LINE = re.compile(
     r"(?P<depth>\d+)(?P<name>\S+) v(?P<version>\S+)(?: \((?P<source>[^)]*)\))?"
     r"\|(?P<features>\S*)(?: \(\*\))?"
@@ -297,8 +302,11 @@ def application_components(board, root, environment):
         raise ValueError("XILA_BUNDLES_DIR is set: the bundle lock does not describe the image")
     if environment.get("XILA_IMAGE_PROFILE") not in (None, "", profile):
         raise ValueError("XILA_IMAGE_PROFILE selects a profile that no release uses")
-    if profile is None:
-        return []
+    return [] if profile is None else profile_components(profile, root)
+
+
+def profile_components(profile, root):
+    """The application bundles of a seed profile."""
     profiles = root / "tools/fs_image/profiles"
     applications = json.loads((profiles / "bundles.lock.json").read_text())["applications"]
     components = []

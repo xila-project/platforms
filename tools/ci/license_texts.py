@@ -30,8 +30,8 @@ SOURCE_SUFFIXES = {".c", ".h", ".py", ".rs", ".sh"}
 # a name only after a check that the source of the component holds no license
 # or notice file. The output lists these components with their reason.
 EXCEPTIONS = {
-    "The published package and its repository hold no license or notice file.": """
-        portable_atomic_enum sdio
+    "The package and its repository, at the commit of the release, hold no license or notice file.": """
+        dispatch hexf-parse portable_atomic_enum sdio ultraviolet
     """.split(),
     "The application bundle holds no license file of its own.": """
         dev.xila.calculator dev.xila.clock dev.xila.digits dev.xila.hardware-lab
@@ -54,6 +54,7 @@ EXCEPTIONS = {
 # in esp-wireless-drivers-3rdparty at c68389d7 (ESP-IDF v6.1-255-g4dbfecac7e3).
 # That gives the addresses of their texts. Compare the files again when the
 # version changes.
+# The madsmtm/objc2 releases 0.6 and 0.3 have no text: their copy is a later file.
 COPIES_DIRECTORY = Path(__file__).parent / "licenses"
 COPIES = {
     "cortex-m-MIT.txt": (
@@ -140,7 +141,7 @@ COPIES = {
     ),
     "esp-idf-Apache-2.0.txt": (
         "https://github.com/espressif/esp-idf/blob/c8fc5f643b7a7b0d3b182d3df610844e3dc9bd74/LICENSE",
-        "esp-rom-sys"
+        "esp-rom-sys spirv"  # Also the LICENSE of gfx-rs/rspirv at 8afc3d0a, byte for byte.
     ),
     "riscv-ISC.txt": (
         "https://github.com/rust-embedded/riscv/blob/527f6e23946c090490f41dd9dda25c596ec58522/riscv/README.md",
@@ -165,6 +166,32 @@ COPIES = {
     "fontawesome-LICENSE.txt": (
         "https://github.com/lvgl/lvgl/blob/a57f5f6880774798fed780267f0c7f7ed28e4973/scripts/generators/built_in_font/font_license/FontAwesome5/LICENSE.txt",
         "lvgl"
+    ),
+    "clipboard-win-BSL-1.0.txt": (
+        "https://github.com/DoumanAsh/clipboard-win/blob/3b27cf2bfd1adcfa6e0264eb51c1025ddaf0f342/LICENSE",
+        "clipboard-win"
+    ),
+    "dasp_sample-MIT.txt": (
+        "https://github.com/rustaudio/sample/blob/97c3bb9b2363c0b46ac1633858bf1054fd02a980/LICENSE-MIT",
+        "dasp_sample"
+    ),
+    "gpu-descriptor-MIT.txt": (
+        "https://github.com/zakarumych/gpu-descriptor/blob/bb28b4e55b742e0ea3e7a0968e7ee6287ba0e06a/license/MIT",
+        "gpu-descriptor gpu-descriptor-types"
+    ),
+    "objc2-Sheldon-MIT.txt": (
+        "https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt",
+        "block2 objc-sys objc2 objc2-app-kit objc2-foundation"
+    ),
+    "objc2-MIT.txt": (
+        "https://github.com/madsmtm/objc2/blob/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-MIT.txt",
+        "block2 dispatch2 objc2 objc2-app-kit objc2-audio-toolbox objc2-core-audio "
+        "objc2-core-audio-types objc2-core-foundation objc2-core-graphics objc2-encode "
+        "objc2-foundation objc2-metal objc2-quartz-core"
+    ),
+    "profiling-MIT.txt": (
+        "https://github.com/aclysma/profiling/blob/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-MIT",
+        "profiling"
     ),
 }
 
@@ -331,13 +358,14 @@ def license_expression(component):
     return " AND ".join(expressions) or "not declared"
 
 
-def render(board, commit, components, sources, exceptions=None):
+def render(board, commit, components, sources, exceptions=None, inventory=True):
     """The license file of a board.
 
     `components` are the components of the inventory. `sources` gives by
     `bom-ref` the result of source_texts() or bundle_texts(); a component that
     is not in it has no source on the build machine. Fail when a component has no license text
-    and `exceptions` does not name it.
+    and `exceptions` does not name it. `inventory` tells that a component
+    inventory goes with the file.
     """
     exceptions = EXCEPTIONS if exceptions is None else exceptions
     reasons = {name: reason for reason, names in exceptions.items() for name in names}
@@ -375,7 +403,8 @@ def render(board, commit, components, sources, exceptions=None):
         f"Third-party license and notice texts of the {board} images of Xila",
         f"Commit: {commit}",
         "",
-        f"This file goes with {board}.cdx.json and names the same components.",
+        *([f"This file goes with {board}.cdx.json and names the same components."]
+          if inventory else []),
         "Each text is a copy of a file in the source of a component, or of a file",
         "of its upstream project. The name of the latter gives its address.",
         "The license expression of a component is the one that its source declares.",

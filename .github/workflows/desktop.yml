@@ -12,6 +12,7 @@ on:
       - "drivers/shared/**"
       - "drivers/std/**"
       - "examples/native/**"
+      - "tools/ci/desktop_*.py"
   schedule:
     - cron: "23 4 * * *"
   workflow_dispatch:
@@ -36,7 +37,38 @@ defaults:
 # These jobs have no build cache: the caches of the other jobs fill the space
 # that GitHub gives to the repository.
 jobs:
+  seed:
+    name: "Desktop / Seed image"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: "Setup | Checkout sources"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Setup | Rust toolchain"
+        uses: xila-project/workspace/.github/actions/setup-rust@3b8f009688cb47f14a85048f8174f4cc225a47c5
+        with:
+          cache-enabled: "false"
+      - name: "Setup | Clang and linker dependencies"
+        run: mise run ci:packages-linker
+      - name: "Build | Seed image"
+        run: mise run image:native
+      - name: "Report | Upload seed image"
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-seed
+          path: target/seed/native/seed.img
+          if-no-files-found: error
+          retention-days: 7
+      # This step comes after the upload: a missing text does not stop the other jobs.
+      - name: "Validate | License texts of the desktop archives"
+        run: mise run check:desktop-licenses
+  # One job for each system: GitHub gives only a few macOS runners at one time.
   desktop:
+    needs: seed
+    # A failed seed job must not skip the tests. The job then fails at the download.
+    if: ${{ !cancelled() }}
     name: "Desktop / Test / ${{ matrix.system }}"
     runs-on: ${{ matrix.system }}-latest
     timeout-minutes: 60
@@ -70,3 +102,28 @@ jobs:
         run: mise run ci:deps-npm
       - name: "Test | Native drivers and program"
         run: mise run test:desktop
+      - name: "Setup | Download seed image"
+        uses: actions/download-artifact@v7
+        with:
+          name: desktop-seed
+          path: target/seed/native
+      - name: "Build | Program and archive"
+        run: mise run release:desktop
+      - name: "Report | Upload archive"
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-archive-${{ matrix.system }}
+          path: |
+            target/desktop/*.zip
+            target/desktop/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+      - name: "Test | Start the program"
+        run: mise run test:desktop-start
+      - name: "Report | Upload screenshots"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-screenshots-${{ matrix.system }}
+          path: target/desktop-start/
+          retention-days: 7
