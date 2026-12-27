@@ -61,16 +61,21 @@ jobs:
           path: target/seed/native/seed.img
           if-no-files-found: error
           retention-days: 7
+      # This step comes after the upload: a missing text does not stop the other jobs.
+      - name: "Validate | License texts of the desktop archives"
+        run: mise run check:desktop-licenses
+  # One job for each system: GitHub gives only a few macOS runners at one time.
   desktop:
     needs: seed
-    name: "Desktop / ${{ matrix.part }} / ${{ matrix.system }}"
+    # A failed seed job must not skip the tests. The job then fails at the download.
+    if: ${{ !cancelled() }}
+    name: "Desktop / Test / ${{ matrix.system }}"
     runs-on: ${{ matrix.system }}-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         system: [windows, macos]
-        part: [Test, Program]
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       XILA_FONT_CATALOG_ROOTS: ${{ github.workspace }}/.application-catalogs
@@ -96,19 +101,15 @@ jobs:
       - name: "Setup | Locked npm dependencies"
         run: mise run ci:deps-npm
       - name: "Test | Native drivers and program"
-        if: matrix.part == 'Test'
         run: mise run test:desktop
       - name: "Setup | Download seed image"
-        if: matrix.part == 'Program'
         uses: actions/download-artifact@v7
         with:
           name: desktop-seed
           path: target/seed/native
       - name: "Build | Program and archive"
-        if: matrix.part == 'Program'
         run: mise run release:desktop
       - name: "Report | Upload archive"
-        if: matrix.part == 'Program'
         uses: actions/upload-artifact@v7
         with:
           name: desktop-archive-${{ matrix.system }}
@@ -118,10 +119,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: "Test | Start the program"
-        if: matrix.part == 'Program'
         run: mise run test:desktop-start
       - name: "Report | Upload screenshots"
-        if: always() && matrix.part == 'Program'
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: desktop-screenshots-${{ matrix.system }}
