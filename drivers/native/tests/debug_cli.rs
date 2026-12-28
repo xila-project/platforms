@@ -67,6 +67,8 @@ fn ordinary_request_and_screenshot_payload_obey_total_deadline() {
         let server=thread::spawn(move || {
             let deadline=Instant::now()+Duration::from_secs(1);
             let mut stream=loop {match listener.accept(){Ok((s,_))=>break s,Err(_) if Instant::now()<deadline=>thread::sleep(Duration::from_millis(10)),Err(_)=>return}};
+            // On Windows and macOS, the stream takes the mode of the listener.
+            stream.set_nonblocking(false).unwrap();
             let mut request=String::new();BufReader::new(stream.try_clone().unwrap()).read_line(&mut request).unwrap();
             let _=stream.write_all(&response);thread::sleep(Duration::from_millis(500));
         });
