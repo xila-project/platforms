@@ -70,13 +70,15 @@ superblock magic. In every other case it does not write the flash. The boot then
 stops, and the console repeats this message every 10 seconds:
 
 ```text
-Cannot mount the storage (...). The boot stops and does not change the storage. It is damaged, or a different firmware version wrote it. Erase it to use this firmware: all its data is lost
+Cannot mount the storage (...). The boot stops and does not change the storage. A different firmware version wrote it, or it is damaged. To keep its data, write only the firmware that wrote it, as an update. A full installation or an erase deletes all its data
 ```
 
 After a read error, the message tells you to keep the storage: its data can be
 intact.
 
-To start again, [erase the storage](#erase-the-storage). The rule is in
+To keep the files, flash the firmware version that wrote them again.
+
+To start again without them, [erase the storage](#erase-the-storage). The rule is in
 [0055](../../../documentation/decisions/0055-format-only-blank-storage.md).
 
 ## Erase the storage

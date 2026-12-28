@@ -39,12 +39,14 @@ pub async fn mount(device: &'static dyn DirectBlockDevice, options: Options) -> 
 /// What the owner of the board must do after `error` of
 /// [`mount_or_format_blank`].
 ///
-/// Only an error of the stored data asks for an erase. After each other error,
-/// such as a read error, the data can be intact.
+/// Only after an error of the stored data can an erase help. The text first
+/// names the firmware that wrote the data, because it can still read them. It
+/// says "as an update", because a full installation writes the storage too.
+/// After each other error, such as a read error, the data can be intact.
 pub const fn advice(error: Kind) -> &'static str {
     match error {
         Kind::CorruptData | Kind::InvalidArgument => {
-            "It is damaged, or a different firmware version wrote it. Erase it to use this firmware: all its data is lost"
+            "A different firmware version wrote it, or it is damaged. To keep its data, write only the firmware that wrote it, as an update. A full installation or an erase deletes all its data"
         }
         _ => {
             "Its data can be intact: do not erase it. Remove the power, then start the board again"
