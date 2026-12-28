@@ -411,7 +411,9 @@ jobs:
       CACHE: wt32-sc01-literal-loads
     steps: *espressif-steps
 
-  # This build has the HTTPS client, so it also checks the stack frames.
+  # The two literal load builds of the WT32-SC01 Plus also check the stack
+  # frames: this one with the HTTPS client, the next one without it, as a
+  # tagged release.
   wt32-sc01-plus-literal-loads:
     name: "Build / WT32-SC01 Plus literal loads"
     if: github.event_name != 'pull_request'
@@ -439,6 +441,7 @@ jobs:
       XTENSA: "true"
       GRAPHICS: "true"
       CACHE: wt32-sc01-plus-release-literal-loads
+      STACK_FRAMES: target/espressif-emulator/wt32-sc01-plus-release-literal-loads.elf
     steps: *espressif-steps
 
   wt32-sc01-plus-services:
