@@ -220,7 +220,7 @@ fn a_volume_with_the_earlier_record_format_is_kept() {
 }
 
 #[test]
-fn only_an_error_of_the_stored_data_asks_for_an_erase() {
+fn only_an_error_of_the_stored_data_mentions_an_erase() {
     for (error, erase) in [
         (Kind::CorruptData, true),
         (Kind::InvalidArgument, true),
@@ -228,7 +228,11 @@ fn only_an_error_of_the_stored_data_asks_for_an_erase() {
         (Kind::OutOfMemory, false),
     ] {
         assert_eq!(advice(error).contains("do not erase"), !erase);
-        assert_eq!(advice(error).contains("all its data is lost"), erase);
+        assert_eq!(advice(error).contains("deletes all its data"), erase);
+        assert_eq!(
+            advice(error).contains("the firmware that wrote it, as an update"),
+            erase
+        );
     }
 }
 
