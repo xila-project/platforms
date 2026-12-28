@@ -44,6 +44,11 @@ HTTPS, and keep every other build without the key:
   file names the variable or the key file. It also requires that the literal
   load check with the key builds the features of the release, so that it
   covers the code that the development release ships.
+- Since 2026-12-28, `check:wt32-sc01-plus-published-image` also reads the key.
+  It builds the same application image in the WT32-SC01 Plus job of continuous
+  integration, after the steps that read the release files. The size, stack
+  frame and asynchronous body reports of this job thus measure the published
+  image, and not the image without HTTPS.
 - The anchor set holds only the roots of the hosts that the package
   installer contacts: ISRG Root X1 and Sectigo Public Server Authentication
   Root E46, from the Mozilla root store. `trust/README.md` gives the hosts,

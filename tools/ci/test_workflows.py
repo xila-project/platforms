@@ -772,17 +772,19 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 self.assertNotIn(variable, text, name)
             if not name.startswith('check:'):
                 self.assertNotIn(check_key, text, name)
-        # Only the development release builds with the development publisher
-        # key, and only the development release workflow runs it (decision 0081).
+        # Only the development release and the check that measures its image
+        # build with the development publisher key. Only the development
+        # release workflow runs the release (decision 0081).
         self.assertEqual(
             {name for name, task in tasks.items() if variable in repr(task)},
             {'check:wt32-sc01-plus-literal-loads', 'check:wt32-sc01-plus-release-literal-loads',
              'check:wt32-sc01-plus-mqtt', 'check:wt32-sc01-plus-services',
-             'development-release:wt32-sc01-plus'},
+             'check:wt32-sc01-plus-published-image', 'development-release:wt32-sc01-plus'},
         )
         self.assertEqual(
             {name for name, task in tasks.items() if publisher in repr(task)},
-            {'check:trust-anchors', 'development-release:wt32-sc01-plus'},
+            {'check:trust-anchors', 'check:wt32-sc01-plus-published-image',
+             'development-release:wt32-sc01-plus'},
         )
         development = tasks['development-release:wt32-sc01-plus']
         self.assertEqual(development['depends'], ['check:trust-anchors'])
@@ -798,6 +800,27 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         rows = yaml.safe_load(read('.github/workflows/development-release.yml'))['jobs']['build']
         rows = {row['board']: row['task'] for row in rows['strategy']['matrix']['include']}
         self.assertEqual(rows['wt32-sc01-plus'], 'development-release:wt32-sc01-plus')
+
+    def test_the_plus_reports_measure_the_published_image(self):
+        # The development release publishes the image with the HTTPS client.
+        # Its reports must not read the image without it.
+        tasks = tomllib.loads(read('mise.ci.toml'))['tasks']
+        run = tasks['check:wt32-sc01-plus-published-image']['run']
+        release = tasks['release:wt32-sc01-plus']['depends'][0]
+        self.assertIn(release.replace('build:', 'mise run build:'), run)
+        steps = yaml.safe_load(read('.github/workflows/boards.yml'))['jobs']['wt32-sc01-plus']['steps']
+        runs = [step.get('run', '') for step in steps]
+
+        def position(text):
+            return next(index for index, run in enumerate(runs) if text in run)
+
+        build = position('check:wt32-sc01-plus-published-image')
+        self.assertEqual(steps[build]['if'], "env.SIZE_REPORT && env.BOARD == 'wt32-sc01-plus'")
+        # The build replaces the files that these steps read.
+        self.assertLess(position('release:elf'), build)
+        self.assertLess(position('release:inventory'), build)
+        for report in ('ci:size-report', 'ci:copied-asynchronous-bodies', 'ci:stack-frames'):
+            self.assertLess(build, position(report), report)
 
     def test_xila_package_comes_from_the_locked_package_manager(self):
         revision = 'a' * 40
@@ -870,6 +893,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             'release:esp32-generic', 'release:esp32-s3-generic', 'release:wt32-sc01',
             'release:wt32-sc01-plus', 'check:wt32-sc01-literal-loads',
             'check:wt32-sc01-plus-literal-loads', 'check:wt32-sc01-plus-release-literal-loads',
+            'check:wt32-sc01-plus-published-image',
         })
         # These jobs measure the image of the release with a `build:*` task.
         jobs = yaml.safe_load(read('.github/workflows/boards.yml'))['jobs']

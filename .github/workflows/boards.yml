@@ -230,6 +230,11 @@ jobs:
             target/inventory/${{ env.BOARD }}.cdx.json
             target/inventory/${{ env.BOARD }}.licenses.txt
           if-no-files-found: error
+      - name: "Build | WT32-SC01 Plus application with verified HTTPS"
+        # The development release publishes this image. Build it after the
+        # steps that read the release files, and before the reports.
+        if: env.SIZE_REPORT && env.BOARD == 'wt32-sc01-plus'
+        run: mise run check:wt32-sc01-plus-published-image
       - name: "Report | Download the base branch size report"
         if: env.SIZE_REPORT
         env:
