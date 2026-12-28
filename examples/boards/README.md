@@ -294,7 +294,7 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,795,312 bytes (6 MiB slot, 55.6 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,699,360 bytes (5.5 MiB slot, 53.2 % free) |
 | `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,045,456 bytes (3.125 MiB, 37.6 % free) |
 | `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
 | `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 637,040 bytes (2 MiB, 69.6 % free) |
@@ -569,14 +569,17 @@ partition layout does not keep its storage this way: see the migration below.
 Connect the board's USB-C port and set `FLASH_PORT` to its device path
 (`/dev/ttyACM0` on Linux).
 
-The task keeps the storage partition. This is safe only when the board already
-uses the partition layout in [layout.toml](wt32-sc01-plus/layout.toml). Before
-it writes, the task reads the partition table at `0x10000` with espflash and
-compares it with the table of the layout. If the tables differ, the task
-stops: the new storage partition is at another offset, and the firmware would
-format it at the next boot. The task then prints the command that backs up the
-old storage and the full installation command (see the migration below). A
-board with an erased partition table passes the check.
+The task keeps the storage partition. This is safe only when the storage
+partition of the board has the same table entry as in
+[layout.toml](wt32-sc01-plus/layout.toml). Before it writes, the task reads the
+partition table at `0x10000` with espflash and compares it with the table of the
+layout. If only other partitions differ, the task replaces the table and the
+files stay. If the storage partition differs, the task stops, because the files
+would be lost. It then prints the command that backs up the old storage and the
+command that continues (see the migration below). A board with an erased
+partition table passes the check. If a write of the table stopped before its
+end, the task also stops, but the files are still in their place: run it again
+with `XILA_ACCEPT_LAYOUT_CHANGE=1`.
 
 Flash the board with nanoflash:
 
@@ -693,10 +696,30 @@ digits of its Wi-Fi MAC address. Build with `--no-default-features` and the
 other features that you need to leave the responder out. The native example
 answers on its TAP interface the same way.
 
+**Migration from layout revision 2.** Revision 2 had two 6 MiB firmware slots.
+Revision 3 has two 5.5 MiB slots and the `code-store` partition
+([decision 0117](../../documentation/decisions/0117-code-store-partition-on-the-wt32-sc01-plus.md)).
+The storage partition does not move.
+
+The installation deletes the files. The board page of Xila, which writes a board
+from the browser, refuses to update a board with revision 2 and offers only the
+installation. `wt32-sc01-plus-install.json` is the
+same installation. To keep the files, do not select **Install**. Use one of these
+two ways:
+
+- `mise run flash:wt32-sc01-plus`. It writes the new partition table, starts
+  `firmware-a` and keeps the files. It needs a checkout of this repository.
+- `wt32-sc01-plus-update.json` with nanoflash. It writes only the firmware. The
+  board keeps its files and its old table, and works without a `code-store`
+  partition.
+
+An over-the-air update cannot change the table. The update manifest names the
+table by its SHA-256, so a board refuses an update for the other revision.
+
 **Migration from layout revision 1.** Revision 1 had one 4 MiB factory
-partition at `0x10000` and 12,517,376 bytes of storage at `0x410000`. Revision 2
-has two 6 MiB firmware slots and 4,063,232 bytes of storage at `0xC20000`
-(decision 0073). The migration erases the existing storage data: the files are
+partition at `0x10000` and 12,517,376 bytes of storage at `0x410000`. Revisions 2
+and 3 have two firmware slots and 4,063,232 bytes of storage at `0xC20000`
+(decisions 0073 and 0117). The migration erases the existing storage data: the files are
 at another offset in the new layout. Back up the old storage partition first.
 The manifest gives the new layout, so give the old offset and size:
 
@@ -711,15 +734,24 @@ task above with `XILA_ACCEPT_LAYOUT_CHANGE=1` and write the storage image at the
 new offset below. Without this variable, the firmware task stops on a board
 with revision 1 (see above).
 
-Do not use a release update file (`wt32-sc01-plus-update.json`) across the
+Do not use a release update file (`wt32-sc01-plus-update.json`) across a
 layout change. An update file writes only the firmware and keeps the partition
-table that is on the board, and nanoflash cannot read that table to check it.
-The update file of a revision 2 release erases `0x11000` to `0x13000` and
-writes the firmware at `0x20000`. On a revision 1 board, both ranges are inside
-the factory application at `0x10000`, so the board does not start. The update
-file of an older release writes the firmware at `0x10000`. On a revision 2
-board, this overwrites the partition table, so the board does not start. In
-both cases, run the full installation (`wt32-sc01-plus-install.json`).
+table that is on the board. nanoflash 0.3.5, the version that this repository
+pins, cannot read that table to check it.
+Between revisions 2 and 3, the board starts, but it keeps the table of the
+other revision. To replace the table and keep the files, run
+`mise run flash:wt32-sc01-plus`.
+
+In two cases, the board does not start after the update file:
+
+- The update file of a revision 2 or 3 release on a revision 1 board. It erases
+  `0x11000` to `0x13000` and writes the firmware at `0x20000`. Both ranges are
+  inside the factory application at `0x10000`.
+- The update file of a revision 1 release on a revision 2 or 3 board. It writes
+  the firmware at `0x10000`, over the partition table.
+
+In these two cases, run the full installation (`wt32-sc01-plus-install.json`),
+which deletes the files and accounts.
 
 ```sh
 XILA_BUNDLES_DIR=/path/to/bundles mise run image:wt32-sc01-plus
@@ -1100,7 +1132,7 @@ about 850 KB of RAM while it is open, so it runs only from PSRAM.
 
 The WT32-SC01 Plus storage image seeds Story Writer. Measured on 2026-12-14,
 the seeded image used 498 of the 3,056 blocks of 4096 bytes of layout
-revision 1, and 344 without Story Writer. Layout revision 2 has 992 blocks.
+revision 1, and 344 without Story Writer. Layout revisions 2 and 3 have 992 blocks.
 
 Measured on 2026-12-14 with the pinned Espressif Rust 1.100.0.0 toolchain and
 nanoglia 0.4.0, as the sum of the `.text`, `.rodata` and `.data` sections of
@@ -1275,7 +1307,7 @@ The board layout and manifest are in this directory. Build the firmware, set `FL
 
 ## Flashing physical boards
 
-The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the matching `mise run flash:wt32-sc01` or `mise run flash:wt32-sc01-plus` task. The default task preserves storage while the board keeps the same partition layout. The WT32-SC01 Plus task stops when the board has another layout (see the migration from layout revision 1). Run the matching `-erase-storage` task only when you want to delete all stored files.
+The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the matching `mise run flash:wt32-sc01` or `mise run flash:wt32-sc01-plus` task. The default task preserves storage while the board keeps the same partition layout. The WT32-SC01 Plus task stops when the board has another storage partition (see the migration from layout revision 1). Run the matching `-erase-storage` task only when you want to delete all stored files.
 
 ## CAN
 

@@ -307,7 +307,7 @@ run = """
 set -eu
 port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
 # The task keeps the storage partition: stop if the board has another
-# partition table, where the firmware would format the storage (decision 0073).
+# storage partition, where the firmware would format the storage (decisions 0073 and 0117).
 python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
   --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
   --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
@@ -326,7 +326,7 @@ run = """
 set -eu
 port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
 # The task keeps the storage partition: stop if the board has another
-# partition table, where the firmware would format the storage (decision 0073).
+# storage partition, where the firmware would format the storage (decisions 0073 and 0117).
 python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
   --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
   --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
@@ -343,7 +343,7 @@ run = """
 set -eu
 port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
 # The task keeps the storage partition: stop if the board has another
-# partition table, where the firmware would format the storage (decision 0073).
+# storage partition, where the firmware would format the storage (decisions 0073 and 0117).
 python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
   --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
   --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
@@ -1062,7 +1062,7 @@ tools.uv = "{{ vars.uv_version }}"
 run = "tools/dev/uv_run.sh --with littlefs-python=={{ vars.littlefs_python_version }} python -I tools/dev/espressif_smoke.py target/espressif-emulator/tools/qemu-{{ vars.esp_qemu_version }}/qemu/bin/qemu-system-xtensa target/espressif-emulator/esp32-s3-qemu-flash.bin target/espressif-emulator/runs"
 
 [tasks."test:wt32-sc01-plus-rollback"]
-description = "Boot the WT32-SC01 Plus flash image in QEMU and check the trial boot and the rollback of its bootloader on layout revision 2"
+description = "Boot the WT32-SC01 Plus flash image in QEMU and check the trial boot and the rollback of its bootloader on the partition table of the board"
 depends = ["build:wt32-sc01-plus", "setup:espressif-emulator"]
 run = """
 set -eu

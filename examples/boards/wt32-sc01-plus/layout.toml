@@ -1,5 +1,6 @@
-# Layout revision 2 (decision 0073): two 6 MiB firmware slots for over-the-air
-# updates with a trial boot and a rollback in the ESP-IDF bootloader. The
+# Layout revision 3 (decision 0117): two 5.5 MiB firmware slots for over-the-air
+# updates with a trial boot and a rollback in the ESP-IDF bootloader (decision
+# 0073), and 1 MiB for programs that run from the flash. The
 # firmware update manifest names this layout by the SHA-256 of the generated
 # partition table, so a change of any offset or size here makes the devices
 # refuse update files for the previous layout.
@@ -9,7 +10,7 @@ size = "16 MiB"
 alignment = "4 KiB"
 base-address = 0x0
 
-# Room for a Secure Boot v2 bootloader of up to 64 KiB with its signature sector.
+# Room for a Secure Boot v2 bootloader of up to 60 KiB and its signature sector.
 [[partition]]
 name = "bootloader"
 role = "bootloader"
@@ -34,8 +35,8 @@ espressif = { type = "data", subtype = "ota" }
 # lowest `root.json` version that an update must have, in two copies
 # (platforms#349). The `firmware-update` feature writes them. A host
 # installation keeps them. Type 0x40 is the first type that ESP-IDF leaves to
-# applications. The partition is in revision 2 from the start, so that the
-# partition table does not change when the feature arrives.
+# applications. The partition is in the table before the feature arrives, so
+# that the table does not change then.
 [[partition]]
 name = "update-floors"
 role = "custom"
@@ -52,16 +53,28 @@ name = "firmware-a"
 role = "update"
 slot = 0
 offset = 0x20000
-size = "6 MiB"
+size = "5632 KiB"
 alignment = "64 KiB"
 
 [[partition]]
 name = "firmware-b"
 role = "update"
 slot = 1
-offset = 0x620000
-size = "6 MiB"
+offset = 0x5A0000
+size = "5632 KiB"
 alignment = "64 KiB"
+
+# The code store of Core: native programs that run from the flash (core#1221).
+# The flash cache maps pages of 64 KiB, so the partition starts at a multiple of
+# 64 KiB. No firmware uses it now. It is in the table before the feature arrives,
+# so that the table and the storage do not change then.
+[[partition]]
+name = "code-store"
+role = "custom"
+offset = 0xB20000
+size = "1 MiB"
+alignment = "64 KiB"
+espressif = { type = 0x40, subtype = 0x01 }
 
 [[partition]]
 name = "storage"

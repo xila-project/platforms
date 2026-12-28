@@ -72,8 +72,8 @@ nanoflash flash --board BOARD-update.json --port PORT
 
 A firmware update preserves the storage partition. The WT32 update assumes
 that the device already uses the published layout: nanoflash writes the
-firmware at the offset of that layout and cannot read the partition table on
-the board. A release that changes the layout of a board needs a full
+firmware at the offset of that layout, and version 0.3.5 cannot read the
+partition table on the board. A release that changes the layout of a board needs a full
 installation on that board, and the update file of that release makes a board
 with the old layout unable to start. Layout revision 2 of the WT32-SC01 Plus
 is such a change (decision 0073). The partition table at `0x10000` of the
@@ -81,6 +81,10 @@ generic ESP32-S3, ESP32-C3 and ESP32-C6 boards is another one (decision 0110).
 The partition table at `0xE000` of the ESP32 generic board is different: the
 update file also starts on a board with the old table, and `mise run
 flash:esp32-generic` replaces the table and keeps the files (decision 0116).
+Layout revision 3 of the WT32-SC01 Plus is also different: its update file starts
+on a board with revision 2, which keeps its old table.
+`mise run flash:wt32-sc01-plus` replaces the table and keeps the files (decision
+0117).
 The release uses the
 default configuration of each board. The WT32-SC01 Plus builds the verified
 HTTPS client only with a trust store publisher key. The workflow of a tagged

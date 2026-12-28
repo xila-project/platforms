@@ -1,6 +1,6 @@
 # 0073. Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus
 
-- Status: Accepted (supersedes the WT32-SC01 Plus layout of 0023 and the WT32-SC01 Plus bootloader of 0039)
+- Status: Accepted (supersedes the WT32-SC01 Plus layout of 0023 and the WT32-SC01 Plus bootloader of 0039; partition table superseded by 0117)
 - Date: 2026-12-19
 - Source: Recorded in [platforms#349](https://github.com/xila-project/platforms/issues/349)
 - Crates: `xila-board-wt32-sc01-plus`
@@ -110,12 +110,15 @@ digest changes with every offset or size without a number to maintain.
 - A release update file writes only the firmware and keeps the partition table
   on the board. The revision 2 update file makes a revision 1 board unable to
   start, and an older update file makes a revision 2 board unable to start.
-  nanoflash cannot read the partition table of the board, so the release
-  update files cannot check it. A board that changes revision needs the full
-  installation.
+  nanoflash 0.3.5 cannot read the partition table of the board, so the release
+  update files cannot check it. A board that changes from revision 1 needs the
+  full installation. The change from revision 2 to revision 3 does not need it,
+  because the storage partition does not move
+  ([decision 0117](0117-code-store-partition-on-the-wt32-sc01-plus.md)).
 - `flash:wt32-sc01-plus` keeps the storage partition. It reads the partition
-  table on the board with espflash first and stops if the table differs from
-  the layout, because the firmware would format the new storage partition.
+  table on the board with espflash first and stops if the storage partition
+  differs from the layout, because the firmware would format the new storage
+  partition. Before decision 0117, it stopped for each difference of the table.
 - A host installation of the application alone works only while the board
   starts `firmware-a`.
 - A new ESP-IDF release or a configuration change gives a new `bootloader.bin`
