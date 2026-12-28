@@ -294,7 +294,7 @@ The board crates pass these features to the firmware:
 
 | Board | Default | Flash used (partition) |
 |---|---|---|
-| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,795,312 bytes (5.5 MiB slot, 51.5 % free) |
+| `wt32-sc01-plus` | `time-zone-names-all`, `screen-idle`, `wasm-engine-wamr` | 2,699,360 bytes (5.5 MiB slot, 53.2 % free) |
 | `wt32-sc01` | `wasm-engine-wamr`, `neural-network`, `time-zone-offset-form`, `package-installer`, `screen-idle` | 2,045,456 bytes (3.125 MiB, 37.6 % free) |
 | `esp32-s3-qemu` | `time-zone-command`, `wasm-engine-wamr` | 2,168,848 bytes (3.3125 MiB, 37.6 % free) |
 | `esp32-c3-qemu` | `time-zone-command` (no WebAssembly engine) | 637,040 bytes (2 MiB, 69.6 % free) |

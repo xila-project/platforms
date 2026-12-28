@@ -1,7 +1,7 @@
 # 0117. A code store partition on the WT32-SC01 Plus
 
-- Status: Proposed (supersedes the partition table of 0073 when the maintainer accepts it)
-- Date: 2026-12-27
+- Status: Accepted (supersedes the partition table of 0073)
+- Date: 2026-12-28
 - Source: Recorded in [platforms#781](https://github.com/xila-project/platforms/issues/781)
 - Crates: `xila-board-wt32-sc01-plus`
 - Review trigger: a firmware image of a release uses more than 85 % of a slot, the code store needs more than 1 MiB, or a signed Secure Boot v2 bootloader does not fit in 64 KiB.
@@ -56,11 +56,11 @@ keeps the files.
 
 ## Impact on the design priorities
 
-- Flash memory: a slot holds 5,767,168 bytes. The image of the development
-  release has 2,813,072 bytes on 2026-12-27 without the verified HTTPS client
-  (48.8 %). The development release with the client has 3,819,680 bytes on
-  2026-12-22 (66.2 %). A Secure Boot v2 image takes whole pages of 64 KiB and a
-  signature sector of 4 KiB, so a signed image can be at most 5,701,632 bytes.
+- Flash memory: a slot holds 5,767,168 bytes. Two release images were measured on
+  2026-12-28, on fe8bbdd1. The image without the verified HTTPS client has
+  2,699,360 bytes (46.8 %). The image with the client has 3,599,744 bytes (62.4 %).
+  A Secure Boot v2 image takes whole pages of 64 KiB and a signature sector of
+  4 KiB, so a signed image can be at most 5,701,632 bytes.
 - RAM: none. CPU time: none.
 - Security: the bootloader region stays 64 KiB, for an image of at most 60 KiB
   and its signature sector. The bootloader without Secure Boot has 22,112 bytes.
@@ -69,7 +69,7 @@ keeps the files.
 
 Decision 0073 rejected slots of 5.5 MiB, because the image with TLS had
 5,036,152 bytes. That image had the Wasmi engine. The board uses WAMR now
-(applications decision 0047), and its image with TLS is 1.2 MB smaller.
+(applications decision 0047), and its image with TLS is 1.4 MB smaller.
 
 ## Alternatives that were rejected
 
@@ -90,7 +90,9 @@ Decision 0073 rejected slots of 5.5 MiB, because the image with TLS had
   that, and a board with revision 3 refuses the updates for revision 2.
 - A board with revision 1 loses its files, as with decision 0073.
 - A release update file writes the firmware at the same offset as before. A
-  board with revision 2 starts with it, but keeps its old table.
+  board with revision 2 starts with it, but keeps its old table. The board then
+  works as before, without a `code-store` partition. It still refuses the
+  over-the-air updates for revision 3.
 - The new `code-store` range can hold old bytes: the end of the slot `firmware-b`
   of revision 2, or user files of a board that had revision 1, whose storage was
   at `0x410000` to the end of the flash. The code store must not trust these
