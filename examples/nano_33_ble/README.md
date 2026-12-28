@@ -88,7 +88,8 @@ export XILA_SDK_DIRECTORY="$(mise run --quiet setup:native-sdk thumbv7em-none-ea
 mise run build:nano-33-ble -- --features native-linked
 ```
 
-After login, `hexdump /file.txt` reads `file.txt` in your home directory.
+After login, `hexdump /users/NAME/file.txt` reads `file.txt` in the home directory
+of the account `NAME`.
 
 ## Recovery
 

@@ -267,8 +267,8 @@ export XILA_SDK_DIRECTORY="$(mise run --quiet setup:native-sdk riscv32imafc-unkn
 mise run build:esp32-p4-function-ev-board -- --features native-linked
 ```
 
-After login, run `hexdump /file.txt` to dump `file.txt` in your home directory.
-For `hexdump`, an absolute path starts at your home directory.
+After login, run `hexdump /users/NAME/file.txt` to dump `file.txt` in the home
+directory of the account `NAME`. The paths of `hexdump` are the paths of the shell.
 
 ## Time zone
 
