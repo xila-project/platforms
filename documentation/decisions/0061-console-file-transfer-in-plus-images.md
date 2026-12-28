@@ -8,7 +8,7 @@
 
 ## Context
 
-The website installs a package on a connected board over Web Serial (https://github.com/xila-project/website/issues/218). It needs the `transfer` executable on the board. Core decision 0347, which decision 0370 updates, keeps the responder out of release images with two gates: the Cargo feature `development_transfer`, which is off by default, and a marker file that only root creates.
+The website installs a package on a connected board over Web Serial (https://github.com/xila-project/website/issues/218). It needs the `transfer` executable on the board. Core decision 0347, which decision 0370 updates, keeps the responder out of release images with two gates: the Cargo feature `console_management`, which is off by default, and a marker file that only root creates.
 
 The board verifies an archive with the signed registry files, which it fetches over the network.
 
@@ -29,7 +29,7 @@ The budgets of the Plus are 3,604,480 bytes of flash and 241,664 bytes of static
 
 ## Decision
 
-The task `release:wt32-sc01-plus` builds with `development_transfer`. The website offers these release files as development images. Every board crate keeps the feature off by default.
+The task `release:wt32-sc01-plus` builds with `console_management`. The website offers these release files as development images. Every board crate keeps the feature off by default.
 
 The release files of the WT32-SC01 and the Nano 33 BLE keep the feature off. Their default images cannot complete an installation from the website: the WT32-SC01 image has no Wi-Fi and the Nano 33 BLE has no package installer.
 
@@ -49,7 +49,8 @@ The release files of the WT32-SC01 and the Nano 33 BLE keep the feature off. The
 
 ## Consequences
 
-- A change of `development_transfer` code counts against the Plus budgets in every pull request, because continuous integration builds `release:wt32-sc01-plus`.
+- Applications renamed the Cargo feature on 2026-12-28, with version 5 of the console protocol (Core decision 0469). The name was `development_transfer` before.
+- A change of `console_management` code counts against the Plus budgets in every pull request, because continuous integration builds `release:wt32-sc01-plus`.
 - The release files of the Plus are development pre-releases today. Core decision 0347 keeps the responder out of release images, so this record and 0347 disagree for release files. Before the first tagged release, decide again if the release files of that version keep the feature: https://github.com/xila-project/core/issues/1248.
 
 ## References

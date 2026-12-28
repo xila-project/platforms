@@ -112,9 +112,9 @@ human-interface = [
 ]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
-development_transfer = [
+console_management = [
   "dep:transfer_application",
-  "transfer_application/development_transfer",
+  "transfer_application/console_management",
 ]
 profiling = ["drivers_std/profiling"]
 heaptrack = ["drivers_std/heaptrack"]
@@ -135,7 +135,7 @@ testing = { workspace = true }
 testing_support = { workspace = true }
 wasmi = { version = "2.0.2", default-features = false }
 
-# The pseudo terminal test of the `development_transfer` feature.
+# The pseudo terminal test of the `console_management` feature.
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 console_protocol = { workspace = true }
 libc = "0.2"

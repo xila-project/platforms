@@ -34,11 +34,11 @@ class BuildArguments(unittest.TestCase):
     def test_keeps_only_the_arguments_that_select_features(self):
         self.assertEqual(
             inventory.feature_arguments([
-                "--features", "development_transfer", "--config",
+                "--features", "console_management", "--config",
                 "profile.release-embedded.debug=false", "--no-default-features",
                 "--features=wifi", "-F", "dac",
             ]),
-            ["--features", "development_transfer", "--no-default-features",
+            ["--features", "console_management", "--no-default-features",
              "--features", "wifi", "--features", "dac"],
         )
 

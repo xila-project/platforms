@@ -25,7 +25,7 @@ next read of standard input writes the warning.
 
 ## Impact on the design priorities
 
-- RAM and flash memory: on the WT32-SC01 with `development_transfer`, the
+- RAM and flash memory: on the WT32-SC01 with `console_management`, the
   net RAM change is -4 bytes. `.bss` grows by 24 bytes. The console task
   future shrinks from 400 to 180 bytes. The receive future takes a heap box
   of 192 bytes. The application image grows by 160 bytes.

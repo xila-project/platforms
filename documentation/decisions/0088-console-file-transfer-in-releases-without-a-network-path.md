@@ -14,7 +14,7 @@ Decision 0061 enables the console file transfer in the WT32-SC01 Plus release fi
 
 ## Decision
 
-The release tasks `release:esp32-generic`, `release:esp32-s3-generic`, `release:esp32-c6-generic` and `release:wt32-sc01` build with `development_transfer`. Continuous integration builds and measures the same features. Every board crate keeps the feature off by default.
+The release tasks `release:esp32-generic`, `release:esp32-s3-generic`, `release:esp32-c6-generic` and `release:wt32-sc01` build with `console_management`. Continuous integration builds and measures the same features. Every board crate keeps the feature off by default.
 
 The ESP32-C3 generic release keeps the feature off. Its image has no WebAssembly engine and no package installer, so a transferred package cannot be installed.
 

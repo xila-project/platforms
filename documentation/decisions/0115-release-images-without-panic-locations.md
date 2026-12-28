@@ -47,7 +47,7 @@ gives the procedure.
 
 ## Impact on the design priorities
 
-- Flash memory: application image bytes with `development_transfer` on
+- Flash memory: application image bytes with `console_management` on
   2026-12-27 (Platforms `d382c9e9`), before and after this change:
 
   | Board | Image before | Image after | Image change | Code and data change |

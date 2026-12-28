@@ -12,7 +12,7 @@ build and flash steps and for the properties that every generic image has.
 | WebAssembly | Wasmi (`wasm-engine-wasmi`) and the package installer |
 | Wi-Fi | Not available: the ESP32-C6 has no radio support in `drivers/espressif` yet |
 | PSRAM | None: the ESP32-C6 has no PSRAM interface |
-| Release files | With the console file transfer (`development_transfer`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
+| Release files | With the console file transfer (`console_management`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
 | Image | 1,662,944 bytes, 65.1 % of the firmware partition |
 | Static RAM | 288,952 bytes, including the 256 KiB heap reservation |
 

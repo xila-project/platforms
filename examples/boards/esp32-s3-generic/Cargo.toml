@@ -49,7 +49,7 @@ default = [
 watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
-development_transfer = ["firmware/development_transfer"]
+console_management = ["firmware/console_management"]
 # The `wifi` shell command and the Wi-Fi radio.
 wifi = ["firmware/wifi-command"]
 # Detect external PSRAM at run time and add it to the heap. Off by default:

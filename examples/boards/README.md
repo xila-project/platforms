@@ -89,7 +89,7 @@ only. It does not compile the board crate, link firmware or measure sizes.
 
 The `terminal-interrupt` feature of a board stops the foreground command when
 the serial console receives Control+C, also when the command does not read its
-input. With `development_transfer`, it also stops a program that `xila device run`
+input. With `console_management`, it also stops a program that `xila device run`
 started, and ends the transfer session. It is off on each board. Add
 `--features terminal-interrupt` to the build of the board.
 [Decision 0093](../../documentation/decisions/0093-interrupt-a-command-at-console-input.md)
@@ -1242,7 +1242,7 @@ no report.
 
 ## Console file transfer
 
-The Cargo feature `development_transfer` adds the `transfer` executable to a
+The Cargo feature `console_management` adds the `transfer` executable to a
 board. A program on the computer then copies files to the board and runs
 programs over the serial console
 ([Core decision 0370](https://github.com/xila-project/core/blob/main/documentation/decisions/0370-share-the-console-protocol.md)).

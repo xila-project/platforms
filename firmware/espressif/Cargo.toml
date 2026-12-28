@@ -69,7 +69,7 @@ package = { workspace = true, optional = true }
 # Statically linked C programs (`native-linked` feature).
 c_demo = { workspace = true, optional = true }
 hexdump = { workspace = true, optional = true }
-# Console file transfer responder (`development_transfer` feature).
+# Console file transfer responder (`console_management` feature).
 transfer_application = { workspace = true, optional = true }
 storage_format = { workspace = true, optional = true }
 
@@ -236,9 +236,9 @@ watchdog = ["drivers_espressif/watchdog", "drivers_peripherals/watchdog"]
 # The `transfer` executable: copy, list, remove and run files over the console
 # session of a logged-in user (`xila device`, and the website package manager).
 # Root enables it on the board with `transfer enable`.
-development_transfer = [
+console_management = [
   "dep:transfer_application",
-  "transfer_application/development_transfer",
+  "transfer_application/console_management",
 ]
 # Developer-only handler that runs raw ELF files from the file system as native
 # executables, with their images in `.dram2_uninit` (ESP32-C5, C6, C61, H2, P4,

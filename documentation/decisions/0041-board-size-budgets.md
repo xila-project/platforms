@@ -73,9 +73,12 @@ the image budget is the partition for the Nano 33 BLE and two thirds of the
 partition for the ESP32-P4 board (decision 0023). The first measurement on
 2026-12-06 showed that the WT32-SC01 (78.4% of its partition) and the
 WT32-SC01 Plus (92.2%) already exceed the 50% headroom of decision 0023. Their
-budgets are the measured value rounded up to the next 64 KiB. CPU time: none. Security and stability: a
-build that exceeds a budget fails before it reaches a board. Maintainability:
-one script, one budget file, no extra firmware build.
+budgets were the measured value rounded up to the next 64 KiB. Since
+2026-12-28, the image budget of the WT32-SC01 Plus is the measured value
+rounded up to the next 4 KiB, plus 4 KiB of growth, as for the static RAM. CPU
+time: none. Security and stability: a build that exceeds a budget fails before
+it reaches a board. Maintainability: one script, one budget file, no extra
+firmware build.
 
 ## Alternatives that were rejected
 

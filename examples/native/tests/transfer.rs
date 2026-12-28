@@ -2,7 +2,7 @@
 //! terminal. One test starts the `transfer` responder and copies a file to it
 //! with the console protocol. The other test checks who can open the console
 //! input.
-#![cfg(all(target_os = "linux", feature = "development_transfer"))]
+#![cfg(all(target_os = "linux", feature = "console_management"))]
 
 use std::{
     io::Write,
@@ -12,7 +12,7 @@ use std::{
 
 use console_protocol::{
     EntryKind, Event, FailureCode, HashAlgorithm, LineDecoder, MAXIMUM_DATA, MAXIMUM_LINE, Message,
-    VERSION, encode_frame,
+    NO_REQUEST, SessionState, VERSION, encode_frame,
 };
 use sha2::{Digest, Sha256};
 use support::{Runtime, TempDirectory, console::TIMEOUT};
@@ -28,6 +28,8 @@ const DIRECTORY: &str = "/temporary/registry";
 struct Console {
     console: support::console::Console,
     decoder: LineDecoder,
+    /// Number of the last request.
+    number: u8,
 }
 
 impl Deref for Console {
@@ -46,13 +48,24 @@ impl DerefMut for Console {
 
 impl Console {
     fn send(&mut self, message: Message<'_>) {
+        self.number = self.number % u8::MAX + 1;
         let mut line = [0; MAXIMUM_LINE];
-        let length = encode_frame(&message, &mut line).unwrap();
+        let length = encode_frame(self.number, &message, &mut line).unwrap();
         self.output.write_all(&line[..length]).unwrap();
     }
 
-    /// Give the next response frame to `receive`. Console text is skipped.
+    /// Give the next frame of the answer to the last request to `receive`.
     fn receive<Value>(&mut self, receive: impl FnOnce(Message<'_>) -> Value) -> Value {
+        self.receive_numbered(self.number, receive)
+    }
+
+    /// Give the next frame to `receive`, and check its number. Console text is
+    /// skipped.
+    fn receive_numbered<Value>(
+        &mut self,
+        number: u8,
+        receive: impl FnOnce(Message<'_>) -> Value,
+    ) -> Value {
         let deadline = Instant::now() + TIMEOUT;
         loop {
             let byte = self.next_byte(deadline);
@@ -60,7 +73,9 @@ impl Console {
                 frame: Some(frame), ..
             }) = self.decoder.push(byte)
             {
-                return receive(frame.unwrap());
+                let frame = frame.unwrap();
+                assert_eq!(frame.number, number);
+                return receive(frame.message.unwrap());
             }
         }
     }
@@ -71,10 +86,10 @@ impl Console {
 
     /// Wait for the greeting, and return the maximum size of a data frame.
     fn expect_greeting(&mut self) -> usize {
-        self.receive(|message| match message {
+        self.receive_numbered(NO_REQUEST, |message| match message {
             Message::Welcome {
                 version: VERSION,
-                privileged: true,
+                state: SessionState::Privileged,
                 maximum_data,
                 services,
             } if services.file_transfer => usize::from(maximum_data),
@@ -99,7 +114,12 @@ impl Console {
 fn log_in(name: &str) -> (TempDirectory, Runtime, Console) {
     let (directory, runtime, console) = support::console::log_in(name, &["--no-network"]);
     let decoder = LineDecoder::new();
-    (directory, runtime, Console { console, decoder })
+    let console = Console {
+        console,
+        decoder,
+        number: NO_REQUEST,
+    };
+    (directory, runtime, console)
 }
 
 #[test]

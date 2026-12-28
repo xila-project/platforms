@@ -69,8 +69,8 @@ partition = "firmware-a"
 ram_bytes = 341760
 ram_source = "The dram_seg of esp-bootloader-esp-idf 0.7.0 ld/esp32s3/memory.x: 0x3FC88000 to 0x3FCDB700."
 code_in_data_ram = true
-flash_budget_bytes = 3604480
-flash_reason = "Measured 3,599,744 bytes on 2026-12-28 on main at fe8bbdd1: the image of the development release, with the verified HTTPS client and the account commands (task check:wt32-sc01-plus-published-image). The budget leaves 4,736 bytes. A change that needs more must raise it and give the reason. See decision 0041."
+flash_budget_bytes = 3612672
+flash_reason = "Measured 3,606,752 bytes on 2026-12-28 with Core f4ae35db and Applications 27556421: the image of the development release, with the verified HTTPS client and the account commands (task check:wt32-sc01-plus-published-image). The budget is this value, rounded up to the next 4 KiB, plus 4 KiB of growth. Before this Core, the image measured 3,599,744 bytes. LittleFS (one commit for each save, core#1676 and core#1681) and version 5 of the console protocol (core#1677) use most of the 7,008 bytes. A change that needs more must raise the budget and give the reason. See decision 0041."
 static_ram_budget_bytes = 290816
 static_ram_reason = "Measured 283,488 bytes on 2026-12-28 on main at fe8bbdd1, with the same image: 229,028 bytes of `.data` and `.bss` and 54,460 bytes of code in the internal RAM. The budget is this value, rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
 

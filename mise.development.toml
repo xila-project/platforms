@@ -49,7 +49,7 @@ extends = "dev:browser"
 [tasks."test:seed"]
 extends = "dev:rust"
 
-[tasks."test:development-transfer"]
+[tasks."test:console-management"]
 extends = "dev:rust"
 
 [tasks."image:native"]

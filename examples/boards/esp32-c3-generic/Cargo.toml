@@ -35,7 +35,7 @@ wifi = ["firmware/wifi-command"]
 watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
-development_transfer = ["firmware/development_transfer"]
+console_management = ["firmware/console_management"]
 
 [[bin]]
 name = "esp32_c3_generic"

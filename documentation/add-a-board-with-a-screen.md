@@ -926,7 +926,7 @@ mise -E ci run ci:stack-frames my-panel
 `scripts/board-targets.mjs`, its features in `BOARD_FEATURES` of
 `src/data/hardware.ts`, an entry in `src/data/network-exposure.ts` and a drawing in
 `src/components/BoardIllustration.astro`. The package catalog of the website
-needs the console file transfer: pass `--features development_transfer` to the
+needs the console file transfer: pass `--features console_management` to the
 build in `release:my-panel`, as the WT32-SC01 Plus does (decision
 [0061](decisions/0061-console-file-transfer-in-plus-images.md)).
 

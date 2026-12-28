@@ -12,7 +12,7 @@ build and flash steps and for the properties that every generic image has.
 | WebAssembly | WAMR classic (`wasm-engine-wamr`) and the package installer |
 | Wi-Fi | Opt-in (`wifi` feature, `mise run check:esp32-generic-wifi`): it does not link with the WebAssembly features, as on the WT32-SC01. The Wi-Fi ELF takes about 1.6 MB of flash and leaves a 64,256-byte main stack |
 | PSRAM | Not used. A WROVER module keeps its PSRAM unused (see below) |
-| Release files | With the console file transfer (`development_transfer`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
+| Release files | With the console file transfer (`console_management`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
 | Image | 1,266,608 bytes, 60.4 % of the firmware partition |
 | Static RAM | 107,156 bytes, including the 96 KiB heap reservation. The main stack has 89,452 bytes |
 

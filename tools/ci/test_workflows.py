@@ -880,7 +880,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         for board in ('esp32-generic', 'esp32-s3-generic', 'esp32-c6-generic'):
             with self.subTest(board=board):
                 build = f'build:{board}'
-                features = '--features development_transfer'
+                features = '--features console_management'
                 self.assertIn(f'{build} {features}', ' '.join(ci[f'release:{board}']['depends']))
                 self.assertEqual(
                     [task for task in tasks if task.startswith(build)],
@@ -889,17 +889,17 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         # CI runs the WT32-SC01 release task itself. The literal load check
         # builds the same code.
         self.assertIn(
-            'build:wt32-sc01-application --features development_transfer',
+            'build:wt32-sc01-application --features console_management',
             ' '.join(ci['release:wt32-sc01']['depends']),
         )
         check = tomllib.loads(read('mise.toml'))['tasks']['check:wt32-sc01-literal-loads']
-        self.assertIn(' --features development_transfer ', check['run'])
+        self.assertIn(' --features console_management ', check['run'])
         # The ESP32-C3 development board has no package installer.
         self.assertEqual(
             ci['release:esp32-c3-generic']['depends'][0], 'build:esp32-c3-generic')
         for board in ('esp32-generic', 'esp32-s3-generic', 'esp32-c6-generic', 'wt32-sc01'):
             manifest = tomllib.loads(read(f'examples/boards/{board}/Cargo.toml'))
-            self.assertNotIn('development_transfer', manifest['features']['default'])
+            self.assertNotIn('console_management', manifest['features']['default'])
 
     def test_only_the_xtensa_releases_leave_out_the_panic_locations(self):
         # Decision 0115: the option needs the compiler of the Xtensa boards,
