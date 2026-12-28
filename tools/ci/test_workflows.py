@@ -805,10 +805,26 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         # The development release publishes the image with the HTTPS client.
         # Its reports must not read the image without it.
         tasks = tomllib.loads(read('mise.ci.toml'))['tasks']
-        run = tasks['check:wt32-sc01-plus-published-image']['run']
         release = tasks['release:wt32-sc01-plus']['depends'][0]
-        self.assertIn(release.replace('build:', 'mise run build:'), run)
-        steps = yaml.safe_load(read('.github/workflows/boards.yml'))['jobs']['wt32-sc01-plus']['steps']
+        elf = tomllib.loads(read('tools/ci/size_budgets.toml'))['board']['wt32-sc01-plus']['elf']
+        # Compare the complete text: an addition such as `|| true` hides a failure.
+        self.assertEqual(tasks['check:wt32-sc01-plus-published-image']['run'], '\n'.join((
+            'set -eu',
+            'XILA_TLS_ANCHOR_PUBLIC_KEY=$(cat trust/anchor-publisher.public)',
+            'export XILA_TLS_ANCHOR_PUBLIC_KEY',
+            release.replace('build:', 'mise run build:'),
+            f'if ! LC_ALL=C grep -qFf trust/anchor-publisher.public {elf}; then',
+            f'  echo "error: {elf} does not contain the publisher key, so it has no HTTPS client" >&2',
+            '  exit 1',
+            'fi',
+            '',
+        )))
+        job = yaml.safe_load(read('.github/workflows/boards.yml'))['jobs']['wt32-sc01-plus']
+        self.assertEqual(job['env']['SIZE_REPORT'], 'true')
+        self.assertEqual(job['env']['STACK_FRAMES'], elf)
+        steps = job['steps']
+        for part in (job, *steps):
+            self.assertNotIn('continue-on-error', part, part.get('name'))
         runs = [step.get('run', '') for step in steps]
 
         def position(text):
@@ -816,11 +832,13 @@ class PlatformWorkflowPolicy(unittest.TestCase):
 
         build = position('check:wt32-sc01-plus-published-image')
         self.assertEqual(steps[build]['if'], "env.SIZE_REPORT && env.BOARD == 'wt32-sc01-plus'")
+        self.assertEqual(runs[build], 'mise run check:wt32-sc01-plus-published-image')
         # The build replaces the files that these steps read.
         self.assertLess(position('release:elf'), build)
         self.assertLess(position('release:inventory'), build)
         for report in ('ci:size-report', 'ci:copied-asynchronous-bodies', 'ci:stack-frames'):
             self.assertLess(build, position(report), report)
+            self.assertNotIn('||', runs[position(report)], report)
 
     def test_xila_package_comes_from_the_locked_package_manager(self):
         revision = 'a' * 40
