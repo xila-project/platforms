@@ -1,6 +1,6 @@
 # 0099. Raise the root version floor without an update
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Source: Recorded ([Platforms #585](https://github.com/xila-project/platforms/issues/585))
 - Crates: `xila-firmware-update-backend`

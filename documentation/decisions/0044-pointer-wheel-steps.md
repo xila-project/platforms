@@ -1,6 +1,6 @@
 # 0044. Normalize mouse wheel input in the pointer drivers
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-07
 - Source: Recorded in [platforms#306](https://github.com/xila-project/platforms/issues/306)
 - Crates: `xila-drivers-shared`, `xila-drivers-native`, `xila-drivers-wasm`

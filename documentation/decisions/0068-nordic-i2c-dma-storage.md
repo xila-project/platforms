@@ -1,6 +1,6 @@
 # 0068. Keep Nordic I2C DMA buffers owned by the controller
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-15
 - Source: [Platforms issue 326](https://github.com/xila-project/platforms/issues/326)
 - Review trigger: TWIM gains a hardware abort that guarantees EasyDMA has stopped.

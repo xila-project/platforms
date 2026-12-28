@@ -1,6 +1,6 @@
 # 0081. Build verified HTTPS into the WT32-SC01 Plus development releases
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
 - Source: Recorded in [platforms#186](https://github.com/xila-project/platforms/issues/186)
 - Crates: `xila-board-wt32-sc01-plus`
@@ -99,10 +99,10 @@ is the known frame of `drivers_espressif::speaker::new_system` (20,624
 bytes), and the next is 9,808 bytes for a limit of 10,986 bytes. Continuous
 integration runs both checks on the same features without debug information.
 
-The build without a key, which continuous integration measures, has 2,914,336
-bytes of image and 241,268 bytes of static RAM (decision 0079). The
-development release does not run the size report, because the budgets of
-decision 0041 are for the build without a key.
+The build without a key has 2,914,336 bytes of image and 241,268 bytes of
+static RAM (decision 0079). The development release does not run the size
+report. Continuous integration measures the same application image (see
+"Decision"), and the budgets of decision 0041 are for it.
 
 The anchors use the storage partition, not the firmware slot: two files of
 303 and 715 bytes in `/system/trust/anchors`. The device reads one file at
