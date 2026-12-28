@@ -1132,8 +1132,10 @@ Limits:
 
 - A title has at most 48 bytes, and a text at most 128 bytes. The write of a
   longer message fails.
-- The queue has six messages, with at most two for each program. It is in RAM, so
-  a restart deletes the messages.
+- The queue has six messages, with at most two for each program. The third message
+  of a program replaces its oldest one. A full queue loses messages: a new message
+  replaces an older one, or its write fails. The queue is in RAM, so a restart
+  deletes the messages.
 - The banner closes after 5 seconds, or after a tap. An error of root, of a
   service or of a verified package stays for 60 seconds.
 - Each user can write a message, but only root can read the queue. The shell shows
@@ -1141,9 +1143,10 @@ Limits:
   the others.
 - The banner shows the words "Not verified" for a native program, also when the
   program is part of the firmware.
-- The messages wait while no user is logged in and while the screen is off. They
-  also wait while a [startup application](../../firmware/startup_application/README.md) runs, because the
-  graphical shell does not run then.
+- The messages wait while no user is logged in and while the screen is off. With a
+  [startup application](../../firmware/startup_application/README.md), they appear
+  only if the graphical shell starts, which occurs when the application cannot
+  start.
 
 The feature adds 6,608 bytes to the image of the WT32-SC01 and 11,536 bytes to the
 image of the WT32-SC01 Plus. It adds 52 and 48 bytes of static RAM (measured on
