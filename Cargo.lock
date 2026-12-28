@@ -8795,7 +8795,7 @@ source = "git+https://github.com/xila-project/core?branch=main#e57837d1edd31b0a1
 [[package]]
 name = "xila-tools-host-block-device"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/tools?branch=main#76b40c670fb7f960e84c4105d61fa05d98cb1a66"
+source = "git+https://github.com/xila-project/tools?branch=main#4fadaf776215462947f3b357566c93a14c8ae83e"
 dependencies = [
  "xila-file-system",
  "xila-io-error",
@@ -8805,7 +8805,7 @@ dependencies = [
 [[package]]
 name = "xila-tools-image"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/tools?branch=main#76b40c670fb7f960e84c4105d61fa05d98cb1a66"
+source = "git+https://github.com/xila-project/tools?branch=main#4fadaf776215462947f3b357566c93a14c8ae83e"
 dependencies = [
  "critical-section",
  "embassy-executor",
