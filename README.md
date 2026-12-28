@@ -118,7 +118,14 @@ A development pre-release also holds these files:
 | `BOARD.elf` | Firmware with its debug information. It gives the [line of a panic](examples/boards/README.md#find-the-line-of-a-panic). Do not install it |
 | `BOARD.cdx.json` | CycloneDX 1.6 component inventory of the images of the board |
 | `BOARD.licenses.txt` | License and notice texts of the components of the inventory |
+| `release.json` | Number of the storage formats, `storage-format`, for all boards of the pre-release |
 | `SHA256SUMS` | SHA-256 digest of every other file of the pre-release |
+
+A firmware can read the storage of another release only if both releases have the
+same `storage-format`. If the numbers are different, a firmware update keeps the
+files, but Xila does not start. Do a full installation in this case. A release
+without `release.json` has an unknown number
+([decision 0119](documentation/decisions/0119-storage-format-number-of-a-release.md)).
 
 The inventory lists the Cargo packages of the firmware build, the native
 libraries, the Rust standard library, the bootloader and the application

@@ -12,6 +12,7 @@ from unittest import mock
 import publish_development
 from publish_development import (
     board_file_names,
+    bundle_file_names,
     check_bundle,
     development_tag,
     publish,
@@ -57,22 +58,22 @@ class BoardBundle(unittest.TestCase):
                                ".cdx.json", ".licenses.txt"):
                     self.assertIn(f"{board}{suffix}", names)
 
-    def test_accepts_exactly_the_board_files(self):
+    def test_accepts_exactly_the_files_of_the_bundle(self):
         with tempfile.TemporaryDirectory() as directory:
-            for name in board_file_names():
+            for name in bundle_file_names():
                 (Path(directory) / name).write_bytes(b"x")
-            self.assertEqual(check_bundle(directory), sorted(board_file_names()))
+            self.assertEqual(check_bundle(directory), sorted(bundle_file_names()))
             (Path(directory) / "extra.bin").write_bytes(b"x")
             with self.assertRaisesRegex(ValueError, "unexpected"):
                 check_bundle(directory)
 
     def test_rejects_a_missing_file(self):
-        with tempfile.TemporaryDirectory() as directory:
-            for name in board_file_names():
-                if name != "wt32-sc01-update.json":
+        for missing in ("wt32-sc01-update.json", "release.json"):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as directory:
+                for name in bundle_file_names() - {missing}:
                     (Path(directory) / name).write_bytes(b"x")
-            with self.assertRaisesRegex(ValueError, "missing"):
-                check_bundle(directory)
+                with self.assertRaisesRegex(ValueError, f"missing \\['{missing}'\\]"):
+                    check_bundle(directory)
 
 
 class ExistenceChecks(unittest.TestCase):
@@ -129,7 +130,7 @@ class Publish(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.directory = Path(self.temporary.name)
-        for name in board_file_names():
+        for name in bundle_file_names():
             (self.directory / name).write_bytes(b"x")
 
     def tearDown(self):
@@ -170,7 +171,7 @@ class Publish(unittest.TestCase):
         calls = []
 
         digest_lists = []
-        published = [*board_file_names(), "SHA256SUMS"]
+        published = [*bundle_file_names(), "SHA256SUMS"]
 
         def fake_github(*arguments):
             calls.append(arguments)
@@ -194,12 +195,12 @@ class Publish(unittest.TestCase):
         self.assertIn(COMMIT, create)
         self.assertEqual(
             [argument for argument in create if str(self.directory) in argument],
-            [str(self.directory / name) for name in sorted(board_file_names())],
+            [str(self.directory / name) for name in sorted(bundle_file_names())],
         )
         digest = hashlib.sha256(b"x").hexdigest()
         self.assertEqual(
             digest_lists,
-            ["".join(f"{digest}  {name}\n" for name in sorted(board_file_names()))],
+            ["".join(f"{digest}  {name}\n" for name in sorted(bundle_file_names()))],
         )
         self.assertEqual(create[-1], str(self.directory.parent / "SHA256SUMS"))
         # The notes file and the digest list are removed after the upload.

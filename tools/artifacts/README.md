@@ -24,6 +24,10 @@ To prepare an entire seed profile, `tools/prepare_seed.py` reads a JSON lockfile
 
 Use `"archive": "<path relative to the lockfile>"` instead of `url` for a local archive; Each release URL must use HTTPS and its entry must pin the trusted key for that archive. Local unsigned test archives can omit the publisher key. A released archive also needs `repository`, the name of a seeded repository, and `key_generation`, from `package_key` in the registry entry of that version. The origin records go to `origins/<package-id>.json` in the output directory. Build `xila-prepare-applications`, then run `python3 tools/prepare_seed.py --profile native --output bundles --tool target/debug/xila-prepare-applications` and pass the directory to `xila-fs-image --bundle native --bundles-dir bundles`. Use `--profile browser` and `--bundle wasm` for the browser set. The signature proves which key signed a bundle; whether to trust that key is decided by the pinned `publisher_key` (see `xila-project/registry`).
 
+## Write the release record
+
+`xila-release-record OUTPUT_FILE` writes `release.json`, the record for all boards of a release. Its field `storage-format` is `xila_version::STORAGE_FORMAT` of the Core version compiled into the tool. The release workflows run it with `mise run release:record OUTPUT_FILE`.
+
 ## Design decisions
 
 Design decisions that concern this crate:
@@ -35,3 +39,4 @@ Design decisions that concern this crate:
 - [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
 - [0085. Seed an origin record for each released application](../../documentation/decisions/0085-seed-package-origins.md)
+- [0119. Give the storage format number in one file of each release](../../documentation/decisions/0119-storage-format-number-of-a-release.md)
