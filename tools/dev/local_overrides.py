@@ -19,6 +19,20 @@ def packages(root, roots):
                 yield package["name"], manifest.parent.resolve()
 
 
+def registry_patches(roots, local):
+    """Return the local path of each crate that a manifest takes from a Xila
+    repository through `[patch.crates-io]`. A patch of the repository address
+    does not apply to these crates."""
+    patches = {}
+    for root in roots:
+        manifest = tomllib.loads((root / "Cargo.toml").read_text())
+        for name, source in manifest.get("patch", {}).get("crates-io", {}).items():
+            path = local.get(source.get("git"), {}).get(name)
+            if path:
+                patches[name] = path
+    return patches
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", type=Path, required=True)
@@ -35,15 +49,18 @@ def main():
         **({"https://github.com/xila-project/package_manager": (args.package_manager, ["crates"])} if args.package_manager else {}),
         **({"https://github.com/xila-project/tools": (args.tools, ["crates"])} if args.tools else {}),
     }
-    lines = []
+    patches = {}
     for url, (root, roots) in sections.items():
-        lines.append(f"[patch.{json.dumps(url)}]")
-        seen = set()
+        patches[url] = {}
         for name, path in packages(root.resolve(), roots):
-            if name in seen:
+            if name in patches[url]:
                 raise ValueError(f"duplicate local package {name}")
-            seen.add(name)
-            lines.append(f"{json.dumps(name)} = {{ path = {json.dumps(str(path))} }}")
+            patches[url][name] = path
+    patches["crates-io"] = registry_patches([root for root, _ in sections.values()], patches)
+    lines = []
+    for source, crates in patches.items():
+        lines.append(f"[patch.{json.dumps(source)}]")
+        lines += [f"{json.dumps(name)} = {{ path = {json.dumps(str(path))} }}" for name, path in crates.items()]
         lines.append("")
     args.output.write_text("\n".join(lines))
 
