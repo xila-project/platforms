@@ -60,6 +60,11 @@ that dependency and list `shell-completion`, `shell-history`,
 `shell-line-editing` or `shell-process-control` as needed. Completion and history each enable line
 editing. The serial console is available with all four features off.
 
+The `account-commands` feature of a board adds the `passwd`, `id` and `groups`
+commands. The WT32-SC01 and the WT32-SC01 Plus enable it by default. On
+2026-12-28 it cost 21,616 bytes of flash on the WT32-SC01, and 21,072 bytes of
+flash and 96 bytes of static RAM on the WT32-SC01 Plus.
+
 The WT32-SC01 and WT32-SC01 Plus select the full `graphics` group. A board
 can replace that group in its firmware dependency with any combination of
 `activity`, `file-manager`, `settings`, `terminal`, `graphical-shell`,

@@ -32,6 +32,8 @@ xila = { workspace = true, default-features = false }
 
 [features]
 services = ["firmware/services"]
+# The `passwd`, `id` and `groups` shell commands.
+account-commands = ["firmware/account-commands"]
 terminal-interrupt = ["firmware/terminal-interrupt"]
 # Recent log lines in RAM (2 KiB), `/devices/log` and the `log` command.
 log-ring = ["firmware/log-ring"]
@@ -57,6 +59,7 @@ one_wire = ["firmware/one_wire"]
 # only: no zone names and no `time_zone` shell command. See
 # examples/boards/README.md for the flash cost of each.
 default = [
+  "account-commands",
   "first-boot-assistant",
   "heap-statistics",
   "keyboard-azerty",
