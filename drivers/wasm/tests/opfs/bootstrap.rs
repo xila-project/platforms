@@ -197,7 +197,9 @@ async fn saved_accounts_are_loaded_without_a_sudo_group() {
 
 #[wasm_bindgen_test]
 async fn new_placeholder_imports_a_seed_and_reopens_without_a_download() {
-    use file_system::{AccessFlags, BaseOperations, Context, FileSystemOperations};
+    use file_system::{
+        AccessFlags, BaseOperations, Context, FileSystemOperations, SynchronousOperations,
+    };
     let source_name = name();
     let source = Box::leak(Box::new(
         DriveDevice::new(Path::from_str(&source_name), 4 * 1024 * 1024)
@@ -228,7 +230,7 @@ async fn new_placeholder_imports_a_seed_and_reopens_without_a_download() {
     fs.close(&mut context).unwrap();
     drop(fs);
     let mut bytes = vec![0; 4 * 1024 * 1024];
-    DirectBaseOperations::read_sync(source, &mut bytes, 0).unwrap();
+    DirectSynchronousOperations::read_sync(source, &mut bytes, 0).unwrap();
     source.discard_unsaved().unwrap();
     remove(&source_name).await;
     let array = js_sys::Uint8Array::from(bytes.as_slice());

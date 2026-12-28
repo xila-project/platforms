@@ -3,7 +3,7 @@
 use core::task::{Context, Poll, Waker};
 use device::screen::{Area, GET_DENSITY, Point, SET_DRAWING_AREA, WAS_RESIZED};
 use drivers_wasm::devices::graphics::{CanvasScreenDevice, KeyboardDevice, MouseDevice};
-use file_system::{ControlCommand, DirectBaseOperations};
+use file_system::{ControlCommand, DirectBaseOperations, DirectSynchronousOperations};
 use graphics::{
     color::ColorARGB8888,
     input::{InputData, Key, State},

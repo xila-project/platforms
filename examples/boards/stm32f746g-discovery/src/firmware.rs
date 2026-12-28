@@ -12,11 +12,10 @@ use drivers_stmicroelectronics::{
 use xila::{
     authentication,
     executable::{self, mount_executables},
-    file_system::{AccessFlags, CreateFlags, Flags},
     little_fs, log,
     memory::ManagerTrait,
     task, time, users,
-    virtual_file_system::{self, File, mount_static},
+    virtual_file_system::{self, mount_static},
 };
 
 use crate::board::{self, Board};
@@ -217,27 +216,8 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
     )
     .await
     .expect("Failed to mount the watchdog device");
-    // - Accounts. A file system this start just formatted is a first
-    // installation: only then is the seed marker written, so that the first
-    // login creates the first account.
-    if formatted {
-        let mut marker = File::open(
-            virtual_file_system,
-            task,
-            authentication::seed::SEED_PENDING_PATH,
-            Flags::new(AccessFlags::Write, Some(CreateFlags::CREATE_TRUNCATE), None),
-        )
-        .await
-        .expect("Failed to mark the first installation");
-        marker
-            .write(authentication::seed::SEED_PENDING_CONTENT)
-            .await
-            .expect("Failed to mark the first installation");
-        marker
-            .close(virtual_file_system)
-            .await
-            .expect("Failed to mark the first installation");
-    }
+    // - Accounts. On a storage without a trace of an account, the first login
+    // creates the first account.
     if let Err(error) = authentication::seed::initialize_seeded(&authentication::Context {
         virtual_file_system,
         task_manager,

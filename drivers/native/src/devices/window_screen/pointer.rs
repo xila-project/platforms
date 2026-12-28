@@ -75,6 +75,7 @@ impl DirectCharacterDevice for PointerDevice {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use file_system::DirectSynchronousOperations;
 
     fn read(device: &PointerDevice) -> InputData {
         let mut data = InputData::default();

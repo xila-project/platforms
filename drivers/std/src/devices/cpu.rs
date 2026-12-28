@@ -147,6 +147,7 @@ impl DirectCharacterDevice for CpuInformationsDevice {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use file_system::DirectSynchronousOperations;
 
     #[test]
     fn parser_extracts_embedded_subset_fields() {

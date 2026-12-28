@@ -10,7 +10,7 @@ use drivers_shared::root_file_system::{advice, free_application_entry, mount_or_
 use file_system::{
     AccessFlags, Attributes, BaseOperations, ControlCommand, ControlCommandIdentifier, CreateFlags,
     DirectBaseOperations, DirectBlockDevice, FileSystemOperations, Flags, MountOperations, Path,
-    Size,
+    Size, SynchronousOperations,
     block_device::{ERASE, GET_BLOCK_COUNT, GET_BLOCK_SIZE},
 };
 use io_error::{Kind, Result};

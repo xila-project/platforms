@@ -252,21 +252,22 @@ def wait_for_uart(emulator, uart, marker, deadline, start=0):
 
 # Every option shape and the error paths of the linked hexdump.
 STACK_BATTERY_COMMANDS = [
-    "hexdump -c 64 /big.bin",
-    "hexdump -c 1 /big.bin",
-    "hexdump -s 100 -n 500 /big.bin",
-    "hexdump -s 999999 /hexdump.txt /big.bin",
-    "hexdump /hexdump.txt /big.bin /hexdump.txt",
-    "hexdump -r /hexlong.txt",
-    "hexdump -r /hexmulti.txt",
-    "hexdump -r -s 10 -n 100 /hexmulti.txt",
+    "cd /users/administrator",
+    "hexdump -c 64 big.bin",
+    "hexdump -c 1 big.bin",
+    "hexdump -s 100 -n 500 big.bin",
+    "hexdump -s 999999 hexdump.txt big.bin",
+    "hexdump hexdump.txt big.bin hexdump.txt",
+    "hexdump -r hexlong.txt",
+    "hexdump -r hexmulti.txt",
+    "hexdump -r -s 10 -n 100 hexmulti.txt",
     "hexdump /nonexistent",
-    "hexdump -c 65 /big.bin",
+    "hexdump -c 65 big.bin",
     "hexdump -n abc",
     "hexdump -z",
     "hexdump -h",
-    "hexdump -n 0 /big.bin",
-    "hexdump -c 64 -s 100 /big.bin",
+    "hexdump -n 0 big.bin",
+    "hexdump -c 64 -s 100 big.bin",
 ]
 
 
@@ -380,7 +381,7 @@ def login(emulator, uart, deadline, position, first_login):
 def check_hexdump(emulator, uart, deadline, position):
     send_line(emulator, b"echo Xila > /users/administrator/hexdump.txt")
     _, position = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
-    send_line(emulator, b"hexdump -c 5 /hexdump.txt")
+    send_line(emulator, b"hexdump -c 5 /users/administrator/hexdump.txt")
     output, end = wait_for_uart(emulator, uart, SHELL_PROMPT, deadline, position)
     rows = [line for line in output[position:].splitlines() if line.startswith("000000")]
     expected = ["00000000  58 69 6c 61 0a  |Xila.|"]
@@ -435,6 +436,10 @@ def check_linked_stack(emulator, uart, deadline, position, stack_limit):
              for match in LINKED_STACK_MARK.finditer(log, mark_start)]
     if not marks:
         raise SmokeError("no linked stack high-water mark in the UART log")
+    # Without its input files, hexdump uses little stack and the limit proves nothing.
+    missing = re.findall(r"hexdump: (\S+): No such file", log[mark_start:])
+    if missing != ["/nonexistent"]:
+        raise SmokeError(f"hexdump did not find {missing}, expected only /nonexistent")
     for used, size in marks:
         if used > stack_limit:
             raise SmokeError(

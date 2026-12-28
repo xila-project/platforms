@@ -9,8 +9,9 @@ use std::{
 };
 use xila::{
     file_system::{
-        AccessFlags, AttributeFlags, Attributes, BaseOperations, Context, DirectBaseOperations,
-        FileSystemOperations, Kind, Permissions,
+        AccessFlags, AttributeFlags, Attributes, BaseOperations, Context,
+        DirectSynchronousOperations, FileSystemOperations, Kind, Permissions,
+        SynchronousOperations,
         mbr::{Mbr, PartitionKind, XILA_DISK_SIGNATURE},
     },
     little_fs,
@@ -74,7 +75,7 @@ pub fn create_seed_image(path: &Path, populate: impl FnOnce(&little_fs::FileSyst
     .unwrap();
     populate(&file_system);
     drop(file_system);
-    DirectBaseOperations::flush_sync(drive).unwrap();
+    DirectSynchronousOperations::flush_sync(drive).unwrap();
     drive.close();
 }
 

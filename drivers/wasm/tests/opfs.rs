@@ -1,7 +1,10 @@
 #![cfg(target_arch = "wasm32")]
 
 use drivers_wasm::devices::DriveDevice;
-use file_system::{DirectBaseOperations, DirectBlockDevice, MountOperations, Path, Position};
+use file_system::{
+    DirectBaseOperations, DirectBlockDevice, DirectSynchronousOperations, MountOperations, Path,
+    Position,
+};
 use wasm_bindgen::{JsCast, prelude::*};
 use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::*;
@@ -532,6 +535,7 @@ async fn cancelled_save_waiters_do_not_allow_an_old_snapshot_to_overwrite_new_da
 async fn littlefs_file_and_mbr_survive_reopening_the_opfs_disk() {
     use file_system::{
         AccessFlags, Attributes, BaseOperations, Context, FileSystemOperations, Flags,
+        SynchronousOperations,
         mbr::{Mbr, PartitionKind, XILA_DISK_SIGNATURE},
     };
     let name = name();

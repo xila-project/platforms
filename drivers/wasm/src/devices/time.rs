@@ -115,6 +115,7 @@ impl time::RealtimeSource for TimeDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use file_system::DirectSynchronousOperations;
 
     #[test]
     fn test_time_device_read() {

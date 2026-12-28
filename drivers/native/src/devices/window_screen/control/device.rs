@@ -217,6 +217,7 @@ impl DirectCharacterDevice for DebugTransportDevice {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use file_system::DirectSynchronousOperations;
 
     fn screenshot_header(payload_bytes: usize) -> Vec<u8> {
         let mut bytes = serde_json::to_vec(&serde_json::json!({

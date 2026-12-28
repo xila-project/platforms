@@ -8,7 +8,8 @@
 use core::time::Duration;
 
 use file_system::{
-    AttributeFlags, Attributes, DirectBlockDevice, FileSystemOperations, Path, Size,
+    AttributeFlags, Attributes, DirectBlockDevice, DirectSynchronousOperations,
+    FileSystemOperations, Path, Size,
 };
 use io_error::{Kind, Result};
 use little_fs::{FileSystem, Options};

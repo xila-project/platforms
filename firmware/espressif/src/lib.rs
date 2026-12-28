@@ -57,7 +57,7 @@ use drivers_espressif::{
 use xila::{
     authentication,
     executable::{self, mount_executables},
-    file_system::{AccessFlags, CreateFlags, Flags, Path},
+    file_system::Path,
     little_fs, log, memory_file_system, task, time, users,
     virtual_file_system::{self, AccessTimePolicy, File, MountOptions, mount_static},
 };
@@ -325,10 +325,6 @@ pub fn run(board: Board) -> ! {
     unreachable!()
 }
 
-/// How long the bootsplash stays on screen at least, so its animation is seen.
-#[cfg(feature = "boot-splash")]
-const BOOTSPLASH_MINIMUM_DURATION: Duration = Duration::from_secs(1);
-
 #[xila::task::run(
     executor = drivers_espressif::executor::Executor::take(),
     manager = &TASK_MANAGER
@@ -571,7 +567,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     let drive: &'static flash::LittleFsPartition =
         Box::leak(Box::new(flash::LittleFsPartition::new(flash, storage)));
     let little_file_system_options = little_fs::Options::new(CACHE_SIZE).set_block_cycles(500);
-    let (file_system, formatted) =
+    let (file_system, _) =
         drivers_shared::root_file_system::mount(drive, little_file_system_options).await;
     log::information!("Xila: LittleFS mounted");
     task::yield_now().await;
@@ -875,27 +871,8 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         task::yield_now().await;
     }
 
-    // - Accounts. A file system this start just formatted is a first
-    // installation: only then is the seed marker written, so that the first
-    // login creates the first account.
-    if formatted && has_entropy_source {
-        let mut marker = File::open(
-            virtual_file_system,
-            task,
-            authentication::seed::SEED_PENDING_PATH,
-            Flags::new(AccessFlags::Write, Some(CreateFlags::CREATE_TRUNCATE), None),
-        )
-        .await
-        .expect("Failed to mark the first installation");
-        marker
-            .write(authentication::seed::SEED_PENDING_CONTENT)
-            .await
-            .expect("Failed to mark the first installation");
-        marker
-            .close(virtual_file_system)
-            .await
-            .expect("Failed to mark the first installation");
-    }
+    // - Accounts. On a storage without a trace of an account, the first login
+    // creates the first account.
     let authentication_context = authentication::Context {
         virtual_file_system,
         task_manager,
@@ -942,7 +919,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         #[cfg(feature = "boot-splash")]
         {
             bootsplash = match xila::bootsplash::Bootsplash::new(manager).await {
-                Ok(bootsplash) => Some((bootsplash, time_manager.monotonic_now())),
+                Ok(bootsplash) => Some(bootsplash),
                 Err(error) => {
                     log::warning!("Xila: cannot start the bootsplash: {error:?}");
                     None
@@ -1263,13 +1240,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         task::Manager::sleep(BOOT_REPORT_DRAIN_INTERVAL).await;
     }
     #[cfg(feature = "boot-splash")]
-    if let (Some(manager), Some((bootsplash, started))) = (graphics_manager, bootsplash) {
-        // Keep the animation on screen for at least a second: only wait for
-        // what the rest of the boot has not already taken.
-        let shown = time_manager.monotonic_now().saturating_sub(started);
-        if let Some(remaining) = BOOTSPLASH_MINIMUM_DURATION.checked_sub(shown) {
-            task::Manager::sleep(remaining).await;
-        }
+    if let (Some(manager), Some(bootsplash)) = (graphics_manager, bootsplash) {
         if let Err(error) = bootsplash.stop(manager).await {
             log::warning!("Xila: cannot stop the bootsplash: {error:?}");
         }

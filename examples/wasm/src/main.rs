@@ -697,9 +697,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // A missing or invalid setting gives UTC with one warning.
     xila::local_time::initialize(task_manager, virtual_file_system, task).await;
 
-    // wait some time to show the bootsplash
-    task::Manager::sleep(Duration::from_secs(2)).await;
-
     bootsplash.stop(graphics_manager).await.unwrap();
 
     let arguments: Vec<alloc::string::String> = Vec::new();
@@ -790,7 +787,9 @@ async fn main(task_manager: &'static xila::task::Manager) {
         time_manager,
         task,
         services: &services,
-        budget: Duration::from_secs(5),
+        // The driver stage saves the disk of the browser. The limit of a stage
+        // must not cut a slow save.
+        budget: Duration::from_secs(15),
     };
     let mut drivers = power::BrowserDrivers::new(drive, autosave);
     if let Err(error) = supervisor.run(&xila::lifecycle::SYSTEM, &mut drivers).await {

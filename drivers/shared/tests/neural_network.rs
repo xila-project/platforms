@@ -5,7 +5,7 @@ use device::neural_network::{
     SET_INPUT_INDEX, SET_OUTPUT_INDEX,
 };
 #[cfg(feature = "neural-network-cmsis-nn")]
-use file_system::{BaseOperations, Context};
+use file_system::{BaseOperations, Context, SynchronousOperations};
 use file_system::{ControlCommand, ControlCommandIdentifier};
 
 #[repr(C, align(16))]
@@ -28,7 +28,7 @@ fn vfs_open_compute_read_and_close_follow_the_character_device_contract() {
     assert!(context.get_private_data().is_some());
 
     let mut input_count = 0;
-    BaseOperations::control_sync(
+    SynchronousOperations::control_sync(
         &device,
         &mut context,
         GET_INPUT_COUNT::IDENTIFIER,
@@ -40,11 +40,11 @@ fn vfs_open_compute_read_and_close_follow_the_character_device_contract() {
 
     let mut output = [0; 3];
     assert_eq!(
-        BaseOperations::read_sync(&device, &mut context, &mut output, 0),
+        SynchronousOperations::read_sync(&device, &mut context, &mut output, 0),
         Err(io_error::Kind::DeviceUnavailable)
     );
     let mut input_info = device::neural_network::TensorInfo::default();
-    BaseOperations::control_sync(
+    SynchronousOperations::control_sync(
         &device,
         &mut context,
         GET_INPUT_INFO::IDENTIFIER,
@@ -54,11 +54,11 @@ fn vfs_open_compute_read_and_close_follow_the_character_device_contract() {
     .unwrap();
     let input = vec![0; input_info.byte_len as usize];
     assert_eq!(
-        BaseOperations::write_sync(&device, &mut context, &input[..input.len() / 2], 0),
+        SynchronousOperations::write_sync(&device, &mut context, &input[..input.len() / 2], 0),
         Ok(input.len() / 2)
     );
     assert_eq!(
-        BaseOperations::control_sync(
+        SynchronousOperations::control_sync(
             &device,
             &mut context,
             COMPUTE::IDENTIFIER,
@@ -68,10 +68,10 @@ fn vfs_open_compute_read_and_close_follow_the_character_device_contract() {
         Err(io_error::Kind::InvalidArgument)
     );
     assert_eq!(
-        BaseOperations::write_sync(&device, &mut context, &input, 0),
+        SynchronousOperations::write_sync(&device, &mut context, &input, 0),
         Ok(input.len())
     );
-    BaseOperations::control_sync(
+    SynchronousOperations::control_sync(
         &device,
         &mut context,
         COMPUTE::IDENTIFIER,
@@ -79,7 +79,7 @@ fn vfs_open_compute_read_and_close_follow_the_character_device_contract() {
         shared::AnyByLayout::NONE,
     )
     .unwrap();
-    assert!(BaseOperations::read_sync(&device, &mut context, &mut output, 0).unwrap() > 0);
+    assert!(SynchronousOperations::read_sync(&device, &mut context, &mut output, 0).unwrap() > 0);
     assert!(matches!(
         BaseOperations::clone_context(&device, &context),
         Err(io_error::Kind::Unsupported)
@@ -87,10 +87,10 @@ fn vfs_open_compute_read_and_close_follow_the_character_device_contract() {
     BaseOperations::close(&device, &mut context).unwrap();
     assert!(context.get_private_data().is_none());
     assert_eq!(
-        BaseOperations::write_sync(&device, &mut second_context, &input, 0),
+        SynchronousOperations::write_sync(&device, &mut second_context, &input, 0),
         Ok(input.len())
     );
-    BaseOperations::control_sync(
+    SynchronousOperations::control_sync(
         &device,
         &mut second_context,
         COMPUTE::IDENTIFIER,
@@ -98,7 +98,9 @@ fn vfs_open_compute_read_and_close_follow_the_character_device_contract() {
         shared::AnyByLayout::NONE,
     )
     .unwrap();
-    assert!(BaseOperations::read_sync(&device, &mut second_context, &mut output, 0).unwrap() > 0);
+    assert!(
+        SynchronousOperations::read_sync(&device, &mut second_context, &mut output, 0).unwrap() > 0
+    );
     BaseOperations::close(&device, &mut second_context).unwrap();
 }
 
