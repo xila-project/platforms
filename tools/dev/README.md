@@ -29,6 +29,12 @@ time of HEAD, unless the caller set it) for every task, so that builds carry
 the build date and commit that Core's `about` module and the Settings
 application show.
 
+`board_identity.py` is not run by hand: each firmware build evaluates its output,
+which sets `XILA_BOARD` and `XILA_FLASH_LAYOUT` for the console responder
+([decision 0118](../../documentation/decisions/0118-identify-the-board-and-its-flash-layout.md)).
+A new build task of a Cortex-M board must do the same. `build_espressif_image.sh`
+does it for the Espressif boards.
+
 `path_remapping.py` is not run by hand: the firmware builds call it for the
 compiler flags that keep local source paths out of the image
 ([decision 0050](../../documentation/decisions/0050-stable-source-path-remapping.md)).
