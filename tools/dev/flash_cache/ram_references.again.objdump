@@ -1,0 +1,9 @@
+
+ram_references.elf:     file format elf32-xtensa-le
+
+
+Disassembly of section .rwtext.checked:
+
+4008043d <padded+0x19>:
+4008043d:	retw.n
+	...

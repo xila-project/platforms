@@ -151,10 +151,13 @@ of the board from `.rwtext`. A person read them for esp-hal 1.3.0, and
 so an update needs a new look.
 
 The check does not find an address of flash that the checked code reads from RAM,
-an address that code calculates, a direct call that the disassembler loses after
-a padding byte in C code, a cache that code
-turns off through a register, as on the ESP32, or a flash command through
-`esp_rom_opiflash_exec_cmd`.
+an address that code calculates, a cache that code turns off through a register,
+as on the ESP32, or a flash command through `esp_rom_opiflash_exec_cmd`. The
+disassembler can lose a direct call after a padding byte in C code. In the checked
+section, the check decodes a function again from the target of a forward branch, so
+it misses such a call only when no forward branch goes to the code after the byte.
+The check does not look for a direct call in code without a function symbol, which
+can occur in assembly. It reads only the literal words of such code.
 
 When this decision was made, the flash write path was in esp-storage, which was
 in `.rwtext` without a check. Decision 0074 replaced esp-storage with

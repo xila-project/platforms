@@ -12,6 +12,12 @@ output of the same ELF files. After a change of a case, write its output again:
         >> CASE.objdump
     xtensa-esp32-elf-objdump -d --no-show-raw-insn CASE.elf >> CASE.objdump
     sed -i 's/ *$//' CASE.objdump
+
+`CASE.again.objdump` is the part that the check decodes again. TARGET is the target
+of the jump over the padding byte, which `CASE.objdump` shows:
+
+    xtensa-esp32-elf-objdump -d --no-show-raw-insn -j .rwtext.checked \
+        --start-address=TARGET CASE.elf | sed 's/ *$//' > CASE.again.objdump
 """
 
 import contextlib
@@ -32,11 +38,19 @@ CASES = ROOT / "tools" / "dev" / "flash_cache"
 SCRIPT = ROOT / "tools" / "dev" / "build_espressif_image.sh"
 
 
+def stored(case):
+    """Return the firmware of a case from its stored output, as objdump first shows it."""
+    return Firmware((CASES / f"{case}.objdump").read_text(encoding="utf-8").splitlines())
+
+
 def load(case):
     """Return the firmware of a case."""
     tools = xtensa_tools()
     if tools is None:
-        return Firmware((CASES / f"{case}.objdump").read_text(encoding="utf-8").splitlines())
+        firmware = stored(case)
+        firmware.decode_again(lambda start, end: (
+            (CASES / f"{case}.again.objdump").read_text(encoding="utf-8").splitlines()))
+        return firmware
     assembler, linker, objdump = tools
     with tempfile.TemporaryDirectory() as directory:
         unlinked, elf = Path(directory) / f"{case}.o", Path(directory) / f"{case}.elf"
@@ -93,8 +107,13 @@ class Cases(unittest.TestCase):
             text, r"ERROR: erase_sector at 0x\w+ loads 0x3f400024, switch_table\+0x4 in \.rodata\n")
         self.assertRegex(
             text, r"ERROR: erase_sector at 0x\w+ calls 0x\w+, unchecked_helper in \.rwtext\n")
+        # A padding byte hides these two instructions from the first disassembly.
         self.assertRegex(
-            text, r"ERROR: a literal at 0x\w+ loads 0x3f400028, switch_table\+0x8 in \.rodata\n")
+            text, r"ERROR: esp_rom_spiflash_erase_sector at 0x\w+ loads 0x3f400028, "
+            r"switch_table\+0x8 in \.rodata\n")
+        self.assertRegex(
+            text, r"ERROR: esp_rom_spiflash_erase_sector at 0x\w+ calls 0x\w+, "
+            r"unchecked_helper in \.rwtext\n")
         self.assertRegex(
             text, r"ERROR: erase_from_other_code\+0x3 in \.rwtext at 0x\w+ "
             r"uses 0x\w+, esp_rom_spiflash_erase_sector\n")
@@ -102,7 +121,7 @@ class Cases(unittest.TestCase):
             self.assertRegex(
                 text, rf"ERROR: \w+_table\S* in \{section} at 0x\w+ "
                 r"holds 0x\w+, esp_rom_spiflash_erase_sector\n")
-        self.assertIn("Error: 6 wrong reference(s)", text)
+        self.assertIn("Error: 7 wrong reference(s)", text)
 
     def test_an_allow_list_entry_permits_only_its_symbol(self):
         entry = {"function": "erase_sector", "symbol": "switch_table", "issue": "an issue"}
@@ -111,6 +130,11 @@ class Cases(unittest.TestCase):
         self.assertIn("allowed: erase_sector", text)
         self.assertIn("(an issue)", text)
         self.assertIn("Error: 5 wrong reference(s)", text)
+
+    def test_the_first_disassembly_does_not_show_a_call_after_a_padding_byte(self):
+        text, _ = check(stored("flash_references"))
+        self.assertNotIn("esp_rom_spiflash_erase_sector at", text)
+        self.assertIn("a literal at", text)
 
     def test_an_unused_entry_prints_a_note(self):
         entry = {"function": "erase_sector", "symbol": "switch_table", "issue": "an issue"}
@@ -137,6 +161,37 @@ class Disassembly(unittest.TestCase):
         text, failed = check(firmware("l32r\ta8, 40080500 <other_code-0x4> (0)", literal="00000000"))
         self.assertTrue(failed)
         self.assertIn("a literal in .rwtext", text)
+
+    def test_only_a_branch_into_an_instruction_decodes_again(self):
+        def refuse(start, end):
+            self.fail(f"decoded {start:#x} to {end:#x} again")
+
+        for operands in ("40080407 <suspend+0x3>", "40080404 <suspend>", "40080520 <other_code+0x1c>"):
+            with self.subTest(operands):
+                shown = firmware(f"beqz\ta2, {operands}", "j\t40080407 <suspend+0x3>", "retw.n")
+                shown.decode_again(refuse)
+                self.assertEqual(len(shown.instructions), 3)
+
+    def test_the_code_from_the_branch_target_replaces_the_code_after_the_padding(self):
+        shown = firmware("bnez.n\ta2, 40080408 <suspend+0x4>", "lsi\tf0, a1, 0x3f4", "retw.n")
+        ranges = []
+
+        def disassemble(start, end):
+            ranges.append((start, end))
+            return ["40080408 <suspend+0x4>:", "40080408:\tcall8\t40080504 <other_code>"]
+
+        shown.decode_again(disassemble)
+        self.assertEqual(ranges, [(0x40080408, 0x40080414)])
+        self.assertEqual(sorted(shown.instructions), [0x40080404, 0x40080408])
+        self.assertIn("suspend at 0x40080408 calls 0x40080504, other_code in .rwtext", check(shown)[0])
+        with self.assertRaisesRegex(StackError, "no instruction at 0x40080408"):
+            firmware("j\t40080408 <suspend+0x4>", "retw.n").decode_again(lambda start, end: [])
+
+    def test_a_wrong_branch_does_not_remove_a_call(self):
+        shown = firmware("bnez.n\ta2, 40080408 <suspend+0x4>", "call8\t40080504 <other_code>", "retw.n")
+        shown.decode_again(lambda start, end: ["40080408:\tadd.n\ta2, a3, a4"])
+        self.assertNotIn(0x40080407, shown.instructions)
+        self.assertIn("suspend at 0x40080407 calls 0x40080504, other_code in .rwtext", check(shown)[0])
 
     def test_an_output_that_the_parser_does_not_know_is_an_error(self):
         for name, unknown in {

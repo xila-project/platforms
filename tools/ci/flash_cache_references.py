@@ -14,7 +14,8 @@ The section must refer to neither flash nor the RAM code outside the section,
 because that code can read flash. On Xtensa, code gets an address from a literal
 word, or from the target of a direct call or jump. The check reads the literal
 words from the bytes of the section, because the disassembler can lose its place
-at a padding byte in C code.
+at a padding byte in C code. For the calls, it decodes a function again from each
+branch target that the disassembler did not show as an instruction.
 
 Code outside the section must not refer to a function that suspends a cache or
 that uses the flash directly. The check also looks for the address of such a
@@ -26,7 +27,8 @@ Limits. The check does not find:
 - an address of flash that the checked code reads from RAM, such as a function
   pointer;
 - an address that code calculates;
-- a direct call that the disassembler loses after a padding byte;
+- a direct call that the disassembler loses after a padding byte, outside the
+  checked section, or when only a backward branch goes to the code after the byte;
 - a direct call in assembly code without a function symbol;
 - a cache that code turns off through a register, as on the ESP32;
 - a flash command through `esp_rom_opiflash_exec_cmd`, which esp-hal uses for the
@@ -66,6 +68,9 @@ LITERAL_ADDRESS = re.compile(r"^a\d+, ([0-9a-f]{8}) <")
 TARGET = re.compile(r"^([0-9a-f]{8}) <")
 RAW_BYTES = re.compile(r"^[0-9a-f]{4,8}$")
 DIRECT_JUMP = re.compile(r"^(call\d+|j)$")
+# `bnone a7, a8, 40081279 <...>`, also with the suffix `.n`.
+BRANCH = re.compile(r"^(b\w+|j|loop\w*)(\.n)?$")
+BRANCH_TARGET = re.compile(r"(?:^|, )([0-9a-f]{8}) <")
 
 # The functions of the linker scripts of `esp-rom-sys` that suspend a cache or use
 # the flash, and the cache guard of esp-hal. The names that end with `_Autoload`
@@ -94,6 +99,8 @@ class Firmware:
         self.sections = {}
         self.words = {}
         self.instructions = {}
+        # The direct calls and jumps that `decode_again` replaced.
+        self.replaced = {}
         # The restricted functions, and the references to them from other sections.
         self.restricted = {}
         self.outside = []
@@ -152,6 +159,45 @@ class Firmware:
         self.functions = [
             symbol for symbol in self.symbols if symbol.function and symbol.section == CHECKED]
 
+    def decode_again(self, disassemble):
+        """Correct the checked instructions that follow a padding byte.
+
+        The assembler can put a padding byte after a jump or a return, to align a
+        branch target. The disassembler reads the byte as the start of an
+        instruction and shows the next instructions wrongly. A branch into the
+        middle of a shown instruction finds this. `disassemble(start, end)` returns
+        the `objdump` lines of the code from that branch target.
+
+        That branch can itself be a wrong instruction. Its target is then not the
+        start of an instruction, and the first decoding was right. So the check
+        also keeps the direct calls and jumps of the first decoding.
+        """
+        for function in self.functions:
+            end = function.address + function.size
+            while True:
+                shown = [address for address in self.instructions if function.address <= address < end]
+                targets = {
+                    int(match[1], 16) for address in shown
+                    if BRANCH.match(self.instructions[address][0])
+                    and (match := BRANCH_TARGET.search(self.instructions[address][1]))
+                    and address < int(match[1], 16) < end}
+                target = min(targets.difference(shown), default=None)
+                if target is None:
+                    break
+                # The last instruction before the target holds the padding byte.
+                padding = max(address for address in shown if address < target)
+                for address in shown:
+                    if address >= padding:
+                        instruction = self.instructions.pop(address)
+                        if DIRECT_JUMP.match(instruction[0]):
+                            self.replaced[address] = instruction
+                for line in disassemble(target, end):
+                    if match := INSTRUCTION.match(line):
+                        self.instructions[int(ADDRESS.match(line)[1], 16)] = (
+                            match[1], (match[2] or "").strip())
+                if target not in self.instructions:
+                    raise StackError(f"objdump shows no instruction at {target:#x} of {function.name}")
+
     def section(self, address):
         """Return the name of the section that holds `address`, if any."""
         return next((name for name, area in self.sections.items() if address in area), None)
@@ -203,7 +249,8 @@ def find_references(firmware, chip):
     found = {}
     # The instructions that load each literal word of the section.
     loads = defaultdict(list)
-    for address, (mnemonic, operands) in firmware.instructions.items():
+    for address, (mnemonic, operands) in [
+            *firmware.instructions.items(), *firmware.replaced.items()]:
         function = firmware.function(address)
         # Between the functions, the disassembler decodes the literal words.
         if not function or mnemonic != "l32r" and not DIRECT_JUMP.match(mnemonic):
@@ -295,11 +342,15 @@ def read_firmware(objdump, elf):
     loaded = [
         f"--section={match[1]}" for line in headers.splitlines()
         if (match := SECTION.match(line)) and int(match[2], 16) and int(match[3], 16)]
-    return Firmware((
+    firmware = Firmware((
         headers
         + output(objdump, "-s", *loaded, str(elf))
         + output(objdump, "-d", "--no-show-raw-insn", str(elf))
     ).splitlines())
+    firmware.decode_again(lambda start, end: output(
+        objdump, "-d", "--no-show-raw-insn", f"--section={CHECKED}",
+        f"--start-address={start:#x}", f"--stop-address={end:#x}", str(elf)).splitlines())
+    return firmware
 
 
 def main(arguments=None):

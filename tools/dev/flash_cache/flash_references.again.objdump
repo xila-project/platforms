@@ -1,0 +1,12 @@
+
+flash_references.elf:     file format elf32-xtensa-le
+
+
+Disassembly of section .rwtext.checked:
+
+4008041f <esp_rom_spiflash_erase_sector+0x7>:
+4008041f:	call8	4008043c <unchecked_helper>
+40080422:	l32r	a8, 40080414 <erase_sector+0x10> (3f400028 <switch_table+0x8>)
+40080425:	l32i.n	a2, a8, 0
+40080427:	retw.n
+40080429:	ill
