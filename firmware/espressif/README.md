@@ -22,7 +22,7 @@ Set `default-features = false` on the firmware dependency to omit the `shell`
 group. List the shell features that the board needs.
 
 The feature `account-commands` adds the `passwd`, `id` and `groups` commands. It
-is not in the `shell` group, and no board enables it.
+is not in the `shell` group. The WT32-SC01 and the WT32-SC01 Plus enable it.
 
 The `graphics` group enables all of these features:
 

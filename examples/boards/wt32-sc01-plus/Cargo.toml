@@ -37,6 +37,8 @@ xila = { workspace = true, default-features = false, features = [
 
 [features]
 services = ["firmware/services"]
+# The `passwd`, `id` and `groups` shell commands.
+account-commands = ["firmware/account-commands"]
 terminal-interrupt = ["firmware/terminal-interrupt"]
 # Recent log lines in RAM (4 KiB), `/devices/log` and the `log` command.
 log-ring = ["firmware/log-ring"]
@@ -69,6 +71,7 @@ multicast-dns = ["firmware/multicast-dns"]
 # feature. The `time_zone` shell command is off because Settings covers it.
 # See examples/boards/README.md for the flash cost of each.
 default = [
+  "account-commands",
   "first-boot-assistant",
   "heap-statistics",
   "keyboard-azerty",
