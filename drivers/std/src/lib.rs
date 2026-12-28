@@ -29,7 +29,6 @@ mod heaptrack;
 ))]
 pub mod human_interface;
 pub mod io;
-pub mod loader;
 pub mod log;
 pub mod memory;
 pub mod power;
