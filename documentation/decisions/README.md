@@ -63,7 +63,7 @@ draft waits for platforms#246.
 | 0041 | CI reports and limits the flash and static RAM use of board images | Accepted | 2026-12-06 |
 | [0042](0042-watchdogs-on-embedded-boards.md) | Use a hardware watchdog on each embedded board | Accepted | 2026-12-07 |
 | 0043 | Set WebAssembly launch limits per board | Accepted (supersedes 0034) | 2026-12-07 |
-| 0044 | Normalize mouse wheel input in the pointer drivers | Proposed | 2026-12-07 |
+| 0044 | Normalize mouse wheel input in the pointer drivers | Accepted | 2026-12-07 |
 | [0045](0045-opt-in-improv-on-the-serial-console.md) | Require opt-in for Improv on the serial console | Accepted | 2026-12-07 |
 | [0046](0046-board-font-glyph-sets.md) | Each board chooses its font glyph sets | Accepted | 2026-12-08 |
 | [0047](0047-main-stack-measurement.md) | Measure the main stack high-water mark at run time | Accepted | 2026-12-08 |
@@ -86,7 +86,7 @@ draft waits for platforms#246.
 | [0064](0064-seed-story-writer-in-browser-and-native-images.md) | Seed Story Writer in the browser and native images | Accepted | 2026-12-15 |
 | [0065](0065-fuse-language-model-attention.md) | Fuse language model attention | Accepted | 2026-12-15 |
 | [0067](0067-esp32-p4-entropy.md) | Reserve ADC1 for ESP32-P4 entropy by default | Accepted | 2026-12-18 |
-| [0068](0068-nordic-i2c-dma-storage.md) | Keep Nordic I2C DMA buffers owned by the controller | Proposed | 2026-12-15 |
+| [0068](0068-nordic-i2c-dma-storage.md) | Keep Nordic I2C DMA buffers owned by the controller | Accepted | 2026-12-15 |
 | [0069](0069-probe-filtered-twai-frames.md) | Keep one accepted CAN frame across readiness probes | Accepted | 2026-12-15 |
 | [0070](0070-transmit-classic-remote-frames.md) | Keep the requested length of a classic CAN remote frame | Accepted | 2026-12-15 |
 | [0071](0071-answer-multicast-dns-on-network-boards.md) | Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host | Accepted | 2026-12-18 |
@@ -97,10 +97,10 @@ draft waits for platforms#246.
 | [0076](0076-use-one-transmit-buffer-for-nordic-uart.md) | Use one transmit buffer for Nordic UART | Accepted | 2026-12-15 |
 | [0077](0077-stage-browser-application-uploads.md) | Stage browser application uploads on the selected disk | Accepted | 2026-12-19 |
 | [0078](0078-receive-espressif-uart-console-input-in-the-interrupt.md) | Receive Espressif UART console input in the interrupt handler | Accepted | 2026-12-20 |
-| [0079](0079-wt32-sc01-plus-verified-https.md) | Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set | Proposed (supersedes the HTTPS section of 0023) | 2026-12-20 |
+| [0079](0079-wt32-sc01-plus-verified-https.md) | Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set | Accepted (supersedes the HTTPS section of 0023) | 2026-12-20 |
 | [0080](0080-generic-images-for-development-boards.md) | One generic headless image for each Espressif development board family | Accepted | 2026-12-20 |
 | [0081](0081-verified-https-in-wt32-sc01-plus-development-releases.md) | Build verified HTTPS into the WT32-SC01 Plus development releases | Accepted | 2026-12-21 |
-| [0082](0082-component-inventory-of-board-releases.md) | Publish a CycloneDX component inventory of each board image | Proposed | 2026-12-22 |
+| [0082](0082-component-inventory-of-board-releases.md) | Publish a CycloneDX component inventory of each board image | Accepted | 2026-12-22 |
 | [0083](0083-boot-development-releases-in-the-emulator.md) | Boot a development release commit in the emulator before publication | Accepted | 2026-12-22 |
 | [0084](0084-test-the-demonstration-before-publication.md) | Test the browser demonstration before publication | Accepted | 2026-12-22 |
 | [0085](0085-seed-package-origins.md) | Seed an origin record for each released application | Accepted | 2026-12-22 |
@@ -112,13 +112,13 @@ draft waits for platforms#246.
 | [0091](0091-keep-free-memory-in-the-browser-heap.md) | Keep 16 KiB free in the browser heap | Accepted | 2026-12-23 |
 | [0092](0092-show-dashboard-with-simulated-data-in-the-browser.md) | Show Dashboard with simulated data in the browser demonstration | Accepted | 2026-12-24 |
 | [0093](0093-interrupt-a-command-at-console-input.md) | Interrupt a command at console input | Accepted | 2026-12-23 |
-| [0094](0094-read-one-point-from-the-goodix-gt911.md) | Read one point from the Goodix GT911 | Proposed | 2026-12-24 |
+| [0094](0094-read-one-point-from-the-goodix-gt911.md) | Read one point from the Goodix GT911 | Accepted | 2026-12-24 |
 | [0095](0095-guard-packaged-services-after-a-reset.md) | Guard packaged services after a reset | Accepted | 2026-12-24 |
 | [0096](0096-run-programs-from-the-qspi-flash.md) | Run programs from the QSPI flash of the STM32F746G-DISCO | Accepted | 2026-12-24 |
 | [0097](0097-offer-keyboard-layouts-on-the-wt32-boards.md) | Offer keyboard layouts on the WT32 boards | Accepted | 2026-12-24 |
 | [0098](0098-seed-hardware-lab-in-browser-and-native-images.md) | Seed Hardware Lab in the browser, native and WT32-SC01 Plus images | Accepted | 2026-12-24 |
-| [0099](0099-raise-the-root-floor-without-an-update.md) | Raise the root version floor without an update | Proposed | 2026-12-24 |
-| [0101](0101-retry-an-interrupted-wifi-startup-one-time.md) | Retry an interrupted Wi-Fi startup one time | Proposed | 2026-12-25 |
+| [0099](0099-raise-the-root-floor-without-an-update.md) | Raise the root version floor without an update | Accepted | 2026-12-24 |
+| [0101](0101-retry-an-interrupted-wifi-startup-one-time.md) | Retry an interrupted Wi-Fi startup one time | Accepted | 2026-12-25 |
 | [0102](0102-demonstrate-the-services-on-a-computer-without-root.md) | Demonstrate the services on a computer without root | Accepted | 2026-12-25 |
 | [0103](0103-run-the-desktop-program-on-windows-and-macos.md) | Run the desktop program on Windows and macOS | Accepted | 2026-12-25 |
 | [0104](0104-share-the-startup-of-the-cortex-m-boards.md) | Share the startup steps of the headless Cortex-M boards | Accepted | 2026-12-25 |
@@ -127,7 +127,7 @@ draft waits for platforms#246.
 | [0110](0110-64-kib-bootloader-region-on-the-generic-boards.md) | Give the generic ESP32-S3, ESP32-C6 and ESP32-C3 boards a 64 KiB bootloader region | Accepted | 2026-12-26 |
 | [0111](0111-name-each-board-job.md) | Name each board job and build related variants in one job | Accepted | 2026-12-26 |
 | [0112](0112-validate-pull-requests-in-a-merge-queue.md) | Validate pull requests in a merge queue | Accepted (supersedes 0089) | 2026-12-26 |
-| [0113](0113-read-a-resistive-panel-with-an-own-xpt2046-driver.md) | Read a resistive panel with an own XPT2046 driver | Proposed | 2026-12-26 |
+| [0113](0113-read-a-resistive-panel-with-an-own-xpt2046-driver.md) | Read a resistive panel with an own XPT2046 driver | Accepted | 2026-12-26 |
 | [0114](0114-run-the-graphical-shell-on-a-board-without-psram.md) | Run the graphical shell on a board without PSRAM | Proposed | 2026-12-26 |
 | [0115](0115-release-images-without-panic-locations.md) | Release images of the Xtensa boards without panic locations | Accepted | 2026-12-27 |
 | [0116](0116-52-kib-bootloader-region-on-the-esp32-generic-board.md) | Give the ESP32 generic board a 52 KiB bootloader region | Accepted | 2026-12-27 |

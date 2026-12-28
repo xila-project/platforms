@@ -1,6 +1,6 @@
 # 0113. Read a resistive panel with an own XPT2046 driver
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-26
 - Source: [Platforms issue 549](https://github.com/xila-project/platforms/issues/549)
 - Crates: `xila-drivers-shared`

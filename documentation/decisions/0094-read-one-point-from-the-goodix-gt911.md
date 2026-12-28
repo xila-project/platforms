@@ -1,6 +1,6 @@
 # 0094. Read one point from the Goodix GT911
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Source: [Platforms issue 658](https://github.com/xila-project/platforms/issues/658)
 - Crates: `xila-drivers-shared`

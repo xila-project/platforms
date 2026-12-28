@@ -1,6 +1,6 @@
 # 0079. Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set
 
-- Status: Proposed (supersedes the HTTPS section of 0023)
+- Status: Accepted (supersedes the HTTPS section of 0023)
 - Date: 2026-12-20
 - Source: Recorded in [platforms#186](https://github.com/xila-project/platforms/issues/186) and [platforms#432](https://github.com/xila-project/platforms/issues/432)
 - Crates: `xila-firmware-espressif`, `xila-board-wt32-sc01-plus`

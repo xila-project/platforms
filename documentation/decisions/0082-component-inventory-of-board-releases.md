@@ -1,6 +1,6 @@
 # 0082. Publish a CycloneDX component inventory of each board image
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Source: Recorded in [platforms#620](https://github.com/xila-project/platforms/issues/620)
 - Crates: none (release tooling in `tools/ci`)

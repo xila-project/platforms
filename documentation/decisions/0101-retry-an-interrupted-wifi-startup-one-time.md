@@ -1,6 +1,6 @@
 # 0101. Retry an interrupted Wi-Fi startup one time
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-25
 - Source: Recorded (this change)
 - Crates: `xila-drivers-espressif`
