@@ -1134,6 +1134,51 @@ the `watchdog` feature, it then stays stopped.
 
 The hardware watchdog still resets a board that stops without a panic.
 
+### Find the line of a panic
+
+The release images of the Xtensa boards (`wt32-sc01`, `wt32-sc01-plus`,
+`esp32-generic` and `esp32-s3-generic`) hold no source locations
+([decision 0115](../../documentation/decisions/0115-release-images-without-panic-locations.md)).
+Their panic message has `<redacted>:0:0` in place of the file and the line. The
+next line gives the addresses of the calls:
+
+```text
+Xila panic: panicked at <redacted>:0:0:
+Crash report smoke test
+Backtrace: 0x42083e2b 0x420cdc89 0x42086628 0x403789ee
+```
+
+1. Get the ELF file of the same build. A development pre-release holds
+   `BOARD.elf` for each board. For a commit, the **Boards** workflow run has the
+   artifact `elf-BOARD` for `nano-33-ble`, `wt32-sc01` and `wt32-sc01-plus`, for 30
+   days. For a local build, use `target/espressif-emulator/BOARD.elf`.
+2. Give all addresses to `llvm-addr2line` of LLVM 19 or later:
+
+```sh
+llvm-addr2line -pfiaC -e BOARD.elf 0x42083e2b 0x420cdc89 0x42086628 0x403789ee
+```
+
+The first address is in the panic handler. The next ones are in the panic
+functions of Rust. The first line after them that is not in the Rust library is
+the line of the panic, here for `0x42086628`. LLVM can also print warnings about an
+`address range table`. They do not change the result.
+
+An ELF file of another build gives wrong lines. Compare the SHA-256 digest of
+the ELF file with the one in the image, which is at byte 176 of `BOARD.bin`:
+
+```sh
+sha256sum BOARD.elf
+od -A n -t x1 -j 176 -N 32 BOARD.bin
+```
+
+The line gives the calls on the stack of the panic: the main stack, a Wi-Fi
+thread, the second core or a native program. After a panic in an interrupt
+handler, one address between the handler and the interrupted function is not in
+the ELF file. If the stack is damaged, the line stops at the damage.
+
+A local build and the RISC-V, Cortex-M and desktop builds keep the locations in
+the message. To build an Xtensa image as a release, set `XILA_RELEASE_IMAGE=1`.
+
 ## Crash reports
 
 The `crash` board feature retains crash reports across a reset

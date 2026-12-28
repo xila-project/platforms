@@ -274,6 +274,8 @@ and select any other features you need to omit the watchdog.
 A panic does not wait for the watchdog: `panic::restart` sends the message,
 waits five seconds and restarts the chip
 ([decision 0087](../../documentation/decisions/0087-restart-espressif-boards-after-a-panic.md)).
+On the Xtensa chips, the message ends with the addresses of the calls
+([decision 0115](../../documentation/decisions/0115-release-images-without-panic-locations.md)).
 
 The timer group watchdog has no hardware debug-halt pause setting. Espressif
 OpenOCD [disables the timer group watchdogs at breakpoints][debug-watchdog].

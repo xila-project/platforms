@@ -397,7 +397,7 @@ fn check_memory(report: &MemoryReport) {
 fn panic(information: &PanicInfo<'_>) -> ! {
     #[cfg(feature = "crash")]
     {
-        firmware::crash::panic(information, crash_metadata(), || {
+        firmware::crash::panic(information, crash_metadata(), |_| {
             #[cfg(not(feature = "usb-serial"))]
             {
                 let registers = esp_hal::peripherals::USB_DEVICE::regs();
@@ -429,7 +429,7 @@ fn panic(information: &PanicInfo<'_>) -> ! {
         })
     }
     #[cfg(not(feature = "crash"))]
-    firmware::panic::restart(|| {
+    firmware::panic::restart(|backtrace| {
         // SAFETY: the firmware has stopped; nothing else uses the controller and
         // its pins again.
         let (device, dp, dm) = unsafe {
@@ -441,7 +441,7 @@ fn panic(information: &PanicInfo<'_>) -> ! {
         };
         if let Ok(mut console) = UsbSerialJtag::new(device, dp, dm, UsbSerialJtagConfig::default())
         {
-            let _ = write!(console, "\r\nXila panic: {information}\r\n");
+            let _ = write!(console, "\r\nXila panic: {information}{backtrace}\r\n");
             // The write and the flush return an error after 50 ms without a
             // host that reads, so the restart always follows.
             let _ = console.flush();

@@ -619,7 +619,7 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
                     emulator.stdin.close()
     sys.stdout.write(uart.read_text(errors="replace"))
     if crash_elf is not None:
-        check_crash_report(flash, crash_elf)
+        check_crash_report(flash, crash_elf, log)
     return flash
 
 
@@ -630,7 +630,7 @@ ESP32_C6_STORAGE_OFFSET = 0x210000
 ESP32_C6_STORAGE_LENGTH = 0x1F0000
 
 
-def check_crash_report(flash, crash_elf):
+def check_crash_report(flash, crash_elf, log):
     from littlefs import LittleFS, UserContext
 
     data = flash.read_bytes()[ESP32_S3_STORAGE_OFFSET:]
@@ -663,6 +663,15 @@ def check_crash_report(flash, crash_elf):
         raise SmokeError("the crash message was not retained")
     if frames == 0 or stack_size == 0:
         raise SmokeError("the crash did not capture a backtrace and stack window")
+    # The panic message gives the same calls after the address of the panic
+    # handler, at most 16 addresses in total (decision 0115).
+    calls = struct.unpack_from(f"<{frames}Q", record, 256)
+    line = re.search(r"^Backtrace:((?: 0x[0-9a-f]+)+)\r?$", log, re.MULTILINE)
+    if line is None:
+        raise SmokeError("the panic message has no backtrace")
+    addresses = [int(address, 16) for address in line[1].split()]
+    if tuple(addresses[1:]) != calls[:15]:
+        raise SmokeError("the panic message and the crash report have different calls")
     flash.with_name("1-kernel.xcr").write_bytes(record)
 
 

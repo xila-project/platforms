@@ -299,12 +299,14 @@ fn probe_hardware_atomics(report: &MemoryReport) {
 fn panic(information: &PanicInfo<'_>) -> ! {
     #[cfg(feature = "crash")]
     {
-        firmware::crash::panic(information, crash_metadata(), || {
-            esp_println::println!("Xila panic: report captured");
+        firmware::crash::panic(information, crash_metadata(), |backtrace| {
+            esp_println::println!("Xila panic: report captured{backtrace}");
         })
     }
     #[cfg(not(feature = "crash"))]
     {
-        firmware::panic::restart(|| esp_println::println!("Xila panic: {information}"))
+        firmware::panic::restart(|backtrace| {
+            esp_println::println!("Xila panic: {information}{backtrace}")
+        })
     }
 }
