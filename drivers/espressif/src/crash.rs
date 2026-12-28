@@ -11,10 +11,7 @@ use ::crash::{BOOT_GUARD_SIZE, BootGuard, ESPRESSIF_RECORD_CAPACITY};
 use esp_hal::time::Instant;
 #[cfg(not(feature = "esp32"))]
 use esp_hal::timer::systimer::{SystemTimer, Unit};
-use esp_hal::{
-    rtc_cntl::SocResetReason,
-    system::{Cpu, reset_reason},
-};
+use esp_hal::{rtc_cntl::SocResetReason, system::reset_reason};
 
 #[esp_hal::ram(unstable(rtc_slow, persistent))]
 static mut RETAINED_RECORD: [u8; ESPRESSIF_RECORD_CAPACITY] = [0; ESPRESSIF_RECORD_CAPACITY];
