@@ -62,6 +62,14 @@ installation replaces all board files and accounts. On the Espressif boards
 bootloader and generates the partition table from the layout. The Arduino
 installation uses the board's existing bootloader.
 
+Write the files with [nanoflash](https://github.com/AlixANNERAUD/nanoflash/releases)
+0.3.5, the version that `mise.toml` pins. Use the manifest of the operation and
+the serial port of the board:
+
+```sh
+nanoflash flash --board BOARD-update.json --port PORT
+```
+
 A firmware update preserves the storage partition. The WT32 update assumes
 that the device already uses the published layout: nanoflash writes the
 firmware at the offset of that layout and cannot read the partition table on
@@ -75,9 +83,12 @@ update file also starts on a board with the old table, and `mise run
 flash:esp32-generic` replaces the table and keeps the files (decision 0116).
 The release uses the
 default configuration of each board. The WT32-SC01 Plus builds the verified
-HTTPS client only with a trust store publisher key, which the release
-workflow does not have until #186 chooses it. Released images therefore have
-no HTTPS client. See
+HTTPS client only with a trust store publisher key. The workflow of a tagged
+release has no such key until #186 chooses it, so its images have no HTTPS
+client. The WT32-SC01 Plus image of a development pre-release has one, because
+it uses the development publisher key
+([decision 0081](documentation/decisions/0081-verified-https-in-wt32-sc01-plus-development-releases.md)).
+See
 [Verified HTTPS](examples/boards/wt32-sc01-plus/README.md#verified-https).
 
 ### Development pre-releases
