@@ -1,6 +1,6 @@
 # The bad case of tools/ci/flash_cache_references.py: the checked code reads a
-# switch table in flash, also after a padding byte that hides the `l32r` from the
-# disassembler, and calls code in RAM that the rule does not cover. Other code
+# switch table in flash and calls code in RAM that the rule does not cover, also
+# after a padding byte that hides both from the disassembler. Other code
 # erases the flash, and two tables hold the address of the function that does it.
 # No symbol here is global, so GNU ld accepts all of them.
     .section .rodata.switch, "a"
@@ -38,11 +38,15 @@ unchecked_helper:
 esp_rom_spiflash_erase_sector:
     entry a1, 32
     j .Lload
+# Without this, the assembler aligns the target of the jump, and nothing is hidden.
+    .begin no-transform
     .byte 0
 .Lload:
+    call8 unchecked_helper
     l32r a8, .Lhidden
     l32i.n a2, a8, 0
     retw.n
+    .end no-transform
     .size esp_rom_spiflash_erase_sector, .-esp_rom_spiflash_erase_sector
 
     .section .rwtext.other, "ax"
