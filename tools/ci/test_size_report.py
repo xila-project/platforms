@@ -359,6 +359,25 @@ class Report(unittest.TestCase):
         with self.assertRaises(size_report.BudgetError):
             self.run_report()
 
+    def test_an_elf_without_static_data_is_an_error(self):
+        self.write_budgets()
+        (self.root / "firmware.elf").write_bytes(build_elf([(".text", 1000), (".rodata", 200)]))
+        with self.assertRaisesRegex(size_report.BudgetError, "static RAM is wrong"):
+            self.run_report()
+
+    def test_an_elf_without_ram_code_is_an_error_only_with_shared_ram(self):
+        self.write_budgets()
+        code = [(".text", 100), (".rwtext", 40), (".data", 60), (".bss", 70)]
+        elf = self.root / "firmware.elf"
+        elf.write_bytes(build_elf(code, machine=size_report.XTENSA))
+        self.assertEqual(self.run_report()[0], 0)
+        with self.budgets.open("a") as budgets:
+            budgets.write("code_in_data_ram = true\n")
+        with self.assertRaisesRegex(size_report.BudgetError, "no code in the data RAM"):
+            self.run_report()
+        elf.write_bytes(build_elf([*code, (".rwdata_dummy", 40)], machine=size_report.XTENSA))
+        self.assertEqual(self.run_report()[0], 0)
+
     def test_a_flash_budget_larger_than_the_partition_is_refused(self):
         self.write_budgets(image=65537)
         with self.assertRaises(size_report.BudgetError):
@@ -416,6 +435,14 @@ class RepositoryBudgets(unittest.TestCase):
     def test_every_budget_is_valid_against_the_committed_layouts(self):
         # load_budgets checks the reasons, the key set and both capacities.
         self.assertTrue(self.boards)
+
+    def test_every_esp32_s3_board_has_code_in_the_data_ram(self):
+        manifests = (ROOT / "examples/boards").glob("*/Cargo.toml")
+        esp32_s3 = {path.parent.name for path in manifests if '"esp32s3"' in path.read_text()}
+        self.assertEqual(
+            {name for name, board in self.boards.items() if board.get("code_in_data_ram") is True},
+            esp32_s3 & self.boards.keys(),
+        )
 
     def test_the_budgets_cover_the_boards_that_ci_reports(self):
         reported = [job["BOARD"] for job in board_jobs().values() if job.get("SIZE_REPORT")]

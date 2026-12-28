@@ -5,7 +5,8 @@ build produced. It compares them with the partition and RAM capacity of the
 board and with the budgets in `size_budgets.toml`. It prints one table, writes
 the same table to the GitHub job summary and writes a JSON file for other
 tools. The file also has the largest symbols and the generic functions with
-more than one copy. It exits with status 1 only when a budget is exceeded.
+more than one copy. It exits with status 1 when a budget is exceeded or when it
+cannot measure the firmware.
 
 `fetch-base BOARD DIRECTORY` downloads the JSON file of the newest commit of the
 base branch that has one, so that `report` can print the change. The merge queue
@@ -308,6 +309,11 @@ def measure(identifier, board, cargo_target):
     if not elf.is_file():
         raise BudgetError(f"{elf}: the board build did not write the firmware ELF")
     sections = elf_section_sizes(elf)
+    # Zero is a section that the report does not know, not a small firmware.
+    if sections["data"] + sections["bss"] == 0:
+        raise BudgetError(f"{elf}: no `.data` and `.bss` bytes, so the static RAM is wrong")
+    if board.get("code_in_data_ram") and sections["ram_code"] == 0:
+        raise BudgetError(f"{elf}: no code in the data RAM, so the static RAM is wrong")
     return {
         "version": REPORT_VERSION,
         "board": identifier,
