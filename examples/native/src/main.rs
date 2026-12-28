@@ -687,8 +687,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
     xila::local_time::initialize(task_manager, virtual_file_system, task).await;
 
     if let (Some(bootsplash), Some(graphics_manager)) = (bootsplash, graphics_manager) {
-        // Wait briefly to show the bootsplash.
-        task::Manager::sleep(Duration::from_secs(2)).await;
         bootsplash.stop(graphics_manager).await.unwrap();
     }
 
