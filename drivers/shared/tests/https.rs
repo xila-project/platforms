@@ -14,7 +14,7 @@ use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair, KeyUsage
 use sha2::{Digest, Sha256};
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    process::{Child, Command, Stdio},
+    process::{Child, ChildStdout, Command, Stdio},
 };
 
 struct Server {
@@ -22,6 +22,7 @@ struct Server {
     directory: std::path::PathBuf,
     port: u16,
     authority: rcgen::Certificate,
+    output: BufReader<ChildStdout>,
 }
 impl Server {
     fn start() -> Self {
@@ -54,17 +55,22 @@ impl Server {
             .stdout(Stdio::piped())
             .spawn()
             .expect("python3 required");
-        let mut line = std::string::String::new();
-        BufReader::new(child.stdout.take().unwrap())
-            .read_line(&mut line)
-            .unwrap();
-        let port = line.trim().parse().unwrap();
-        Self {
+        let output = BufReader::new(child.stdout.take().unwrap());
+        let mut server = Self {
             child,
             directory,
-            port,
+            port: 0,
             authority,
-        }
+            output,
+        };
+        server.port = server.line().parse().unwrap();
+        server
+    }
+
+    fn line(&mut self) -> std::string::String {
+        let mut line = std::string::String::new();
+        self.output.read_line(&mut line).unwrap();
+        line.trim().into()
     }
 }
 impl Drop for Server {
@@ -231,7 +237,7 @@ async fn https_device_with_real_tls_server() {
         .await
         .unwrap();
     interface.close(context.virtual_file_system).await.unwrap();
-    let server = Server::start();
+    let mut server = Server::start();
     let signing_key = SigningKey::from_bytes(&[33; 32]);
     install_test_anchor(
         context.virtual_file_system,
@@ -263,6 +269,8 @@ async fn https_device_with_real_tls_server() {
         ("/large", 262144, false),
         ("/truncated", 5, true),
         ("/truncated-chunk", 5, true),
+        // The application closes the device before the end of the response.
+        ("/stall", 5, false),
     ] {
         let listener = manager.new_tcp_socket(4096, 4096, None).await.unwrap();
         listener.with_mutable(|s| s.listen(51020).unwrap()).await;
@@ -302,7 +310,7 @@ async fn https_device_with_real_tls_server() {
             );
             let mut total = 0;
             let mut body = Vec::new();
-            loop {
+            while !(path == "/stall" && total == length) {
                 match poll_fn(|cx| device.read(&mut context, cx, &mut buffer, 0)).await {
                     Ok(0) => {
                         assert!(!truncated, "silent truncation: {path}");
@@ -324,7 +332,7 @@ async fn https_device_with_real_tls_server() {
                 }
             }
             assert_eq!(total, length, "body length: {path}");
-            if !truncated && path != "/large" {
+            if !truncated && path != "/large" && path != "/stall" {
                 assert_eq!(&body, b"hello world");
             }
         };
@@ -338,6 +346,8 @@ async fn https_device_with_real_tls_server() {
         );
         device.close(&mut context).unwrap();
         relay_task.join().await;
+        // Also after an error and a cancellation.
+        assert_eq!(server.line(), format!("{path} close_notify"));
         std::println!(
             "HTTPS {path}: {length} body bytes, truncation={truncated}, {:?}",
             started.elapsed()

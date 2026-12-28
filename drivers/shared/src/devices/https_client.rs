@@ -27,6 +27,8 @@ async fn run_request(
             return;
         }
     };
+    // Outside of `operation`, so that each end of the request closes the connection.
+    let mut connection = None;
     let operation = async {
         let parser = HttpRequestParser::from_buffer(&request);
         let (method, _) = parser.get_request().ok_or(Kind::InvalidArgument)?;
@@ -37,11 +39,13 @@ async fn run_request(
             .map(|(_, v)| v)
             .ok_or(Kind::InvalidArgument)?;
         let (host, port) = split_host_port(host, DEFAULT_HTTPS_PORT);
-        let mut tls = service
-            .connect(host, port, Duration::from_secs(IO_TIMEOUT_SECONDS))
-            .await?;
+        let tls = connection.insert(
+            service
+                .connect(host, port, Duration::from_secs(IO_TIMEOUT_SECONDS))
+                .await?,
+        );
         match select(
-            send_request(&mut tls, request),
+            send_request(tls, request),
             task::sleep(Duration::from_secs(IO_TIMEOUT_SECONDS)),
         )
         .await
@@ -49,13 +53,17 @@ async fn run_request(
             Either::First(result) => result?,
             Either::Second(_) => return Err(Kind::TimedOut),
         }
-        read_response(&mut tls, &exchange, generation, &mut buffer, head_request).await
+        read_response(tls, &exchange, generation, &mut buffer, head_request).await
     };
     let result = match select(operation, exchange.cancelled.wait()).await {
         Either::First(result) => result,
         Either::Second(_) => Err(Kind::InvalidState),
     };
+    // The result does not wait for the closure, which has a time limit of its own.
     exchange.finish(generation, buffer, result).await;
+    if let Some(mut connection) = connection {
+        connection.close().await;
+    }
 }
 
 pub struct HttpsClientDevice {
