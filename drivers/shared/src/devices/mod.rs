@@ -6,6 +6,8 @@ mod http_body_time;
 mod http_client;
 #[cfg(feature = "network")]
 mod http_common;
+#[cfg(feature = "network")]
+mod http_device;
 #[cfg(feature = "transport_layer_security")]
 mod https_client;
 #[cfg(feature = "input-queue")]

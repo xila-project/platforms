@@ -70,7 +70,7 @@ pub fn compute_request_length(buffer: &[u8], parser: HttpRequestParser<'_>) -> R
     Ok(total_length)
 }
 
-pub(super) struct TcpSocketAdapter {
+pub struct TcpSocketAdapter {
     pub socket: TcpSocket,
 }
 
@@ -111,27 +111,29 @@ pub(super) async fn create_tcp_connection(
     // A DNS response with no usable addresses is a connection failure.
     let mut last_error = io_error::Kind::HostUnreachable;
     for address in addresses {
-        let mut socket = manager.new_tcp_socket(4096, 4096, None).await?;
-        socket
+        let socket = manager.new_tcp_socket(4096, 4096, None).await?;
+        // The adapter aborts on drop, also when the request stops during the connection.
+        let mut adapter = TcpSocketAdapter { socket };
+        adapter
+            .socket
             .set_timeout(Some(network::Duration::from_seconds(
                 super::http_exchange::IO_TIMEOUT_SECONDS,
             )))
             .await;
-        match embassy_futures::select::select(
-            socket.connect(address, network::Port::from_inner(port)),
+        let outcome = embassy_futures::select::select(
+            adapter
+                .socket
+                .connect(address, network::Port::from_inner(port)),
             task::sleep(core::time::Duration::from_secs(
                 super::http_exchange::IO_TIMEOUT_SECONDS,
             )),
         )
-        .await
-        {
-            embassy_futures::select::Either::First(Ok(())) => {
-                return Ok(TcpSocketAdapter { socket });
-            }
+        .await;
+        match outcome {
+            embassy_futures::select::Either::First(Ok(())) => return Ok(adapter),
             embassy_futures::select::Either::First(Err(e)) => last_error = e,
             embassy_futures::select::Either::Second(_) => last_error = io_error::Kind::TimedOut,
         }
-        socket.close_forced().await;
     }
     Err(last_error)
 }

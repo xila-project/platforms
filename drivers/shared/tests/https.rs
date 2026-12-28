@@ -353,4 +353,65 @@ async fn https_device_with_real_tls_server() {
             started.elapsed()
         );
     }
+    plain_http_device_ends_each_connection(manager, tasks).await;
+}
+
+/// The plain HTTP device shares its code with the HTTPS device. The server is in the
+/// Xila stack, so that it sees how each connection ends.
+async fn plain_http_device_ends_each_connection(
+    manager: &'static network::Manager,
+    tasks: &'static task::Manager,
+) {
+    const PORT: u16 = 51021;
+    let device = drivers_shared::devices::HttpClientDevice::new(manager, tasks);
+    let request = format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\n\r\n");
+    // The second time, the application closes the device before the response.
+    for stopped in [false, true] {
+        let mut listener = manager.new_tcp_socket(1024, 1024, None).await.unwrap();
+        listener.with_mutable(|s| s.listen(PORT).unwrap()).await;
+        let mut context = Context::new_empty();
+        device.open(&mut context).unwrap();
+        poll_fn(|cx| device.write(&mut context, cx, request.as_bytes(), 0))
+            .await
+            .unwrap();
+        listener
+            .accept(Some([127, 0, 0, 1]), network::Port::from_inner(PORT))
+            .await
+            .unwrap();
+        let mut buffer = [0; 256];
+        assert!(listener.read(&mut buffer).await.unwrap() > 0);
+        if !stopped {
+            let response = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello";
+            assert_eq!(listener.write(response).await, Ok(response.len()));
+            while poll_fn(|cx| device.read(&mut context, cx, &mut buffer, 0))
+                .await
+                .unwrap()
+                > 0
+            {}
+        }
+        device.close(&mut context).unwrap();
+        // The device aborts the connection.
+        let end = loop {
+            match listener.read(&mut buffer).await {
+                Ok(count) if count > 0 => {}
+                end => break end,
+            }
+        };
+        assert!(end.is_err(), "not aborted, stopped={stopped}: {end:?}");
+        listener.close_forced().await;
+    }
+
+    // The application closes the device while the connection opens: no host has this
+    // address, so the connection stays open until then.
+    let warnings = testing_support::logger::warning_count();
+    let mut context = Context::new_empty();
+    device.open(&mut context).unwrap();
+    let request = b"GET / HTTP/1.1\r\nHost: 127.0.0.2\r\n\r\n";
+    poll_fn(|cx| device.write(&mut context, cx, request, 0))
+        .await
+        .unwrap();
+    task::sleep(Duration::from_millis(200)).await;
+    device.close(&mut context).unwrap();
+    task::sleep(Duration::from_millis(200)).await;
+    assert_eq!(testing_support::logger::warning_count(), warnings);
 }
