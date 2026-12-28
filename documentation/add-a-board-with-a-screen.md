@@ -292,6 +292,7 @@ layout = "examples/boards/my-panel/layout.toml"
 partition = "firmware-a"
 ram_bytes = 341760
 ram_source = "The dram_seg of esp-bootloader-esp-idf 0.7.0 ld/esp32s3/memory.x: 0x3FC88000 to 0x3FCDB700."
+code_in_data_ram = true
 flash_budget_bytes = 3604480
 flash_reason = "The first measurement of the board, with its date, rounded up."
 static_ram_budget_bytes = 291552

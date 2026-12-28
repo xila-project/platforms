@@ -326,6 +326,24 @@ export XILA_TLS_ANCHOR_PUBLIC_KEY XILA_TRUST_ANCHORS_DIRECTORY
 mise run release:wt32-sc01-plus
 '''
 
+[tasks."check:wt32-sc01-plus-published-image"]
+description = "Build the WT32-SC01 Plus application as the development release does, with verified HTTPS, for the size and stack reports (decision 0081)"
+# The files replace those of `release:wt32-sc01-plus` in target/espressif-emulator,
+# so the reports of the continuous integration job read the published image.
+# Run it after `release:elf`.
+# A build without the key only prints a warning and has no HTTPS client. The
+# firmware contains the key as text, so the last command finds this case.
+run = '''
+set -eu
+XILA_TLS_ANCHOR_PUBLIC_KEY=$(cat trust/anchor-publisher.public)
+export XILA_TLS_ANCHOR_PUBLIC_KEY
+XILA_RELEASE_IMAGE=1 mise run build:wt32-sc01-plus-application --features development_transfer
+if ! LC_ALL=C grep -qFf trust/anchor-publisher.public target/espressif-emulator/wt32-sc01-plus.elf; then
+  echo "error: target/espressif-emulator/wt32-sc01-plus.elf does not contain the publisher key, so it has no HTTPS client" >&2
+  exit 1
+fi
+'''
+
 [tasks."release:development-publish"]
 description = "Publish the combined board bundle of XILA_DEVELOPMENT_DIRECTORY as an immutable development pre-release of XILA_DEVELOPMENT_COMMIT"
 tools.uv = "{{ vars.uv_version }}"

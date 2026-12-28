@@ -54,10 +54,12 @@ Other runs download the file of the latest run on the base branch with
 exists, the table has no change column values. A missing base report never
 fails a job.
 
-The job fails only when the image or the static RAM exceeds its budget. The
-budgets are in `tools/ci/size_budgets.toml`. Each number has a reason in the
-same file. A budget must not exceed its partition or its RAM. The tests check
-that rule against the committed layouts.
+The job fails when the image or the static RAM exceeds its budget. It also
+fails when it cannot measure the firmware: since 2026-12-28, an ELF without
+static data, or an ESP32-S3 ELF without RAM code, is an error. The budgets are
+in `tools/ci/size_budgets.toml`. Each number has a reason in the same file. A
+budget must not exceed its partition or its RAM. The tests check that rule
+against the committed layouts.
 
 Raise a budget in the pull request that needs the space. Change the number and
 its reason, and explain the need in the pull request description.

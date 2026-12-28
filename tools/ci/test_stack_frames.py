@@ -251,15 +251,15 @@ class Policy(unittest.TestCase):
             (job["BOARD"], job["TASKS"], job["STACK_FRAMES"])
             for job in board_jobs().values() if "STACK_FRAMES" in job
         ]
-        # The release build of the WT32-SC01 Plus has no publisher key, so no
-        # HTTPS client. Only the literal load check builds the client.
+        # The WT32-SC01 Plus job checks the image with the HTTPS client. The
+        # literal load checks cover the images with the client and without it.
         # The ESP32-2432S028R has no release files.
         tasks = {"esp32-2432s028r": ["check:esp32-2432s028r-st7789", "build:esp32-2432s028r"]}
         self.assertCountEqual(checked, [
             *((board, tasks.get(board, [f"release:{board}"]), f"target/espressif-emulator/{board}.elf")
               for board in stack_frames.BOARDS),
-            ("wt32-sc01-plus", ["check:wt32-sc01-plus-literal-loads"],
-             "target/espressif-emulator/wt32-sc01-plus-literal-loads.elf"),
+            *(("wt32-sc01-plus", [f"check:{name}"], f"target/espressif-emulator/{name}.elf")
+              for name in ("wt32-sc01-plus-literal-loads", "wt32-sc01-plus-release-literal-loads")),
         ])
         for name in board_jobs():
             steps = [step for step in ci_jobs()[name]["steps"] if "ci:stack-frames" in step.get("run", "")]

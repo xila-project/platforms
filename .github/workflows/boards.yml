@@ -230,6 +230,11 @@ jobs:
             target/inventory/${{ env.BOARD }}.cdx.json
             target/inventory/${{ env.BOARD }}.licenses.txt
           if-no-files-found: error
+      - name: "Build | WT32-SC01 Plus application with verified HTTPS"
+        # The development release publishes this image. Build it after the
+        # steps that read the release files, and before the reports.
+        if: env.SIZE_REPORT && env.BOARD == 'wt32-sc01-plus'
+        run: mise run check:wt32-sc01-plus-published-image
       - name: "Report | Download the base branch size report"
         if: env.SIZE_REPORT
         env:
@@ -406,7 +411,9 @@ jobs:
       CACHE: wt32-sc01-literal-loads
     steps: *espressif-steps
 
-  # This build has the HTTPS client, so it also checks the stack frames.
+  # The two literal load builds of the WT32-SC01 Plus also check the stack
+  # frames: this one with the HTTPS client, the next one without it, as a
+  # tagged release.
   wt32-sc01-plus-literal-loads:
     name: "Build / WT32-SC01 Plus literal loads"
     if: github.event_name != 'pull_request'
@@ -434,6 +441,7 @@ jobs:
       XTENSA: "true"
       GRAPHICS: "true"
       CACHE: wt32-sc01-plus-release-literal-loads
+      STACK_FRAMES: target/espressif-emulator/wt32-sc01-plus-release-literal-loads.elf
     steps: *espressif-steps
 
   wt32-sc01-plus-services:
