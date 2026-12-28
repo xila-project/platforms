@@ -124,8 +124,12 @@ def release_notes(tag, commit):
         "of those components, from their sources or their upstream projects, and names the "
         "components without one.\n\n"
         f"`{RELEASE_RECORD}` holds the number of the storage formats of all boards of this "
-        "pre-release. A firmware update keeps the storage only between two releases with "
-        "the same number.\n\n"
+        "pre-release. A firmware can read the storage of another release if both releases have "
+        "the same `storage-format`. An equal number is not sufficient for a firmware update: "
+        "the partition layout must fit too. If the numbers are different, the firmware of one "
+        "release cannot read the storage of the other one. Xila can then fail to start after a "
+        "firmware update, so do a full installation. A release without this file has an unknown "
+        "number. Do not assume that its storage is compatible.\n\n"
         f"`{CHECKSUM_FILE}` holds the SHA-256 digest of every other file.\n"
     )
 

@@ -121,10 +121,12 @@ A development pre-release also holds these files:
 | `release.json` | Number of the storage formats, `storage-format`, for all boards of the pre-release |
 | `SHA256SUMS` | SHA-256 digest of every other file of the pre-release |
 
-A firmware can read the storage of another release only if both releases have the
-same `storage-format`. If the numbers are different, a firmware update keeps the
-files, but Xila does not start. Do a full installation in this case. A release
-without `release.json` has an unknown number
+A firmware can read the storage of another release if both releases have the same
+`storage-format`. An equal number is not sufficient for a firmware update: the
+partition layout must fit too. If the numbers are different, the firmware of one
+release cannot read the storage of the other one. Xila can then fail to start
+after a firmware update, so do a full installation. A release without
+`release.json` has an unknown number. Do not assume that its storage is compatible
 ([decision 0119](documentation/decisions/0119-storage-format-number-of-a-release.md)).
 
 The inventory lists the Cargo packages of the firmware build, the native
