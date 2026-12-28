@@ -1265,10 +1265,14 @@ The second command starts one session. The session ends on Control+C or after
 60 seconds without a request. `sudo transfer disable` turns the transfer off
 again.
 
-A host can ask the board for its name and its flash layout. The mise tasks set
-both values from the board directory
+A host can ask the board for its name and for the flash layout of its firmware.
+The mise tasks set both values from the board directory
 ([decision 0118](../../documentation/decisions/0118-identify-the-board-and-its-flash-layout.md)).
 A direct `cargo build` leaves them out.
+
+The layout is the one for which the firmware was built. The partition table on
+the board can be different, because a release update file keeps the old table. A
+host must read the table from the flash before it writes.
 
 The Espressif console holds 256 input bytes. A host therefore sends at most
 176 file bytes in one frame.

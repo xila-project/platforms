@@ -46,9 +46,11 @@ board or a firmware build without them.
   88 bytes on the WT32-SC01 Plus and by 80 bytes on the WT32-SC01, and both images
   keep their size (measured on 2026-12-28).
 - CPU time: none.
-- Security and stability: a host can refuse a firmware for another board or
-  another layout before it writes. The values are not a secret, and the board
-  gives them before the sign-in.
+- Security and stability: a host can refuse a firmware for another board before
+  it writes. The layout value is not sufficient to refuse a firmware for another
+  layout (see "Consequences"). The values are not a secret. A board gives them
+  before the sign-in only with the sign-in frames of
+  [Applications #866](https://github.com/xila-project/applications/pull/866).
 - Maintainability: one script, and two lines in each build that does not use
   `build_espressif_image.sh`.
 
@@ -64,6 +66,13 @@ board or a firmware build without them.
 
 ## Consequences
 
+- The layout value belongs to the firmware: it is the layout for which the
+  firmware was built. It can differ from the partition table in the flash,
+  because a release update file keeps the old table. A WT32-SC01 Plus with the
+  table of layout revision 2 and a firmware for revision 3 gives the value of
+  revision 3. An ESP32 generic board with the table at `0x8000` has the same case
+  ([decision 0116](0116-52-kib-bootloader-region-on-the-esp32-generic-board.md)).
+  A host must read the partition table from the flash before it writes.
 - A direct `cargo build` of a board has no identity, unless the caller sets the
   two variables. The mise tasks set them.
 - A value of the caller has no effect in the mise tasks.

@@ -33,7 +33,10 @@ def layout_content(directory):
     """Return the bytes that identify the flash layout of the board."""
     layout = directory / "layout.toml"
     if not layout.is_file():
-        lines = (directory / "partitions.csv").read_text(encoding="utf-8").splitlines()
+        table = directory / "partitions.csv"
+        if not table.is_file():
+            raise SystemExit(f"{directory} has no layout.toml and no partitions.csv: give a board directory")
+        lines = table.read_text(encoding="utf-8").splitlines()
         rows = csv.reader(line for line in lines if line.strip() and not line.startswith("#"))
         return partition_list((row[0].strip(), int(row[3], 0), int(row[4], 0)) for row in rows)
     partitions = json.loads(subprocess.check_output(
