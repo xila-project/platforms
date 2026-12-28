@@ -67,7 +67,7 @@ place. Remove the stack exception for the old verifier.
 
 ## Impact on the design priorities
 
-A build without the key, which includes the CI and release builds, has no
+A build without the key, for example the image of a tagged release, has no
 TLS code: its ELF has no `rustls`, `webpki`, `HttpsClientDevice` or
 `network::tls` symbol. Its image differs from the image without the feature
 by a few KiB in either direction. The sign depends on the inlining of
@@ -159,11 +159,12 @@ The feature alone cannot establish trust. With the key, the board requires
 signed anchors and network time before it accepts a server certificate. The
 check key must never enter release images.
 
-Continuous integration measures the size budgets on the build without the
-key. When the release workflow gets the key, set the budgets of decision
-0041 for the image with the client. Remove the compiler option when the
-literal load check passes without it on a fixed toolchain, and measure both
-budgets again.
+Since 2026-12-28, continuous integration measures the image with the client,
+and the budgets of decision 0041 are for this image
+([decision 0081](0081-verified-https-in-wt32-sc01-plus-development-releases.md)).
+The image without the key is smaller, so the budgets also cover it. Remove the
+compiler option when the literal load check passes without it on a fixed
+toolchain, and measure both budgets again.
 
 ## References
 

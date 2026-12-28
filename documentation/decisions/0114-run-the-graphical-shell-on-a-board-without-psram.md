@@ -1,6 +1,6 @@
 # 0114. Run the graphical shell on a board without PSRAM
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-26
 - Source: [Platforms issue 549](https://github.com/xila-project/platforms/issues/549)
 - Crates: `xila-board-esp32-2432s028r`, `xila-firmware-espressif`
@@ -16,7 +16,9 @@ and a heap reservation, and 98,768 bytes that the boot loader frees.
 ## Decision
 
 - Run the full graphical session, with the features of the WT32-SC01 but without
-  neural networks.
+  neural networks and the account commands. Only the WT32 boards enable these
+  commands ([platforms#871](https://github.com/xila-project/platforms/pull/871)):
+  boards with less flash stay without them.
 - Reserve 128 KiB of the first region for the heap, not 96 KiB. The heap has 229,840
   bytes and the main stack 55,072 bytes. The WT32-SC01 Plus runs all its
   features with a smaller stack.

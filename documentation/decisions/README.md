@@ -91,7 +91,7 @@ draft waits for platforms#246.
 | [0070](0070-transmit-classic-remote-frames.md) | Keep the requested length of a classic CAN remote frame | Accepted | 2026-12-15 |
 | [0071](0071-answer-multicast-dns-on-network-boards.md) | Answer multicast DNS queries on the WT32-SC01 Plus, the classic WT32-SC01 Wi-Fi build and the native host | Accepted | 2026-12-18 |
 | [0072](0072-build-esp-radio-without-wifi-softap.md) | Build esp-radio without Wi-Fi access point support | Accepted | 2026-12-18 |
-| [0073](0073-wt32-sc01-plus-two-firmware-slots.md) | Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus | Accepted (supersedes parts of 0023 and 0039) | 2026-12-19 |
+| [0073](0073-wt32-sc01-plus-two-firmware-slots.md) | Two 6 MiB firmware slots and an ESP-IDF rollback bootloader on the WT32-SC01 Plus | Accepted (supersedes parts of 0023 and 0039; partition table superseded by 0117) | 2026-12-19 |
 | [0074](0074-espressif-flash-access-through-esp-hal.md) | Access the Espressif flash through `esp_hal::flash` | Accepted (supersedes the `esp-storage` pin of 0052) | 2026-12-19 |
 | [0075](0075-verify-firmware-updates-in-the-kernel.md) | Verify firmware updates in the kernel against a pinned root key | Accepted | 2026-12-19 |
 | [0076](0076-use-one-transmit-buffer-for-nordic-uart.md) | Use one transmit buffer for Nordic UART | Accepted | 2026-12-15 |
@@ -128,6 +128,7 @@ draft waits for platforms#246.
 | [0111](0111-name-each-board-job.md) | Name each board job and build related variants in one job | Accepted | 2026-12-26 |
 | [0112](0112-validate-pull-requests-in-a-merge-queue.md) | Validate pull requests in a merge queue | Accepted (supersedes 0089) | 2026-12-26 |
 | [0113](0113-read-a-resistive-panel-with-an-own-xpt2046-driver.md) | Read a resistive panel with an own XPT2046 driver | Accepted | 2026-12-26 |
-| [0114](0114-run-the-graphical-shell-on-a-board-without-psram.md) | Run the graphical shell on a board without PSRAM | Proposed | 2026-12-26 |
+| [0114](0114-run-the-graphical-shell-on-a-board-without-psram.md) | Run the graphical shell on a board without PSRAM | Accepted | 2026-12-26 |
 | [0115](0115-release-images-without-panic-locations.md) | Release images of the Xtensa boards without panic locations | Accepted | 2026-12-27 |
 | [0116](0116-52-kib-bootloader-region-on-the-esp32-generic-board.md) | Give the ESP32 generic board a 52 KiB bootloader region | Accepted | 2026-12-27 |
+| [0117](0117-code-store-partition-on-the-wt32-sc01-plus.md) | A code store partition on the WT32-SC01 Plus | Accepted (supersedes the partition table of 0073) | 2026-12-28 |
