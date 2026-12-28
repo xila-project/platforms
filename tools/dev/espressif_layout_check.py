@@ -192,7 +192,8 @@ def main():
               "the task replaces the table, and the storage is kept.")
         return 0
     if state == BLANK:
-        print("The board has no partition table: the firmware formats the storage partition.")
+        print("The board has no partition table: the task writes it. Files that are still in "
+              "the storage partition stay, because the firmware formats only blank storage.")
         return 0
     if os.environ.get(ACCEPT_VARIABLE) == "1":
         print(

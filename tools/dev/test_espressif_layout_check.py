@@ -1,8 +1,14 @@
 import argparse
+import contextlib
+import io
+import os
 import struct
 import unittest
+from unittest import mock
 
+import espressif_layout_check
 from espressif_layout_check import (
+    ACCEPT_VARIABLE,
     BLANK,
     DEFAULT_TABLE_OFFSET,
     DIFFERENT,
@@ -153,6 +159,63 @@ class RefusalTest(unittest.TestCase):
         self.assertIn("full installation", message)
         self.assertIn("stopped before its end", message)
         self.assertIn("XILA_ACCEPT_LAYOUT_CHANGE=1", message)
+
+
+class MainTest(unittest.TestCase):
+    """The exit code decides if the flash task continues and writes the board."""
+
+    STORAGE = entry(b"storage", 0xC20000, 0x3E0000)
+    LAYOUT = entry(b"firmware-b", 0x5A0000, 0x580000) + STORAGE
+
+    def run_main(self, present, accept=None):
+        """Run the tool on a board with this table: the exit code and the output."""
+        read = board(at_10000=present.ljust(TABLE_LENGTH, b"\xff"))
+        arguments = ["espressif_layout_check.py", "--espflash", "espflash", "--chip", "esp32s3",
+                     "--port", "port", "--layout", "layout.toml"]
+        output, errors = io.StringIO(), io.StringIO()
+        with (
+            mock.patch("sys.argv", arguments),
+            mock.patch.dict(os.environ),
+            mock.patch.multiple(
+                espressif_layout_check,
+                table_offset=lambda layout: OFFSET,
+                generated_table=lambda layout, directory: self.LAYOUT,
+                board_table=lambda arguments, offset, directory: read(offset),
+            ),
+            contextlib.redirect_stdout(output),
+            contextlib.redirect_stderr(errors),
+        ):
+            os.environ.pop(ACCEPT_VARIABLE, None)
+            if accept is not None:
+                os.environ[ACCEPT_VARIABLE] = accept
+            return espressif_layout_check.main(), output.getvalue(), errors.getvalue()
+
+    def test_the_same_table_continues(self):
+        code, output, _ = self.run_main(self.LAYOUT)
+        self.assertEqual(code, 0)
+        self.assertIn("has the partition table of the layout", output)
+
+    def test_another_table_with_the_same_storage_continues(self):
+        code, output, _ = self.run_main(entry(b"firmware-b", 0x620000, 0x600000) + self.STORAGE)
+        self.assertEqual(code, 0)
+        self.assertIn("replaces the table, and the storage is kept", output)
+
+    def test_a_board_without_a_table_continues_and_does_not_announce_a_format(self):
+        code, output, _ = self.run_main(b"")
+        self.assertEqual(code, 0)
+        self.assertIn("formats only blank storage", output)
+
+    def test_another_storage_stops(self):
+        for accept in (None, "", "0", "yes"):
+            code, output, errors = self.run_main(entry(b"storage", 0x410000, 0xBF0000), accept)
+            self.assertEqual(code, 1, accept)
+            self.assertEqual(output, "")
+            self.assertIn("all accounts and", errors)
+
+    def test_another_storage_continues_when_the_user_accepts_it(self):
+        code, output, _ = self.run_main(entry(b"storage", 0x410000, 0xBF0000), "1")
+        self.assertEqual(code, 0)
+        self.assertIn(f"{ACCEPT_VARIABLE}=1", output)
 
 
 if __name__ == "__main__":

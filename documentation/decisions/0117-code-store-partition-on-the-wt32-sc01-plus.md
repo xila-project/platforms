@@ -88,6 +88,11 @@ Decision 0073 rejected slots of 5.5 MiB, because the image with TLS had
 - A board with revision 2 needs `mise run flash:wt32-sc01-plus` once, over USB.
   It keeps its files. It refuses each over-the-air update for revision 3 before
   that, and a board with revision 3 refuses the updates for revision 2.
+- The board page refuses to update a board with revision 2 and offers only the
+  installation, which deletes the files. The owner who wants to keep the files has
+  two ways: `mise run flash:wt32-sc01-plus`, which writes the new table and needs a
+  checkout of the source, or `wt32-sc01-plus-update.json`, which keeps the old
+  table. The board guide says this before the installation.
 - A board with revision 1 loses its files, as with decision 0073.
 - A release update file writes the firmware at the same offset as before. A
   board with revision 2 starts with it, but keeps its old table. The board then

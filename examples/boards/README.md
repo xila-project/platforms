@@ -699,10 +699,21 @@ answers on its TAP interface the same way.
 **Migration from layout revision 2.** Revision 2 had two 6 MiB firmware slots.
 Revision 3 has two 5.5 MiB slots and the `code-store` partition
 ([decision 0117](../../documentation/decisions/0117-code-store-partition-on-the-wt32-sc01-plus.md)).
-The storage partition does not move. Run `mise run flash:wt32-sc01-plus` once:
-it writes the new partition table, starts `firmware-a` and keeps the files. Do not
-use `wt32-sc01-plus-install.json` for this migration: it deletes the storage. An
-over-the-air update cannot change the table. The update manifest names the
+The storage partition does not move.
+
+The installation deletes the files. The board page of Xila, which writes a board
+from the browser, refuses to update a board with revision 2 and offers only the
+installation. `wt32-sc01-plus-install.json` is the
+same installation. To keep the files, do not select **Install**. Use one of these
+two ways:
+
+- `mise run flash:wt32-sc01-plus`. It writes the new partition table, starts
+  `firmware-a` and keeps the files. It needs a checkout of this repository.
+- `wt32-sc01-plus-update.json` with nanoflash. It writes only the firmware. The
+  board keeps its files and its old table, and works without a `code-store`
+  partition.
+
+An over-the-air update cannot change the table. The update manifest names the
 table by its SHA-256, so a board refuses an update for the other revision.
 
 **Migration from layout revision 1.** Revision 1 had one 4 MiB factory
@@ -725,7 +736,8 @@ with revision 1 (see above).
 
 Do not use a release update file (`wt32-sc01-plus-update.json`) across a
 layout change. An update file writes only the firmware and keeps the partition
-table that is on the board, and nanoflash cannot read that table to check it.
+table that is on the board. nanoflash 0.3.5, the version that this repository
+pins, cannot read that table to check it.
 Between revisions 2 and 3, the board starts, but it keeps the table of the
 other revision. To replace the table and keep the files, run
 `mise run flash:wt32-sc01-plus`.
