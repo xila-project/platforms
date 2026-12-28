@@ -790,7 +790,9 @@ async fn main(task_manager: &'static xila::task::Manager) {
         time_manager,
         task,
         services: &services,
-        budget: Duration::from_secs(5),
+        // The driver stage saves the disk of the browser. The limit of a stage
+        // must not cut a slow save.
+        budget: Duration::from_secs(15),
     };
     let mut drivers = power::BrowserDrivers::new(drive, autosave);
     if let Err(error) = supervisor.run(&xila::lifecycle::SYSTEM, &mut drivers).await {

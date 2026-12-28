@@ -4,7 +4,7 @@ mod storage;
 mod support;
 use std::fs;
 use support::DISK_SIZE as SIZE;
-use xila::file_system::{DirectBaseOperations, FileSystemOperations};
+use xila::file_system::{DirectSynchronousOperations, FileSystemOperations};
 drivers_std::instantiate_global_allocator!();
 /// A directory that holds an empty seed image.
 fn fixture() -> support::TempDirectory {

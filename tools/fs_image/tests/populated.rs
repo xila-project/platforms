@@ -380,7 +380,9 @@ fn repository(image: &std::path::Path, name: &str) -> Option<Vec<u8>> {
 /// The content of a file of a raw image, if the image has it. The file must
 /// not be longer than 1024 bytes.
 fn read_file(image: &std::path::Path, path: &str) -> Option<Vec<u8>> {
-    use file_system::{AccessFlags, BaseOperations, Context, FileSystemOperations};
+    use file_system::{
+        AccessFlags, BaseOperations, Context, FileSystemOperations, SynchronousOperations,
+    };
     let drive: &'static tools_image::FileDrive = Box::leak(Box::new(
         tools_image::FileDrive::open_with_block_size(image, 4096)
             .unwrap()

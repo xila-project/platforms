@@ -81,7 +81,11 @@ impl DirectBaseOperations for OutputDevice {
 impl MountOperations for OutputDevice {}
 
 impl CharacterDevice for OutputDevice {
-    fn readiness(&self, interests: ReadyEvents) -> xila::io_error::Result<Option<ReadyEvents>> {
+    fn readiness(
+        &self,
+        _context: &Context,
+        interests: ReadyEvents,
+    ) -> xila::io_error::Result<Option<ReadyEvents>> {
         Ok(Some(interests))
     }
 }

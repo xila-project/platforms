@@ -1,7 +1,7 @@
 use audio::{AudioStreamDevice, AudioSystem};
 use device::audio::{Configuration, START, STOP, SampleFormat};
 use drivers_headless::HeadlessAudioOutput;
-use file_system::{BaseOperations, Context, ControlCommand};
+use file_system::{BaseOperations, Context, ControlCommand, SynchronousOperations};
 use io_error::Kind;
 use shared::AnyByLayout;
 

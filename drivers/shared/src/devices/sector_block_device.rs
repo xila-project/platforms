@@ -259,6 +259,7 @@ mod tests {
     use core::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
+    use file_system::DirectSynchronousOperations;
 
     /// Sectors in memory. It counts the transfers and can fail on demand.
     struct MemoryStorage {

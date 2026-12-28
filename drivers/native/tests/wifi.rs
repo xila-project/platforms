@@ -8,7 +8,7 @@ use device::wifi::{
     WifiScanResultRequest, WifiSsid,
 };
 use drivers_native::wifi::*;
-use file_system::{ControlCommand, DirectBaseOperations};
+use file_system::{ControlCommand, DirectSynchronousOperations};
 use io_error::Kind;
 use network::{GET_KIND, IS_LINK_UP, InterfaceKind};
 use shared::AnyByLayout;

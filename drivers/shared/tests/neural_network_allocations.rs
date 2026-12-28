@@ -1,7 +1,7 @@
 #![cfg(feature = "neural-network-cmsis-nn")]
 //! Count all Rust heap allocations in the VFS driver path after open.
 use device::neural_network::{COMPUTE, GET_INPUT_INFO};
-use file_system::{BaseOperations, Context, ControlCommand};
+use file_system::{BaseOperations, Context, ControlCommand, SynchronousOperations};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 

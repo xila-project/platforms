@@ -84,6 +84,7 @@ impl DirectCharacterDevice for CpuInformationsDevice {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use file_system::DirectSynchronousOperations;
 
     #[test]
     fn formatter_uses_unknown_for_missing_values() {

@@ -11,8 +11,8 @@ use device::screen::{
 };
 use embedded_hal::delay::DelayNs;
 use file_system::{
-    ControlCommand, DirectBaseOperations, DirectCharacterDevice, MountOperations, Operation,
-    Position, Size,
+    ControlCommand, DirectBaseOperations, DirectCharacterDevice, DirectSynchronousOperations,
+    MountOperations, Operation, Position, Size,
 };
 use io_error::Kind;
 use mipidsi::{

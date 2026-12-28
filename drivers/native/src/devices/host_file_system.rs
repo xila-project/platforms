@@ -1349,7 +1349,7 @@ mod tests {
     use super::*;
     #[cfg(target_os = "linux")]
     use file_system::CreateFlags;
-    use file_system::{AccessFlags, AttributeFlags, Flags};
+    use file_system::{AccessFlags, AttributeFlags, Flags, SynchronousOperations};
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1511,13 +1511,13 @@ mod tests {
             )
             .unwrap();
         assert_eq!(
-            BaseOperations::write_sync(&filesystem, &mut context, b"data", 0),
+            SynchronousOperations::write_sync(&filesystem, &mut context, b"data", 0),
             Ok(4)
         );
         fs::write(root.join("file"), b"host").unwrap();
         let mut data = [0; 4];
         assert_eq!(
-            BaseOperations::read_sync(&filesystem, &mut context, &mut data, 0),
+            SynchronousOperations::read_sync(&filesystem, &mut context, &mut data, 0),
             Ok(4)
         );
         assert_eq!(&data, b"host");
@@ -1567,7 +1567,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(
-            BaseOperations::write_sync(&readonly, &mut read_write_context, b"x", 0),
+            SynchronousOperations::write_sync(&readonly, &mut read_write_context, b"x", 0),
             Err(io_error::Kind::ReadOnlyFileSystem)
         );
         assert_eq!(
@@ -1734,7 +1734,7 @@ mod tests {
 
         MountOperations::unmount(&filesystem).unwrap();
         assert_eq!(
-            BaseOperations::write_sync(&filesystem, &mut context, b"still open", 0),
+            SynchronousOperations::write_sync(&filesystem, &mut context, b"still open", 0),
             Ok(10)
         );
         assert_eq!(
@@ -1881,7 +1881,7 @@ mod tests {
             .unwrap();
         let mut data = [0; 7];
         assert_eq!(
-            BaseOperations::read_sync(&filesystem, &mut file, &mut data, 0),
+            SynchronousOperations::read_sync(&filesystem, &mut file, &mut data, 0),
             Ok(7)
         );
         assert_eq!(&data, b"content");

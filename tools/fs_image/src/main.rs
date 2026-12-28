@@ -629,7 +629,7 @@ mod tests {
     fn wt32_sc01_plus_profile_and_raw_image_carry_bundles_shortcuts_registry_and_seed_marker() {
         use file_system::{
             AccessFlags, AttributeFlags, Attributes, BaseOperations, Context, FileSystemOperations,
-            Permissions,
+            Permissions, SynchronousOperations,
         };
         use std::fs;
 
@@ -801,7 +801,7 @@ mod tests {
     fn only_the_clock_profile_boots_into_an_application() {
         use file_system::{
             AccessFlags, AttributeFlags, Attributes, BaseOperations, Context, FileSystemOperations,
-            Permissions,
+            Permissions, SynchronousOperations,
         };
         use std::fs;
 
