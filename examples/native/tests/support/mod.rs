@@ -16,6 +16,9 @@ use xila::{
     little_fs,
 };
 
+#[cfg(target_os = "linux")]
+pub mod console;
+
 pub const DISK_SIZE: u64 = 4 * 1024 * 1024;
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
