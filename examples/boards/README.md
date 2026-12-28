@@ -90,7 +90,9 @@ only. It does not compile the board crate, link firmware or measure sizes.
 The `terminal-interrupt` feature of a board stops the foreground command when
 the serial console receives Control+C, also when the command does not read its
 input. With `console_management`, it also stops a program that `xila device run`
-started, and ends the transfer session. It is off on each board. Add
+started, and ends the transfer session. On an Espressif board with a screen, it
+also adds a Stop button to the Terminal application. It is on for `wt32-sc01`
+and `wt32-sc01-plus`, and off on the other boards. For these, add
 `--features terminal-interrupt` to the build of the board.
 [Decision 0093](../../documentation/decisions/0093-interrupt-a-command-at-console-input.md)
 gives the limits.

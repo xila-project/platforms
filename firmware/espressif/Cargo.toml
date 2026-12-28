@@ -77,6 +77,7 @@ storage_format = { workspace = true, optional = true }
 terminal-interrupt = [
   "drivers_espressif/terminal-interrupt",
   "command_line_shell/terminal-interrupt",
+  "terminal?/terminal-interrupt",
   "transfer_application?/terminal-interrupt",
 ]
 default = ["shell"]

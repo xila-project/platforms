@@ -51,7 +51,9 @@ the selection must finish after any signal to the previous selection.
 
 The feature needs no new task or input buffer. It adds one selection per
 console. Delivery remains cooperative. The graphical Terminal has its own
-input device and must provide its own control.
+input device and must provide its own control. Since 2026-12-28, the feature
+of the Espressif firmware adds a Stop button to this application, and the
+WT32-SC01 and WT32-SC01 Plus enable the feature by default.
 
 A program with access to the terminal can clear the selection or replace
 it with a task that it can signal. It can already disable this behavior by
