@@ -293,6 +293,20 @@ decision 0349). The host name comes from
 file, the host answers as `xila-` followed by six hexadecimal digits of the
 interface hardware address.
 
+## Notifications
+
+The default `notifications` feature mounts `/devices/notifications` in the
+graphical mode. The graphical shell shows each message in a banner. Type this
+command in Terminal:
+
+```sh
+echo "2Rain in one hour" > /devices/notifications
+```
+
+The [board guide](../boards/README.md#notifications) has the format and the
+limits. With `--terminal`, the node does not exist, because the graphical shell
+does not run.
+
 ## Selecting controls and waiting for state
 
 Inspect `capabilities` first to discover the protocol version, operations and limits.

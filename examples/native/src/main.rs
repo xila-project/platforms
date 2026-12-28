@@ -715,6 +715,16 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .expect("Failed to start the headless Debug app");
     }
 
+    // Only the graphical shell shows the messages. Mount the queue before a
+    // service or a session starts, so that no program can make an entry at its
+    // path.
+    #[cfg(feature = "notifications")]
+    if config.interface == cli::InterfaceMode::Graphical
+        && let Err(error) = graphical_shell::mount_notifications(virtual_file_system, task).await
+    {
+        log::error!("Failed to mount the notifications: {error}");
+    }
+
     // Everything already running is a runtime service; the shell (or the
     // startup application) and what it launches are stopped by the lifecycle
     // pipeline.

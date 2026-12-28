@@ -4,12 +4,9 @@
 
 mod support;
 
+use serde_json::json;
 use std::{
-    fs,
-    io::{BufRead, BufReader, Write},
-    os::unix::{fs::MetadataExt, net::UnixStream},
     path::Path,
-    process::{Command, Stdio},
     thread,
     time::{Duration, Instant},
 };
@@ -32,16 +29,6 @@ fn seed(path: &Path, configuration: &str) {
     });
 }
 
-/// One Debug request; `None` while the transport is not answering yet.
-fn request(endpoint: &Path, request: &str) -> Option<serde_json::Value> {
-    let mut stream = UnixStream::connect(endpoint).ok()?;
-    stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
-    writeln!(stream, "{request}").ok()?;
-    let mut response = String::new();
-    BufReader::new(stream).read_line(&mut response).ok()?;
-    serde_json::from_str(&response).ok()
-}
-
 #[test]
 fn the_startup_application_replaces_the_graphical_shell() {
     let directory = support::TempDirectory::new("xila-native-startup");
@@ -49,45 +36,17 @@ fn the_startup_application_replaces_the_graphical_shell() {
         &directory.0.join("seed.img"),
         r#"{"command": "/applications/executables/settings", "user": "root"}"#,
     );
-    let log_path = directory.0.join("runtime.log");
-    let log = fs::File::create(&log_path).unwrap();
-    let mut runtime = support::Runtime(
-        Command::new(env!("CARGO_BIN_EXE_native_example"))
-            .args([
-                "--display-driver",
-                "headless",
-                "--resolution",
-                "480x320",
-                "--no-network",
-            ])
-            .arg("--disk-size")
-            .arg(support::DISK_SIZE.to_string())
-            .arg("--disk-path")
-            .arg(directory.0.join("drive.img"))
-            .arg("--seed-image")
-            .arg(directory.0.join("seed.img"))
-            .env("TMPDIR", &directory.0)
-            .env_remove("XILA_UI_CONTROL_ENDPOINT")
-            .env_remove("DISPLAY")
-            .env_remove("WAYLAND_DISPLAY")
-            .stdin(Stdio::null())
-            .stdout(log.try_clone().unwrap())
-            .stderr(log)
-            .spawn()
-            .unwrap(),
-    );
-    let uid = fs::metadata(&directory.0).unwrap().uid();
-    let endpoint = directory.0.join(format!("xila-debug-{uid}/control.sock"));
+    let mut runtime = support::graphical::start(&directory);
 
     // Wait until the Settings window is on the screen.
     let deadline = Instant::now() + Duration::from_secs(30);
     let tasks = loop {
         assert!(
-            runtime.0.try_wait().unwrap().is_none() && Instant::now() < deadline,
+            runtime.is_running() && Instant::now() < deadline,
             "The startup application did not start: {}",
-            fs::read_to_string(&log_path).unwrap(),
+            runtime.log(),
         );
-        if let Some(response) = request(&endpoint, r#"{"op":"diagnostics"}"#) {
+        if let Some(response) = runtime.request(&json!({"op": "diagnostics"})) {
             let tasks: Vec<String> = response["result"]["tasks"]
                 .as_array()
                 .into_iter()
@@ -110,21 +69,16 @@ fn the_startup_application_replaces_the_graphical_shell() {
     );
 
     // No login form: the window on the screen is the application's.
-    let tree = request(
-        &endpoint,
-        r#"{"op":"ui_tree","max_elements":64,"max_depth":16}"#,
-    )
-    .unwrap();
-    let names: Vec<&str> = tree["result"]["elements"]
-        .as_array()
-        .unwrap()
+    let elements = runtime.elements();
+    assert!(!elements.is_empty());
+    let names: Vec<&str> = elements
         .iter()
         .filter_map(|element| element["name"].as_str())
         .collect();
     assert!(!names.contains(&"Login"), "{names:?}");
     assert!(
-        fs::read_to_string(&log_path)
-            .unwrap()
+        runtime
+            .log()
             .contains("Startup application /applications/executables/settings"),
     );
 }
