@@ -1,6 +1,6 @@
 # 0081. Build verified HTTPS into the WT32-SC01 Plus development releases
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
 - Source: Recorded in [platforms#186](https://github.com/xila-project/platforms/issues/186)
 - Crates: `xila-board-wt32-sc01-plus`
