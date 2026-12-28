@@ -46,9 +46,9 @@ native-dev = ["xila/native-dev"]
 native-linked = ["dep:c_demo", "dep:hexdump", "xila/native-linked"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
-development_transfer = [
+console_management = [
   "dep:transfer_application",
-  "transfer_application/development_transfer",
+  "transfer_application/console_management",
 ]
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]

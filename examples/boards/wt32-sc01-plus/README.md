@@ -444,7 +444,7 @@ before the latest time already observed by TLS.
 To leave the feature out, use `--no-default-features` and name the other
 board features. `mise run check:wt32-sc01-plus-release-literal-loads` checks
 the features and the key of the configuration that continuous integration
-and the releases build: the default features and `development_transfer`,
+and the releases build: the default features and `console_management`,
 without a key. It builds without debug information to stay inside the time
 limit of continuous integration, and debug information changes the generated
 code: on 2026-12-20 its `.text` was 15,242 bytes smaller than in the released

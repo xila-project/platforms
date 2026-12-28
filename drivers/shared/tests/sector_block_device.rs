@@ -142,7 +142,8 @@ fn littlefs_repairs_a_write_that_the_storage_lost() {
     let options = || little_fs::Options::new(SECTOR_SIZE);
     drop(little_fs::FileSystem::new_format(open(), options()).unwrap());
     let empty = state.lock().unwrap().0.clone();
-    let paths: Vec<String> = (0..20).map(|index| format!("/file_{index}")).collect();
+    // LittleFS creates a file in one commit, so 40 files give at least 40 writes.
+    let paths: Vec<String> = (0..40).map(|index| format!("/file_{index}")).collect();
 
     for lost in 0..40 {
         *state.lock().unwrap() = (empty.clone(), 0, Some(lost));

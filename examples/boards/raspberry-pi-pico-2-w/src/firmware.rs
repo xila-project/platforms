@@ -290,7 +290,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
                 &firmware_cortex_m::SHELL_PATH,
                 command_line_shell::ShellExecutable
             ),
-            #[cfg(feature = "development_transfer")]
+            #[cfg(feature = "console_management")]
             (
                 &"/applications/executables/transfer",
                 transfer_application::TransferExecutable
@@ -319,9 +319,9 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
 
     // `sudo` runs programs of `/applications/executables` only, so `transfer`
     // is mounted there.
-    #[cfg(feature = "development_transfer")]
+    #[cfg(feature = "console_management")]
     const PATHS: &str = "/system/executables:/applications/executables";
-    #[cfg(not(feature = "development_transfer"))]
+    #[cfg(not(feature = "console_management"))]
     const PATHS: &str = "/system/executables";
     task_manager
         .set_environment_variable(task, "PATH", PATHS)

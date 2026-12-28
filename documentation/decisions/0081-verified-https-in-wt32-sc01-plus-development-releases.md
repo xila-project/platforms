@@ -70,7 +70,7 @@ HTTPS, and keep every other build without the key:
 
 Firmware flash and RAM are those of a build with a key (decision 0079).
 Measured on 2026-12-21 on platforms#609, based on Platforms `d469cc39`, with
-Core `161f9342`, the release features (defaults and `development_transfer`),
+Core `161f9342`, the release features (defaults and `console_management`),
 `release-embedded` with debug information, WAMR classic and the interim
 public key:
 

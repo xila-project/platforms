@@ -411,7 +411,7 @@ async fn start(
                 &firmware_cortex_m::SHELL_PATH,
                 command_line_shell::ShellExecutable
             ),
-            #[cfg(feature = "development_transfer")]
+            #[cfg(feature = "console_management")]
             (
                 &"/applications/executables/transfer",
                 transfer_application::TransferExecutable
@@ -459,13 +459,13 @@ async fn start(
     }
 
     #[cfg(any(
-        feature = "development_transfer",
+        feature = "console_management",
         feature = "native-dev",
         feature = "native-linked"
     ))]
     const PATHS: &str = "/system/executables:/applications/executables";
     #[cfg(not(any(
-        feature = "development_transfer",
+        feature = "console_management",
         feature = "native-dev",
         feature = "native-linked"
     )))]

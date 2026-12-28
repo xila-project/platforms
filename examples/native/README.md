@@ -597,11 +597,11 @@ password prompt. When standard input is not a terminal, SIGINT still powers off.
 
 ## Console file transfer
 
-The Cargo feature `development_transfer` adds the `transfer` executable. It is
+The Cargo feature `console_management` adds the `transfer` executable. It is
 off by default. Run `sudo transfer enable`, then `sudo transfer serve`, to
 receive files over the console.
 
-`mise run test:development-transfer` runs a session on a pseudo terminal. A
+`mise run test:console-management` runs a session on a pseudo terminal. A
 host logs in, sends a file, reads it back and runs `package list`.
 
 ## Crash reports

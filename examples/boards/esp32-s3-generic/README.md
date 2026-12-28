@@ -13,7 +13,7 @@ build and flash steps and for the properties that every generic image has.
 | Wi-Fi | Yes, with the `wifi` shell command (`wifi` feature, on by default) |
 | PSRAM | Not used by default. Opt-in `psram` feature, see below |
 | CPU clock | 240 MHz |
-| Release files | With the console file transfer (`development_transfer`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
+| Release files | With the console file transfer (`console_management`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
 | Image | 1,807,136 bytes, 58.7 % of the firmware partition |
 | Static RAM | 278,108 bytes: 233,340 bytes of data, including the 188 KiB heap reservation, and 44,768 bytes of code in the shared internal RAM. The main stack has 63,648 bytes |
 
@@ -34,12 +34,12 @@ before login, each package with its own user. It is off by default.
 
 The features `gpio`, `mqtt` and `one_wire` are off by default. The image needs
 them, and `services`, to run the Sensor Node service without a screen.
-`development_transfer` lets `xila device push` send the package to the board
+`console_management` lets `xila device push` send the package to the board
 (see [package installation](../README.md#install-a-package-without-a-network)).
 Build with the five features:
 
 ```sh
-mise run build:esp32-s3-generic -- --features development_transfer,services,gpio,mqtt,one_wire
+mise run build:esp32-s3-generic -- --features console_management,services,gpio,mqtt,one_wire
 ```
 
 Flash this image with the command below. Do not use
@@ -55,7 +55,7 @@ crosses the network in clear text.
 
 | Feature | Adds |
 |---|---|
-| `development_transfer` | The `transfer` executable of the console file transfer |
+| `console_management` | The `transfer` executable of the console file transfer |
 | `services` | [Packaged services](#packaged-services) |
 | `gpio` | `/devices/gpio/pin<number>` for GPIO1, 2, 4 to 18 and 21 |
 | `one_wire` | `/devices/one_wire/one_wire0` on GPIO7, which is then not a GPIO device. The bus needs a pull-up resistor of 4.7 kΩ to 3.3 V |

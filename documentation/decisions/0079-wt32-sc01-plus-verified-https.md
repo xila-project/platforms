@@ -80,7 +80,7 @@ client.
 
 Measured on 2026-12-20, platforms#598, Core `161f9342`, WAMR classic,
 `release-embedded` (the profile that CI measures), the release features
-(defaults and `development_transfer`), the same `SOURCE_DATE_EPOCH`.
+(defaults and `console_management`), the same `SOURCE_DATE_EPOCH`.
 `.rwtext` is the code in internal RAM. The main stack is the internal RAM
 that remains after static data, `.rwtext` and the heap:
 
@@ -110,7 +110,7 @@ store the service behind a pointer.
 
 The earlier measurements of the client, on 2026-12-20, Platforms `3e551088`,
 Core `161f9342`, WAMR classic, `release-embedded`, a test publisher key,
-without `development_transfer`:
+without `console_management`:
 
 | Build | Application bytes | Static RAM bytes |
 | --- | ---: | ---: |

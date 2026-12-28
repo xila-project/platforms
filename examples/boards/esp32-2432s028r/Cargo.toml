@@ -57,7 +57,7 @@ terminal-interrupt = ["firmware/terminal-interrupt"]
 log-ring = ["firmware/log-ring"]
 watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`).
-development_transfer = ["firmware/development_transfer"]
+console_management = ["firmware/console_management"]
 # Dim, then turn off the backlight after inactivity.
 screen-idle = ["firmware/screen-idle"]
 # AZERTY and QWERTZ on-screen keyboard layouts, selected in Settings.

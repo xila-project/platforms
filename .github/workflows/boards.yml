@@ -303,7 +303,7 @@ jobs:
       STACK_FRAMES: target/espressif-emulator/wt32-sc01-plus.elf
     steps: *espressif-steps
 
-  # The builds with `development_transfer` have the features of the releases (decision 0088).
+  # The builds with `console_management` have the features of the releases (decision 0088).
   esp32-c6-generic:
     name: "Build / ESP32-C6 development board firmware"
     if: github.event_name != 'pull_request'
@@ -312,7 +312,7 @@ jobs:
     permissions: *board-permissions
     env:
       BOARD: esp32-c6-generic
-      TASKS: build:esp32-c6-generic -- --features development_transfer
+      TASKS: build:esp32-c6-generic -- --features console_management
       SIZE_REPORT: "true"
     steps: *espressif-steps
 
@@ -326,7 +326,7 @@ jobs:
     env:
       BOARD: esp32-s3-generic
       TASKS: |
-        build:esp32-s3-generic -- --features development_transfer
+        build:esp32-s3-generic -- --features console_management
         check:esp32-s3-generic-sensor-node
         check:esp32-s3-generic-rgb-panel
       XTENSA: "true"
@@ -344,7 +344,7 @@ jobs:
       BOARD: esp32-generic
       TASKS: |
         check:esp32-generic-wifi
-        build:esp32-generic -- --features development_transfer
+        build:esp32-generic -- --features console_management
       XTENSA: "true"
       XILA_RELEASE_IMAGE: "1"
       SIZE_REPORT: "true"

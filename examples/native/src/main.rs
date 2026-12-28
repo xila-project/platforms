@@ -627,7 +627,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
             // The stack switch of the C sample exists only on Linux.
             #[cfg(target_os = "linux")]
             (&"/applications/executables/c_demo", c_demo::CDemoExecutable),
-            #[cfg(feature = "development_transfer")]
+            #[cfg(feature = "console_management")]
             (
                 &"/applications/executables/transfer",
                 transfer_application::TransferExecutable

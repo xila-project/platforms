@@ -18,7 +18,7 @@ engines. A service that uses the network must be a built-in or native program.
 
 ## Release files
 
-The release files include the console file transfer (`development_transfer`,
+The release files include the console file transfer (`console_management`,
 [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)).
 The image has no Wi-Fi and mounts no microSD card, so this is the way to give
 the board a package. See
