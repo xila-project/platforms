@@ -22,7 +22,6 @@ mod pointer_queue;
 mod random;
 pub mod screen;
 mod sector_block_device;
-pub mod terminal;
 #[cfg(any(
     feature = "touch-ft6336",
     feature = "touch-gt911",
@@ -52,7 +51,6 @@ pub use pointer_queue::*;
 ))]
 pub use random::*;
 pub use sector_block_device::*;
-pub use terminal::*;
 pub use unsynchronized_time::*;
 #[cfg(feature = "pointer_wheel")]
 pub use wheel_steps::WheelSteps;

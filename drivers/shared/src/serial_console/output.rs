@@ -2,9 +2,8 @@
 
 use core::{cell::RefCell, task::Poll};
 use critical_section::Mutex;
+use drivers_core::terminal::RingBuffer;
 use embassy_sync::waitqueue::WakerRegistration;
-
-use crate::ring_buffer::RingBuffer;
 
 mod line;
 

@@ -13,7 +13,6 @@ pub mod heap;
 pub mod log_ring;
 #[cfg(feature = "long-poll-log")]
 pub mod long_polls;
-pub mod ring_buffer;
 #[cfg(feature = "root-file-system")]
 pub mod root_file_system;
 pub mod serial_console;

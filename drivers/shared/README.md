@@ -36,6 +36,7 @@ Lab runs unchanged.
 
 ## Terminal interrupts
 
+The module `terminal` of `xila-drivers-core` has the line discipline of a console.
 Enable `terminal-interrupt` to recognize Control+C before a command reads
 input. Connect the console's `TerminalInterrupt` to its `TerminalInputDevice`
 with `enable_interrupts`. A receive task calls `receive`. An interrupt

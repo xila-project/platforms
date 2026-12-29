@@ -1,5 +1,7 @@
 use core::fmt::Write;
 
+use drivers_core::terminal::RingBuffer;
+
 /// Whether the host asked for the Arduino "1200 bps touch": the port set to
 /// 1200 baud, then closed.
 ///
@@ -10,8 +12,6 @@ use core::fmt::Write;
 pub const fn is_1200_bps_touch(baud_rate: u32, dtr: bool) -> bool {
     baud_rate == 1200 && !dtr
 }
-
-pub use crate::ring_buffer::RingBuffer;
 
 /// The console overflow policy: new bytes are always accepted and the oldest
 /// bytes are dropped to make room for them.
