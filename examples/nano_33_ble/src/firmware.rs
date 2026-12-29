@@ -314,14 +314,13 @@ async fn start(
     drivers_shared::log_ring::mount(virtual_file_system, task)
         .await
         .expect("Failed to mount the log device");
-    drivers_peripherals::mount_peripheral(
+    drivers_shared::standard_devices::mount_power_device(
         virtual_file_system,
         task,
         xila::lifecycle::POWER_DEVICE_PATH,
-        drivers_peripherals::power::PowerHandle::new(board::BoardPower),
+        board::BoardPower,
     )
-    .await
-    .expect("Failed to mount the power device");
+    .await;
     #[cfg(feature = "watchdog")]
     drivers_peripherals::mount_peripheral(
         virtual_file_system,
@@ -436,8 +435,6 @@ async fn start(
     // No time zone: nothing on this board reads `TZ` (no Settings and no
     // `time_zone` command), and the 4,960 bytes that loading it costs are kept
     // out of the flash region.
-
-    firmware_cortex_m::delegate_power_device!(virtual_file_system, task);
 
     log::information!(
         "File system ready (formatted: {formatted}); heap: {} bytes used, {} free",

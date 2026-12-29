@@ -653,3 +653,4 @@ Design decisions that concern this crate:
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
 - [0064. Seed Story Writer in the browser and native images](../../documentation/decisions/0064-seed-story-writer-in-browser-and-native-images.md)
 - [0103. Run the desktop program on Windows and macOS](../../documentation/decisions/0103-run-the-desktop-program-on-windows-and-macos.md)
+- [0104. Share the startup steps of the headless Cortex-M boards](../../documentation/decisions/0104-share-the-startup-of-the-cortex-m-boards.md)

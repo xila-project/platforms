@@ -674,14 +674,13 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         .expect("Failed to mount neural network backend information");
     }
 
-    drivers_peripherals::mount_peripheral(
+    drivers_shared::standard_devices::mount_power_device(
         virtual_file_system,
         task,
         xila::lifecycle::POWER_DEVICE_PATH,
-        drivers_peripherals::power::PowerHandle::new(BoardPower),
+        BoardPower,
     )
-    .await
-    .expect("Failed to mount the power device");
+    .await;
 
     #[cfg(feature = "log-ring")]
     log_ring::mount(virtual_file_system, task)
@@ -1127,26 +1126,6 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     // services already started, so every task started from here inherits it.
     // A missing or invalid setting gives UTC with one warning.
     xila::local_time::initialize(task_manager, virtual_file_system, task).await;
-
-    // Root and the sudo group may use the power device, and therefore
-    // request a restart through the lifecycle subsystem.
-    virtual_file_system
-        .set_ownership(
-            task,
-            xila::lifecycle::POWER_DEVICE_PATH,
-            None,
-            Some(users::names::SUDO_GROUP_IDENTIFIER),
-        )
-        .await
-        .expect("Failed to delegate the power device");
-    virtual_file_system
-        .set_permissions(
-            task,
-            xila::lifecycle::POWER_DEVICE_PATH,
-            xila::file_system::Permissions::from_octal(0o660).unwrap(),
-        )
-        .await
-        .expect("Failed to restrict the power device");
 
     if let Some(check) = system_check {
         check();

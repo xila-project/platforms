@@ -8922,7 +8922,6 @@ dependencies = [
  "xila-command-line-shell",
  "xila-device",
  "xila-drivers-core",
- "xila-drivers-peripherals",
  "xila-drivers-shared",
  "xila-drivers-wasm",
  "xila-file-manager",

@@ -7,6 +7,7 @@ use core::task::{Context, Poll};
 use std::sync::Mutex;
 
 use drivers_shared::root_file_system::{advice, mount_or_format_blank};
+use drivers_shared::standard_devices::mount_power_device;
 use file_system::{
     AccessFlags, Attributes, BaseOperations, ControlCommand, ControlCommandIdentifier,
     DirectBaseOperations, DirectBlockDevice, FileSystemOperations, Flags, MountOperations, Path,
@@ -361,4 +362,43 @@ fn a_used_volume_with_an_expanded_superblock_is_kept() {
         corrupt_superblock(flash, corrupted);
         flash.assert_kept(Kind::CorruptData);
     }
+}
+
+/// The access that the lifecycle subsystem relies on: root and the sudo group
+/// can request a restart, other users cannot.
+#[task::test]
+async fn the_power_device_belongs_to_root_and_the_sudo_group() {
+    let tasks = Box::leak(Box::new(task::Manager::new()));
+    let users = Box::leak(Box::new(users::Manager::new()));
+    let time = Box::leak(Box::new(
+        time::Manager::new(&testing_support::TimeDevice).unwrap(),
+    ));
+    let task = tasks.get_current_task_identifier().await;
+    let file_system = FileSystem::new(Flash::formatted(), OPTIONS).unwrap();
+    let virtual_file_system =
+        &virtual_file_system::initialize(tasks, users, time, file_system).unwrap();
+    virtual_file_system
+        .create_directory(task, &Path::DEVICES)
+        .await
+        .unwrap();
+
+    mount_power_device(
+        virtual_file_system,
+        task,
+        "/devices/power",
+        drivers_std::power::ProcessPower,
+    )
+    .await;
+
+    let statistics = virtual_file_system
+        .get_statistics_for_task(task, &"/devices/power")
+        .await
+        .unwrap();
+    assert_eq!(statistics.kind, file_system::Kind::CharacterDevice);
+    assert_eq!(statistics.user, users::UserIdentifier::ROOT);
+    assert_eq!(statistics.group, users::names::SUDO_GROUP_IDENTIFIER);
+    assert_eq!(
+        statistics.permissions,
+        file_system::Permissions::from_octal(0o660).unwrap()
+    );
 }

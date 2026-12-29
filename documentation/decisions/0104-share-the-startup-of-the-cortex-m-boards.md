@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-25
 - Source: Recorded (https://github.com/xila-project/platforms/issues/467)
-- Crates: `xila-firmware-cortex-m`, `xila-nano-33-ble-example`, `xila-board-stm32f746g-discovery`, `xila-board-raspberry-pi-pico-2-w`, `xila-drivers-shared`, `xila-firmware-espressif`, `xila-wasm-example`
+- Crates: `xila-firmware-cortex-m`, `xila-nano-33-ble-example`, `xila-board-stm32f746g-discovery`, `xila-board-raspberry-pi-pico-2-w`, `xila-drivers-shared`, `xila-firmware-espressif`, `xila-wasm-example`, `xila-native-example`
 - Review trigger: the compiler joins nested futures without more code, a shared step makes one of the three boards larger, or a board needs a different shared step
 
 ## Context
@@ -36,6 +36,12 @@ grows.
     new dependency.
   - The function holds one loop. One await in each product replaces thirteen.
     The measured images are not larger, although the function adds a future.
+- The third part has the power device (29 December 2026).
+  `drivers_shared::standard_devices::mount_power_device` mounts it, for all six
+  products. It replaces the macro of the first part and three copies. The node
+  has the sudo group and the permissions 660 at the mount. Before, the node had
+  the default permissions (766) from the mount to the change. No task of a user
+  ran in that time. Now it never has them.
 
 ## Impact on the design priorities
 
@@ -50,8 +56,11 @@ grows.
   Differences of a few hundred bytes are noise of the link-time optimization.
   These numbers show no growth, not a gain.
 - CPU time: no change in the work of the startup.
-- Security and stability: the three boards give the power device the same
-  permissions from one place.
+- Flash memory, power device (29 December 2026): -392 bytes on the Arduino
+  Nano 33 BLE and -256 bytes on the ESP32 generic board, which is noise. The
+  static RAM of both boards does not change.
+- Security and stability: the products give the power device the same group and
+  permissions from one place, and it never has more.
 - Maintainability: this is the main gain. One place holds each shared step.
 
 ## Alternatives that were rejected
@@ -67,7 +76,8 @@ grows.
   26 December 2026).
 - The steps that need the executables or the lifecycle subsystem in
   `drivers_shared`. That crate has drivers and does not depend on them. Each
-  target would get these dependencies.
+  target would get these dependencies. For this reason, the caller gives the
+  path of the power device to `mount_power_device`.
 - The Espressif firmware in the same change. It has other steps between the
   shared ones, for example the restart guard and the task yields.
 

@@ -30,6 +30,7 @@ watchdog = [
   "dep:device",
   "dep:embassy-sync",
   "drivers_stmicroelectronics/watchdog",
+  "dep:drivers_peripherals",
   "drivers_peripherals/watchdog",
 ]
 # Code store in the last 1 MiB of the QSPI flash: programs run from the flash. Off
@@ -66,7 +67,7 @@ command_line_shell = { workspace = true, default-features = false, features = [
 transfer_application = { workspace = true, optional = true }
 device = { workspace = true, optional = true }
 drivers_core = { workspace = true, features = ["hash"] }
-drivers_peripherals = { workspace = true }
+drivers_peripherals = { workspace = true, optional = true }
 drivers_stmicroelectronics = { workspace = true }
 # Use the terminal driver and the root file system mount without the network
 # clients.

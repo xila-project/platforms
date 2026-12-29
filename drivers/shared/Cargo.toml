@@ -42,6 +42,8 @@ embedded-hal = { workspace = true, optional = true }
 # Virtual GPIO lines of the host targets (feature `virtual-gpio`).
 peripherals = { workspace = true, optional = true }
 drivers_peripherals = { workspace = true, optional = true }
+# The group of the power device (feature `root-file-system`).
+users = { workspace = true, optional = true }
 # Heap manager of the Cortex-M driver crates (feature `cortex-m-heap`).
 linked_list_allocator = { workspace = true, optional = true }
 memory = { workspace = true, optional = true }
@@ -86,8 +88,13 @@ log-ring = [
 # A log of the tasks that hold their executor for a long time. It needs the
 # task metrics of Core.
 long-poll-log = ["dep:embassy-time", "dep:log", "dep:task"]
-# The root file system mount of the firmware, which formats only blank storage.
+# The root file system mount of the firmware, which formats only blank storage,
+# and the devices that each product mounts in `/devices`.
 root-file-system = [
+  "dep:drivers_peripherals",
+  "dep:peripherals",
+  "peripherals/power",
+  "dep:users",
   "dep:drivers_core",
   "drivers_core/hash",
   "dep:little_fs",
