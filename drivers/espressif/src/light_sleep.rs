@@ -27,6 +27,16 @@ pub(crate) struct EspressifSleep {
 
 const MINIMUM_RESIDENCY: u64 = 20_000;
 
+/// The analog-to-digital converters on the internal analog bus. They have the
+/// registers 0 to 7.
+const CONVERTER_BLOCK: u8 = 0x69;
+const CONVERTER_HOST: u8 = 1;
+
+unsafe extern "C" {
+    fn rom_i2c_readReg(block: u8, host: u8, register: u8) -> u8;
+    fn rom_i2c_writeReg(block: u8, host: u8, register: u8, value: u8);
+}
+
 impl SleepController for EspressifSleep {
     fn microseconds_until_next_timer(&self) -> u64 {
         time::microseconds_until_next_timer()
@@ -50,9 +60,20 @@ impl SleepController for EspressifSleep {
             may_sleep
         };
         self.low_power.set_wakeup_deadline(deadline);
+        // Restore the analog settings after light sleep, as ESP-IDF v5.5 does
+        // (`components/esp_hw_support/sleep_modes.c`). esp-hal 1.3.0 does not.
+        // SAFETY: the functions are in the ROM of the chip. The interrupts are
+        // masked and the radio is off, so no other code uses the bus.
+        let settings: [u8; 8] = core::array::from_fn(|register| unsafe {
+            rom_i2c_readReg(CONVERTER_BLOCK, CONVERTER_HOST, register as u8)
+        });
         let result = self
             .low_power
             .sleep_light_if(RtcSleepConfig::default(), can_sleep);
+        for (register, value) in settings.into_iter().enumerate() {
+            // SAFETY: as for the read above.
+            unsafe { rom_i2c_writeReg(CONVERTER_BLOCK, CONVERTER_HOST, register as u8, value) };
+        }
         let wake = wakeup_cause();
         self.low_power.clear_wakeup_deadline();
         // esp-hal updates the system counter. The old comparator can miss
