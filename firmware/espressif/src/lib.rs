@@ -54,13 +54,14 @@ use drivers_espressif::{
     real_time_clock::InternalRealTimeClock,
     time::TimeDevice,
 };
+use drivers_shared::root_file_system;
 #[cfg(feature = "wifi")]
 use xila::virtual_file_system::mount_static;
 use xila::{
     authentication,
     executable::{self, mount_executables},
     file_system::Path,
-    little_fs, log, memory_file_system, task, time, users,
+    log, memory_file_system, task, time, users,
     virtual_file_system::{self, AccessTimePolicy, File, MountOptions},
 };
 
@@ -107,30 +108,17 @@ const RECLAIMED_HEAP_SIZE: usize = {
 static mut RECLAIMED_HEAP: [MaybeUninit<u8>; RECLAIMED_HEAP_SIZE] =
     [MaybeUninit::uninit(); RECLAIMED_HEAP_SIZE];
 
-/// LittleFS cache: a divisor of the 4096-byte flash page.
-const CACHE_SIZE: usize = 256;
-
 /// When the firmware was built, in seconds since the Unix epoch. The minimum
 /// timestamp a real-time clock reading must reach to seed UTC, and the fallback
 /// epoch itself when no clock is available. It is also the floor of
 /// [`internal_real_time_clock`].
-const BUILD_EPOCH: u64 = parse_decimal(env!("XILA_BUILD_EPOCH"));
-
-/// [`BUILD_EPOCH`] as a signed number. The conversion is a constant, because a
-/// conversion in two functions keeps its check and its message in the image.
-const SIGNED_BUILD_EPOCH: i64 = {
-    assert!(
-        BUILD_EPOCH <= i64::MAX as u64,
-        "the build epoch fits in an i64"
-    );
-    BUILD_EPOCH as i64
-};
+const BUILD_EPOCH: i64 = include!(concat!(env!("OUT_DIR"), "/build_epoch"));
 
 /// The build date as a UTC timestamp: the initial clock value at boot, the
 /// floor for real-time clock readings that may seed UTC, and the floor for
 /// answers from the network.
 fn build_date() -> time::Timestamp {
-    time::Timestamp::from_seconds(SIGNED_BUILD_EPOCH)
+    time::Timestamp::from_seconds(BUILD_EPOCH)
 }
 
 /// Set up the internal real-time clock of the chip for [`Board::real_time_clock`].
@@ -141,7 +129,7 @@ pub fn internal_real_time_clock(
 ) -> &'static InternalRealTimeClock {
     Box::leak(Box::new(InternalRealTimeClock::new(
         esp_hal::rtc_cntl::Rtc::new(timer),
-        SIGNED_BUILD_EPOCH,
+        BUILD_EPOCH,
     )))
 }
 
@@ -585,9 +573,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         .expect("Failed to identify the flash chip");
     let drive: &'static flash::LittleFsPartition =
         Box::leak(Box::new(flash::LittleFsPartition::new(flash, storage)));
-    let little_file_system_options = little_fs::Options::new(CACHE_SIZE).set_block_cycles(500);
-    let (file_system, _) =
-        drivers_shared::root_file_system::mount(drive, little_file_system_options).await;
+    let (file_system, _) = root_file_system::mount(drive, root_file_system::OPTIONS).await;
     log::information!("Xila: LittleFS mounted");
     task::yield_now().await;
     #[cfg(feature = "long-poll-log")]
@@ -983,7 +969,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
                 manager,
                 task_manager,
                 env!("XILA_TLS_ANCHOR_PUBLIC_KEY"),
-                Some(BUILD_EPOCH),
+                Some(BUILD_EPOCH as u64),
                 core::num::NonZeroUsize::new(2).unwrap(),
             ) {
                 Ok(device) => {

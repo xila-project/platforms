@@ -37,7 +37,7 @@ impl Metadata {
         Header {
             target_name: self.target,
             firmware_version: self.firmware_version,
-            build_epoch: crate::BUILD_EPOCH,
+            build_epoch: crate::BUILD_EPOCH as u64,
             build_identifier,
             ..Header::new(kind, retention::architecture())
         }

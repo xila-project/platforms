@@ -45,7 +45,7 @@ windows-arm64 = { url = "https://github.com/AlixANNERAUD/nanoflash/releases/down
 # Core reads it as XILA_BUILD_COMMIT, with a -dirty suffix on local changes.
 XILA_BUILD_COMMIT = "{{ exec(command='tools/dev/build_information.sh commit') }}"
 # Reproducible builds: the commit time of HEAD as SOURCE_DATE_EPOCH, which the
-# firmware build scripts already read for XILA_BUILD_EPOCH, unless the caller
+# firmware build scripts already read for the build date, unless the caller
 # set the variable.
 SOURCE_DATE_EPOCH = "{{ env.SOURCE_DATE_EPOCH | default(value=exec(command='tools/dev/build_information.sh epoch')) }}"
 

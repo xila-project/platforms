@@ -1,10 +1,8 @@
 //! Generates the linker memory regions and layout constants from nanoflash.
 
-use std::{
-    env, fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{env, fs, path::PathBuf};
+
+include!("../../firmware/build_date.rs");
 
 fn main() {
     let crash_record_size = if env::var_os("CARGO_FEATURE_CRASH_REPORT").is_some() {
@@ -40,15 +38,5 @@ SECTIONS
         out.join("nano_extra.x").display()
     );
     println!("cargo:rustc-link-arg-bins=--defsym=CRASH_RECORD_SIZE={crash_record_size}");
-    println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
-    let epoch = env::var("SOURCE_DATE_EPOCH")
-        .ok()
-        .and_then(|value| value.parse::<u64>().ok())
-        .unwrap_or_else(|| {
-            println!("cargo:rerun-if-changed=src");
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |elapsed| elapsed.as_secs())
-        });
-    println!("cargo:rustc-env=XILA_BUILD_EPOCH={epoch}");
+    write_build_epoch(&["src"]);
 }

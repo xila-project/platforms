@@ -1,10 +1,8 @@
 //! Generates the linker memory regions from the flash layout.
 
-use std::{
-    env, fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{env, fs, path::PathBuf};
+
+include!("../../../firmware/build_date.rs");
 
 /// Start of the internal SRAM. DTCM, SRAM1 and SRAM2 are contiguous.
 const SRAM: u64 = 0x2000_0000;
@@ -81,15 +79,5 @@ fn main() {
         .expect("cannot write the section of the startup accessor");
         println!("cargo:rustc-link-arg-bins=-T{}", script.display());
     }
-    println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
-    let epoch = env::var("SOURCE_DATE_EPOCH")
-        .ok()
-        .and_then(|value| value.parse::<u64>().ok())
-        .unwrap_or_else(|| {
-            println!("cargo:rerun-if-changed=src");
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |elapsed| elapsed.as_secs())
-        });
-    println!("cargo:rustc-env=XILA_BUILD_EPOCH={epoch}");
+    write_build_epoch(&["src"]);
 }

@@ -10,30 +10,19 @@ use drivers_nordic::{
     random::RandomDevice,
     usb_console::{self, UsbConsoleConfig},
 };
+use drivers_shared::root_file_system;
 use xila::{
     authentication,
     executable::{self, mount_executables},
-    little_fs, log,
+    log,
     memory::ManagerTrait,
     task, time, users, virtual_file_system,
 };
 
 use crate::board;
 
-/// LittleFS cache: a divisor of the 4096-byte flash page.
-const CACHE_SIZE: usize = 256;
-
 /// When the firmware was built, in seconds since the Unix epoch.
-const BUILD_EPOCH: i64 = {
-    let digits = env!("XILA_BUILD_EPOCH").as_bytes();
-    let mut value = 0;
-    let mut index = 0;
-    while index < digits.len() {
-        value = value * 10 + (digits[index] - b'0') as i64;
-        index += 1;
-    }
-    value
-};
+const BUILD_EPOCH: i64 = include!(concat!(env!("OUT_DIR"), "/build_epoch"));
 
 static TASK_MANAGER: task::Manager = task::Manager::new();
 
@@ -278,9 +267,7 @@ async fn start(
         InternalFlashDevice::new(peripherals.NVMC, storage_start, storage_size)
             .expect("Invalid storage region"),
     ));
-    let little_file_system_options = little_fs::Options::new(CACHE_SIZE).set_block_cycles(500);
-    let (file_system, formatted) =
-        drivers_shared::root_file_system::mount(drive, little_file_system_options).await;
+    let (file_system, formatted) = root_file_system::mount(drive, root_file_system::OPTIONS).await;
 
     let virtual_file_system = firmware_cortex_m::mount_virtual_file_system!(
         task_manager,
