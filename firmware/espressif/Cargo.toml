@@ -242,11 +242,13 @@ mqtt = ["wifi", "xila/mqtt"]
 # Operating system watchdog over the `TIMG1` main watchdog timer: resets the
 # board when an executor stalls, and mounts `/devices/watchdog`.
 watchdog = ["drivers_espressif/watchdog", "drivers_peripherals/watchdog"]
-# The `transfer` executable: copy, list, remove and run files over the console
-# session of a logged-in user (`xila device`, and the website package manager).
-# Root enables it on the board with `transfer enable`.
+# The `transfer` executable: copy, list, remove and run files over the console,
+# for `xila device` and web pages. A session starts from the shell of a user, or
+# at the login prompt, where the host signs in with frames. It stays disabled
+# until a member of `sudo` enables it on the board.
 console_management = [
   "dep:transfer_application",
+  "command_line_shell/console-management",
   "transfer_application/console_management",
 ]
 # Developer-only handler that runs raw ELF files from the file system as native

@@ -69,8 +69,8 @@ partition = "firmware-a"
 ram_bytes = 341760
 ram_source = "The dram_seg of esp-bootloader-esp-idf 0.7.0 ld/esp32s3/memory.x: 0x3FC88000 to 0x3FCDB700."
 code_in_data_ram = true
-flash_budget_bytes = 3641344
-flash_reason = "Measured 3,635,504 bytes on 2026-12-29 with the notifications of the graphical shell, Control+C on the serial console, the Stop button of the Terminal, Core e2d8f8e6 and Applications 8a0b77f7: the image of the development release, with the verified HTTPS client and the account commands (task check:wt32-sc01-plus-published-image). The budget is this value, rounded up to the next 4 KiB, plus 4 KiB of growth. Before this lock, the image measured 3,624,160 bytes. The sign-in of a host with frames (applications#866) uses most of the difference. A change that needs more must raise the budget and give the reason. See decision 0041."
+flash_budget_bytes = 3645440
+flash_reason = "Measured 3,639,440 bytes on 2026-12-29 with the notifications of the graphical shell, Control+C on the serial console, the Stop button of the Terminal, the sign-in of a host at the login prompt, Core e2d8f8e6 and Applications 8a0b77f7: the image of the development release, with the verified HTTPS client and the account commands (task check:wt32-sc01-plus-published-image). The budget is this value, rounded up to the next 4 KiB, plus 4 KiB of growth. Without the sign-in at the login prompt, the image measured 3,637,328 bytes. A change that needs more must raise the budget and give the reason. See decision 0041."
 static_ram_budget_bytes = 290816
 static_ram_reason = "Measured 283,584 bytes on 2026-12-29 with the same image: 229,124 bytes of `.data` and `.bss` and 54,460 bytes of code in the internal RAM. The budget is this value, rounded up to the next 4 KiB, plus 4 KiB of growth. Static data reduces the internal heap, and RAM is the first design priority."
 

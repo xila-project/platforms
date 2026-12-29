@@ -7602,6 +7602,7 @@ dependencies = [
  "miniserde",
  "xila",
  "xila-authentication",
+ "xila-console-protocol",
  "xila-device",
  "xila-network-control",
  "xila-shell-authentication",
