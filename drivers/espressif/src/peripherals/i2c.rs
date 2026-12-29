@@ -1,14 +1,9 @@
 //! I2C bus controller over esp-hal's master driver.
 //!
-//! The bus is owned by [`EspI2c`]. Opening it takes the esp-hal driver out of a
-//! critical-section mutex and returns it when the [`EspI2cBus`] is dropped, so
-//! at most one transaction can run at a time without any unsafe code. 10-bit
-//! addressing is not supported by the esp-hal master driver and is reported as
-//! unsupported.
+//! The bus is owned by [`EspI2c`]. An [`EspI2cBus`] holds it until its drop, so at
+//! most one transaction can run at a time. 10-bit addressing is not supported by
+//! the esp-hal master driver and is reported as unsupported.
 
-use core::cell::RefCell;
-
-use critical_section::Mutex;
 use embedded_hal::i2c::{ErrorKind, ErrorType, Operation, SevenBitAddress, TenBitAddress};
 use esp_hal::{
     Blocking,
@@ -16,21 +11,18 @@ use esp_hal::{
     time::Rate,
 };
 use peripherals::i2c::{BusConfig, Capabilities, Error, I2cController, NoAcknowledge};
+use shared::{TryMutex, TryMutexGuard};
 
 /// Highest bus frequency the platform allows. Standard-mode Fast-mode Plus is
 /// not validated on the boards yet, so 400 kHz is the limit.
 pub const MAX_FREQUENCY_HZ: u32 = 400_000;
 
 /// Owned I2C master. Created once the pins are assigned in chip initialisation.
-pub struct EspI2c {
-    bus: Mutex<RefCell<Option<HalI2c<'static, Blocking>>>>,
-}
+pub struct EspI2c(TryMutex<HalI2c<'static, Blocking>>);
 
 impl EspI2c {
     pub fn new(bus: HalI2c<'static, Blocking>) -> Self {
-        Self {
-            bus: Mutex::new(RefCell::new(Some(bus))),
-        }
+        Self(TryMutex::new(bus))
     }
 }
 
@@ -52,41 +44,16 @@ impl I2cController for EspI2c {
             return Err(Error::Unsupported);
         }
 
-        let taken = critical_section::with(|cs| self.bus.borrow(cs).borrow_mut().take())
-            .ok_or(Error::Busy)?;
-
-        // The bus returns to the controller when `bus` is dropped, including
-        // when the frequency cannot be applied below.
-        let mut bus = EspI2cBus {
-            controller: self,
-            bus: Some(taken),
-        };
+        let mut bus = self.0.try_lock().ok_or(Error::Busy)?;
         let hal_config = Config::default().with_frequency(Rate::from_hz(config.frequency_hz));
-        bus.bus
-            .as_mut()
-            .ok_or(Error::Busy)?
-            .apply_config(&hal_config)
+        bus.apply_config(&hal_config)
             .map_err(|_| Error::Unsupported)?;
-
-        Ok(bus)
+        Ok(EspI2cBus(bus))
     }
 }
 
-/// Reserved bus. Dropping it returns the esp-hal driver to its controller.
-pub struct EspI2cBus<'a> {
-    controller: &'a EspI2c,
-    bus: Option<HalI2c<'static, Blocking>>,
-}
-
-impl Drop for EspI2cBus<'_> {
-    fn drop(&mut self) {
-        if let Some(bus) = self.bus.take() {
-            critical_section::with(|cs| {
-                *self.controller.bus.borrow(cs).borrow_mut() = Some(bus);
-            });
-        }
-    }
-}
+/// Reserved bus. Its drop releases the bus.
+pub struct EspI2cBus<'a>(TryMutexGuard<'a, HalI2c<'static, Blocking>>);
 
 impl ErrorType for EspI2cBus<'_> {
     type Error = Error;
@@ -98,17 +65,15 @@ impl embedded_hal::i2c::I2c<SevenBitAddress> for EspI2cBus<'_> {
         address: SevenBitAddress,
         operations: &mut [Operation<'_>],
     ) -> Result<(), Error> {
-        let bus = self.bus.as_mut().ok_or(Error::Busy)?;
         let probe = matches!(operations, [Operation::Write(bytes)] if bytes.is_empty());
-        embedded_hal::i2c::I2c::<SevenBitAddress>::transaction(bus, address, operations).map_err(
-            |error| match error {
+        embedded_hal::i2c::I2c::<SevenBitAddress>::transaction(&mut *self.0, address, operations)
+            .map_err(|error| match error {
                 // Some chips cannot distinguish an address NACK from a data NACK.
                 HalError::AcknowledgeCheckFailed(_) if probe => {
                     Error::NoAcknowledge(NoAcknowledge::Address)
                 }
                 _ => map_error(error),
-            },
-        )
+            })
     }
 }
 

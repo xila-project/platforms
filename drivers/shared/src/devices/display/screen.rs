@@ -1,5 +1,4 @@
 use core::{
-    cell::UnsafeCell,
     sync::atomic::{AtomicBool, Ordering},
     task::{Context, Poll},
 };
@@ -16,44 +15,13 @@ use mipidsi::{
     interface::{Interface, InterfacePixelFormat, NonBlockingInterface},
     models::Model,
 };
-use shared::AnyByLayout;
+use shared::{AnyByLayout, TryMutex};
 
 use super::LentPixels;
 use crate::devices::screen::check_area;
 
 /// Bytes per pixel in the panel's RGB565 wire format.
 const BYTES_PER_PIXEL: usize = 2;
-
-/// A cell that one caller at a time may use, without a critical section, so
-/// that interrupts keep running during long transfers. A second, concurrent
-/// caller gets [`Kind::ResourceBusy`].
-struct Exclusive<T> {
-    busy: AtomicBool,
-    value: UnsafeCell<T>,
-}
-
-// SAFETY: `busy` gives one caller at a time access to `value`.
-unsafe impl<T: Send> Sync for Exclusive<T> {}
-
-impl<T> Exclusive<T> {
-    const fn new(value: T) -> Self {
-        Self {
-            busy: AtomicBool::new(false),
-            value: UnsafeCell::new(value),
-        }
-    }
-
-    fn with<R>(&self, function: impl FnOnce(&mut T) -> Result<R>) -> Result<R> {
-        if self.busy.swap(true, Ordering::Acquire) {
-            return Err(Kind::ResourceBusy);
-        }
-        // SAFETY: `busy` was clear, so this is the only reference until it is
-        // cleared again below.
-        let result = function(unsafe { &mut *self.value.get() });
-        self.busy.store(false, Ordering::Release);
-        result
-    }
-}
 
 struct State<DisplayInterface: Interface, PanelModel: Model, ResetPin: OutputPin>
 where
@@ -80,7 +48,8 @@ where
     resolution: Point,
     /// Dots per inch, or zero when the board does not give it.
     density: u16,
-    state: Exclusive<State<DisplayInterface, PanelModel, ResetPin>>,
+    /// Interrupts keep running during a transfer.
+    state: TryMutex<State<DisplayInterface, PanelModel, ResetPin>>,
     /// Set after a transfer failed: later frames are dropped.
     failed: AtomicBool,
 }
@@ -102,7 +71,7 @@ where
         Self {
             resolution,
             density: 0,
-            state: Exclusive::new(State {
+            state: TryMutex::new(State {
                 display,
                 area: Area::default(),
             }),
@@ -157,24 +126,23 @@ where
             return false;
         };
         let (start, end) = (area.get_point_1(), area.get_point_2());
-        self.state
-            .with(|state| {
-                // SAFETY: the caller keeps `data` valid and unmodified until
-                // `wait_for_flush` returns, after the end of the transfer.
-                let pixels = unsafe { LentPixels::new(data) };
-                let result = state.display.set_pixels_raw_start(
-                    start.get_x() as u16,
-                    start.get_y() as u16,
-                    end.get_x() as u16,
-                    end.get_y() as u16,
-                    pixels,
-                );
-                if let Err(error) = &result {
-                    self.fail(&error.error);
-                }
-                Ok(result.is_ok())
-            })
-            .unwrap_or(false)
+        let Some(mut state) = self.state.try_lock() else {
+            return false;
+        };
+        // SAFETY: the caller keeps `data` valid and unmodified until
+        // `wait_for_flush` returns, after the end of the transfer.
+        let pixels = unsafe { LentPixels::new(data) };
+        let result = state.display.set_pixels_raw_start(
+            start.get_x() as u16,
+            start.get_y() as u16,
+            end.get_x() as u16,
+            end.get_y() as u16,
+            pixels,
+        );
+        if let Err(error) = &result {
+            self.fail(&error.error);
+        }
+        result.is_ok()
     }
 
     /// Waits for the end of the transfer that
@@ -184,21 +152,16 @@ where
     /// Do not call it from an interrupt handler: it cannot end while it
     /// preempts the holder of the screen.
     pub fn wait_for_flush(&self) {
-        // The closure always succeeds, so an error means that the screen is
-        // busy. The wait cannot be for this caller: the holder calls nothing
-        // outside the panel driver, except the logger after `fail` set the
-        // flag that ends this loop.
-        while !self.has_failed()
-            && self
-                .state
-                .with(|state| {
-                    if let Err(error) = mipidsi::nb::block!(state.display.set_pixels_raw_wait()) {
-                        self.fail(error);
-                    }
-                    Ok(())
-                })
-                .is_err()
-        {
+        // The wait for the mutex cannot be for this caller: the holder calls
+        // nothing outside the panel driver, except the logger after `fail` set
+        // the flag that ends this loop.
+        while !self.has_failed() {
+            if let Some(mut state) = self.state.try_lock() {
+                if let Err(error) = mipidsi::nb::block!(state.display.set_pixels_raw_wait()) {
+                    self.fail(error);
+                }
+                return;
+            }
             core::hint::spin_loop();
         }
     }
@@ -221,27 +184,25 @@ where
             if self.has_failed() {
                 return Ok(buffer.len());
             }
-            self.state.with(|state| {
-                let (start, end) = (state.area.get_point_1(), state.area.get_point_2());
-                let pixels =
-                    usize::from(state.area.get_width()) * usize::from(state.area.get_height());
-                let data = buffer
-                    .get(..pixels * BYTES_PER_PIXEL)
-                    .ok_or(Kind::InvalidArgument)?;
-                // `check_area` keeps the corners inside the screen, so they
-                // are non-negative.
-                let result = state.display.set_pixels_raw(
-                    start.get_x() as u16,
-                    start.get_y() as u16,
-                    end.get_x() as u16,
-                    end.get_y() as u16,
-                    data,
-                );
-                if let Err(error) = result {
-                    self.fail(error);
-                }
-                Ok(buffer.len())
-            })
+            let mut state = self.state.try_lock().ok_or(Kind::ResourceBusy)?;
+            let (start, end) = (state.area.get_point_1(), state.area.get_point_2());
+            let pixels = usize::from(state.area.get_width()) * usize::from(state.area.get_height());
+            let data = buffer
+                .get(..pixels * BYTES_PER_PIXEL)
+                .ok_or(Kind::InvalidArgument)?;
+            // `check_area` keeps the corners inside the screen, so they are
+            // non-negative.
+            let result = state.display.set_pixels_raw(
+                start.get_x() as u16,
+                start.get_y() as u16,
+                end.get_x() as u16,
+                end.get_y() as u16,
+                data,
+            );
+            if let Err(error) = result {
+                self.fail(error);
+            }
+            Ok(buffer.len())
         })
     }
 
@@ -256,10 +217,8 @@ where
             SET_DRAWING_AREA::IDENTIFIER => {
                 let area = *SET_DRAWING_AREA::cast_input(input)?;
                 check_area(&area, &self.resolution)?;
-                self.state.with(|state| {
-                    state.area = area;
-                    Ok(())
-                })
+                self.state.try_lock().ok_or(Kind::ResourceBusy)?.area = area;
+                Ok(())
             }
             GET_RESOLUTION::IDENTIFIER => {
                 *GET_RESOLUTION::cast_output(output)? = self.resolution;

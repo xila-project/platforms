@@ -1,8 +1,8 @@
 //! SPI bus controller over esp-hal's master driver.
 //!
 //! [`EspSpi`] owns the bus and one software-driven chip-select output per
-//! endpoint. A reservation takes the whole bus out of a critical-section mutex
-//! and returns it on drop, so transactions cannot overlap without unsafe code.
+//! endpoint. A reservation holds the whole bus until its drop, so transactions
+//! cannot overlap.
 //! Each transaction applies the device settings, and each segment its own
 //! frequency override, through esp-hal's `apply_config`.
 //!
@@ -12,9 +12,6 @@
 //! - the contract has no I/O error variant yet, so driver errors are reported
 //!   as `SpiError::Unsupported`. Adding one belongs in `peripherals::spi`.
 
-use core::cell::RefCell;
-
-use critical_section::Mutex;
 use embedded_hal::spi::{Operation, SpiBus};
 use esp_hal::{
     Blocking,
@@ -28,6 +25,7 @@ use esp_hal::{
 use peripherals::spi::{
     BitOrder, ChipSelect, DeviceConfig, Mode, Segment, SpiController, SpiError, SpiReservation,
 };
+use shared::{TryMutex, TryMutexGuard};
 
 /// Highest SPI clock the platform allows. Conservative until validated on boards.
 pub const MAX_FREQUENCY_HZ: u32 = 40_000_000;
@@ -42,9 +40,7 @@ struct Inner<const N: usize> {
 }
 
 /// Shared SPI bus with `N` software-controlled chip-select endpoints.
-pub struct EspSpi<const N: usize> {
-    inner: Mutex<RefCell<Option<Inner<N>>>>,
-}
+pub struct EspSpi<const N: usize>(TryMutex<Inner<N>>);
 
 impl<const N: usize> EspSpi<N> {
     /// Takes ownership of the bus and the chip-select outputs. Every chip select
@@ -54,9 +50,7 @@ impl<const N: usize> EspSpi<N> {
         for chip_select in &mut chip_selects {
             chip_select.set_high();
         }
-        Self {
-            inner: Mutex::new(RefCell::new(Some(Inner { bus, chip_selects }))),
-        }
+        Self(TryMutex::new(Inner { bus, chip_selects }))
     }
 
     /// Creates an output driven high. Use it to build the chip-select array
@@ -73,31 +67,12 @@ impl<const N: usize> SpiController for EspSpi<N> {
         Self: 'a;
 
     fn reserve(&self) -> Result<EspSpiReservation<'_, N>, SpiError> {
-        let taken = critical_section::with(|cs| self.inner.borrow(cs).borrow_mut().take())
-            .ok_or(SpiError::Busy)?;
-
-        Ok(EspSpiReservation {
-            controller: self,
-            inner: Some(taken),
-        })
+        Ok(EspSpiReservation(self.0.try_lock().ok_or(SpiError::Busy)?))
     }
 }
 
-/// Exclusive use of the bus. Dropping it returns the driver to its controller.
-pub struct EspSpiReservation<'a, const N: usize> {
-    controller: &'a EspSpi<N>,
-    inner: Option<Inner<N>>,
-}
-
-impl<const N: usize> Drop for EspSpiReservation<'_, N> {
-    fn drop(&mut self) {
-        if let Some(inner) = self.inner.take() {
-            critical_section::with(|cs| {
-                *self.controller.inner.borrow(cs).borrow_mut() = Some(inner);
-            });
-        }
-    }
-}
+/// Exclusive use of the bus. Its drop releases the bus.
+pub struct EspSpiReservation<'a, const N: usize>(TryMutexGuard<'a, Inner<N>>);
 
 impl<const N: usize> SpiReservation for EspSpiReservation<'_, N> {
     fn transaction<'s, I>(
@@ -117,7 +92,7 @@ impl<const N: usize> SpiReservation for EspSpiReservation<'_, N> {
         if config.bits_per_word != 8 {
             return Err(SpiError::BitsPerWordNotSupported);
         }
-        let inner = self.inner.as_mut().ok_or(SpiError::Busy)?;
+        let inner = &mut *self.0;
 
         let mut asserted = false;
         let result = run_segments(inner, index, config, &mut asserted, segments);

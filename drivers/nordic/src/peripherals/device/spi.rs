@@ -8,12 +8,10 @@ use embedded_hal::spi::Operation;
 use peripherals::spi::{
     BitOrder, ChipSelect, DeviceConfig, Mode, Segment, SpiController, SpiError, SpiReservation,
 };
+use shared::{TryMutex, TryMutexGuard};
 
-use super::{
-    super::logic::{
-        SPI_FREQUENCIES_HZ, spi_frequency, validate_spi_operation, validate_spi_word_size,
-    },
-    Exclusive, Lease,
+use super::super::logic::{
+    SPI_FREQUENCIES_HZ, spi_frequency, validate_spi_operation, validate_spi_word_size,
 };
 
 // Copy writes in small chunks so flash can be a source for EasyDMA.
@@ -34,14 +32,14 @@ struct Bus<const N: usize> {
 }
 
 /// SPI controller with active-low chip selects, indexed by array position.
-pub struct NordicSpi<const N: usize>(Exclusive<Bus<N>>);
+pub struct NordicSpi<const N: usize>(TryMutex<Bus<N>>);
 
 impl<const N: usize> NordicSpi<N> {
     pub fn new(driver: Spim<'static>, mut chip_selects: [Output<'static>; N]) -> Self {
         for chip_select in &mut chip_selects {
             chip_select.set_high();
         }
-        Self(Exclusive::new(Bus {
+        Self(TryMutex::new(Bus {
             driver,
             chip_selects,
         }))
@@ -52,11 +50,13 @@ impl<const N: usize> SpiController for NordicSpi<N> {
     type Reservation<'a> = NordicSpiReservation<'a, N>;
 
     fn reserve(&self) -> Result<Self::Reservation<'_>, SpiError> {
-        Ok(NordicSpiReservation(self.0.take().ok_or(SpiError::Busy)?))
+        Ok(NordicSpiReservation(
+            self.0.try_lock().ok_or(SpiError::Busy)?,
+        ))
     }
 }
 
-pub struct NordicSpiReservation<'a, const N: usize>(Lease<'a, Bus<N>>);
+pub struct NordicSpiReservation<'a, const N: usize>(TryMutexGuard<'a, Bus<N>>);
 
 impl<const N: usize> SpiReservation for NordicSpiReservation<'_, N> {
     fn transaction<'s, I>(

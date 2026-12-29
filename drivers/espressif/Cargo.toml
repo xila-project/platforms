@@ -136,7 +136,7 @@ gpio = [
   "drivers_peripherals/gpio",
   "peripherals/gpio",
 ]
-i2c = ["dep:embedded-hal", "dep:peripherals", "peripherals/i2c"]
+i2c = ["dep:embedded-hal", "dep:peripherals", "dep:shared", "peripherals/i2c"]
 # I2S sample stream over the esp-hal transmitter with DMA (ESP32-S3), for
 # `drivers_peripherals::i2s::I2sHandle`.
 i2s = [
@@ -151,7 +151,7 @@ i2s = [
 ]
 # Counters of the I2S transmitter stops and starts, for the board test.
 i2s-diagnostics = ["i2s"]
-spi = ["dep:embedded-hal", "dep:peripherals", "peripherals/spi"]
+spi = ["dep:embedded-hal", "dep:peripherals", "dep:shared", "peripherals/spi"]
 pwm = ["dep:embedded-hal", "dep:peripherals", "peripherals/pwm"]
 uart = ["dep:embedded-io", "dep:peripherals", "peripherals/uart"]
 one_wire = ["dep:io_error", "dep:peripherals", "peripherals/one_wire"]

@@ -15,12 +15,10 @@ use embassy_nrf::{
 use embassy_time::{Duration, Instant};
 use embedded_hal::i2c::{ErrorType, I2c, Operation, SevenBitAddress, TenBitAddress};
 use peripherals::i2c::{BusConfig, Capabilities, Error, I2cController, NoAcknowledge};
+use shared::{TryMutex, TryMutexGuard};
 
-use super::{
-    super::logic::{
-        I2C_MAX_FREQUENCY_HZ, I2cFrequency, I2cPhase, i2c_buffer_lengths, i2c_frequency,
-    },
-    Exclusive, Lease,
+use super::super::logic::{
+    I2C_MAX_FREQUENCY_HZ, I2cFrequency, I2cPhase, i2c_buffer_lengths, i2c_frequency,
 };
 
 const STRETCH_TIMEOUT: Duration = Duration::from_millis(25);
@@ -50,7 +48,7 @@ mod instance {
 }
 
 /// Seven-bit I2C controller. It owns the peripheral and both bus pins.
-pub struct NordicI2c(Exclusive<Controller>);
+pub struct NordicI2c(TryMutex<Controller>);
 
 impl NordicI2c {
     /// Reserves a RAM buffer for EasyDMA for the lifetime of the board.
@@ -77,7 +75,7 @@ impl NordicI2c {
         };
         controller.configure_lines();
         controller.enable(true);
-        Self(Exclusive::new(controller))
+        Self(TryMutex::new(controller))
     }
 }
 
@@ -105,7 +103,7 @@ impl I2cController for NordicI2c {
             // Nordic anomaly 219 gives this value for Fast-mode timing.
             I2cFrequency::Kilohertz390 => vals::Frequency::from_bits(0x0620_0000),
         };
-        let mut controller = self.0.take().ok_or(Error::Busy)?;
+        let mut controller = self.0.try_lock().ok_or(Error::Busy)?;
         controller.finish_stop()?;
         controller
             .registers
@@ -119,7 +117,7 @@ impl I2cController for NordicI2c {
 }
 
 pub struct NordicI2cBus<'a> {
-    controller: Lease<'a, Controller>,
+    controller: TryMutexGuard<'a, Controller>,
     byte_microseconds: u32,
 }
 
@@ -187,7 +185,7 @@ struct Controller {
     active: bool,
 }
 
-// SAFETY: the controller owns the permanent RAM buffer. The exclusive lease
+// SAFETY: the controller owns the permanent RAM buffer. The mutex guard
 // serializes register and buffer access, including between threads.
 unsafe impl Send for Controller {}
 
