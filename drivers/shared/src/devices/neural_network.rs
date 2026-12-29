@@ -281,6 +281,31 @@ pub async fn mount_loader(
         .await
 }
 
+/// Mounts the model loader of the processor at `/devices/nn/cpu` and the backend
+/// names at `/devices/nn/backend`.
+pub async fn mount_processor_devices(
+    vfs: &virtual_file_system::VirtualFileSystem,
+    task: task::TaskIdentifier,
+    maximum_model_size: usize,
+) {
+    virtual_file_system::hierarchy::ignore_already_exists_error(
+        vfs.create_directory(task, &"/devices/nn").await,
+    )
+    .expect("Failed to create the neural network device directory");
+    mount_loader(
+        vfs,
+        task,
+        "/devices/nn/cpu",
+        Target::Cpu,
+        maximum_model_size,
+    )
+    .await
+    .expect("Failed to mount the neural network loader");
+    mount_backend_information(vfs, task, "/devices/nn/backend")
+        .await
+        .expect("Failed to mount the neural network backend information");
+}
+
 /// Names of the kernel backends compiled into this build, fastest first, separated by commas
 /// (for example `cmsis-nn,kernels`).
 ///
