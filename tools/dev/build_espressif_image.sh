@@ -82,6 +82,9 @@ if [[ -f "$directory/bootloader/sdkconfig.defaults" ]]; then
     bootloader_arguments=(--bootloader "$directory/bootloader.bin")
 fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
+# The board name and the flash layout that the firmware gives to a host.
+identity=$(python3 tools/dev/board_identity.py "$directory")
+eval "$identity"
 
 # The C and the Rust compiler both put source paths into the firmware.
 # tools/dev/path_remapping.py lists the mappings of both (workspace#59). Each

@@ -86,6 +86,8 @@ rust = { version = "{{ vars.rust_version }}", profile = "minimal", targets = [
 description = "Build the Arduino Nano 33 BLE firmware"
 run = """
 set -eu
+identity=$(python3 tools/dev/board_identity.py examples/nano_33_ble)
+eval "$identity"
 # Keep local source paths out of the image (workspace#59).
 # Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
 remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
@@ -156,6 +158,8 @@ description = "Build the STM32F746G-DISCO firmware"
 # of corosensei allowed.
 run = """
 set -eu
+identity=$(python3 tools/dev/board_identity.py examples/boards/stm32f746g-discovery)
+eval "$identity"
 # Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
 remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
 eval "$remap"
@@ -218,6 +222,8 @@ tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://gi
 # target directory: only the board crate changes, so the build is short.
 run = """
 set -eu
+identity=$(python3 tools/dev/board_identity.py examples/boards/stm32f746g-discovery)
+eval "$identity"
 # Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
 remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
 eval "$remap"
@@ -239,6 +245,8 @@ export XILA_STORED_PROGRAM="$PWD/target/renode/stored_program.elf"
 # Thumb address of STARTUP_ACCESSOR (0x0800_0200) in examples/boards/stm32f746g-discovery/build.rs.
 # The Renode test fails if the firmware places the function at another address.
 tools/dev/build_stored_program.sh 0x90f02000 0x08000201 "$XILA_STORED_PROGRAM"
+identity=$(python3 tools/dev/board_identity.py examples/boards/stm32f746g-discovery)
+eval "$identity"
 # Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
 remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
 eval "$remap"
@@ -354,6 +362,8 @@ nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-human-interf
 description = "Build the Raspberry Pi Pico 2 W firmware"
 run = """
 set -eu
+identity=$(python3 tools/dev/board_identity.py examples/boards/raspberry-pi-pico-2-w)
+eval "$identity"
 # Keep local source paths out of the image (workspace#59).
 # Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
 remap=$(python3 tools/dev/path_remapping.py shell thumbv8m.main-none-eabihf)
@@ -373,6 +383,8 @@ description = "Check and link the Raspberry Pi Pico 2 W firmware with its option
 run = """
 set -eu
 features=uart-console,watchdog,crash-report
+identity=$(python3 tools/dev/board_identity.py examples/boards/raspberry-pi-pico-2-w)
+eval "$identity"
 # Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
 remap=$(python3 tools/dev/path_remapping.py shell thumbv8m.main-none-eabihf)
 eval "$remap"
