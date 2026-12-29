@@ -11,7 +11,7 @@ use std::{
     sync::atomic::{AtomicI32, Ordering},
     vec::Vec,
 };
-use xila::file_system::PathOwned;
+use xila::file_system::{Path, PathOwned};
 use xila::task;
 
 #[path = "../native_executables.rs"]
@@ -261,8 +261,11 @@ where
     } else {
         app.ok_or_else(|| format!("missing Xila executable after --\n{USAGE}"))?
     };
-    if !is_valid_vfs_path(&executable) {
-        return Err("the executable must be an absolute Xila VFS path".to_string());
+    if !is_valid_vfs_path(&executable) || executable.ends_with('/') {
+        return Err(
+            "the executable must be an absolute Xila VFS path without a separator at its end"
+                .to_string(),
+        );
     }
     Ok(Config {
         disk,
@@ -277,7 +280,7 @@ where
 
 fn is_valid_vfs_path(path: &str) -> bool {
     path.starts_with('/')
-        && PathOwned::new(path.to_string()).is_some()
+        && Path::from_str(path).is_valid()
         && !path
             .split('/')
             .any(|component| matches!(component, "." | ".."))
@@ -404,8 +407,8 @@ async fn run_runtime(
             drivers_native::host_file_system::HostFileSystem::open(&mount.host, options).map_err(
                 |error| format!("cannot open host mount {}: {error:?}", mount.host.display()),
             )?;
-        let xila_path = PathOwned::new(mount.xila.clone())
-            .ok_or_else(|| format!("invalid Xila mount path: {}", mount.xila))?;
+        // A mount point has no separator at its end.
+        let xila_path = PathOwned::from(mount.xila.as_str()).canonicalize();
         vfs.mount_file_system(filesystem, &xila_path, task)
             .await
             .map_err(|error| {
@@ -496,8 +499,7 @@ async fn run_runtime(
     if config.executable == "/applications/executables/wasm" {
         separate_guest_arguments(&mut executable_arguments);
     }
-    let executable_path = PathOwned::new(config.executable.clone())
-        .ok_or_else(|| format!("invalid Xila executable path: {}", config.executable))?;
+    let executable_path = Path::from_str(&config.executable);
     let executable = match executable::execute(
         context,
         &executable_path,
@@ -538,9 +540,7 @@ async fn ensure_vfs_directory(
     for part in parent.split('/').filter(|part| !part.is_empty()) {
         current.push('/');
         current.push_str(part);
-        let current_path = PathOwned::new(current.clone())
-            .ok_or_else(|| format!("invalid Xila mount path: {current}"))?;
-        match vfs.create_directory(task, &current_path).await {
+        match vfs.create_directory(task, &current).await {
             Ok(()) | Err(xila::io_error::Kind::AlreadyExists) => {}
             Err(error) => return Err(format!("cannot create mount point {current}: {error:?}")),
         }
@@ -677,6 +677,11 @@ mod tests {
             parse_args(["run", "--", "/../host/binary"])
                 .unwrap_err()
                 .contains("absolute")
+        );
+        assert!(
+            parse_args(["run", "--", "/applications/executables/wasm/"])
+                .unwrap_err()
+                .contains("without a separator at its end")
         );
         assert!(
             parse_args([

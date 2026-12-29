@@ -137,6 +137,10 @@ impl HostFileSystem {
 
     fn relative_path(path: &Path) -> Result<PathBuf> {
         let source = path.as_str();
+        // Windows does not permit a colon in a file name.
+        if cfg!(windows) && source.contains(':') {
+            return Err(io_error::Kind::InvalidPath);
+        }
         let mut result = PathBuf::new();
         for component in StdPath::new(source).components() {
             match component {
@@ -1357,6 +1361,18 @@ mod tests {
     /// rejects every owner attribute, so the value only has to differ from root.
     const REGULAR_USER: users::UserIdentifier = users::UserIdentifier::new(1000);
     const REGULAR_GROUP: users::GroupIdentifier = users::GroupIdentifier::new(1000);
+
+    #[cfg(windows)]
+    #[test]
+    fn a_name_with_a_colon_is_refused() {
+        for path in ["/a:b", "/directory/a:b", "C:/a"] {
+            assert_eq!(
+                HostFileSystem::relative_path(Path::from_str(path)),
+                Err(io_error::Kind::InvalidPath)
+            );
+        }
+        assert!(HostFileSystem::relative_path(Path::from_str("/directory/a b")).is_ok());
+    }
 
     #[cfg(unix)]
     #[test]
