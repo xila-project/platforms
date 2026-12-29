@@ -349,6 +349,7 @@ entry when the report says that no frame matches it.
 - [0086. Keep the switch tables and merged constants of Espressif boards in flash](../../documentation/decisions/0086-keep-constants-of-espressif-boards-in-flash.md)
 - [0087. Restart the Espressif boards by software after a panic](../../documentation/decisions/0087-restart-espressif-boards-after-a-panic.md)
 - [0095. Guard packaged services after a reset](../../documentation/decisions/0095-guard-packaged-services-after-a-reset.md)
+- [0104. Share the startup steps of the headless Cortex-M boards](../../documentation/decisions/0104-share-the-startup-of-the-cortex-m-boards.md)
 
 ## Serial Wi-Fi provisioning
 

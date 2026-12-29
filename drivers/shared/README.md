@@ -104,3 +104,4 @@ untested on hardware.
 
 - [0094. Read one point from the Goodix GT911](../../documentation/decisions/0094-read-one-point-from-the-goodix-gt911.md)
 - [0113. Read a resistive panel with an own XPT2046 driver](../../documentation/decisions/0113-read-a-resistive-panel-with-an-own-xpt2046-driver.md)
+- [0104. Share the startup steps of the headless Cortex-M boards](../../documentation/decisions/0104-share-the-startup-of-the-cortex-m-boards.md)

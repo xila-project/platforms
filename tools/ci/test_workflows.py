@@ -698,7 +698,9 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         start_system = body('async fn start_system(')
         snapshot = start_system.index('task_manager.get_children(task)')
         start = start_system.index(call)
-        self.assertLess(start_system.index('"/devices/standard_io/null"'), snapshot)
+        standard_devices = read('drivers/shared/src/standard_devices.rs')
+        self.assertIn('"/devices/standard_io/null"', standard_devices)
+        self.assertLess(start_system.index('mount_standard_devices('), snapshot)
         self.assertLess(snapshot, start)
         self.assertLess(start, start_system.index('session::spawn('))
         # The late start is in the task that first waits for `start_system`.

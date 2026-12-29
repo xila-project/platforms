@@ -88,6 +88,8 @@ log-ring = [
 long-poll-log = ["dep:embassy-time", "dep:log", "dep:task"]
 # The root file system mount of the firmware, which formats only blank storage.
 root-file-system = [
+  "dep:drivers_core",
+  "drivers_core/hash",
   "dep:little_fs",
   "dep:log",
   "dep:task",

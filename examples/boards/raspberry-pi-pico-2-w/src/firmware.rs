@@ -14,7 +14,6 @@ use xila::{
     little_fs, log,
     memory::ManagerTrait,
     task, time, users,
-    virtual_file_system::{self, mount_static},
 };
 
 use crate::board;
@@ -187,57 +186,26 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
         task
     );
 
-    let terminal: &'static mut drivers_shared::devices::TerminalInputDevice<
-        console::StandardInDevice,
-        console::StandardOutDevice,
-    > = Box::leak(Box::new(drivers_shared::devices::TerminalInputDevice::new(
+    let terminal = Box::leak(Box::new(drivers_shared::devices::TerminalInputDevice::new(
         console::StandardInDevice,
         console::StandardOutDevice,
     )));
+    // The serial terminal needs `\r\n` to return to the first column.
+    let output = Box::leak(Box::new(
+        drivers_shared::devices::TerminalOutputDevice::new(console::StandardOutDevice),
+    ));
     #[cfg(feature = "terminal-interrupt")]
     terminal.enable_interrupts(&drivers_shared::serial_console::INTERRUPT, task_manager);
-    // The serial terminal needs `\r\n` to return to the first column.
-    let output: &'static drivers_shared::devices::TerminalOutputDevice<console::StandardOutDevice> =
-        Box::leak(Box::new(
-            drivers_shared::devices::TerminalOutputDevice::new(console::StandardOutDevice),
-        ));
     let random: &'static RandomDevice = Box::leak(Box::new(RandomDevice::new(peripherals.TRNG)));
-    mount_static!(
+    drivers_shared::standard_devices::mount_standard_devices(
         virtual_file_system,
         task,
-        &[
-            (&"/devices/standard_io/output", CharacterDevice, *output),
-            (&"/devices/standard_io/error", CharacterDevice, *output),
-            (
-                &"/devices/standard_io/null",
-                CharacterDevice,
-                drivers_core::NullDevice
-            ),
-            (
-                &"/devices/time/clock",
-                CharacterDevice,
-                drivers_raspberry_pi::time::TimeDevice
-            ),
-            (&"/devices/random/source", CharacterDevice, *random),
-            (
-                &"/devices/compute/hasher",
-                CharacterDevice,
-                drivers_core::HashDevice
-            ),
-        ]
+        terminal,
+        output,
+        &drivers_raspberry_pi::time::TimeDevice,
+        random,
     )
-    .await
-    .expect("Failed to mount the devices");
-    // Only root can open the console input. A session gets it as an open file.
-    virtual_file_system
-        .mount_static_with_permissions(
-            task,
-            "/devices/standard_io/input",
-            virtual_file_system::ItemStatic::CharacterDevice(terminal),
-            xila::file_system::Permissions::USER_READ_WRITE,
-        )
-        .await
-        .expect("Failed to mount the console input");
+    .await;
     #[cfg(feature = "log-ring")]
     drivers_shared::log_ring::mount(virtual_file_system, task)
         .await

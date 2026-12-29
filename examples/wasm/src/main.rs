@@ -401,64 +401,33 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .unwrap();
     audio_button_callback.forget();
 
+    drivers_shared::standard_devices::mount_standard_devices(
+        virtual_file_system,
+        task,
+        &drivers_core::NullDevice,
+        &drivers_core::NullDevice,
+        &drivers_wasm::devices::TimeDevice,
+        &drivers_shared::devices::RandomDevice,
+    )
+    .await;
     mount_static!(
         virtual_file_system,
         task,
         &[
-            (
-                &"/devices/standard_io/output",
-                CharacterDevice,
-                drivers_core::NullDevice
-            ),
-            (
-                &"/devices/standard_io/error",
-                CharacterDevice,
-                drivers_core::NullDevice
-            ),
-            (
-                &"/devices/time/clock",
-                CharacterDevice,
-                drivers_wasm::devices::TimeDevice
-            ),
             (
                 &"/devices/compute/informations",
                 CharacterDevice,
                 drivers_wasm::devices::CpuInformationsDevice
             ),
             (
-                &"/devices/random/source",
-                CharacterDevice,
-                drivers_shared::devices::RandomDevice
-            ),
-            (
-                &"/devices/standard_io/null",
-                CharacterDevice,
-                drivers_core::NullDevice
-            ),
-            (
                 &"/devices/network/http_client",
                 CharacterDevice,
                 drivers_wasm::devices::HttpClientDevice::HTTP
-            ),
-            (
-                &"/devices/compute/hasher",
-                CharacterDevice,
-                drivers_core::HashDevice
             ),
         ]
     )
     .await
     .unwrap();
-    // Only root can open the console input. A session gets it as an open file.
-    virtual_file_system
-        .mount_static_with_permissions(
-            task,
-            "/devices/standard_io/input",
-            virtual_file_system::ItemStatic::CharacterDevice(&drivers_core::NullDevice),
-            xila::file_system::Permissions::USER_READ_WRITE,
-        )
-        .await
-        .expect("Failed to mount the console input");
 
     #[cfg(feature = "application-upload")]
     application_upload::mount_output(virtual_file_system, task)
