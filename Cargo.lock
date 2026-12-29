@@ -8604,6 +8604,7 @@ version = "0.1.0"
 source = "git+https://github.com/xila-project/core?branch=main#ea289bda0e6d4fe9858074465445c5f55d141dd8"
 dependencies = [
  "miniserde",
+ "xila-device",
  "xila-executable",
  "xila-file-system",
  "xila-io-error",

@@ -729,6 +729,14 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // startup application) and what it launches are stopped by the lifecycle
     // pipeline.
     let services = task_manager.get_children(task).unwrap();
+    // From now on a person may be typing on the terminal. The ring keeps the
+    // messages of the services, and other programs that read the output get them.
+    #[cfg(feature = "log-ring")]
+    if config.interface == cli::InterfaceMode::Terminal
+        && std::io::IsTerminal::is_terminal(&std::io::stdin())
+    {
+        log::set_console_level(log::LevelFilter::Warning);
+    }
     // The shutdown must stop the packaged services before it commits storage,
     // so they are not in the list above.
     if let Err(error) = xila::services::start(executable_context, task).await {

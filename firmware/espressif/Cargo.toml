@@ -103,8 +103,13 @@ shell-process-control = ["command_line_shell/process-control"]
 # The `passwd`, `id` and `groups` shell commands (applications#296).
 account-commands = ["command_line_shell/account-commands"]
 # Recent log lines in a RAM ring, `/devices/log` and the `log` shell command.
-# The board crate chooses the size of the ring with `install_log_ring!`.
-log-ring = ["drivers_shared/log-ring", "command_line_shell/log-command"]
+# The board crate chooses the size of the ring with `install_log_ring!`. With
+# `services`, their messages go to the log.
+log-ring = [
+  "drivers_shared/log-ring",
+  "command_line_shell/log-command",
+  "xila/services_log",
+]
 crash = [
   "xila/crash",
   "stackful?/crash",
