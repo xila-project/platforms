@@ -75,9 +75,6 @@ nanoflash monitor --board examples/boards/wt32-sc01/manifest.toml \
   --port /dev/ttyUSB0 --reset --timeout 5s
 ```
 
-nanoflash opens the port again after the reset, so the first bytes of the ROM
-boot log can be lost.
-
 ### Provision Wi-Fi with `provision_wifi.py`
 
 This helper needs firmware built with the `wifi-command` feature and English

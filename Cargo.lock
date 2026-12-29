@@ -3696,9 +3696,9 @@ dependencies = [
 
 [[package]]
 name = "nanoflash"
-version = "0.3.5"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a2bc32e3a9eaa81de4cb6c468baedbdcc40153a82fbf4a4bf8e89a4ad54a916"
+checksum = "2608e8b92038119e2a840e06bc08e527c2fd0279aeedf82673548654374259b9"
 dependencies = [
  "nanoflash-build",
  "nanoflash-layout",
@@ -3706,9 +3706,9 @@ dependencies = [
 
 [[package]]
 name = "nanoflash-build"
-version = "0.3.5"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "748f217bd066fe5f28455e353e98adbbcb9c930070549047ac45ddc34e9c1761"
+checksum = "8c5f21fb3f9f7248ab2fb48e135cc658eb69390412d7ad20957aef3e99c6d058"
 dependencies = [
  "nanoflash-layout",
  "thiserror 2.0.21",
@@ -3717,9 +3717,9 @@ dependencies = [
 
 [[package]]
 name = "nanoflash-layout"
-version = "0.3.5"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eda0b96bc3216f6ce2bed73a7913c4494b9ad98f31ced625303914b477fee2b4"
+checksum = "236226f4b6ac7623851abbc8a944ab86c420ef9bae40c32c97ad50c2efb085e0"
 dependencies = [
  "serde",
  "serde_json",
