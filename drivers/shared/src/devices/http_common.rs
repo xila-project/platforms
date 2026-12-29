@@ -116,14 +116,12 @@ pub(super) async fn create_tcp_connection(
         let mut adapter = TcpSocketAdapter { socket };
         adapter
             .socket
-            .set_timeout(Some(network::Duration::from_seconds(
+            .set_timeout(Some(core::time::Duration::from_secs(
                 super::http_exchange::IO_TIMEOUT_SECONDS,
             )))
             .await;
         let outcome = embassy_futures::select::select(
-            adapter
-                .socket
-                .connect(address, network::Port::from_inner(port)),
+            adapter.socket.connect(address, port),
             task::sleep(core::time::Duration::from_secs(
                 super::http_exchange::IO_TIMEOUT_SECONDS,
             )),
