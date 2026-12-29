@@ -140,10 +140,11 @@ def read_secret(path, description):
     return value
 
 
-def wait_for_prompt(descriptor, response, prompts, timeout=15):
+def wait_for_prompt(descriptor, response, prompts, timeout=15, limit=1024):
     """Wait until the console shows one of the prompts.
 
-    Return the index of the prompt and everything received since `response`.
+    Return the index of the prompt and what arrived since `response`. Before
+    each new read, only the last `limit` bytes stay; None keeps all of them.
     The received bytes never appear in an error message.
     """
     patterns = [re.compile(pattern + r"\Z") for pattern in prompts]
@@ -157,30 +158,46 @@ def wait_for_prompt(descriptor, response, prompts, timeout=15):
                 return index, transcript
         if time.monotonic() >= deadline:
             raise ShellError("The serial console did not reach the expected prompt.")
-        transcript += read_for(descriptor, 0.1)
+        transcript = (transcript[-limit:] if limit else transcript) + read_for(descriptor, 0.1)
 
 
-def log_in(descriptor, user, password, timeout=15):
+def check_user_name(user):
+    # The same rule as Core's users::names::is_valid_user_name: an ASCII
+    # letter, then up to 31 ASCII letters, digits, "_" or "-".
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,31}", user):
+        raise ShellError("Invalid account name.")
+
+
+def log_in(descriptor, user, password, timeout=15, require_first=False, limit=1024):
     """Answer the login prompts and return the transcript of the login.
 
     On a fresh image the console asks for a new password and its confirmation
     and then creates the first account; on a device with an existing account
-    it asks for that account's password.
+    it asks for that account's password, which `require_first` refuses. See
+    wait_for_prompt for `limit`.
     """
-    transcript = read_for(descriptor, 1.0)
-    _, chunk = wait_for_prompt(descriptor, transcript, (USER_PROMPT,), timeout)
-    transcript = chunk
-    response = send(descriptor, user, 0.5)
-    prompt, chunk = wait_for_prompt(descriptor, response, (LOGIN_PASSWORD, NEW_PASSWORD), timeout)
+
+    def expect(response, *prompts):
+        return wait_for_prompt(descriptor, response, prompts, timeout, limit)
+
+    _, transcript = expect(read_for(descriptor, 1.0), USER_PROMPT)
+    prompt, chunk = expect(send(descriptor, user, 0.5), LOGIN_PASSWORD, NEW_PASSWORD, SHELL_PROMPT)
     transcript += chunk
+    if prompt == 2:
+        raise ShellError("The first account or login prompt was absent.")
+    if prompt == 0 and require_first:
+        raise ShellError("An account already exists.")
     if prompt == 1:
-        response = send(descriptor, password, 0.5)
-        _, chunk = wait_for_prompt(descriptor, response, (CONFIRM_PASSWORD,), timeout)
-        transcript += chunk
-        response = send(descriptor, password, 0.5)
-    else:
-        response = send(descriptor, password, 0.5)
-    _, chunk = wait_for_prompt(descriptor, response, (SHELL_PROMPT,), timeout)
+        transcript += expect(send(descriptor, password, 0.5), CONFIRM_PASSWORD)[1]
+    try:
+        prompt, chunk = expect(send(descriptor, password, 0.5), SHELL_PROMPT, USER_PROMPT)
+    except ShellError:
+        # The login can succeed after the wait. The shell then reads this
+        # command, so the session does not stay open.
+        send(descriptor, "exit", 0.25)
+        raise
+    if prompt != 0:
+        raise ShellError("The login failed.")
     return transcript + chunk
 
 
@@ -188,7 +205,7 @@ def run_commands(port, user, password, commands, wait=2.0):
     """Open the port, log in, send each command line and return the transcript."""
     transcript = b""
     with open_raw_port(port) as descriptor:
-        transcript += log_in(descriptor, user, password)
+        transcript += log_in(descriptor, user, password, limit=None)
         for command in commands:
             transcript += send(descriptor, "" if command == EMPTY_LINE else command, wait)
     return transcript
@@ -215,10 +232,7 @@ def main():
     )
     arguments = parser.parse_args()
     try:
-        # The same rule as Core's users::names::is_valid_user_name: an ASCII
-        # letter, then up to 31 ASCII letters, digits, "_" or "-".
-        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,31}", arguments.user):
-            raise ShellError("Invalid account name.")
+        check_user_name(arguments.user)
         password = read_secret(arguments.password_file, "account password")
         if not password:
             raise ShellError("The account password must not be empty.")
