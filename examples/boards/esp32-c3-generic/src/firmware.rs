@@ -11,15 +11,9 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use firmware::{Board, MemoryReport, StoragePartition, parse_decimal, session};
+use firmware::{Board, MemoryReport, session};
 
 esp_bootloader_esp_idf::esp_app_desc!();
-
-/// The `storage` partition of `layout.toml`.
-const STORAGE: StoragePartition = StoragePartition {
-    offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
-    length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
-};
 
 #[esp_hal::main]
 fn main() -> ! {
@@ -43,7 +37,7 @@ fn main() -> ! {
         name: "ESP32-C3 (generic development board)",
         console: serial.into(),
         flash: peripherals.FLASH,
-        storage: STORAGE,
+        storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
         has_entropy_source: true,
         check_random_device: true,
@@ -65,13 +59,7 @@ fn main() -> ! {
         sessions: &[session::CONSOLE],
     };
     #[cfg(feature = "wifi")]
-    firmware::run_with_wifi(
-        board,
-        drivers_espressif::wifi::Hardware::Station(drivers_espressif::wifi::Peripherals {
-            radio: peripherals.WIFI,
-            scheduler_timer: peripherals.TIMG0,
-        }),
-    );
+    firmware::run_with_station(board, peripherals.WIFI, peripherals.TIMG0);
     #[cfg(not(feature = "wifi"))]
     firmware::run(board)
 }

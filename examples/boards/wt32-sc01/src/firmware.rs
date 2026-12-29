@@ -20,7 +20,7 @@ use esp_hal::{
     timer::timg::TimerGroup,
     uart::{Config as UartConfiguration, Uart},
 };
-use firmware::{Board, ExternalMemory, MemoryReport, StoragePartition, parse_decimal, session};
+use firmware::{Board, ExternalMemory, MemoryReport, session};
 use static_cell::StaticCell;
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -36,11 +36,6 @@ fn crash_metadata() -> firmware::crash::Metadata {
         image_identifier: ESP_APP_DESC.app_elf_sha256(),
     }
 }
-
-const STORAGE: StoragePartition = StoragePartition {
-    offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
-    length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
-};
 
 // The primary DRAM linker region is 192 KiB, shared by static data and the
 // stack. Reserving 96 KiB here alongside the 96 KiB reclaimed DRAM2 region
@@ -168,7 +163,7 @@ fn main() -> ! {
         name: "WT32-SC01",
         console: serial.into(),
         flash: peripherals.FLASH,
-        storage: STORAGE,
+        storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1, peripherals.I2S0),
         has_entropy_source: true,
         check_random_device: true,
@@ -178,18 +173,11 @@ fn main() -> ! {
         },
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner: firmware::WasmRunner::new(
-            firmware::wasm::WasmExecutable::new({
-                #[cfg(feature = "wasm-engine-wamr")]
-                let engine = firmware::wasm::WamrEngine::DEFAULT;
-                #[cfg(not(feature = "wasm-engine-wamr"))]
-                let engine = firmware::wasm::WasmiEngine::DEFAULT;
-                engine
-            })
-            .with_options(if external.is_some_and(|memory| memory.registered) {
+            if external.is_some_and(|memory| memory.registered) {
                 firmware::wasm::LaunchOptions::with_limits(512 * 1024, 512 * 1024, 16 * 1024, 4096)
             } else {
                 firmware::WasmRunner::INTERNAL_LIMITS
-            }),
+            },
         ),
         memory_check: Some(check_external_memory),
         system_check: Some(log_screen_report),
@@ -223,13 +211,7 @@ fn main() -> ! {
     };
     #[cfg(feature = "wifi")]
     {
-        firmware::run_with_wifi(
-            board,
-            drivers_espressif::wifi::Hardware::Station(drivers_espressif::wifi::Peripherals {
-                radio: peripherals.WIFI,
-                scheduler_timer: peripherals.TIMG0,
-            }),
-        )
+        firmware::run_with_station(board, peripherals.WIFI, peripherals.TIMG0)
     }
     #[cfg(not(feature = "wifi"))]
     firmware::run(board)

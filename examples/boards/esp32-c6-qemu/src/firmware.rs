@@ -10,15 +10,9 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use firmware::{Board, MemoryReport, StoragePartition, parse_decimal, session};
+use firmware::{Board, MemoryReport, session};
 
 esp_bootloader_esp_idf::esp_app_desc!();
-
-/// The `storage` partition of `partitions.csv`.
-const STORAGE: StoragePartition = StoragePartition {
-    offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
-    length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
-};
 
 #[esp_hal::main]
 fn main() -> ! {
@@ -40,7 +34,7 @@ fn main() -> ! {
         name: "ESP32-C6 (Espressif QEMU)",
         console: serial.into(),
         flash: peripherals.FLASH,
-        storage: STORAGE,
+        storage: firmware::storage_partition!(),
         random_device: RandomDevice::from_entropy_source(|_| {
             Err(xila::io_error::Kind::DeviceUnavailable)
         }),
@@ -51,16 +45,7 @@ fn main() -> ! {
             external: None,
         },
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
-        wasm_runner: firmware::WasmRunner::new(
-            firmware::wasm::WasmExecutable::new({
-                #[cfg(feature = "wasm-engine-wamr")]
-                let engine = firmware::wasm::WamrEngine::DEFAULT;
-                #[cfg(not(feature = "wasm-engine-wamr"))]
-                let engine = firmware::wasm::WasmiEngine::DEFAULT;
-                engine
-            })
-            .with_options(firmware::WasmRunner::INTERNAL_LIMITS),
-        ),
+        wasm_runner: firmware::WasmRunner::new(firmware::WasmRunner::INTERNAL_LIMITS),
         memory_check: Some(firmware::native::log_self_test),
         system_check: None,
         display: None,

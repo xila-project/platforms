@@ -314,6 +314,23 @@ pub fn run_with_wifi(board: Board, radio: drivers_espressif::wifi::Hardware) -> 
     run(board)
 }
 
+/// [`run_with_wifi`] on a board with the radio of the chip. The radio scheduler
+/// takes timer group 0, so the board must not use it for something else.
+#[cfg(feature = "wifi")]
+pub fn run_with_station(
+    board: Board,
+    radio: esp_hal::peripherals::WIFI<'static>,
+    scheduler_timer: esp_hal::peripherals::TIMG0<'static>,
+) -> ! {
+    use drivers_espressif::wifi::{Hardware, Peripherals};
+
+    let station = Peripherals {
+        radio,
+        scheduler_timer,
+    };
+    run_with_wifi(board, Hardware::Station(station))
+}
+
 /// Starts Xila on `board`. Call it from the board's entry point, after
 /// [`initialize_heap`] and the time driver.
 pub fn run(board: Board) -> ! {

@@ -10,15 +10,9 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use firmware::{Board, ExternalMemory, MemoryReport, StoragePartition, parse_decimal, session};
+use firmware::{Board, ExternalMemory, MemoryReport, session};
 
 esp_bootloader_esp_idf::esp_app_desc!();
-
-/// The `storage` partition of `partitions.csv`.
-const STORAGE: StoragePartition = StoragePartition {
-    offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
-    length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
-};
 
 #[esp_hal::main]
 fn main() -> ! {
@@ -45,7 +39,7 @@ fn main() -> ! {
         name: "ESP32-P4X-Function-EV-Board",
         console: serial.into(),
         flash: peripherals.FLASH,
-        storage: STORAGE,
+        storage: firmware::storage_partition!(),
         #[cfg(not(feature = "analog-input"))]
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
         #[cfg(feature = "analog-input")]
@@ -63,25 +57,16 @@ fn main() -> ! {
             }),
         },
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
-        wasm_runner: firmware::WasmRunner::new(
-            firmware::wasm::WasmExecutable::new({
-                #[cfg(feature = "wasm-engine-wamr")]
-                let engine = firmware::wasm::WamrEngine::DEFAULT;
-                #[cfg(not(feature = "wasm-engine-wamr"))]
-                let engine = firmware::wasm::WasmiEngine::DEFAULT;
-                engine
-            })
-            .with_options(if registered {
-                firmware::wasm::LaunchOptions::with_limits(
-                    2 * 1024 * 1024,
-                    4 * 1024 * 1024,
-                    256 * 1024,
-                    16384,
-                )
-            } else {
-                firmware::WasmRunner::INTERNAL_LIMITS
-            }),
-        ),
+        wasm_runner: firmware::WasmRunner::new(if registered {
+            firmware::wasm::LaunchOptions::with_limits(
+                2 * 1024 * 1024,
+                4 * 1024 * 1024,
+                256 * 1024,
+                16384,
+            )
+        } else {
+            firmware::WasmRunner::INTERNAL_LIMITS
+        }),
         memory_check: None,
         system_check: None,
         display: None,

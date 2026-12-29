@@ -12,16 +12,10 @@ use esp_hal::{
     timer::timg::TimerGroup,
     uart::{Config as UartConfiguration, Uart},
 };
-use firmware::{Board, MemoryReport, StoragePartition, parse_decimal, session};
+use firmware::{Board, MemoryReport, session};
 use static_cell::StaticCell;
 
 esp_bootloader_esp_idf::esp_app_desc!();
-
-/// The `storage` partition of `layout.toml`.
-const STORAGE: StoragePartition = StoragePartition {
-    offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
-    length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
-};
 
 // The primary DRAM linker region is 192 KiB, shared by static data and the
 // stack. Without PSRAM, this board needs a larger internal heap than the
@@ -82,7 +76,7 @@ fn main() -> ! {
         name: "ESP32-2432S028R (Cheap Yellow Display)",
         console: serial.into(),
         flash: peripherals.FLASH,
-        storage: STORAGE,
+        storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1, peripherals.I2S0),
         has_entropy_source: true,
         check_random_device: true,
@@ -91,16 +85,7 @@ fn main() -> ! {
             external: None,
         },
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
-        wasm_runner: firmware::WasmRunner::new(
-            firmware::wasm::WasmExecutable::new({
-                #[cfg(feature = "wasm-engine-wamr")]
-                let engine = firmware::wasm::WamrEngine::DEFAULT;
-                #[cfg(not(feature = "wasm-engine-wamr"))]
-                let engine = firmware::wasm::WasmiEngine::DEFAULT;
-                engine
-            })
-            .with_options(firmware::WasmRunner::INTERNAL_LIMITS),
-        ),
+        wasm_runner: firmware::WasmRunner::new(firmware::WasmRunner::INTERNAL_LIMITS),
         memory_check: None,
         system_check: None,
         sd_card: None,

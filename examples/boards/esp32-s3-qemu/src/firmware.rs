@@ -8,7 +8,7 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use firmware::{Board, MemoryReport, StoragePartition, parse_decimal, session};
+use firmware::{Board, MemoryReport, session};
 
 mod display;
 
@@ -22,12 +22,6 @@ fn crash_metadata() -> firmware::crash::Metadata {
         image_identifier: ESP_APP_DESC.app_elf_sha256(),
     }
 }
-
-/// The `storage` partition of `partitions.csv`.
-const STORAGE: StoragePartition = StoragePartition {
-    offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
-    length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
-};
 
 #[esp_hal::main]
 fn main() -> ! {
@@ -60,7 +54,7 @@ fn main() -> ! {
         name: "ESP32-S3 (Espressif QEMU)",
         console: serial.into(),
         flash: peripherals.FLASH,
-        storage: STORAGE,
+        storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
         has_entropy_source: true,
         // The smoke test checks that the device returns changing values.
@@ -70,21 +64,12 @@ fn main() -> ! {
             external: None,
         },
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
-        wasm_runner: firmware::WasmRunner::new(
-            firmware::wasm::WasmExecutable::new({
-                #[cfg(feature = "wasm-engine-wamr")]
-                let engine = firmware::wasm::WamrEngine::DEFAULT;
-                #[cfg(not(feature = "wasm-engine-wamr"))]
-                let engine = firmware::wasm::WasmiEngine::DEFAULT;
-                engine
-            })
-            .with_options(firmware::wasm::LaunchOptions::with_limits(
-                64 * 1024,
-                128 * 1024,
-                64 * 1024,
-                1024,
-            )),
-        ),
+        wasm_runner: firmware::WasmRunner::new(firmware::wasm::LaunchOptions::with_limits(
+            64 * 1024,
+            128 * 1024,
+            64 * 1024,
+            1024,
+        )),
         memory_check: Some(firmware::native::log_self_test),
         system_check: Some(display::render),
         display: None,

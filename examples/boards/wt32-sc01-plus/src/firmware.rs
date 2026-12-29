@@ -61,10 +61,7 @@ use esp_hal::{
     psram::{FlashFreq, Psram, PsramConfig, PsramMode, SpiRamFreq},
     timer::systimer::SystemTimer,
 };
-use firmware::{
-    Board, ExternalMemory, MemoryReport, OpenedSdCard, SdCardSlot, StoragePartition, parse_decimal,
-    session,
-};
+use firmware::{Board, ExternalMemory, MemoryReport, OpenedSdCard, SdCardSlot, session};
 
 #[cfg(feature = "boot-benchmark")]
 mod boot_benchmark;
@@ -81,12 +78,6 @@ fn crash_metadata() -> firmware::crash::Metadata {
         image_identifier: ESP_APP_DESC.app_elf_sha256(),
     }
 }
-
-/// The `storage` partition of `layout.toml`.
-const STORAGE: StoragePartition = StoragePartition {
-    offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
-    length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
-};
 
 /// The CPU clock. esp-hal's default for the ESP32-S3 is 80 MHz; 240 MHz is the
 /// chip's maximum and ESP-IDF's usual setting. The peripherals this board uses
@@ -284,7 +275,7 @@ fn main() -> ! {
         name: "WT32-SC01 Plus",
         console,
         flash: peripherals.FLASH,
-        storage: STORAGE,
+        storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
         has_entropy_source: true,
         check_random_device: true,
@@ -297,25 +288,11 @@ fn main() -> ! {
             }),
         },
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
-        wasm_runner: firmware::WasmRunner::new(
-            firmware::wasm::WasmExecutable::new({
-                #[cfg(feature = "wasm-engine-wamr")]
-                let engine = firmware::wasm::WamrEngine::DEFAULT;
-                #[cfg(not(feature = "wasm-engine-wamr"))]
-                let engine = firmware::wasm::WasmiEngine::DEFAULT;
-                engine
-            })
-            .with_options(if registered {
-                firmware::wasm::LaunchOptions::with_limits(
-                    512 * 1024,
-                    1280 * 1024,
-                    128 * 1024,
-                    4096,
-                )
-            } else {
-                firmware::WasmRunner::INTERNAL_LIMITS
-            }),
-        ),
+        wasm_runner: firmware::WasmRunner::new(if registered {
+            firmware::wasm::LaunchOptions::with_limits(512 * 1024, 1280 * 1024, 128 * 1024, 4096)
+        } else {
+            firmware::WasmRunner::INTERNAL_LIMITS
+        }),
         memory_check: Some(check_memory),
         system_check: Some(screen::log_report),
         sd_card: Some(sd_card_slot(
@@ -354,13 +331,7 @@ fn main() -> ! {
         sessions: session::for_display(display.is_some()),
         display,
     };
-    firmware::run_with_wifi(
-        board,
-        drivers_espressif::wifi::Hardware::Station(drivers_espressif::wifi::Peripherals {
-            radio: peripherals.WIFI,
-            scheduler_timer: peripherals.TIMG0,
-        }),
-    )
+    firmware::run_with_station(board, peripherals.WIFI, peripherals.TIMG0)
 }
 
 /// The microSD slot. The firmware opens the card at boot, once.
