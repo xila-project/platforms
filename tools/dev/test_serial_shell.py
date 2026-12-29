@@ -5,15 +5,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from serial_shell import ShellError, log_in, main, read_secret, redact
+from serial_shell import ShellError, log_in, main, read_secret, redact, wait_for_prompt
 
 
 class LoginTests(unittest.TestCase):
-    def run_login(self, responses, user="test_user", password="fixture"):
+    def run_login(self, responses, user="test_user", password="fixture", require_first=False):
         with patch("serial_shell.read_for", return_value=b"User name: "), patch(
             "serial_shell.send", side_effect=responses
         ) as send:
-            log_in(None, user, password)
+            log_in(None, user, password, require_first=require_first)
             return [call.args[1] for call in send.call_args_list]
 
     def test_existing_account(self):
@@ -42,6 +42,35 @@ class LoginTests(unittest.TestCase):
         ) as send, self.assertRaises(ShellError):
             log_in(None, "test_user", "fixture", timeout=0)
         send.assert_not_called()
+
+
+    def test_an_existing_account_stops_before_the_password_on_a_first_login(self):
+        with patch("serial_shell.read_for", return_value=b"User name: "), patch(
+            "serial_shell.send", return_value=b"Password: "
+        ) as send, self.assertRaisesRegex(ShellError, "already exists"):
+            log_in(None, "test_user", "fixture", require_first=True)
+        send.assert_called_once()
+
+    def test_refused_login(self):
+        with self.assertRaisesRegex(ShellError, "login failed"):
+            self.run_login([b"Password: ", b"User name: "])
+
+    def test_late_login_is_closed_and_the_error_does_not_quote_the_console(self):
+        from itertools import count
+
+        with patch("serial_shell.read_for", return_value=b"User name: "), patch(
+            "serial_shell.send", side_effect=[b"Password: ", b"echo of fixture", b""]
+        ) as send, patch("serial_shell.time.monotonic", side_effect=count(step=20)):
+            with self.assertRaisesRegex(ShellError, "expected prompt") as context:
+                log_in(None, "test_user", "fixture")
+        self.assertNotIn("fixture", str(context.exception))
+        self.assertEqual(send.call_args.args[1], "exit")
+
+    def test_the_kept_reply_has_a_limit_unless_the_caller_wants_all_of_it(self):
+        for limit, length in ((1024, 1024), (None, 5000)):
+            with patch("serial_shell.read_for", return_value=b"User name: "):
+                _, kept = wait_for_prompt(None, b"x" * 5000, ("User name: ",), limit=limit)
+            self.assertEqual(len(kept), length + len(b"User name: "))
 
 
 class AccountNameTests(unittest.TestCase):
