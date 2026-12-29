@@ -358,10 +358,9 @@ reported up. A reconnection to the same access point keeps the lease. Roaming
 between access points of one network also restarts DHCP. An open connection can
 continue only when the server gives the same address again.
 
-A static address needs the `network_persistent_configuration` feature of Xila,
-which this board does not enable
+A static address needs the `static-address` feature of Settings and the
+`network_persistent_configuration` feature of Xila. This board enables neither
 ([decision 0106](../../../documentation/decisions/0106-wifi-profile-without-address.md)).
-Without it, an address that you apply in Settings stays until the next restart.
 
 ## Verified HTTPS
 
