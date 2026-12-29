@@ -120,7 +120,10 @@ jobs:
           # No other run can read the cache of a queue branch. Cache uploads are
           # best-effort: GitHub's cache service can time out after the image was
           # already built successfully.
-          cache-to: ${{ github.event_name != 'merge_group' && 'type=gha,mode=max,scope=xila-runtime-linux-amd64,ignore-error=true' || '' }}
+          # `mode=max` also saves the builder layers. The layer of the Rust build
+          # changes with each commit, so no run reads it, and it is 850 MB. A few
+          # of them fill the quota of 10 GB and remove the compile caches.
+          cache-to: ${{ github.event_name != 'merge_group' && 'type=gha,mode=min,scope=xila-runtime-linux-amd64,ignore-error=true' || '' }}
       - name: Check image user and entrypoint
         run: |
           test "$(docker inspect --format '{{.Config.User}}' xila-runtime:ci)" = '10001:10001'
