@@ -82,33 +82,6 @@ macro_rules! mount_virtual_file_system {
     }};
 }
 
-/// Lets root and the sudo group use the power device, and therefore request a
-/// restart through the lifecycle subsystem.
-#[macro_export]
-macro_rules! delegate_power_device {
-    ($virtual_file_system:ident, $task:ident) => {{
-        use $crate::xila::{file_system::Permissions, lifecycle, users};
-
-        $virtual_file_system
-            .set_ownership(
-                $task,
-                lifecycle::POWER_DEVICE_PATH,
-                None,
-                Some(users::names::SUDO_GROUP_IDENTIFIER),
-            )
-            .await
-            .expect("Failed to delegate the power device");
-        $virtual_file_system
-            .set_permissions(
-                $task,
-                lifecycle::POWER_DEVICE_PATH,
-                Permissions::from_octal(0o660).unwrap(),
-            )
-            .await
-            .expect("Failed to restrict the power device");
-    }};
-}
-
 /// Starts the shell on the console. Gives its `JoinHandle`.
 #[macro_export]
 macro_rules! start_shell {

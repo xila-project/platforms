@@ -59,7 +59,6 @@ console_error_panic_hook = "0.1"
 drivers_wasm = { workspace = true, features = ["audio", "task_metrics"] }
 startup_application = { package = "xila-startup-application", path = "../../firmware/startup_application" }
 drivers_core = { workspace = true, features = ["hash"] }
-drivers_peripherals = { workspace = true }
 drivers_shared = { workspace = true, features = ["root-file-system"] }
 
 

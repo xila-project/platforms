@@ -197,14 +197,13 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
     drivers_shared::log_ring::mount(virtual_file_system, task)
         .await
         .expect("Failed to mount the log device");
-    drivers_peripherals::mount_peripheral(
+    drivers_shared::standard_devices::mount_power_device(
         virtual_file_system,
         task,
         xila::lifecycle::POWER_DEVICE_PATH,
-        drivers_peripherals::power::PowerHandle::new(drivers_raspberry_pi::reset::Power),
+        drivers_raspberry_pi::reset::Power,
     )
-    .await
-    .expect("Failed to mount the power device");
+    .await;
     #[cfg(feature = "watchdog")]
     drivers_peripherals::mount_peripheral(
         virtual_file_system,
@@ -284,8 +283,6 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
     task_manager
         .set_environment_variable(task, "Host", "xila")
         .expect("Failed to set the environment");
-
-    firmware_cortex_m::delegate_power_device!(virtual_file_system, task);
 
     log::information!(
         "File system ready (formatted: {formatted}); heap: {} bytes used, {} free",

@@ -1,7 +1,11 @@
 //! The devices that each product mounts in `/devices`.
 
+use alloc::boxed::Box;
+use drivers_peripherals::{PeripheralDevice, power::PowerHandle};
 use file_system::{CharacterDevice, Permissions};
+use peripherals::power::PowerController;
 use task::TaskIdentifier;
+use users::names::SUDO_GROUP_IDENTIFIER;
 use virtual_file_system::{ItemStatic, VirtualFileSystem};
 
 /// Mounts the standard devices in a new `/devices` file system.
@@ -58,4 +62,32 @@ pub async fn mount_standard_devices(
             .await
             .expect("Failed to mount the standard devices");
     }
+}
+
+/// Mounts the power device for root and the sudo group only. These users can
+/// therefore request a restart through the lifecycle subsystem, which opens
+/// the device at `path`.
+///
+/// The node has its final group and permissions at the mount. The group does
+/// not need to exist yet: a product can mount the device before it loads the
+/// accounts.
+pub async fn mount_power_device(
+    virtual_file_system: &VirtualFileSystem,
+    task: TaskIdentifier,
+    path: &str,
+    controller: impl PowerController + Send + 'static,
+) {
+    let device = Box::leak(Box::new(PeripheralDevice::new(PowerHandle::new(
+        controller,
+    ))));
+    virtual_file_system
+        .mount_static_with_access(
+            task,
+            path,
+            ItemStatic::CharacterDevice(device),
+            Some(SUDO_GROUP_IDENTIFIER),
+            Permissions::from_octal(0o660).unwrap(),
+        )
+        .await
+        .expect("Failed to mount the power device");
 }

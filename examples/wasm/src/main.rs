@@ -550,33 +550,14 @@ async fn main(task_manager: &'static xila::task::Manager) {
     drivers_shared::log_ring::mount(virtual_file_system, task)
         .await
         .expect("Failed to mount the log device");
-    // System power device, the lifecycle supervisor's final step. Root and
-    // the sudo group may use it, and therefore request a shutdown.
-    drivers_peripherals::mount_peripheral(
+    // System power device, the lifecycle supervisor's final step.
+    drivers_shared::standard_devices::mount_power_device(
         virtual_file_system,
         task,
         xila::lifecycle::POWER_DEVICE_PATH,
-        drivers_peripherals::power::PowerHandle::new(drivers_wasm::devices::BrowserPower),
+        drivers_wasm::devices::BrowserPower,
     )
-    .await
-    .expect("Failed to mount the power device");
-    virtual_file_system
-        .set_ownership(
-            task,
-            xila::lifecycle::POWER_DEVICE_PATH,
-            None,
-            Some(users::names::SUDO_GROUP_IDENTIFIER),
-        )
-        .await
-        .expect("Failed to delegate the power device");
-    virtual_file_system
-        .set_permissions(
-            task,
-            xila::lifecycle::POWER_DEVICE_PATH,
-            xila::file_system::Permissions::from_octal(0o660).unwrap(),
-        )
-        .await
-        .expect("Failed to restrict the power device");
+    .await;
 
     let autosave = if persistent {
         if let Err(error) = drive.sync().await {

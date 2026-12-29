@@ -44,7 +44,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
     use xila::graphics::{self, screenshot::SCREEN_SNAPSHOT_MAX_PIXELS};
     use xila::log;
     use xila::network;
-    use xila::users;
     use xila::virtual_file_system;
 
     #[cfg(feature = "terminal-interrupt")]
@@ -342,14 +341,13 @@ async fn main(task_manager: &'static xila::task::Manager) {
         .await
         .expect("Failed to mount the log device");
     // System power device: the lifecycle supervisor's final step.
-    drivers_peripherals::mount_peripheral(
+    drivers_shared::standard_devices::mount_power_device(
         virtual_file_system,
         task,
         xila::lifecycle::POWER_DEVICE_PATH,
-        drivers_peripherals::power::PowerHandle::new(drivers_std::power::ProcessPower),
+        drivers_std::power::ProcessPower,
     )
-    .await
-    .expect("Failed to mount the power device");
+    .await;
 
     // Human interface emulation: on Linux, a uinput controller mounted through the upper
     // half lets applications act as a keyboard, media remote and mouse toward this
@@ -386,15 +384,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
             );
         }
     }
-
-    virtual_file_system
-        .set_permissions(
-            task,
-            xila::lifecycle::POWER_DEVICE_PATH,
-            xila::file_system::Permissions::from_octal(0o600).unwrap(),
-        )
-        .await
-        .expect("Failed to restrict the power device");
 
     log::information!("Default hierarchy created.");
 
@@ -658,26 +647,6 @@ async fn main(task_manager: &'static xila::task::Manager) {
     {
         log::warning!("Failed to import the pending crash report: {error}");
     }
-
-    // Root and the sudo group may use the power device, and therefore
-    // request a shutdown through the lifecycle subsystem.
-    virtual_file_system
-        .set_ownership(
-            task,
-            xila::lifecycle::POWER_DEVICE_PATH,
-            None,
-            Some(users::names::SUDO_GROUP_IDENTIFIER),
-        )
-        .await
-        .expect("Failed to delegate the power device");
-    virtual_file_system
-        .set_permissions(
-            task,
-            xila::lifecycle::POWER_DEVICE_PATH,
-            xila::file_system::Permissions::from_octal(0o660).unwrap(),
-        )
-        .await
-        .expect("Failed to restrict the power device");
 
     startup::set_default_environment(task_manager, task).unwrap();
 
