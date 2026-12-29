@@ -5,6 +5,7 @@ extern crate alloc;
 use alloc::boxed::Box;
 use core::time::Duration;
 
+use drivers_shared::root_file_system;
 use drivers_stmicroelectronics::{
     block_device::NorFlashDevice, console, n25q128a::N25q128a, power::SystemPower,
     random::RandomDevice,
@@ -12,27 +13,15 @@ use drivers_stmicroelectronics::{
 use xila::{
     authentication,
     executable::{self, mount_executables},
-    little_fs, log,
+    log,
     memory::ManagerTrait,
     task, time, users,
 };
 
 use crate::board::{self, Board};
 
-/// LittleFS cache: a divisor of the 4096-byte erase block of the flash.
-const CACHE_SIZE: usize = 256;
-
 /// When the firmware was built, in seconds since the Unix epoch.
-const BUILD_EPOCH: i64 = {
-    let digits = env!("XILA_BUILD_EPOCH").as_bytes();
-    let mut value = 0;
-    let mut index = 0;
-    while index < digits.len() {
-        value = value * 10 + (digits[index] - b'0') as i64;
-        index += 1;
-    }
-    value
-};
+const BUILD_EPOCH: i64 = include!(concat!(env!("OUT_DIR"), "/build_epoch"));
 
 static TASK_MANAGER: task::Manager = task::Manager::new();
 
@@ -127,9 +116,7 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
     let drive: &'static NorFlashDevice<_> = Box::leak(Box::new(NorFlashDevice::new(flash)));
     #[cfg(feature = "code_store")]
     crate::code_store::prepare(&mut code_region, drive);
-    let little_file_system_options = little_fs::Options::new(CACHE_SIZE).set_block_cycles(500);
-    let (file_system, formatted) =
-        drivers_shared::root_file_system::mount(drive, little_file_system_options).await;
+    let (file_system, formatted) = root_file_system::mount(drive, root_file_system::OPTIONS).await;
     // The loader of the applications takes the store when it exists (core#689).
     #[cfg(feature = "code_store")]
     let _code_store = crate::code_store::open(code_region);

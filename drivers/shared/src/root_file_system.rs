@@ -14,6 +14,14 @@ use file_system::{
 use io_error::{Kind, Result};
 use little_fs::{FileSystem, Options};
 
+/// The LittleFS cache of the root file system: a divisor of the 4096-byte erase
+/// block of each board.
+pub const CACHE_SIZE: usize = 256;
+
+/// The LittleFS options of the root file system. After 500 erase cycles,
+/// LittleFS moves metadata, to wear the flash evenly.
+pub const OPTIONS: Options = Options::new(CACHE_SIZE).set_block_cycles(500);
+
 /// Mounts the root file system of `device` for a boot, and formats blank
 /// storage first. Returns `true` with the file system after a format.
 ///

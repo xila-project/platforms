@@ -4,8 +4,9 @@
 use std::{
     env, fs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
 };
+
+include!("../../../firmware/build_date.rs");
 
 /// All the SRAM of the RP2350: the 512 KiB of the striped banks 0 to 7 and
 /// the two 4 KiB banks 8 and 9 that follow them.
@@ -64,17 +65,7 @@ ASSERT(__start_block_addr < ORIGIN(FLASH) + 4K, "the IMAGE_DEF block must start 
 "#,
     );
     println!("cargo:rustc-link-arg-bins=--defsym=CRASH_RECORD_SIZE={crash_record_size}");
-    println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
-    let epoch = env::var("SOURCE_DATE_EPOCH")
-        .ok()
-        .and_then(|value| value.parse::<u64>().ok())
-        .unwrap_or_else(|| {
-            println!("cargo:rerun-if-changed=src");
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |elapsed| elapsed.as_secs())
-        });
-    println!("cargo:rustc-env=XILA_BUILD_EPOCH={epoch}");
+    write_build_epoch(&["src"]);
 }
 
 /// Writes a linker script to `out` and passes it to the linker.

@@ -25,7 +25,7 @@ const WORD: usize = size_of::<u32>();
 // The flash driver needs its buffer in internal SRAM: the ROM flash routines
 // suspend the cache, which makes PSRAM unavailable. Keep the transfer buffer on
 // the internal SRAM stack and copy outside the driver call.
-const TRANSFER_WORDS: usize = super::CACHE_SIZE / WORD;
+const TRANSFER_WORDS: usize = drivers_shared::root_file_system::CACHE_SIZE / WORD;
 
 /// Views words as the bytes they hold in memory.
 fn bytes_of(words: &mut [u32]) -> &mut [u8] {
