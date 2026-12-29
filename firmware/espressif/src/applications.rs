@@ -9,30 +9,25 @@
 //! expect them. Every board has the command-line shell there too: `sudo` starts
 //! programs of this directory only, so this entry is the root shell, and the
 //! terminal starts its shell from it. That directory is on the persistent
-//! LittleFS partition, so an entry may already be there:
-//!
-//! - an executable entry, which an earlier boot mounted: it is replaced;
-//! - an empty file without attributes, which a power loss during the creation
-//!   of an entry leaves: it is replaced;
-//! - anything else (a file, a directory or a link): it can be user data, so it
-//!   is kept, and that application is not mounted, with a warning.
+//! LittleFS partition, so an entry may already be there. Core's
+//! `mount_executable` uses the entry of an earlier start again, without a write
+//! to the storage, and keeps an entry that can hold data of the user, with a
+//! warning.
 //!
 //! A failure never stops the start-up: the application is left out, with a
 //! warning, and the sessions start.
 //!
 //! The LittleFS calls complete synchronously, so this start-up task would hold
-//! the executor for the whole sequence: about 0.8 s on the classic WT32-SC01,
-//! during which the boot splash drew one frame. The task yields after each
-//! file system call, so that a frame that is due renders in between
+//! the executor for the whole sequence. The boot splash drew one frame in about
+//! 0.8 s on the classic WT32-SC01, measured before `mount_executable`. The task yields after each
+//! entry, so that a frame that is due renders in between
 //! (xila-project/platforms#506).
 
-use alloc::boxed::Box;
-use drivers_shared::root_file_system::free_application_entry;
 use xila::{
-    executable::{ExecutableContext, ExecutableTrait, ExecutableWrapper},
-    file_system::Permissions,
+    executable::{ExecutableContext, ExecutableTrait, ExecutableWrapper, mount_executable},
+    file_system::{CharacterDevice, Path},
     log, task,
-    virtual_file_system::{ItemStatic, VirtualFileSystem},
+    virtual_file_system::VirtualFileSystem,
 };
 
 /// Mounts the shell, the native applications and the WebAssembly runtime.
@@ -89,9 +84,12 @@ pub(crate) async fn mount(
     .await;
     #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
     {
-        mount_application(virtual_file_system, task, crate::WASM_PATH, || {
-            wasm_runner.device()
-        })
+        mount_device(
+            virtual_file_system,
+            task,
+            crate::WASM_PATH,
+            wasm_runner.device(),
+        )
         .await;
     }
     #[cfg(feature = "package-installer")]
@@ -149,39 +147,21 @@ async fn mount_one(
     path: &'static str,
     executable: impl ExecutableTrait + 'static,
 ) {
-    mount_application(virtual_file_system, task, path, || {
-        let wrapper = ExecutableWrapper::new(executable, context);
-        ItemStatic::CharacterDevice(Box::leak(Box::new(wrapper)))
-    })
-    .await;
+    let device = ExecutableWrapper::new(executable, context).leak();
+    mount_device(virtual_file_system, task, path, device).await;
 }
 
-async fn mount_application(
+/// Only the wrapper is generic: one copy of this function serves every
+/// application.
+async fn mount_device(
     virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,
     path: &'static str,
-    item: impl FnOnce() -> ItemStatic,
+    device: &'static dyn CharacterDevice,
 ) {
-    // Only the item construction is generic: one copy of the file system
-    // steps serves every application.
-    if free_application_entry(virtual_file_system, task, path).await {
-        create_entry(virtual_file_system, task, path, item()).await;
-    }
-}
-
-/// Creates the entry with its final permissions: one LittleFS write fewer
-/// than a separate `set_permissions`.
-async fn create_entry(
-    virtual_file_system: &'static VirtualFileSystem,
-    task: task::TaskIdentifier,
-    path: &'static str,
-    item: ItemStatic,
-) {
-    if let Err(error) = virtual_file_system
-        .mount_static_with_permissions(task, path, item, Permissions::EXECUTABLE)
-        .await
-    {
-        log::warning!("Xila: {path} is not mounted: {error}");
+    let path = Path::from_str(path);
+    if let Err(error) = mount_executable(virtual_file_system, task, path, device).await {
+        log::warning!("Xila: {path:?} is not mounted: {error}");
     }
     task::yield_now().await;
 }

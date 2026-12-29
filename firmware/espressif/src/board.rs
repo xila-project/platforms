@@ -112,7 +112,7 @@ type Engine = wasm::WasmiEngine;
 
 /// The executable device selected by a board for WebAssembly guests.
 #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
-pub struct WasmRunner(xila::virtual_file_system::ItemStatic);
+pub struct WasmRunner(&'static dyn xila::file_system::CharacterDevice);
 
 #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
 impl WasmRunner {
@@ -123,12 +123,10 @@ impl WasmRunner {
     /// The runner of the engine of this build, with the limits of the board.
     pub fn new(limits: wasm::LaunchOptions) -> Self {
         let runner = wasm::WasmExecutable::new(Engine::DEFAULT).with_options(limits);
-        Self(xila::virtual_file_system::ItemStatic::CharacterDevice(
-            alloc::boxed::Box::leak(alloc::boxed::Box::new(runner)),
-        ))
+        Self(alloc::boxed::Box::leak(alloc::boxed::Box::new(runner)))
     }
 
-    pub(crate) fn device(self) -> xila::virtual_file_system::ItemStatic {
+    pub(crate) fn device(self) -> &'static dyn xila::file_system::CharacterDevice {
         self.0
     }
 }
