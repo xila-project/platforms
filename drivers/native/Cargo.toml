@@ -26,7 +26,10 @@ embassy-sync = { workspace = true }
 io_error.workspace = true
 drivers_core = { workspace = true, features = ["wifi_mock"] }
 drivers_shared = { workspace = true, features = ["input-queue"] }
-file_system = { workspace = true, features = ["volume_statistics"] }
+file_system = { workspace = true, features = [
+  "directory_entry_operations",
+  "volume_statistics",
+] }
 network = { workspace = true }
 embassy-futures = { workspace = true }
 audio = { workspace = true, optional = true }
