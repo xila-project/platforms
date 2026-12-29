@@ -238,19 +238,7 @@ run = "cargo build --locked --release -p xila-native-example"
 [tasks."image:nano-33-ble-seed"]
 description = "Seed the Nano 33 BLE LittleFS storage partition for a release"
 extends = "cortex-m-rust"
-run = '''
-set -eu
-partition_size=$(nanoflash layout check examples/nano_33_ble/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
-output=target/seed/nano-33-ble
-mkdir -p "$output"
-staging=$(mktemp -d "$output/.image.XXXXXXXX")
-trap 'rm -rf -- "$staging"' EXIT
-cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$partition_size" \
-  --layout raw --block-size 4096 --bundle nano-33-ble --bundles-dir "$staging"
-cargo run --locked -p xila-fs-image --bin first_start -- "$staging/storage.img"
-python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
-  "$staging/storage.img" "$output/seed.img"
-'''
+run = "bash tools/dev/board_storage_image.sh examples/nano_33_ble nano-33-ble none target/seed/nano-33-ble/seed.img"
 
 [tasks."release:nano-33-ble"]
 description = "Build and validate the Arduino Nano 33 BLE release files"

@@ -529,21 +529,8 @@ arg "[fs_image_arguments]" var=#true help="More fs_image arguments, such as --re
 run = '''
 set -eu
 board="${usage_board:?}"
-partition_size=$(nanoflash layout check "examples/boards/$board/layout.toml" --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
-output="target/seed/$board"
-if [ -L target/seed ] || [ -L "$output" ]; then
-  echo "Refusing a symbolic link in the seed output path" >&2
-  exit 1
-fi
-mkdir -p "$output"
-staging=$(mktemp -d "$output/.image.XXXXXXXX")
-trap 'rm -rf -- "$staging"' EXIT
 eval "set -- ${usage_fs_image_arguments:-}"
-cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
-  --layout raw --block-size 4096 --bundle headless --bundles-dir "$staging" "$@"
-cargo run --locked -p xila-fs-image --bin first_start -- "$staging/storage.img"
-python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
-  "$staging/storage.img" "$output/storage.img"
+bash tools/dev/board_storage_image.sh "examples/boards/$board" headless none "target/seed/$board/storage.img" "$@"
 '''
 
 [tasks."image:esp32-2432s028r"]
@@ -556,29 +543,8 @@ description = "Create a raw LittleFS storage image for the WT32-SC01 from signed
 usage = 'arg "[fs_image_arguments]" var=#true help="More fs_image arguments, such as --repository <file> (see tools/fs_image)"'
 run = '''
 set -eu
-partition_size=$(nanoflash layout check examples/boards/wt32-sc01/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
-output=target/seed/wt32-sc01
-if [ -L target/seed ] || [ -L "$output" ]; then
-  echo "Refusing a symbolic link in the seed output path" >&2
-  exit 1
-fi
-mkdir -p "$output"
-staging=$(mktemp -d "$output/.image.XXXXXXXX")
-trap 'rm -rf -- "$staging"' EXIT
-if [ -n "${XILA_BUNDLES_DIR:-}" ]; then
-  bundles=$XILA_BUNDLES_DIR
-else
-  cargo build --locked -p xila-prepare-applications
-  bundles="$staging/bundles"
-  python3 tools/prepare_seed.py --profile wt32-sc01 --output "$bundles" \
-    --tool "${CARGO_TARGET_DIR:-target}/debug/xila-prepare-applications"
-fi
 eval "set -- ${usage_fs_image_arguments:-}"
-cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
-  --layout raw --block-size 4096 --bundle wt32-sc01 --bundles-dir "$bundles" "$@"
-cargo run --locked -p xila-fs-image --bin first_start -- "$staging/storage.img"
-python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
-  "$staging/storage.img" "$output/storage.img"
+bash tools/dev/board_storage_image.sh examples/boards/wt32-sc01 wt32-sc01 released target/seed/wt32-sc01/storage.img "$@"
 '''
 
 [tasks."image:wt32-sc01-plus"]
@@ -594,31 +560,8 @@ case "$profile" in
     exit 1
     ;;
 esac
-partition_size=$(nanoflash layout check examples/boards/wt32-sc01-plus/layout.toml --json | python3 -c 'import json, sys; print(next(part["size"] for part in json.load(sys.stdin)["report"]["partitions"] if part["name"] == "storage"))')
-output="target/seed/$profile"
-if [ -L target/seed ] || [ -L "$output" ]; then
-  echo "Refusing a symbolic link in the seed output path" >&2
-  exit 1
-fi
-mkdir -p "$output"
-staging=$(mktemp -d "$output/.image.XXXXXXXX")
-trap 'rm -rf -- "$staging"' EXIT
-bundles="${XILA_BUNDLES_DIR:-}"
-if [ -z "$bundles" ]; then
-  bundles="$staging/bundles"
-  cargo build --locked -p xila-prepare-applications
-  if ! python3 tools/prepare_seed.py --profile "$profile" --output "$bundles" \
-    --tool "${CARGO_TARGET_DIR:-target}/debug/xila-prepare-applications"; then
-    echo "Released bundle preparation failed. Build bundles locally and set XILA_BUNDLES_DIR as described in examples/boards/README.md." >&2
-    exit 1
-  fi
-fi
 eval "set -- ${usage_fs_image_arguments:-}"
-cargo run --locked -p xila-fs-image -- "$staging/storage.img" "$((partition_size))" \
-  --layout raw --block-size 4096 --bundle "$profile" --bundles-dir "$bundles" "$@"
-cargo run --locked -p xila-fs-image --bin first_start -- "$staging/storage.img"
-python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
-  "$staging/storage.img" "$output/storage.img"
+bash tools/dev/board_storage_image.sh examples/boards/wt32-sc01-plus "$profile" released "target/seed/$profile/storage.img" "$@"
 '''
 
 [tasks."test:desktop"]

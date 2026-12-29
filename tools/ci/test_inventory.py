@@ -155,11 +155,15 @@ class OtherComponents(unittest.TestCase):
         seeded = {}
         for board in publish_development.BOARDS:
             run = tasks.get(f"image:{board}", {}).get("run", "")
-            if "prepare_seed.py" in run:
-                seeded[board] = re.search(r"--bundle (\S+)", run)[1]
+            if call := re.search(r"board_storage_image\.sh \S+ (\S+) released ", run):
+                seeded[board] = call[1]
         # The WT32-SC01 Plus task takes the profile from XILA_IMAGE_PROFILE.
         seeded["wt32-sc01-plus"] = "wt32-sc01-plus"
         self.assertEqual(seeded, inventory.APPLICATION_PROFILES)
+        # The script prepares and seeds the bundle that the task names.
+        script = (ROOT / "tools/dev/board_storage_image.sh").read_text()
+        self.assertIn('--profile "$bundle"', script)
+        self.assertIn('--bundle "$bundle"', script)
 
 
 class Document(unittest.TestCase):
