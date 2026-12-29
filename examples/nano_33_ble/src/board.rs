@@ -327,7 +327,7 @@ impl peripherals::power::PowerController for BoardPower {
         2
     }
 
-    fn restart(&mut self, _status: u8) -> Result<(), peripherals::power::Error> {
+    fn restart(&mut self, _status: u8) -> xila::io_error::Result<()> {
         reset(Reset::Application)
     }
 }

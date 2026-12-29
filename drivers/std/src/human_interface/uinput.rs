@@ -19,8 +19,9 @@ use std::os::unix::io::AsRawFd;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use device::human_interface::{INDICATOR_CAPS_LOCK, INDICATOR_NUM_LOCK, INDICATOR_SCROLL_LOCK};
+use io_error::Kind;
 use peripherals::human_interface::{
-    Error, HumanInterfaceController, REPORT_IDENTIFIER_CONSUMER, REPORT_IDENTIFIER_KEYBOARD,
+    HumanInterfaceController, REPORT_IDENTIFIER_CONSUMER, REPORT_IDENTIFIER_KEYBOARD,
     REPORT_IDENTIFIER_MOUSE, REPORT_IDENTIFIER_SYSTEM,
 };
 
@@ -221,9 +222,9 @@ impl UinputController {
     }
 
     /// Keyboard report (identifier 1): modifiers, reserved byte, six key usages.
-    fn send_keyboard_report(&mut self, report: &[u8]) -> Result<(), Error> {
+    fn send_keyboard_report(&mut self, report: &[u8]) -> Result<(), Kind> {
         if report.len() != 8 {
-            return Err(Error::Other);
+            return Err(Kind::InputOutput);
         }
         let modifiers = report[0];
         let keys: [u8; 6] = report[2..].try_into().expect("six key bytes");
@@ -267,13 +268,13 @@ impl UinputController {
             self.modifiers = modifiers;
             self.keys = keys;
         }
-        result.map_err(|_| Error::Other)
+        result.map_err(|_| Kind::InputOutput)
     }
 
     /// Consumer control report (identifier 2): one 16-bit usage, little endian, 0 = release.
-    fn send_consumer_report(&mut self, report: &[u8]) -> Result<(), Error> {
+    fn send_consumer_report(&mut self, report: &[u8]) -> Result<(), Kind> {
         if report.len() != 2 {
-            return Err(Error::Other);
+            return Err(Kind::InputOutput);
         }
         let usage = u16::from_le_bytes([report[0], report[1]]);
         let previous_usage = self.consumer_usage;
@@ -292,13 +293,13 @@ impl UinputController {
         if result.is_ok() {
             self.consumer_usage = usage;
         }
-        result.map_err(|_: io::Error| Error::Other)
+        result.map_err(|_: io::Error| Kind::InputOutput)
     }
 
     /// Mouse report (identifier 3): buttons, x, y, wheel, pan.
-    fn send_mouse_report(&mut self, report: &[u8]) -> Result<(), Error> {
+    fn send_mouse_report(&mut self, report: &[u8]) -> Result<(), Kind> {
         if report.len() != 5 {
-            return Err(Error::Other);
+            return Err(Kind::InputOutput);
         }
         let buttons = report[0];
         let previous_buttons = self.mouse_buttons;
@@ -317,13 +318,13 @@ impl UinputController {
         if result.is_ok() {
             self.mouse_buttons = buttons;
         }
-        result.map_err(|_| Error::Other)
+        result.map_err(|_| Kind::InputOutput)
     }
 
     /// System control report (identifier 4): one usage, 0 = release.
-    fn send_system_report(&mut self, report: &[u8]) -> Result<(), Error> {
+    fn send_system_report(&mut self, report: &[u8]) -> Result<(), Kind> {
         if report.len() != 1 {
-            return Err(Error::Other);
+            return Err(Kind::InputOutput);
         }
         let usage = report[0];
         let previous_usage = self.system_usage;
@@ -342,7 +343,7 @@ impl UinputController {
         if result.is_ok() {
             self.system_usage = usage;
         }
-        result.map_err(|_: io::Error| Error::Other)
+        result.map_err(|_: io::Error| Kind::InputOutput)
     }
 
     /// Read the pending events of the virtual device and update the keyboard indicator
@@ -397,13 +398,13 @@ impl UinputController {
 }
 
 impl HumanInterfaceController for UinputController {
-    fn send_report(&mut self, identifier: u8, report: &[u8]) -> Result<(), Error> {
+    fn send_report(&mut self, identifier: u8, report: &[u8]) -> Result<(), Kind> {
         match identifier {
             REPORT_IDENTIFIER_KEYBOARD => self.send_keyboard_report(report),
             REPORT_IDENTIFIER_CONSUMER => self.send_consumer_report(report),
             REPORT_IDENTIFIER_MOUSE => self.send_mouse_report(report),
             REPORT_IDENTIFIER_SYSTEM => self.send_system_report(report),
-            _ => Err(Error::Other),
+            _ => Err(Kind::InputOutput),
         }
     }
 
@@ -482,27 +483,27 @@ mod tests {
         let mut controller = controller_without_device();
         assert_eq!(
             controller.send_report(REPORT_IDENTIFIER_KEYBOARD, &[0u8; 7]),
-            Err(Error::Other)
+            Err(Kind::InputOutput)
         );
         assert_eq!(
             controller.send_report(REPORT_IDENTIFIER_CONSUMER, &[0u8; 3]),
-            Err(Error::Other)
+            Err(Kind::InputOutput)
         );
         assert_eq!(
             controller.send_report(REPORT_IDENTIFIER_MOUSE, &[0u8; 4]),
-            Err(Error::Other)
+            Err(Kind::InputOutput)
         );
         assert_eq!(
             controller.send_report(REPORT_IDENTIFIER_SYSTEM, &[0u8; 2]),
-            Err(Error::Other)
+            Err(Kind::InputOutput)
         );
     }
 
     #[test]
     fn unknown_report_identifier_is_an_error() {
         let mut controller = controller_without_device();
-        assert_eq!(controller.send_report(0, &[]), Err(Error::Other));
-        assert_eq!(controller.send_report(5, &[]), Err(Error::Other));
+        assert_eq!(controller.send_report(0, &[]), Err(Kind::InputOutput));
+        assert_eq!(controller.send_report(5, &[]), Err(Kind::InputOutput));
     }
 
     #[test]
@@ -671,15 +672,15 @@ mod tests {
                 REPORT_IDENTIFIER_KEYBOARD,
                 &[0, 0, keyboard::B, 0, 0, 0, 0, 0]
             ),
-            Err(Error::Other)
+            Err(Kind::InputOutput)
         );
         assert_eq!(
             controller.send_report(REPORT_IDENTIFIER_CONSUMER, &0u16.to_le_bytes()),
-            Err(Error::Other)
+            Err(Kind::InputOutput)
         );
         assert_eq!(
             controller.send_report(REPORT_IDENTIFIER_MOUSE, &[0x01, 0, 0, 0, 0]),
-            Err(Error::Other)
+            Err(Kind::InputOutput)
         );
 
         // The recorded state still holds the last successful reports.

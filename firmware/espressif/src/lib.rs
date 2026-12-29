@@ -54,6 +54,8 @@ use drivers_espressif::{
     real_time_clock::InternalRealTimeClock,
     time::TimeDevice,
 };
+#[allow(unused_imports, reason = "A board can have no peripheral node")]
+use drivers_peripherals::DeviceClass;
 use drivers_shared::root_file_system;
 #[cfg(feature = "wifi")]
 use xila::virtual_file_system::mount_static;
@@ -590,6 +592,10 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
             users_manager,
             time_manager,
             file_system,
+            // Not each board has a true random source, and the number is not secret.
+            // The emulator of the ESP32-C6 has no random register, and the model of the ESP32-C3
+            // repeats its sequence: their number can be the same at each start.
+            esp_hal::rng::Rng::new().random(),
             MountOptions::new().with_access_time_policy(AccessTimePolicy::Never),
         )
         .expect("Failed to initialize the virtual file system"),
@@ -669,12 +675,10 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
 
     #[cfg(feature = "usb-device-status")]
     if usb_console {
-        drivers_peripherals::usb_device::mount_usb_device(
-            virtual_file_system,
-            task,
-            "usb0",
+        drivers_peripherals::usb_device::UsbDeviceHandle::new(
             drivers_espressif::usb_device::bus_state(),
         )
+        .mount(virtual_file_system, task, "usb0")
         .await
         .expect("Failed to mount the USB device status node");
     }
@@ -717,20 +721,17 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     #[cfg(feature = "can")]
     if let Some(controller) = can {
         let configuration = controller.configuration();
-        drivers_peripherals::can::mount_can(
-            virtual_file_system,
-            task,
-            "can0",
-            controller,
-            configuration,
-        )
-        .await
-        .expect("Failed to mount the CAN device");
+        drivers_peripherals::can::CanHandle::new(controller, configuration)
+            .expect("Failed to open the CAN controller")
+            .mount(virtual_file_system, task, "can0")
+            .await
+            .expect("Failed to mount the CAN device");
     }
 
     #[cfg(feature = "analog-input")]
     if let Some(adc) = adc {
-        drivers_peripherals::adc::mount_adc(virtual_file_system, task, "main", adc)
+        drivers_peripherals::adc::AdcHandle::new(adc)
+            .mount(virtual_file_system, task, "main")
             .await
             .expect("Failed to mount the ADC device");
     }
@@ -745,7 +746,8 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         .await
         {
             Ok(controller) => {
-                drivers_peripherals::i2s::mount_i2s(virtual_file_system, task, name, controller)
+                drivers_peripherals::i2s::I2sHandle::new(controller)
+                    .mount(virtual_file_system, task, name)
                     .await
             }
             Err(error) => Err(error),
@@ -771,26 +773,24 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     }
     #[cfg(feature = "dac")]
     if let Some(dac) = dac {
-        drivers_peripherals::dac::mount_dac(virtual_file_system, task, "main", dac)
+        drivers_peripherals::dac::DacHandle::new(dac)
+            .mount(virtual_file_system, task, "main")
             .await
             .expect("Failed to mount the DAC output");
     }
     #[cfg(feature = "pwm")]
     if let Some(pwm) = pwm {
-        drivers_peripherals::pwm::mount_pwm(
-            virtual_file_system,
-            task,
-            "main",
-            pwm,
-            peripherals::pwm::ChannelId::new(0),
-        )
-        .await
-        .expect("Failed to mount the PWM device");
+        drivers_peripherals::pwm::PwmHandle::new(pwm, peripherals::pwm::ChannelId::new(0))
+            .expect("Failed to open the PWM channel")
+            .mount(virtual_file_system, task, "main")
+            .await
+            .expect("Failed to mount the PWM device");
     }
 
     #[cfg(feature = "one_wire")]
     if let Some(bus) = one_wire {
-        drivers_peripherals::one_wire::mount_one_wire(virtual_file_system, task, "one_wire0", bus)
+        drivers_peripherals::one_wire::OneWireHandle::new(bus)
+            .mount(virtual_file_system, task, "one_wire0")
             .await
             .expect("Failed to mount the 1-Wire bus");
     }
@@ -799,14 +799,10 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     // composite USB device of the `usb-human-interface` feature).
     #[cfg(feature = "usb-human-interface")]
     if let Some(controller) = human_interface {
-        drivers_peripherals::human_interface::mount_human_interface(
-            virtual_file_system,
-            task,
-            "emulation",
-            controller,
-        )
-        .await
-        .expect("Failed to mount the human interface emulation device");
+        drivers_peripherals::human_interface::HumanInterfaceHandle::new(controller)
+            .mount(virtual_file_system, task, "emulation")
+            .await
+            .expect("Failed to mount the human interface emulation device");
         log::information!("Xila: human interface emulation mounted");
     }
 

@@ -4,7 +4,7 @@
 //! `peripherals::human_interface::HumanInterfaceController` over the `uinput` interface
 //! (`/dev/uinput`), so the emulation protocol of `device::human_interface` can be tested on
 //! a computer without hardware. The native example mounts it through the upper half
-//! (`drivers_peripherals::human_interface::mount_human_interface`) at
+//! (`drivers_peripherals::DeviceClass::mount`) at
 //! `/devices/human_interface/emulation`.
 //!
 //! Later USB (`embassy-usb` on the ESP32-S3 and the nRF52840) and Bluetooth Low Energy

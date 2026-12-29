@@ -22,7 +22,7 @@ use esp_hal::peripherals::USB_FS;
 use esp_hal::usb::otg::{UsbFsDm, UsbFsDp};
 use io_error::Kind;
 use peripherals::human_interface::{
-    Error, HumanInterfaceController, REPORT_DESCRIPTOR, REPORT_IDENTIFIER_CONSUMER,
+    HumanInterfaceController, REPORT_DESCRIPTOR, REPORT_IDENTIFIER_CONSUMER,
     REPORT_IDENTIFIER_KEYBOARD, REPORT_IDENTIFIER_MOUSE, REPORT_IDENTIFIER_SYSTEM,
 };
 use peripherals::usb_device::UsbDeviceClass;
@@ -138,9 +138,9 @@ impl RequestHandler for HidRequestHandler {
 ///
 /// It only touches the shared connection state and report queue: the USB runner
 /// task owns the endpoints. `send_report` queues the report and wakes the runner;
-/// it fails with [`Error::Busy`] when the queue is full, so no report is dropped
-/// silently, and with [`Error::NotConnected`] while no computer is connected and
-/// listening.
+/// it fails with [`BUSY`](peripherals::human_interface::BUSY) when the queue is full,
+/// so no report is dropped silently, and with [`Kind::NotConnected`] while no computer
+/// is connected and listening.
 pub struct UsbHumanInterfaceController;
 
 impl UsbHumanInterfaceController {
@@ -150,10 +150,10 @@ impl UsbHumanInterfaceController {
 }
 
 impl HumanInterfaceController for UsbHumanInterfaceController {
-    fn send_report(&mut self, identifier: u8, report: &[u8]) -> Result<(), Error> {
+    fn send_report(&mut self, identifier: u8, report: &[u8]) -> Result<(), Kind> {
         with_usb_state(|connection, state| {
             if !connection.is_connected() {
-                return Err(Error::NotConnected);
+                return Err(Kind::NotConnected);
             }
             // Busy when the queue is full: the report is not dropped silently.
             state.queue.push(identifier, report)?;

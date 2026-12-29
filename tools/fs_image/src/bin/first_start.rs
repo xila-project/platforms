@@ -141,6 +141,7 @@ async fn mount(
             users_manager,
             time_manager,
             root,
+            1,
             MountOptions::new().with_access_time_policy(AccessTimePolicy::Never),
         )
         .expect("the virtual file system"),

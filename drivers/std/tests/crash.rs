@@ -38,7 +38,7 @@ async fn next_process_imports_panic_and_signal() {
     let filesystem =
         little_fs::FileSystem::get_or_format(disk, little_fs::Options::new(256)).unwrap();
     let filesystem =
-        virtual_file_system::initialize(task_manager, users, time, filesystem).unwrap();
+        virtual_file_system::initialize(task_manager, users, time, filesystem, 1).unwrap();
     virtual_file_system::hierarchy::create_default_hierarchy(&filesystem, root)
         .await
         .unwrap();
@@ -97,7 +97,7 @@ async fn import_pending_removes_a_malformed_file() {
     let filesystem =
         little_fs::FileSystem::get_or_format(disk, little_fs::Options::new(256)).unwrap();
     let filesystem =
-        virtual_file_system::initialize(task_manager, users, time, filesystem).unwrap();
+        virtual_file_system::initialize(task_manager, users, time, filesystem, 1).unwrap();
     virtual_file_system::hierarchy::create_default_hierarchy(&filesystem, root)
         .await
         .unwrap();

@@ -121,11 +121,13 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
     #[cfg(feature = "code_store")]
     let _code_store = crate::code_store::open(code_region);
 
+    let random: &'static RandomDevice = Box::leak(Box::new(RandomDevice::new(board.random)));
     let virtual_file_system = firmware_cortex_m::mount_virtual_file_system!(
         task_manager,
         users_manager,
         time_manager,
         file_system,
+        random,
         task
     );
 
@@ -139,7 +141,6 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
     ));
     #[cfg(feature = "terminal-interrupt")]
     terminal.enable_interrupts(&console::INTERRUPT, task_manager);
-    let random: &'static RandomDevice = Box::leak(Box::new(RandomDevice::new(board.random)));
     drivers_shared::standard_devices::mount_standard_devices(
         virtual_file_system,
         task,

@@ -111,10 +111,10 @@ crash = ["dep:crash"]
 default = ["gpio", "i2c", "spi", "uart"]
 
 # Peripheral adapters.
-adc = ["dep:nb", "dep:peripherals", "peripherals/adc"]
+adc = ["dep:io_error", "dep:nb", "dep:peripherals", "peripherals/adc"]
 can = ["dep:embedded-can", "dep:nb", "dep:peripherals", "peripherals/can"]
 # DAC output on ESP32 and ESP32-S2.
-dac = ["dep:esp-hal", "dep:peripherals", "peripherals/dac"]
+dac = ["dep:esp-hal", "dep:io_error", "dep:peripherals", "peripherals/dac"]
 gpio = [
   "dep:drivers_peripherals",
   "dep:embedded-hal",
@@ -126,7 +126,7 @@ gpio = [
 ]
 i2c = ["dep:embedded-hal", "dep:peripherals", "peripherals/i2c"]
 # I2S sample stream over the esp-hal transmitter with DMA (ESP32-S3), for
-# `drivers_peripherals::i2s::mount_i2s`.
+# `drivers_peripherals::i2s::I2sHandle`.
 i2s = [
   "esp32s3",
   "dep:embassy-sync",
@@ -142,7 +142,7 @@ i2s-diagnostics = ["i2s"]
 spi = ["dep:embedded-hal", "dep:peripherals", "peripherals/spi"]
 pwm = ["dep:embedded-hal", "dep:peripherals", "peripherals/pwm"]
 uart = ["dep:embedded-io", "dep:peripherals", "peripherals/uart"]
-one_wire = ["dep:peripherals", "peripherals/one_wire"]
+one_wire = ["dep:io_error", "dep:peripherals", "peripherals/one_wire"]
 
 # Shell runtime drivers.
 console = [
@@ -200,7 +200,7 @@ usb-human-interface = ["usb-serial", "peripherals/human-interface"]
 # `executable_memory`; elsewhere the feature adds nothing.
 executable-memory = ["dep:native_loader"]
 executor = ["dep:embassy-executor", "dep:static_cell", "dep:task"]
-power = ["dep:peripherals", "peripherals/power"]
+power = ["dep:io_error", "dep:peripherals", "peripherals/power"]
 service-guard = ["power", "dep:portable-atomic"]
 power-management = [
   "console",
@@ -213,6 +213,7 @@ power-management = [
 # resets, lost on power-off).
 real-time-clock = [
   "dep:esp-hal",
+  "dep:io_error",
   "dep:peripherals",
   "peripherals/real-time-clock",
 ]

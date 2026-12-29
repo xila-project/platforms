@@ -199,6 +199,9 @@ async fn main(task_manager: &'static xila::task::Manager) {
         users_manager,
         time_manager,
         file_system,
+        drivers_shared::standard_devices::node_generation(&drivers_shared::devices::RandomDevice)
+            .await
+            .expect("Failed to read the random device"),
     ) {
         Ok(virtual_file_system) => Box::leak(Box::new(virtual_file_system)),
         Err(error) => {

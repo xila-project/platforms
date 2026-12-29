@@ -6,6 +6,7 @@ use alloc::boxed::Box;
 use drivers_nordic::peripherals::{
     NordicAdc, NordicI2c, NordicPwm, NordicSpi, NordicUart, NordicUartInterrupt,
 };
+use drivers_peripherals::{DeviceClass, adc::AdcHandle, i2c::I2cHandle, pwm::PwmHandle};
 use embassy_nrf::{
     Peri, bind_interrupts, buffered_uarte,
     gpio::{Level, Output, OutputDrive},
@@ -59,14 +60,9 @@ impl HeaderPeripherals {
             self.i2c_clock,
             Box::leak(Box::new([0; I2C_BUFFER_LENGTH])),
         );
-        drivers_peripherals::i2c::mount_i2c_device(
-            file_system,
-            task,
-            "i2c0",
-            i2c,
-            BusConfig::new(100_000),
-        )
-        .await?;
+        I2cHandle::new(i2c, BusConfig::new(100_000))?
+            .mount(file_system, task, "i2c0")
+            .await?;
 
         let select = Output::new(self.spi_select, Level::High, OutputDrive::Standard);
         let spi = spim::Spim::new(
@@ -104,11 +100,13 @@ impl HeaderPeripherals {
         drivers_peripherals::uart::mount_uart(file_system, task, "uart1", uart).await?;
 
         let adc = NordicAdc::new(self.adc, Interrupts, self.adc_input).await;
-        drivers_peripherals::adc::mount_adc(file_system, task, "a0", adc).await?;
+        AdcHandle::new(adc).mount(file_system, task, "a0").await?;
 
         let pwm = NordicPwm::new(self.pwm, self.pwm_output, 1000)
             .map_err(|_| io_error::Kind::InvalidArgument)?;
         let pwm = Box::leak(Box::new(pwm));
-        drivers_peripherals::pwm::mount_pwm(file_system, task, "d5", pwm, ChannelId::new(0)).await
+        PwmHandle::new(pwm, ChannelId::new(0))?
+            .mount(file_system, task, "d5")
+            .await
     }
 }

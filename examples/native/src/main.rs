@@ -230,6 +230,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
 
     let virtual_file_system =
         startup::initialize_file_system(task_manager, users_manager, time_manager, file_system)
+            .await
             .unwrap();
 
     log::information!("Virtual file system initialized.");
@@ -350,14 +351,11 @@ async fn main(task_manager: &'static xila::task::Manager) {
     ))]
     match drivers_std::human_interface::UinputController::open() {
         Ok(controller) => {
-            drivers_peripherals::human_interface::mount_human_interface(
-                virtual_file_system,
-                task,
-                "emulation",
-                controller,
-            )
-            .await
-            .expect("Failed to mount the human interface emulation device");
+            use drivers_peripherals::DeviceClass;
+            drivers_peripherals::human_interface::HumanInterfaceHandle::new(controller)
+                .mount(virtual_file_system, task, "emulation")
+                .await
+                .expect("Failed to mount the human interface emulation device");
             log::information!("Human interface emulation ready");
         }
         Err(error) => {

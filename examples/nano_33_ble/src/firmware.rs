@@ -10,6 +10,8 @@ use drivers_nordic::{
     random::RandomDevice,
     usb_console::{self, UsbConsoleConfig},
 };
+#[cfg(feature = "one_wire")]
+use drivers_peripherals::{DeviceClass, one_wire::OneWireHandle};
 use drivers_shared::root_file_system;
 use xila::{
     authentication,
@@ -269,11 +271,13 @@ async fn start(
     ));
     let (file_system, formatted) = root_file_system::mount(drive, root_file_system::OPTIONS).await;
 
+    let random: &'static RandomDevice = Box::leak(Box::new(RandomDevice::new(peripherals.RNG)));
     let virtual_file_system = firmware_cortex_m::mount_virtual_file_system!(
         task_manager,
         users_manager,
         time_manager,
         file_system,
+        random,
         task
     );
 
@@ -287,7 +291,6 @@ async fn start(
     ));
     #[cfg(feature = "terminal-interrupt")]
     terminal.enable_interrupts(&drivers_shared::serial_console::INTERRUPT, task_manager);
-    let random: &'static RandomDevice = Box::leak(Box::new(RandomDevice::new(peripherals.RNG)));
     drivers_shared::standard_devices::mount_standard_devices(
         virtual_file_system,
         task,
@@ -322,7 +325,8 @@ async fn start(
         .await
         .expect("Failed to mount GPIO pins");
     #[cfg(feature = "one_wire")]
-    drivers_peripherals::one_wire::mount_one_wire(virtual_file_system, task, "one_wire0", one_wire)
+    OneWireHandle::new(one_wire)
+        .mount(virtual_file_system, task, "one_wire0")
         .await
         .expect("Failed to mount the 1-Wire bus");
     header

@@ -125,6 +125,7 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
         users_manager,
         time_manager,
         storage::mount(drive).map_err(|e| e.to_string())?,
+        1,
     )
     .map_err(|e| e.to_string())?;
     virtual_file_system::hierarchy::create_default_hierarchy(&vfs, task)

@@ -2,9 +2,9 @@
 //!
 //! [`EspI2s`] implements `peripherals::i2s::I2sController` for one I2S
 //! transmitter in the controller role. The firmware mounts it at
-//! `/devices/i2s/<name>` with `drivers_peripherals::i2s::mount_i2s`. Receive and the target role are not supported:
-//! esp-hal 1.3 has no I2S target driver, and receive is follow-up work
-//! (platforms#521).
+//! `/devices/i2s/<name>` with `drivers_peripherals::DeviceClass::mount`. Receive
+//! and the target role are not supported: esp-hal 1.3 has no I2S target driver,
+//! and receive is follow-up work (platforms#521).
 //!
 //! The transmit buffer is a circular ring of eight DMA descriptors in
 //! internal memory (`ring.rs`). The driver reserves it at start and frees it
@@ -52,8 +52,9 @@ use esp_hal::{
     peripherals::{I2S0, I2S1},
     time::Rate,
 };
+use io_error::Kind;
 pub use peripherals::i2s::Configuration;
-use peripherals::i2s::{Capabilities, Directions, Error, I2sController, Role, Standard, Status};
+use peripherals::i2s::{BUSY, Capabilities, Directions, I2sController, Role, Standard, Status};
 use task::{
     Manager, TaskIdentifier,
     power::{LockClass, SleepLock},
@@ -159,7 +160,7 @@ impl State {
 
     /// Starts the DMA at the oldest full descriptor when the ring holds
     /// `START_DESCRIPTORS` of them.
-    fn start_transfer(&mut self) -> Result<(), Error> {
+    fn start_transfer(&mut self) -> Result<(), Kind> {
         let (Transmit::Idle(_), Some(ring)) = (&self.transmit, &self.ring) else {
             return Ok(());
         };
@@ -172,7 +173,7 @@ impl State {
         if !self.port.update_transmitter() {
             #[cfg(feature = "i2s-diagnostics")]
             diagnostics::count(&diagnostics::START_FAILURES, 1);
-            return Err(Error::Other);
+            return Err(Kind::InputOutput);
         }
         let buffer = ring.transfer_from(first);
         let Transmit::Idle(transmitter) = mem::replace(&mut self.transmit, Transmit::Failed) else {
@@ -191,7 +192,7 @@ impl State {
                 #[cfg(feature = "i2s-diagnostics")]
                 diagnostics::count(&diagnostics::START_FAILURES, 1);
                 self.transmit = Transmit::Idle(transmitter);
-                Err(Error::Other)
+                Err(Kind::InputOutput)
             }
         }
     }
@@ -242,20 +243,20 @@ impl State {
 
     /// Takes the ring for a write, with the write position and the size of
     /// one descriptor.
-    fn take_ring(&mut self) -> Result<(Ring, usize, usize), Error> {
+    fn take_ring(&mut self) -> Result<(Ring, usize, usize), Kind> {
         // Retry a start that failed after an underrun, also with a full ring.
         self.check_underrun();
         self.start_transfer()?;
         if !self.running() {
-            return Err(Error::NotStarted);
+            return Err(Kind::InvalidState);
         }
-        let ring = self.ring.take().ok_or(Error::NotStarted)?;
+        let ring = self.ring.take().ok_or(Kind::InvalidState)?;
         Ok((ring, self.position, self.descriptor_bytes()))
     }
 
     /// Gives back the ring of `take_ring` after a write of `total` bytes, and
     /// starts the DMA if it can.
-    fn return_ring(&mut self, ring: Ring, position: usize, total: usize) -> Result<usize, Error> {
+    fn return_ring(&mut self, ring: Ring, position: usize, total: usize) -> Result<usize, Kind> {
         self.ring = Some(ring);
         self.position = position;
         // The DMA can run out while the write copies.
@@ -266,12 +267,12 @@ impl State {
 
     /// Starts the stream with `ring`, which the caller reserved outside the
     /// critical section.
-    fn start(&mut self, ring: Ring) -> Result<(), Error> {
+    fn start(&mut self, ring: Ring) -> Result<(), Kind> {
         let transmitter = match mem::replace(&mut self.transmit, Transmit::Failed) {
             Transmit::Stopped(transmitter) => transmitter,
             other => {
                 self.transmit = other;
-                return Err(Error::Busy);
+                return Err(BUSY);
             }
         };
         self.ring = Some(ring);
@@ -325,9 +326,9 @@ impl Shared {
 /// Converts a configuration to the esp-hal transmitter configuration.
 /// Returns `Unsupported` when the transmitter cannot produce the exact
 /// sample rate (see `logic::bit_clock_divider`).
-fn unit_configuration(configuration: &Configuration) -> Result<UnitConfig, Error> {
+fn unit_configuration(configuration: &Configuration) -> Result<UnitConfig, Kind> {
     if bit_clock_divider(configuration.slot_bits, configuration.channels).is_none() {
-        return Err(Error::Unsupported);
+        return Err(Kind::Unsupported);
     }
     let data_format = match (configuration.slot_bits, configuration.sample_bits) {
         (32, 32) => DataFormat::Data32Channel32,
@@ -337,7 +338,7 @@ fn unit_configuration(configuration: &Configuration) -> Result<UnitConfig, Error
         (16, 16) => DataFormat::Data16Channel16,
         (16, 8) => DataFormat::Data16Channel8,
         (8, 8) => DataFormat::Data8Channel8,
-        _ => return Err(Error::Unsupported),
+        _ => return Err(Kind::Unsupported),
     };
     let channels = match configuration.channels {
         1 => Channels::MONO,
@@ -358,7 +359,7 @@ fn unit_configuration(configuration: &Configuration) -> Result<UnitConfig, Error
 }
 
 /// The esp-hal configuration of `configuration`, for `I2s::new`.
-pub fn hardware_configuration(configuration: &Configuration) -> Result<TdmConfig, Error> {
+pub fn hardware_configuration(configuration: &Configuration) -> Result<TdmConfig, Kind> {
     let unit = unit_configuration(configuration)?;
     Ok(TdmConfig::new_tdm_philips()
         .with_tx_config(unit)
@@ -397,16 +398,16 @@ impl I2sController for EspI2s {
         self.shared.with(|state| state.configuration)
     }
 
-    fn configure(&mut self, configuration: Configuration) -> Result<(), Error> {
+    fn configure(&mut self, configuration: Configuration) -> Result<(), Kind> {
         self.capabilities().check(&configuration)?;
         let unit = unit_configuration(&configuration)?;
         self.shared.with(|state| {
             let Transmit::Stopped(transmitter) = &mut state.transmit else {
-                return Err(Error::Busy);
+                return Err(BUSY);
             };
             transmitter
                 .apply_config(&unit)
-                .map_err(|_| Error::Unsupported)?;
+                .map_err(|_| Kind::Unsupported)?;
             // Each start updates again and fails when the update fails.
             let _ = state.port.update_transmitter();
             state.configuration = configuration;
@@ -414,7 +415,7 @@ impl I2sController for EspI2s {
         })
     }
 
-    fn start(&mut self) -> Result<(), Error> {
+    fn start(&mut self) -> Result<(), Kind> {
         let (stopped, buffer_bytes) = self.shared.with(|state| {
             (
                 matches!(state.transmit, Transmit::Stopped(_)),
@@ -422,14 +423,14 @@ impl I2sController for EspI2s {
             )
         });
         if !stopped {
-            return Err(Error::Busy);
+            return Err(BUSY);
         }
         // Allocate outside the critical section, which masks interrupts.
         let ring = Ring::new(buffer_bytes)?;
         self.shared.with(|state| state.start(ring))
     }
 
-    fn stop(&mut self) -> Result<(), Error> {
+    fn stop(&mut self) -> Result<(), Kind> {
         self.shared.with(State::stop);
         self.shared.notify();
         Ok(())
@@ -471,7 +472,7 @@ impl I2sController for EspI2s {
         0
     }
 
-    fn write_with(&mut self, fill: &mut dyn FnMut(&mut [u8]) -> usize) -> Result<usize, Error> {
+    fn write_with(&mut self, fill: &mut dyn FnMut(&mut [u8]) -> usize) -> Result<usize, Kind> {
         // Copy outside the critical section, which masks interrupts. A ring
         // holds up to 32,640 bytes, and the source can be in PSRAM
         // (platforms#551). `&mut self` excludes a stop or a second write.
@@ -489,8 +490,8 @@ impl I2sController for EspI2s {
         result
     }
 
-    fn read_with(&mut self, _drain: &mut dyn FnMut(&[u8]) -> usize) -> Result<usize, Error> {
-        Err(Error::NotStarted)
+    fn read_with(&mut self, _drain: &mut dyn FnMut(&[u8]) -> usize) -> Result<usize, Kind> {
+        Err(Kind::InvalidState)
     }
 
     fn set_readiness_callback(&mut self, callback: fn()) {
@@ -537,7 +538,7 @@ pub struct Node {
 
 impl EspI2s {
     /// Takes the transmitter of `node` and starts the task that signals free
-    /// space. Mount the result with `drivers_peripherals::i2s::mount_i2s`.
+    /// space. Mount the result with `drivers_peripherals::DeviceClass::mount`.
     pub async fn new(
         node: Node,
         tasks: &'static Manager,

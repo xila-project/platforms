@@ -23,7 +23,7 @@ async fn owned_model_runs_through_mounted_vfs_device() {
     let disk = MemoryDevice::<512>::new_static(512 * 1024);
     little_fs::FileSystem::format(disk, little_fs::Options::new(256)).unwrap();
     let fs = little_fs::FileSystem::new(disk, little_fs::Options::new(256)).unwrap();
-    let vfs = virtual_file_system::initialize(tasks, users, time, fs).unwrap();
+    let vfs = virtual_file_system::initialize(tasks, users, time, fs, 1).unwrap();
     let bytes = include_bytes!("fixtures/classifier.tflite");
     let mut model = nanoglia::core::Block::new_zeroed(bytes.len(), nanoglia::Global).unwrap();
     model.as_mut_slice().copy_from_slice(bytes);
@@ -68,7 +68,7 @@ async fn loader_device_loads_model_in_chunks_and_runs_inference() {
     let disk = MemoryDevice::<512>::new_static(512 * 1024);
     little_fs::FileSystem::format(disk, little_fs::Options::new(256)).unwrap();
     let fs = little_fs::FileSystem::new(disk, little_fs::Options::new(256)).unwrap();
-    let vfs = virtual_file_system::initialize(tasks, users, time, fs).unwrap();
+    let vfs = virtual_file_system::initialize(tasks, users, time, fs, 1).unwrap();
 
     let fixture = include_bytes!("fixtures/classifier.tflite");
 
@@ -211,7 +211,7 @@ async fn backend_information_node_lists_backends_and_is_read_only() {
     let disk = MemoryDevice::<512>::new_static(512 * 1024);
     little_fs::FileSystem::format(disk, little_fs::Options::new(256)).unwrap();
     let fs = little_fs::FileSystem::new(disk, little_fs::Options::new(256)).unwrap();
-    let vfs = virtual_file_system::initialize(tasks, users, time, fs).unwrap();
+    let vfs = virtual_file_system::initialize(tasks, users, time, fs, 1).unwrap();
     drivers_shared::devices::neural_network::mount_backend_information(&vfs, task, "/backend")
         .await
         .unwrap();

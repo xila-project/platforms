@@ -375,6 +375,7 @@ async fn run_runtime(
     let root = startup::mount_disk(&config.disk, drive)?;
 
     let vfs = startup::initialize_file_system(task_manager, users_manager, time_manager, root)
+        .await
         .map_err(|error| format!("cannot initialize VFS: {error:?}"))?;
     let task = task_manager.get_current_task_identifier().await;
     startup::mount_device_file_system(vfs, task)
