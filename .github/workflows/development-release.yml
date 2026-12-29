@@ -130,6 +130,10 @@ jobs:
         run: mise run release:elf ${{ matrix.board }}
       - name: "Build | Component inventory of the board images"
         run: mise run release:inventory ${{ matrix.board }}
+      # One file for all boards of the release, so only one board bundle holds it.
+      - name: "Build | Release record"
+        if: matrix.board == 'nano-33-ble'
+        run: mise run release:record target/board-release/nano-33-ble/release.json
       - name: "Report | Upload the board bundle"
         uses: actions/upload-artifact@v7
         with:

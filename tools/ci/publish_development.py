@@ -20,6 +20,8 @@ ESPRESSIF_BOARDS = (
 BOARDS = ("nano-33-ble", *ESPRESSIF_BOARDS)
 # The digest list of the pre-release, in the format of `sha256sum`.
 CHECKSUM_FILE = "SHA256SUMS"
+# The record for all boards of the release (decision 0119).
+RELEASE_RECORD = "release.json"
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 
 
@@ -40,6 +42,11 @@ def board_file_names():
     for board in ESPRESSIF_BOARDS:
         names.add(f"{board}-bootloader.bin")
     return names
+
+
+def bundle_file_names():
+    """The files of the boards and the release record."""
+    return board_file_names() | {RELEASE_RECORD}
 
 
 def development_tag(commit, now=None):
@@ -115,7 +122,14 @@ def release_notes(tag, commit):
         "Each `<board>.cdx.json` file is a CycloneDX component inventory of the images of "
         "that board. Each `<board>.licenses.txt` file holds the license and notice texts "
         "of those components, from their sources or their upstream projects, and names the "
-        "components without one. "
+        "components without one.\n\n"
+        f"`{RELEASE_RECORD}` holds the number of the storage formats of all boards of this "
+        "pre-release. A firmware can read the storage of another release if both releases have "
+        "the same `storage-format`. An equal number is not sufficient for a firmware update: "
+        "the partition layout must fit too. If the numbers are different, the firmware of one "
+        "release cannot read the storage of the other one. Xila can then fail to start after a "
+        "firmware update, so do a full installation. A release without this file has an unknown "
+        "number. Do not assume that its storage is compatible.\n\n"
         f"`{CHECKSUM_FILE}` holds the SHA-256 digest of every other file.\n"
     )
 
@@ -131,7 +145,7 @@ def checksums(directory, files):
 
 def check_bundle(directory):
     found = {path.name for path in Path(directory).iterdir() if path.is_file()}
-    expected = board_file_names()
+    expected = bundle_file_names()
     missing = sorted(expected - found)
     extra = sorted(found - expected)
     if missing or extra:

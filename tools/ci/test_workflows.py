@@ -1054,6 +1054,7 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             'mise run release:nano-33-ble',
             'mise run release:elf nano-33-ble --output target/elf',
             'mise run release:inventory nano-33-ble --output target/inventory',
+            'mise run release:record target/release-record/release.json',
             'mise run ci:size-base nano-33-ble target/size-base',
             'mise run ci:size-report nano-33-ble --base target/size-base',
             'mise run ci:copied-asynchronous-bodies nano-33-ble',
@@ -1106,6 +1107,28 @@ class PlatformWorkflowPolicy(unittest.TestCase):
                 commands.index('mise run ${{ matrix.task }}'),
                 commands.index(f'mise run release:{kind} ${{{{ matrix.board }}}}'),
             )
+
+    def test_development_release_has_one_release_record(self):
+        # The publisher refuses a bundle without the file, but only after all
+        # builds and the emulator boot.
+        build = yaml.safe_load(
+            read('.github/workflows/development-release.yml'))['jobs']['build']
+        steps = build['steps']
+        index, = [index for index, step in enumerate(steps)
+                  if 'release:record' in step.get('run', '')]
+        # One bundle holds the file: the publisher merges the bundles of all boards.
+        self.assertEqual(steps[index]['if'], "matrix.board == 'nano-33-ble'")
+        self.assertEqual(steps[index]['run'],
+                         'mise run release:record target/board-release/nano-33-ble/release.json')
+        self.assertNotIn('continue-on-error', steps[index])
+        self.assertIn('nano-33-ble', [entry['board'] for entry in build['strategy']['matrix']['include']])
+        # The upload takes the directory of the bundle, so the file must be there.
+        task, = [number for number, step in enumerate(steps)
+                 if step.get('run') == 'mise run ${{ matrix.task }}']
+        upload, = [number for number, step in enumerate(steps)
+                   if step.get('with', {}).get('path') == 'target/board-release/${{ matrix.board }}/']
+        self.assertLess(task, index)
+        self.assertLess(index, upload)
 
     def test_development_release_workflow_policies(self):
         workflow = yaml.safe_load(read('.github/workflows/development-release.yml'))

@@ -132,6 +132,15 @@ jobs:
             target/inventory/nano-33-ble.cdx.json
             target/inventory/nano-33-ble.licenses.txt
           if-no-files-found: error
+      # One file for all boards of the release.
+      - name: "Build | Release record"
+        run: mise run release:record target/release-record/release.json
+      - name: "Report | Upload the release record"
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-record
+          path: target/release-record/release.json
+          if-no-files-found: error
       - name: "Report | Download the base branch size report"
         env:
           GH_TOKEN: ${{ github.token }}

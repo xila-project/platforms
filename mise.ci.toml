@@ -344,6 +344,10 @@ if ! LC_ALL=C grep -qFf trust/anchor-publisher.public target/espressif-emulator/
 fi
 '''
 
+[tasks."release:record"]
+description = "Write release.json, the record for all boards of a release, with the storage format number of the locked Core (argument: OUTPUT_FILE)"
+run = "cargo run --locked -p xila-prepare-applications --bin xila-release-record --"
+
 [tasks."release:development-publish"]
 description = "Publish the combined board bundle of XILA_DEVELOPMENT_DIRECTORY as an immutable development pre-release of XILA_DEVELOPMENT_COMMIT"
 tools.uv = "{{ vars.uv_version }}"
