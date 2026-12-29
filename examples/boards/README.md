@@ -1298,8 +1298,8 @@ The feature is off by default. These release files enable it:
 | WT32-SC01 Plus | The package catalog of the website ([decision 0061](../../documentation/decisions/0061-console-file-transfer-in-plus-images.md)) |
 | WT32-SC01, ESP32 generic, ESP32-S3 generic, ESP32-C6 generic | The image has no other way to receive a package ([decision 0088](../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)) |
 
-The image with the feature still refuses a transfer until root enables it on
-the board:
+The image with the feature still refuses a transfer until a member of the
+`sudo` group enables it on the board:
 
 ```text
 sudo transfer enable
@@ -1318,6 +1318,23 @@ A direct `cargo build` leaves them out.
 The layout is the one for which the firmware was built. The partition table on
 the board can be different, because a release update file keeps the old table. A
 host must read the table from the flash before it writes.
+
+A program on the computer can also start a session at the login prompt, without
+a shell, and sign in there
+([Applications decision 0104](https://github.com/xila-project/applications/blob/main/documentation/decisions/0104-sign-in-at-the-login-prompt-with-frames.md)).
+A person with access to the USB cable has these possibilities:
+
+- Before the sign-in: read the board name, the versions, the flash layout and the
+  language, try a password, and create the first account of a board that has no
+  account. A refused password takes one second, and the retry limit of the login
+  applies. The limit is in RAM, thus a restart of the board clears it.
+- After the sign-in of a member of `sudo`: enable the transfer, then read, write,
+  remove and run files as root. Another user can only list and read the files
+  that their account can read.
+
+The console shows no login prompt during such a session. The session ends on
+Control+C. It also ends after 60 seconds without a request before the sign-in, and
+after 10 seconds without a request afterwards.
 
 The Espressif console holds 256 input bytes. A host therefore sends at most
 176 file bytes in one frame.
