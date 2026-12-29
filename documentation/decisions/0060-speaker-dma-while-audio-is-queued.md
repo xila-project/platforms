@@ -8,7 +8,7 @@
 
 ## Context
 
-[Record 0051](0051-speaker-dma-on-demand.md) reserved the DMA storage on the
+Record 0051 (2026-12-08, [platforms#395](https://github.com/xila-project/platforms/issues/395)) reserved the DMA storage on the
 first open of a playback stream. It freed the storage after the last stream
 closed and playback drained. While a stream was open, the output task kept the
 I2S DMA running. It mixed one 256-frame block for each descriptor, about 190
@@ -84,4 +84,4 @@ not measured.
 
 - https://github.com/xila-project/applications/issues/509
 - https://github.com/xila-project/core/pull/1244
-- [0051. Allocate speaker DMA on demand](0051-speaker-dma-on-demand.md)
+- 0051. Allocate speaker DMA on demand (superseded by 0060; see the index)

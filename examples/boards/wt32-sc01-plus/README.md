@@ -807,7 +807,7 @@ Design decisions that concern this crate:
 - [0027.  The WT32-SC01 Plus mounts the WebAssembly runner](../../../documentation/decisions/0027-wasm-runner-espressif-boards.md)
 - [0028.  WT32-SC01 Plus clocks: 240 MHz CPU and 80 MHz memories](../../../documentation/decisions/0028-wt32-sc01-plus-clocks.md)
 - [0031.  microSD card support on the WT32-SC01 Plus](../../../documentation/decisions/0031-microsd-wt32-sc01-plus.md)
-- [0034.  Wasm memory growth allowance is set per board](../../../documentation/decisions/0034-wasm-memory-allowance.md)
+- 0034. Wasm memory growth allowance is set per board (superseded by 0043; see the index)
 - [0035.  mold linker for host Linux builds](../../../documentation/decisions/0035-mold-linker.md)
 - [0048. Use compact software SHA-2 on Espressif targets](../../../documentation/decisions/0048-compact-sha2-on-espressif.md)
 - [0050.  Remap source paths with stable compiler flags](../../../documentation/decisions/0050-stable-source-path-remapping.md)

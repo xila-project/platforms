@@ -8,7 +8,7 @@
 
 ## Context
 
-Decision 0049 pins esp-hal 1.2.3 and takes `xtensa-lx` and `xtensa-lx-rt` from a
+Decision 0049 (2026-12-10, [platforms#414](https://github.com/xila-project/platforms/pull/414): with Rust 1.100, Core update and esp-hal 1.2.3, WT32-SC01 was 23,616 B smaller in flash and 6,968 B smaller in static RAM; `.rodata..Lswitch.table.*` fell from 19,755 to 12,734 B) pins esp-hal 1.2.3 and takes `xtensa-lx` and `xtensa-lx-rt` from a
 git tag, because the crates.io release of `xtensa-lx-rt` 0.23.0 does not reach
 `main` with Rust 1.99 and later. esp-hal 1.3.0 accepts `xtensa-lx-rt` 0.24.0,
 which has the fix. esp-hal 1.3 also adds `ESP_HAL_CONFIG_PLACE_WIFI_FAST_PATH_IN_FLASH`
