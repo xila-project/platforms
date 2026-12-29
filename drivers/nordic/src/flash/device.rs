@@ -14,9 +14,8 @@ use io_error::{Kind, Result};
 use shared::AnyByLayout;
 
 use super::logic::{
-    FLASH_SIZE, PAGE_SIZE, WordAlignedWrite, can_program_without_erase, fill_with_pattern,
-    is_all_byte, merge_page, plan_word_aligned_write, validate_access_range,
-    validate_partition_range,
+    FLASH_SIZE, PAGE_SIZE, WordAlignedWrite, can_program_without_erase, is_all_byte, merge_page,
+    plan_word_aligned_write, validate_access_range, validate_partition_range,
 };
 
 struct FlashInner {
@@ -164,125 +163,6 @@ impl DirectBaseOperations for InternalFlashDevice {
             }
 
             Ok(buffer.len())
-        })
-    }
-
-    fn write_pattern(
-        &self,
-        _cx: &mut core::task::Context<'_>,
-        pattern: &[u8],
-        count: usize,
-        absolute_position: Size,
-    ) -> Poll<Result<usize>> {
-        file_system::ready(|| {
-            let total_bytes = pattern
-                .len()
-                .checked_mul(count)
-                .ok_or(Kind::InvalidArgument)?;
-            validate_access_range(absolute_position, total_bytes, self.length)?;
-            if total_bytes == 0 {
-                return Ok(0);
-            }
-
-            let mut inner_guard = self.inner.try_get()?;
-            let FlashInner { nvmc, page_buffer } = &mut *inner_guard;
-            let mut current_pos = absolute_position;
-            let mut remaining = total_bytes;
-
-            while remaining > 0 {
-                let page_idx = (current_pos as usize) / PAGE_SIZE;
-                let page_start_rel = page_idx * PAGE_SIZE;
-                let offset_in_page = (current_pos as usize) - page_start_rel;
-                let page_len = min(remaining, PAGE_SIZE - offset_in_page);
-                let page_flash_addr = self.start_address + page_start_rel;
-                let pattern_offset = ((current_pos - absolute_position) as usize) % pattern.len();
-
-                // Whole-page fast path
-                if offset_in_page == 0 && page_len == PAGE_SIZE {
-                    if is_all_byte(pattern, 0xFF) {
-                        nvmc.read(page_flash_addr as u32, page_buffer)
-                            .map_err(|_| Kind::InputOutput)?;
-                        if !is_all_byte(page_buffer, 0xFF) {
-                            nvmc.erase(
-                                page_flash_addr as u32,
-                                (page_flash_addr + PAGE_SIZE) as u32,
-                            )
-                            .map_err(|_| Kind::InputOutput)?;
-                        }
-                    } else if is_all_byte(pattern, 0x00) {
-                        page_buffer.fill(0x00);
-                        nvmc.write(page_flash_addr as u32, page_buffer)
-                            .map_err(|_| Kind::InputOutput)?;
-                    } else {
-                        fill_with_pattern(page_buffer, pattern, pattern_offset);
-                        let can_program = {
-                            let flash_slice = unsafe {
-                                core::slice::from_raw_parts(page_flash_addr as *const u8, PAGE_SIZE)
-                            };
-                            can_program_without_erase(flash_slice, page_buffer)
-                        };
-
-                        if can_program {
-                            nvmc.write(page_flash_addr as u32, page_buffer)
-                                .map_err(|_| Kind::InputOutput)?;
-                        } else {
-                            nvmc.erase(
-                                page_flash_addr as u32,
-                                (page_flash_addr + PAGE_SIZE) as u32,
-                            )
-                            .map_err(|_| Kind::InputOutput)?;
-                            if !is_all_byte(page_buffer, 0xFF) {
-                                nvmc.write(page_flash_addr as u32, page_buffer)
-                                    .map_err(|_| Kind::InputOutput)?;
-                            }
-                        }
-                    }
-                } else {
-                    // Partial page write_pattern
-                    nvmc.read(page_flash_addr as u32, page_buffer)
-                        .map_err(|_| Kind::InputOutput)?;
-
-                    let can_program = (0..page_len).all(|i| {
-                        let new_byte = pattern[(pattern_offset + i) % pattern.len()];
-                        let old_byte = page_buffer[offset_in_page + i];
-                        (old_byte & new_byte) == new_byte
-                    });
-
-                    if can_program {
-                        let start_addr = page_flash_addr + offset_in_page;
-                        let start_word = start_addr & !3;
-                        let end_word = (start_addr + page_len + 3) & !3;
-                        for w_addr in (start_word..end_word).step_by(4) {
-                            let mut word = [0xFFu8; 4];
-                            for (byte_idx, byte) in word.iter_mut().enumerate() {
-                                let curr_addr = w_addr + byte_idx;
-                                if curr_addr >= start_addr && curr_addr < start_addr + page_len {
-                                    let offset_in_write = curr_addr - start_addr;
-                                    *byte =
-                                        pattern[(pattern_offset + offset_in_write) % pattern.len()];
-                                }
-                            }
-                            nvmc.write(w_addr as u32, &word)
-                                .map_err(|_| Kind::InputOutput)?;
-                        }
-                    } else {
-                        fill_with_pattern(
-                            &mut page_buffer[offset_in_page..offset_in_page + page_len],
-                            pattern,
-                            pattern_offset,
-                        );
-                        nvmc.erase(page_flash_addr as u32, (page_flash_addr + PAGE_SIZE) as u32)
-                            .map_err(|_| Kind::InputOutput)?;
-                        nvmc.write(page_flash_addr as u32, page_buffer)
-                            .map_err(|_| Kind::InputOutput)?;
-                    }
-                }
-
-                current_pos += page_len as u64;
-                remaining -= page_len;
-            }
-
-            Ok(total_bytes)
         })
     }
 

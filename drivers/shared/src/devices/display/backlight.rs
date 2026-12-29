@@ -100,38 +100,6 @@ impl<Backlight: SetDutyCycle + Send> DirectBaseOperations for BacklightScreenDev
         }
     }
 
-    fn read_until(
-        &self,
-        context: &mut Context<'_>,
-        buffer: &mut [u8],
-        absolute_position: Size,
-        delimiter: &[u8],
-    ) -> Poll<Result<usize>> {
-        self.screen
-            .read_until(context, buffer, absolute_position, delimiter)
-    }
-
-    fn write_pattern(
-        &self,
-        context: &mut Context<'_>,
-        pattern: &[u8],
-        count: usize,
-        absolute_position: Size,
-    ) -> Poll<Result<usize>> {
-        self.screen
-            .write_pattern(context, pattern, count, absolute_position)
-    }
-
-    fn write_vectored(
-        &self,
-        context: &mut Context<'_>,
-        buffers: &[&[u8]],
-        absolute_position: Size,
-    ) -> Poll<Result<usize>> {
-        self.screen
-            .write_vectored(context, buffers, absolute_position)
-    }
-
     fn cancel_operation(&self, operation: Operation) {
         self.screen.cancel_operation(operation)
     }

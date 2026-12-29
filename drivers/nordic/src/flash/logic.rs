@@ -56,17 +56,6 @@ pub fn merge_page(page_buffer: &mut [u8; PAGE_SIZE], offset_in_page: usize, data
     page_buffer[offset_in_page..end].copy_from_slice(data);
 }
 
-/// Fill `buffer` by repeating `pattern` starting from `pattern_offset`.
-pub fn fill_with_pattern(buffer: &mut [u8], pattern: &[u8], mut pattern_offset: usize) {
-    if pattern.is_empty() || buffer.is_empty() {
-        return;
-    }
-    for byte in buffer.iter_mut() {
-        *byte = pattern[pattern_offset];
-        pattern_offset = (pattern_offset + 1) % pattern.len();
-    }
-}
-
 /// Check if every byte in `data` equals `target`.
 pub fn is_all_byte(data: &[u8], target: u8) -> bool {
     data.iter().all(|&b| b == target)
@@ -240,17 +229,6 @@ mod tests {
         assert_eq!(&buffer[9..15], &[0xFF, 1, 2, 3, 4, 0xFF]);
         assert_eq!(buffer[0], 0xFF);
         assert_eq!(buffer[PAGE_SIZE - 1], 0xFF);
-    }
-
-    #[test]
-    fn test_fill_with_pattern() {
-        let mut buf = [0u8; 10];
-        fill_with_pattern(&mut buf, &[1, 2, 3], 0);
-        assert_eq!(&buf, &[1, 2, 3, 1, 2, 3, 1, 2, 3, 1]);
-
-        let mut buf2 = [0u8; 5];
-        fill_with_pattern(&mut buf2, &[1, 2, 3], 1);
-        assert_eq!(&buf2, &[2, 3, 1, 2, 3]);
     }
 
     #[test]
