@@ -16,9 +16,8 @@ use core::task::Poll;
 use embassy_rp::Peri;
 use embassy_rp::pac;
 use embassy_rp::peripherals::TRNG;
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use file_system::{
-    DirectBaseOperations, DirectCharacterDevice, MountOperations, Size, mount::MutexMountWrapper,
+    DirectBaseOperations, DirectCharacterDevice, MountOperations, Size, mount::MountCell,
 };
 use io_error::{Kind, Result};
 
@@ -129,7 +128,7 @@ fn fill(buffer: &mut [u8]) -> Result<()> {
 
 /// Hardware random number generator character device of the RP2350.
 pub struct RandomDevice {
-    inner: MutexMountWrapper<CriticalSectionRawMutex, Peri<'static, TRNG>>,
+    inner: MountCell<Peri<'static, TRNG>>,
 }
 
 impl RandomDevice {
@@ -141,7 +140,7 @@ impl RandomDevice {
     pub fn new(peripheral: Peri<'static, TRNG>) -> Self {
         configure();
         Self {
-            inner: MutexMountWrapper::new_mounted(peripheral),
+            inner: MountCell::new(peripheral),
         }
     }
 }

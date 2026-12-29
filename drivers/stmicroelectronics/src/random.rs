@@ -3,9 +3,8 @@
 use core::{cmp::min, task::Poll};
 
 use embassy_stm32::{Peri, pac, peripherals::RNG, rcc};
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use file_system::{
-    DirectBaseOperations, DirectCharacterDevice, MountOperations, Size, mount::MutexMountWrapper,
+    DirectBaseOperations, DirectCharacterDevice, MountOperations, Size, mount::MountCell,
 };
 use io_error::{Kind, Result};
 
@@ -65,7 +64,7 @@ fn fill(buffer: &mut [u8]) -> Result<()> {
 ///
 /// The RNG needs its 48 MHz clock: without it, a read fails.
 pub struct RandomDevice {
-    inner: MutexMountWrapper<CriticalSectionRawMutex, Peri<'static, RNG>>,
+    inner: MountCell<Peri<'static, RNG>>,
 }
 
 impl RandomDevice {
@@ -76,7 +75,7 @@ impl RandomDevice {
         rcc::enable_and_reset::<RNG>();
         restart();
         Self {
-            inner: MutexMountWrapper::new_mounted(peripheral),
+            inner: MountCell::new(peripheral),
         }
     }
 }

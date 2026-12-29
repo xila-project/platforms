@@ -3,13 +3,12 @@ use core::task::Poll;
 use embassy_nrf::Peri;
 use embassy_nrf::nvmc::Nvmc;
 use embassy_nrf::peripherals::NVMC;
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embedded_storage::nor_flash::{NorFlash, ReadNorFlash};
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectBlockDevice,
     MountOperations, Size,
     block_device::{ERASE, GET_BLOCK_COUNT, GET_BLOCK_SIZE},
-    mount::MutexMountWrapper,
+    mount::MountCell,
 };
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
@@ -55,7 +54,7 @@ fn write_nvmc_word_aligned(nvmc: &mut Nvmc<'static>, address: usize, data: &[u8]
 pub struct InternalFlashDevice {
     start_address: usize,
     length: usize,
-    inner: MutexMountWrapper<CriticalSectionRawMutex, FlashInner>,
+    inner: MountCell<FlashInner>,
 }
 
 impl InternalFlashDevice {
@@ -68,7 +67,7 @@ impl InternalFlashDevice {
         Ok(Self {
             start_address,
             length,
-            inner: MutexMountWrapper::new_mounted(FlashInner {
+            inner: MountCell::new(FlashInner {
                 nvmc: Nvmc::new(nvmc),
                 page_buffer: [0xFFu8; PAGE_SIZE],
             }),

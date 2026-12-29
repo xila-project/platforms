@@ -32,7 +32,6 @@ embassy-rp = { version = "0.10", default-features = false, features = [
   # Register access for the TRNG driver (`random.rs`).
   "unstable-pac",
 ] }
-embassy-sync = { workspace = true }
 embassy-time = { workspace = true, optional = true }
 file_system = { workspace = true }
 io_error.workspace = true
