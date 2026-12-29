@@ -385,6 +385,11 @@ c_flags=
 # The Montserrat sizes of the 3.5 inch panel of the WT32 boards (165 dots per
 # inch). The default sizes of Core, 10, 14, 18 and 28, are for a lower density.
 wt32_font_sizes=12,16,20,28
+# The network stack of the WT32 boards remembers 32 neighbors, not 8. With more
+# active hosts than entries, a connection can wait for more than one second. One
+# entry uses 40 bytes of the heap, and these boards have PSRAM
+# (xila-project/core#1683).
+wt32_neighbor_count=32
 # rustup selects the toolchain (toolchain_cargo): the mise Cargo wrapper is
 # host-only.
 build_args=("$cargo_command" --locked -p "$package" --profile release-embedded "$@")
@@ -409,6 +414,7 @@ case "$board" in
         # Include the board's instruction RAM placement for WAMR.
         export ESP_HAL_CONFIG_USE_RWTEXT_LD_HOOK=true
         export XILA_FONT_SIZES="${XILA_FONT_SIZES:-$wt32_font_sizes}"
+        export SMOLTCP_IFACE_NEIGHBOR_CACHE_COUNT=$wt32_neighbor_count
         if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
             esp32_radio_build
         fi
@@ -468,6 +474,7 @@ case "$board" in
         flash_frequency_arguments=(--flash-freq 80mhz)
         flash_size=16mb
         export XILA_FONT_SIZES="${XILA_FONT_SIZES:-$wt32_font_sizes}"
+        export SMOLTCP_IFACE_NEIGHBOR_CACHE_COUNT=$wt32_neighbor_count
         # The board adds its PSRAM to the heap, so no atomic operation may use
         # the compare-and-set instruction on it. Apply -s32c1i through the
         # profile so xtensa-lx-rt can preserve SCOMPARE1 for the precompiled
