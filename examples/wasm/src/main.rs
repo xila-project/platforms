@@ -308,30 +308,12 @@ async fn main(task_manager: &'static xila::task::Manager) {
     graphics::appearance::restore_appearance(graphics_manager, virtual_file_system, task).await;
 
     #[cfg(feature = "neural-network")]
-    {
-        virtual_file_system::hierarchy::ignore_already_exists_error(
-            virtual_file_system
-                .create_directory(task, &"/devices/nn")
-                .await,
-        )
-        .expect("Failed to create NN device directory");
-        drivers_shared::devices::neural_network::mount_loader(
-            virtual_file_system,
-            task,
-            "/devices/nn/cpu",
-            drivers_shared::devices::neural_network::Target::Cpu,
-            CPU_NN_LOADER_MAXIMUM_MODEL_SIZE,
-        )
-        .await
-        .expect("Failed to mount CPU neural network loader");
-        drivers_shared::devices::neural_network::mount_backend_information(
-            virtual_file_system,
-            task,
-            "/devices/nn/backend",
-        )
-        .await
-        .expect("Failed to mount neural network backend information");
-    }
+    drivers_shared::devices::neural_network::mount_processor_devices(
+        virtual_file_system,
+        task,
+        CPU_NN_LOADER_MAXIMUM_MODEL_SIZE,
+    )
+    .await;
 
     #[cfg(feature = "virtual-gpio")]
     drivers_shared::devices::virtual_gpio::mount(virtual_file_system, task)

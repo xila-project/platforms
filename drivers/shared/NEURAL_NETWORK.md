@@ -19,8 +19,9 @@ let mut model = NanogliaModelBuffer::new_zeroed(model_size, Global)?;
 model_file.read_exact(model.as_mut_slice()).await?;
 nn::mount_owned_model(vfs, task, "/devices/nn/model", model, Target::Cpu).await?;
 
-// Or mount a dynamic runtime loader accepting models up to a maximum size.
-nn::mount_loader(vfs, task, "/devices/nn/cpu", Target::Cpu, maximum_model_size).await?;
+// Or mount the runtime loader of the processor, which accepts models up to a
+// maximum size, at `/devices/nn/cpu`, and the backend information node.
+nn::mount_processor_devices(vfs, task, maximum_model_size).await;
 ```
 
 `from_rom`, `from_owned_model`, and `from_loader` construct unmounted devices when the assembly needs
@@ -60,7 +61,7 @@ the code that nanoglia 0.4.0 released):
 
 ## Backend information node
 
-`mount_backend_information(vfs, task, "/devices/nn/backend")` registers a read-only text node that
+`mount_processor_devices` registers a read-only text node at `/devices/nn/backend`, which
 reports which kernel backends this build includes, fastest first and separated by commas, with no
 trailing newline: `esp-nn`, `cmsis-nn` and `kernels` (the portable Rust kernels), for example
 `cmsis-nn,kernels`. Writes fail with `Unsupported`. The list does not depend on a loaded model.

@@ -635,29 +635,13 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         const MAXIMUM_MODEL_SIZE: usize = 1024 * 1024;
         #[cfg(not(feature = "neural-network-language-model"))]
         const MAXIMUM_MODEL_SIZE: usize = 256 * 1024;
-        virtual_file_system::hierarchy::ignore_already_exists_error(
-            virtual_file_system
-                .create_directory(task, &"/devices/nn")
-                .await,
-        )
-        .expect("Failed to create neural network device directory");
         // Allocations of 4 KiB or more prefer PSRAM, including the model buffers and tensor arena.
-        drivers_shared::devices::neural_network::mount_loader(
+        drivers_shared::devices::neural_network::mount_processor_devices(
             virtual_file_system,
             task,
-            "/devices/nn/cpu",
-            drivers_shared::devices::neural_network::Target::Cpu,
             MAXIMUM_MODEL_SIZE,
         )
-        .await
-        .expect("Failed to mount CPU neural network loader");
-        drivers_shared::devices::neural_network::mount_backend_information(
-            virtual_file_system,
-            task,
-            "/devices/nn/backend",
-        )
-        .await
-        .expect("Failed to mount neural network backend information");
+        .await;
     }
 
     drivers_shared::standard_devices::mount_power_device(
