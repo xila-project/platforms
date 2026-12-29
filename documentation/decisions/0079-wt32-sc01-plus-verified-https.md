@@ -68,8 +68,8 @@ place. Remove the stack exception for the old verifier.
 ## Impact on the design priorities
 
 A build without the key, for example the image of a tagged release, has no
-TLS code: its ELF has no `rustls`, `webpki`, `HttpsClientDevice` or
-`network::tls` symbol. Its image differs from the image without the feature
+TLS code: its ELF has no `rustls`, `webpki` or `network::tls` symbol. Its
+image differs from the image without the feature
 by a few KiB in either direction. The sign depends on the inlining of
 link-time optimization: with the release profile the build without the key
 was 6,864 bytes smaller, and without debug information it was 12,736 bytes
