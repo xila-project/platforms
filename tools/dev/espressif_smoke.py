@@ -27,7 +27,7 @@ again.
 
 import argparse
 import asyncio
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 import hashlib
 import json
 import os
@@ -290,29 +290,47 @@ def stack_battery_files():
     }
 
 
-def inject_stack_battery(flash):
-    """Write the battery input files into the administrator home of the image."""
+@contextmanager
+def storage(chip, image, destination=None, mount=True):
+    """Yield the LittleFS of the storage partition of a flash image.
+
+    With a destination, the changes of the block are written to that image.
+    Without mount, a file system that does not mount is not formatted first.
+    """
     from littlefs import LittleFS, UserContext
 
-    data = bytearray(flash.read_bytes())
-    offset = ESP32_S3_STORAGE_OFFSET
-    if len(data) != offset + ESP32_S3_STORAGE_LENGTH:
-        raise SmokeError("ESP32-S3 emulator flash does not match the test partition layout")
-    storage = UserContext(buffer=data[offset:])
+    offset, length = STORAGE[chip]
+    data = bytearray(image.read_bytes())
+    if len(data) != offset + length:
+        name = chip.upper().replace("ESP32", "ESP32-")
+        raise SmokeError(f"{name} emulator flash does not match the test partition layout")
+    context = UserContext(buffer=data[offset:])
     filesystem = LittleFS(
-        context=storage, block_size=4096, block_count=ESP32_S3_STORAGE_LENGTH // 4096,
-        read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
+        context=context, block_size=4096, block_count=length // 4096,
+        read_size=256, prog_size=256, cache_size=256, lookahead_size=16, mount=mount,
     )
-    # The home directory carries the owner and group.
-    uid, gid = struct.unpack("<5Q3H2B", filesystem.getattr("/users/administrator", 1))[5:7]
-    for name, content in stack_battery_files().items():
-        path = f"/users/administrator/{name}"
-        with filesystem.open(path, "wb") as file:
-            file.write(content)
-        filesystem.setattr(path, 1, littlefs_attribute(0, uid, gid, 0o600, 1))
+    if not mount:
+        filesystem.mount()
+    yield filesystem
     filesystem.unmount()
-    data[offset:] = storage.buffer
-    flash.write_bytes(data)
+    if destination is not None:
+        data[offset:] = context.buffer
+        destination.write_bytes(data)
+
+
+def write_file(filesystem, path, contents, inode, owner, group, mode):
+    with filesystem.open(path, "wb") as file:
+        file.write(contents)
+    filesystem.setattr(path, 1, littlefs_attribute(inode, owner, group, mode, 1))
+
+
+def inject_stack_battery(flash):
+    """Write the battery input files into the administrator home of the image."""
+    with storage("esp32s3", flash, flash) as filesystem:
+        # The home directory carries the owner and group.
+        uid, gid = struct.unpack("<5Q3H2B", filesystem.getattr("/users/administrator", 1))[5:7]
+        for name, content in stack_battery_files().items():
+            write_file(filesystem, f"/users/administrator/{name}", content, 0, uid, gid, 0o600)
     print("Injected the hexdump stack battery files into the image", flush=True)
 
 
@@ -629,25 +647,14 @@ def run(chip, qemu, image, runs, expect_wifi_profile=False, stack_limit=0, batte
 
 
 WIFI_TEST_NAME = b"QEMU smoke fixture"
-ESP32_S3_STORAGE_OFFSET = 0x360000
-ESP32_S3_STORAGE_LENGTH = 0x0A0000
-ESP32_C6_STORAGE_OFFSET = 0x210000
-ESP32_C6_STORAGE_LENGTH = 0x1F0000
+# Offset and length of the storage partition in the test partition layouts.
+STORAGE = {"esp32s3": (0x360000, 0x0A0000), "esp32c6": (0x210000, 0x1F0000)}
 
 
 def check_crash_report(flash, crash_elf, log):
-    from littlefs import LittleFS, UserContext
-
-    data = flash.read_bytes()[ESP32_S3_STORAGE_OFFSET:]
-    filesystem = LittleFS(
-        context=UserContext(buffer=bytearray(data)),
-        block_size=4096, block_count=ESP32_S3_STORAGE_LENGTH // 4096,
-        read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
-        mount=False,
-    )
-    filesystem.mount()
-    with filesystem.open("/system/crashes/1-kernel.xcr", "rb") as stream:
-        record = stream.read()
+    with storage("esp32s3", flash, mount=False) as filesystem:
+        with filesystem.open("/system/crashes/1-kernel.xcr", "rb") as stream:
+            record = stream.read()
     if len(record) < 256 or record[:4] != b"XCR1":
         raise SmokeError("the imported crash header is missing")
     checksum, version, header_size, size = struct.unpack_from("<IHHI", record, 4)
@@ -682,26 +689,11 @@ def check_crash_report(flash, crash_elf, log):
 
 def add_wifi_profile(image, destination):
     """Install a valid, synthetic open-network profile into the first boot's LittleFS."""
-    from littlefs import LittleFS, UserContext
-
-    data = bytearray(image.read_bytes())
-    offset = ESP32_S3_STORAGE_OFFSET
-    if len(data) != offset + ESP32_S3_STORAGE_LENGTH:
-        raise SmokeError("ESP32-S3 emulator flash does not match the test partition layout")
-    storage = UserContext(buffer=data[offset:])
-    filesystem = LittleFS(
-        context=storage, block_size=4096, block_count=ESP32_S3_STORAGE_LENGTH // 4096,
-        read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
-    )
-    path = "/configuration/system/wifi.json"
     document = {"version": 1, "ssid": WIFI_TEST_NAME.decode(), "authentication": "open", "credential": ""}
-    with filesystem.open(path, "wb") as profile:
-        profile.write(json.dumps(document).encode())
-    # A regular file of root with the mode 0600.
-    filesystem.setattr(path, 1, littlefs_attribute(0x100000, 0, 0, 0o600, 1))
-    filesystem.unmount()
-    data[offset:] = storage.buffer
-    destination.write_bytes(data)
+    with storage("esp32s3", image, destination) as filesystem:
+        # A regular file of root with the mode 0600.
+        write_file(filesystem, "/configuration/system/wifi.json", json.dumps(document).encode(),
+                   0x100000, 0, 0, 0o600)
     return destination
 
 
@@ -721,24 +713,6 @@ def add_native_sdk_images(image, destination, sdk_image, refused_image):
     the PBKDF2-SHA256 password hash Core's authentication writes. The images
     go into the account's home, executable by its owner.
     """
-    from littlefs import LittleFS, UserContext
-
-    data = bytearray(image.read_bytes())
-    offset = ESP32_C6_STORAGE_OFFSET
-    length = ESP32_C6_STORAGE_LENGTH
-    if len(data) != offset + length:
-        raise SmokeError("ESP32-C6 emulator flash does not match the test partition layout")
-    storage = UserContext(buffer=data[offset:])
-    filesystem = LittleFS(
-        context=storage, block_size=4096, block_count=length // 4096,
-        read_size=256, prog_size=256, cache_size=256, lookahead_size=16,
-    )
-
-    def write(path, contents, inode, owner, group, mode):
-        with filesystem.open(path, "wb") as file:
-            file.write(contents)
-        filesystem.setattr(path, 1, littlefs_attribute(inode, owner, group, mode, 1))
-
     digest = hashlib.pbkdf2_hmac(
         "sha256", FIRST_PASSWORD, C6_SALT.encode(), C6_HASH_ROUNDS, 32
     ).hex()
@@ -752,26 +726,24 @@ def add_native_sdk_images(image, destination, sdk_image, refused_image):
         "hash": f"pbkdf2-sha256${C6_HASH_ROUNDS}${digest}",
         "salt": C6_SALT,
     }).encode()
-    write(f"/system/accounts/users/{C6_ACCOUNT}", user_record, 0x100001, 0, 0, 0o600)
-    write("/system/accounts/groups/sudo", json.dumps({
-        "identifier": C6_SUDO_GROUP_IDENTIFIER, "name": "sudo", "users": [C6_USER_IDENTIFIER],
-    }).encode(), 0x100002, 0, 0, 0o600)
-    write(f"/system/accounts/groups/{C6_ACCOUNT}", json.dumps({
-        "identifier": C6_USER_IDENTIFIER, "name": C6_ACCOUNT,
-        "users": [C6_USER_IDENTIFIER], "private": True,
-    }).encode(), 0x100003, 0, 0, 0o600)
-    home = f"/users/{C6_ACCOUNT}"
-    filesystem.mkdir(home)
-    filesystem.setattr(
-        home, 1, littlefs_attribute(0x100004, C6_USER_IDENTIFIER, C6_USER_IDENTIFIER, 0o755, 2)
-    )
-    write(C6_NATIVE_EXAMPLE, sdk_image.read_bytes(), 0x100005,
-          C6_USER_IDENTIFIER, C6_USER_IDENTIFIER, 0o755)
-    write(C6_NATIVE_REFUSED, refused_image.read_bytes(), 0x100006,
-          C6_USER_IDENTIFIER, C6_USER_IDENTIFIER, 0o755)
-    filesystem.unmount()
-    data[offset:] = storage.buffer
-    destination.write_bytes(data)
+    with storage("esp32c6", image, destination) as filesystem:
+        write_file(filesystem, f"/system/accounts/users/{C6_ACCOUNT}", user_record, 0x100001, 0, 0, 0o600)
+        write_file(filesystem, "/system/accounts/groups/sudo", json.dumps({
+            "identifier": C6_SUDO_GROUP_IDENTIFIER, "name": "sudo", "users": [C6_USER_IDENTIFIER],
+        }).encode(), 0x100002, 0, 0, 0o600)
+        write_file(filesystem, f"/system/accounts/groups/{C6_ACCOUNT}", json.dumps({
+            "identifier": C6_USER_IDENTIFIER, "name": C6_ACCOUNT,
+            "users": [C6_USER_IDENTIFIER], "private": True,
+        }).encode(), 0x100003, 0, 0, 0o600)
+        home = f"/users/{C6_ACCOUNT}"
+        filesystem.mkdir(home)
+        filesystem.setattr(
+            home, 1, littlefs_attribute(0x100004, C6_USER_IDENTIFIER, C6_USER_IDENTIFIER, 0o755, 2)
+        )
+        write_file(filesystem, C6_NATIVE_EXAMPLE, sdk_image.read_bytes(), 0x100005,
+                   C6_USER_IDENTIFIER, C6_USER_IDENTIFIER, 0o755)
+        write_file(filesystem, C6_NATIVE_REFUSED, refused_image.read_bytes(), 0x100006,
+                   C6_USER_IDENTIFIER, C6_USER_IDENTIFIER, 0o755)
     print(f"Installed the smoke account and the native SDK images into {destination}", flush=True)
     return destination
 
