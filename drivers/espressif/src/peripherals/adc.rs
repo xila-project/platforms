@@ -12,7 +12,8 @@ use esp_hal::{
     gpio::AnalogPin,
     peripherals::ADC1,
 };
-use peripherals::adc::{AdcController, Error};
+use io_error::Kind;
+use peripherals::adc::AdcController;
 
 use logic::Chip;
 
@@ -41,7 +42,7 @@ select_chip! {
 
 /// An ADC1 input. Logical channel zero selects the pin passed to [`Self::new`].
 pub struct EspAdc {
-    sample: Box<dyn FnMut() -> Result<u16, Error> + Send>,
+    sample: Box<dyn FnMut() -> Result<u16, Kind> + Send>,
 }
 
 impl EspAdc {
@@ -52,9 +53,9 @@ impl EspAdc {
         adc: ADC1<'static>,
         pin: impl AnalogPin + AdcChannel + Send + 'static,
         attenuation: u8,
-    ) -> Result<Self, Error> {
+    ) -> Result<Self, Kind> {
         if CHIP.adc1_channel(pin.number()) != Some(pin.adc_channel()) {
-            return Err(Error::InvalidChannel);
+            return Err(Kind::InvalidArgument);
         }
 
         let attenuation = to_hal_attenuation(attenuation)?;
@@ -65,14 +66,14 @@ impl EspAdc {
         #[cfg(not(any(feature = "esp32", feature = "esp32s31")))]
         let mut pin = configuration
             .enable_pin_with_cal::<_, esp_hal::analog::adc::AdcCalBasic<_>>(pin, attenuation)
-            .map_err(|_| Error::Other)?;
+            .map_err(|_| Kind::InputOutput)?;
 
         #[cfg(any(feature = "esp32", feature = "esp32s31"))]
         let mut pin = configuration.enable_pin(pin, attenuation);
 
-        let mut adc = Adc::new(adc, configuration).map_err(|_| Error::Other)?;
+        let mut adc = Adc::new(adc, configuration).map_err(|_| Kind::InputOutput)?;
         let sample =
-            Box::new(move || nb::block!(adc.read_oneshot(&mut pin)).map_err(|_| Error::Other));
+            Box::new(move || nb::block!(adc.read_oneshot(&mut pin)).map_err(|_| Kind::InputOutput));
         Ok(Self { sample })
     }
 }
@@ -90,17 +91,17 @@ impl AdcController for EspAdc {
         None
     }
 
-    fn read_raw(&mut self, channel: u8) -> Result<u16, Error> {
+    fn read_raw(&mut self, channel: u8) -> Result<u16, Kind> {
         if channel != 0 {
-            return Err(Error::InvalidChannel);
+            return Err(Kind::InvalidArgument);
         }
         (self.sample)()
     }
 }
 
-fn to_hal_attenuation(tenths_decibel: u8) -> Result<Attenuation, Error> {
+fn to_hal_attenuation(tenths_decibel: u8) -> Result<Attenuation, Kind> {
     if cfg!(feature = "esp32s31") && tenths_decibel != 0 {
-        return Err(Error::Unsupported);
+        return Err(Kind::Unsupported);
     }
 
     const VALUES: [Attenuation; 4] = [
@@ -111,5 +112,5 @@ fn to_hal_attenuation(tenths_decibel: u8) -> Result<Attenuation, Error> {
     ];
     logic::attenuation_index(tenths_decibel)
         .map(|index| VALUES[index])
-        .ok_or(Error::Unsupported)
+        .ok_or(Kind::Unsupported)
 }

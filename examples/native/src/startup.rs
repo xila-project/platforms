@@ -45,7 +45,7 @@ pub(super) fn mount_disk(
         })
 }
 
-pub(super) fn initialize_file_system(
+pub(super) async fn initialize_file_system(
     task_manager: &'static task::Manager,
     users_manager: &'static users::Manager,
     time_manager: &'static time::Manager<'static>,
@@ -56,6 +56,8 @@ pub(super) fn initialize_file_system(
         users_manager,
         time_manager,
         root,
+        drivers_shared::standard_devices::node_generation(&drivers_shared::devices::RandomDevice)
+            .await?,
     )?)))
 }
 

@@ -18,8 +18,9 @@
 use core::time::Duration;
 
 use esp_hal::rtc_cntl::Rtc;
+use io_error::Kind;
 use peripherals::real_time_clock::{
-    CENTURY_SECONDS, Error, RealTimeClockController, Time, microseconds_from_unix_time,
+    CENTURY_SECONDS, RealTimeClockController, Time, microseconds_from_unix_time,
     unix_seconds_in_range, unix_time_from_microseconds_in_range,
 };
 
@@ -30,7 +31,7 @@ use peripherals::real_time_clock::{
 /// valid time instead. Readings later than the build date plus
 /// [`CENTURY_SECONDS`] are rejected the same way, so garbage in the store
 /// registers after a power-on is never accepted. [`write`] rejects times
-/// outside the same range with [`Error::Invalid`], so a write can never store a
+/// outside the same range with [`Kind::InvalidArgument`], so a write can never store a
 /// time that the next boot would ignore.
 ///
 /// [`read`]: RealTimeClockController::read
@@ -54,7 +55,7 @@ impl InternalRealTimeClock {
 }
 
 impl RealTimeClockController for InternalRealTimeClock {
-    fn read(&self) -> Result<Option<Time>, Error> {
+    fn read(&self) -> Result<Option<Time>, Kind> {
         Ok(unix_time_from_microseconds_in_range(
             self.rtc.current_time_us(),
             self.minimum_unix_seconds,
@@ -62,15 +63,15 @@ impl RealTimeClockController for InternalRealTimeClock {
         ))
     }
 
-    fn write(&self, time: Time) -> Result<(), Error> {
+    fn write(&self, time: Time) -> Result<(), Kind> {
         if !unix_seconds_in_range(
             time.seconds,
             self.minimum_unix_seconds,
             self.maximum_unix_seconds,
         ) {
-            return Err(Error::Invalid);
+            return Err(Kind::InvalidArgument);
         }
-        let microseconds = microseconds_from_unix_time(time).ok_or(Error::Invalid)?;
+        let microseconds = microseconds_from_unix_time(time).ok_or(Kind::InvalidArgument)?;
         self.rtc.set_current_time_us(microseconds);
         Ok(())
     }

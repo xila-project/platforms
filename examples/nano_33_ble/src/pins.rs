@@ -17,7 +17,7 @@
 #[cfg(feature = "gpio")]
 use drivers_nordic::gpio::NordicGpio;
 #[cfg(feature = "gpio")]
-use drivers_peripherals::gpio::mount_gpio;
+use drivers_peripherals::{DeviceClass, gpio::GpioHandle};
 #[cfg(feature = "gpio")]
 use embassy_nrf::gpio::{AnyPin, Flex};
 #[cfg(feature = "gpio")]
@@ -144,14 +144,9 @@ pub async fn mount_gpio_pins(
     }
 
     for &(name, pin) in BOARD_PINS {
-        mount_gpio(
-            virtual_file_system,
-            task,
-            name,
-            &CONTROLLER,
-            LineId::new(u16::from(pin)),
-        )
-        .await?;
+        GpioHandle::new(&CONTROLLER, LineId::new(u16::from(pin)))
+            .mount(virtual_file_system, task, name)
+            .await?;
     }
 
     Ok(())

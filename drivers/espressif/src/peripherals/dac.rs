@@ -8,7 +8,8 @@ use esp_hal::{
     gpio::AnalogPin,
     peripherals::{DAC1, DAC2},
 };
-use peripherals::dac::{DacController, Error, maximum_value};
+use io_error::Kind;
+use peripherals::dac::{DacController, maximum_value};
 
 const RESOLUTION_BITS: u8 = 8;
 
@@ -128,9 +129,9 @@ where
         RESOLUTION_BITS
     }
 
-    fn set_value(&self, value: u16) -> Result<(), Error> {
+    fn set_value(&self, value: u16) -> Result<(), Kind> {
         if value > maximum_value(RESOLUTION_BITS) {
-            return Err(Error::InvalidValue);
+            return Err(Kind::InvalidArgument);
         }
 
         self.with_state(|state| {
@@ -154,7 +155,7 @@ where
         })
     }
 
-    fn disable(&self) -> Result<(), Error> {
+    fn disable(&self) -> Result<(), Kind> {
         self.with_state(|state| {
             // The esp-hal driver disables the output when it is dropped. The pad
             // stays in analog mode (set by `Dac::new`), so after `disable` it is

@@ -2,11 +2,18 @@
 
 use alloc::boxed::Box;
 use drivers_peripherals::{PeripheralDevice, power::PowerHandle};
-use file_system::{CharacterDevice, Permissions};
+use file_system::{CharacterDevice, DirectBaseOperations, Permissions};
 use peripherals::power::PowerController;
 use task::TaskIdentifier;
 use users::names::SUDO_GROUP_IDENTIFIER;
 use virtual_file_system::{ItemStatic, VirtualFileSystem};
+
+/// Reads the number of this start, which `virtual_file_system::initialize` takes.
+pub async fn node_generation(random: &impl DirectBaseOperations) -> io_error::Result<u32> {
+    let mut number = [0; 4];
+    core::future::poll_fn(|context| random.read(context, &mut number, 0)).await?;
+    Ok(u32::from_le_bytes(number))
+}
 
 /// Mounts the standard devices in a new `/devices` file system.
 pub async fn mount_standard_devices(

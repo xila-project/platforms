@@ -19,7 +19,8 @@ use embassy_nrf::{
 };
 use embassy_time::{Duration, Instant};
 use embedded_io::{ErrorKind, ErrorType, Read, Write};
-use peripherals::one_wire::{Error, UartPort};
+use io_error::Kind;
+use peripherals::one_wire::UartPort;
 
 bind_interrupts!(struct Interrupts {
     UARTE0 => InterruptHandler<UARTE0>;
@@ -102,7 +103,7 @@ impl UartPort for NordicOneWirePort<'_> {
         Ok(())
     }
 
-    fn exchange(&mut self, byte: u8) -> Result<u8, Error> {
+    fn exchange(&mut self, byte: u8) -> Result<u8, Kind> {
         let (transmit, receive) = self.0.split_by_ref();
         let transmitted = [byte];
         let mut received = [0];
@@ -119,9 +120,9 @@ impl UartPort for NordicOneWirePort<'_> {
             transmit.write_from_ram(&transmitted).await
         };
         let (receive_result, transmit_result) =
-            complete(join(receive.read(&mut received), send)).map_err(|_| Error::Timeout)?;
-        receive_result.map_err(|_| Error::Bus)?;
-        transmit_result.map_err(|_| Error::Bus)?;
+            complete(join(receive.read(&mut received), send)).map_err(|_| Kind::TimedOut)?;
+        receive_result.map_err(|_| Kind::InputOutput)?;
+        transmit_result.map_err(|_| Kind::InputOutput)?;
         Ok(received[0])
     }
 }

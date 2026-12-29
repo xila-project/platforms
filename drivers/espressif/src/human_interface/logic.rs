@@ -6,8 +6,9 @@
 //!
 //! Host-tested by `tests/human_interface.rs`.
 
+use io_error::Kind;
 use peripherals::human_interface::{
-    Error, REPORT_IDENTIFIER_CONSUMER, REPORT_IDENTIFIER_KEYBOARD, REPORT_IDENTIFIER_MOUSE,
+    BUSY, REPORT_IDENTIFIER_CONSUMER, REPORT_IDENTIFIER_KEYBOARD, REPORT_IDENTIFIER_MOUSE,
     REPORT_IDENTIFIER_SYSTEM, REPORT_MAX_BYTES,
 };
 
@@ -80,7 +81,7 @@ impl Slot {
 }
 
 /// A bounded FIFO of reports. `send_report` pushes into it and fails with
-/// [`Error::Busy`] when it is full, so no report is dropped silently; the USB runner
+/// [`BUSY`] when it is full, so no report is dropped silently; the USB runner
 /// task pops from it.
 pub struct ReportQueue<const N: usize> {
     slots: [Slot; N],
@@ -99,15 +100,15 @@ impl<const N: usize> ReportQueue<N> {
         }
     }
 
-    /// Queue one report. Fails with [`Error::Busy`] when the queue is full, in which
-    /// case the report was not accepted, and with [`Error::Other`] for an unknown
+    /// Queue one report. Fails with [`BUSY`] when the queue is full, in which
+    /// case the report was not accepted, and with [`Kind::InputOutput`] for an unknown
     /// report identifier or a report longer than [`REPORT_MAX_BYTES`].
-    pub fn push(&mut self, identifier: u8, report: &[u8]) -> Result<(), Error> {
+    pub fn push(&mut self, identifier: u8, report: &[u8]) -> Result<(), Kind> {
         if !is_known_identifier(identifier) || report.len() > REPORT_MAX_BYTES {
-            return Err(Error::Other);
+            return Err(Kind::InputOutput);
         }
         if self.count == N {
-            return Err(Error::Busy);
+            return Err(BUSY);
         }
         let index = (self.head + self.count) % N;
         self.slots[index] = Slot {
@@ -413,7 +414,7 @@ mod tests {
         queue.push(REPORT_IDENTIFIER_MOUSE, &[1]).unwrap();
         queue.push(REPORT_IDENTIFIER_MOUSE, &[2]).unwrap();
         // The report is not accepted, not dropped silently.
-        assert_eq!(queue.push(REPORT_IDENTIFIER_MOUSE, &[3]), Err(Error::Busy));
+        assert_eq!(queue.push(REPORT_IDENTIFIER_MOUSE, &[3]), Err(BUSY));
         // After a pop, a push fits again.
         assert!(queue.pop().is_some());
         queue.push(REPORT_IDENTIFIER_MOUSE, &[3]).unwrap();
@@ -428,7 +429,7 @@ mod tests {
         for index in 0..REPORT_QUEUE_CAPACITY as u8 {
             queue.push(REPORT_IDENTIFIER_MOUSE, &[index]).unwrap();
         }
-        assert_eq!(queue.push(REPORT_IDENTIFIER_MOUSE, &[0]), Err(Error::Busy));
+        assert_eq!(queue.push(REPORT_IDENTIFIER_MOUSE, &[0]), Err(BUSY));
         for index in 0..REPORT_QUEUE_CAPACITY as u8 {
             let (_, bytes, length) = queue.pop().unwrap();
             assert_eq!(&bytes[..length], &[index]);
@@ -439,11 +440,11 @@ mod tests {
     #[test]
     fn queue_rejects_an_unknown_identifier_or_a_long_report() {
         let mut queue = ReportQueue::<2>::new();
-        assert_eq!(queue.push(0, &[0]), Err(Error::Other));
-        assert_eq!(queue.push(5, &[0]), Err(Error::Other));
+        assert_eq!(queue.push(0, &[0]), Err(Kind::InputOutput));
+        assert_eq!(queue.push(5, &[0]), Err(Kind::InputOutput));
         assert_eq!(
             queue.push(REPORT_IDENTIFIER_KEYBOARD, &[0; REPORT_MAX_BYTES + 1]),
-            Err(Error::Other)
+            Err(Kind::InputOutput)
         );
         assert_eq!(queue.pop(), None);
         // The largest report fits.

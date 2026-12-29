@@ -1,4 +1,4 @@
-use ::peripherals::adc::{AdcController, Error};
+use ::peripherals::adc::AdcController;
 use embassy_futures::block_on;
 use embassy_nrf::{
     Peri,
@@ -6,6 +6,7 @@ use embassy_nrf::{
     peripherals,
     saadc::{self, Saadc},
 };
+use io_error::Kind;
 
 use super::super::logic::{ADC_FULL_SCALE_MILLIVOLTS, ADC_RESOLUTION_BITS, adc_code};
 
@@ -42,9 +43,9 @@ impl AdcController for NordicAdc {
         Some(ADC_FULL_SCALE_MILLIVOLTS)
     }
 
-    fn read_raw(&mut self, channel: u8) -> Result<u16, Error> {
+    fn read_raw(&mut self, channel: u8) -> Result<u16, Kind> {
         if channel != 0 {
-            return Err(Error::InvalidChannel);
+            return Err(Kind::InvalidArgument);
         }
 
         // The Core contract is blocking. The interrupt-driven HAL completes

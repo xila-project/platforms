@@ -18,8 +18,8 @@ use core::{
 };
 
 use esp_hal::dma::{DmaDescriptor, DmaTxBuffer, Owner, Preparation};
+use io_error::Kind;
 use memory::{CapabilityFlags, global_manager};
-use peripherals::i2s::Error;
 
 use super::logic::{DESCRIPTORS, Descriptors};
 
@@ -35,17 +35,17 @@ unsafe impl Send for Ring {}
 impl Ring {
     /// Reserves a ring of `buffer_bytes` samples, filled with silence and
     /// linked in a circle. The CPU owns every descriptor.
-    pub(super) fn new(buffer_bytes: usize) -> Result<Self, Error> {
+    pub(super) fn new(buffer_bytes: usize) -> Result<Self, Kind> {
         let layout = Layout::from_size_align(
             DESCRIPTORS * size_of::<DmaDescriptor>() + buffer_bytes,
             align_of::<DmaDescriptor>().max(4),
         )
-        .map_err(|_| Error::InvalidArgument)?;
+        .map_err(|_| Kind::InvalidArgument)?;
         let capabilities = CapabilityFlags::DirectMemoryAccess | CapabilityFlags::AlwaysAccessible;
         // SAFETY: the layout has a nonzero size.
         let pointer = unsafe { global_manager().allocate(capabilities, layout) };
         let ring = Self {
-            pointer: NonNull::new(pointer).ok_or(Error::OutOfMemory)?,
+            pointer: NonNull::new(pointer).ok_or(Kind::OutOfMemory)?,
             layout,
             descriptor_bytes: buffer_bytes / DESCRIPTORS,
         };

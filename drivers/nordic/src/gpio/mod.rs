@@ -2,7 +2,7 @@
 //!
 //! With the `gpio` feature, `NordicGpio` implements
 //! `peripherals::gpio::GpioController`. A board mounts its lines with
-//! `drivers_peripherals::gpio::mount_gpio`.
+//! `drivers_peripherals::DeviceClass::mount`.
 //!
 //! A line is a flat pin index: `0..32` is P0.00 to P0.31, `32..48` is P1.00 to
 //! P1.15.

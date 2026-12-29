@@ -376,7 +376,7 @@ async fn the_power_device_belongs_to_root_and_the_sudo_group() {
     let task = tasks.get_current_task_identifier().await;
     let file_system = FileSystem::new(Flash::formatted(), OPTIONS).unwrap();
     let virtual_file_system =
-        &virtual_file_system::initialize(tasks, users, time, file_system).unwrap();
+        &virtual_file_system::initialize(tasks, users, time, file_system, 1).unwrap();
     virtual_file_system
         .create_directory(task, &Path::DEVICES)
         .await

@@ -10,7 +10,7 @@ impl peripherals::power::PowerController for SystemPower {
         2
     }
 
-    fn restart(&mut self, _status: u8) -> Result<(), peripherals::power::Error> {
+    fn restart(&mut self, _status: u8) -> Result<(), io_error::Kind> {
         cortex_m::peripheral::SCB::sys_reset()
     }
 }

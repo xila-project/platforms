@@ -12,6 +12,7 @@
 use core::cell::RefCell;
 
 use critical_section::Mutex;
+use drivers_peripherals::{DeviceClass, gpio::GpioHandle};
 use embedded_hal::digital::{ErrorKind, ErrorType, InputPin, OutputPin, StatefulOutputPin};
 use peripherals::gpio::{
     DriveMode, GpioController, InputConfig, LineCapabilities, LineId, OutputConfig, PinState, Pull,
@@ -299,14 +300,9 @@ pub async fn mount(
     task: task::TaskIdentifier,
 ) -> io_error::Result<()> {
     for (offset, name) in (0..).zip(NAMES) {
-        drivers_peripherals::gpio::mount_gpio(
-            virtual_file_system,
-            task,
-            name,
-            &CONTROLLER,
-            LineId::new(offset),
-        )
-        .await?;
+        GpioHandle::new(&CONTROLLER, LineId::new(offset))
+            .mount(virtual_file_system, task, name)
+            .await?;
     }
     Ok(())
 }

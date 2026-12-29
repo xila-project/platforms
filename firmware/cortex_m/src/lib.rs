@@ -40,15 +40,21 @@ pub fn boxed<'a, F: Future + 'a>(
 /// the firmware. Mounts the memory file systems of the devices and of the
 /// system executables, creates the default directories and clears the temporary
 /// storage. Gives a `&'static VirtualFileSystem`.
+///
+/// Reads the number of this start from `$random`. The board crate must depend on
+/// `drivers_shared`.
 #[macro_export]
 macro_rules! mount_virtual_file_system {
-    ($task_manager:ident, $users_manager:ident, $time_manager:ident, $root:ident, $task:ident) => {{
+    ($task_manager:ident, $users_manager:ident, $time_manager:ident, $root:ident, $random:ident, $task:ident) => {{
         use $crate::xila::{
             file_system::Path,
             memory_file_system,
             virtual_file_system::{self, AccessTimePolicy, MountOptions, VirtualFileSystem},
         };
 
+        let node_generation = drivers_shared::standard_devices::node_generation($random)
+            .await
+            .expect("Failed to read the random device");
         let virtual_file_system: &'static VirtualFileSystem =
             $crate::alloc::boxed::Box::leak($crate::alloc::boxed::Box::new(
                 virtual_file_system::initialize_with_options(
@@ -56,6 +62,7 @@ macro_rules! mount_virtual_file_system {
                     $users_manager,
                     $time_manager,
                     $root,
+                    node_generation,
                     MountOptions::new().with_access_time_policy(AccessTimePolicy::Never),
                 )
                 .expect("Failed to initialize the virtual file system"),

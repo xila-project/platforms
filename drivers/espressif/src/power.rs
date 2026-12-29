@@ -1,4 +1,5 @@
-use peripherals::power::{Error, PowerController};
+use io_error::Kind;
+use peripherals::power::PowerController;
 
 #[cfg(feature = "service-guard")]
 pub mod service_guard;
@@ -18,7 +19,7 @@ impl PowerController for BoardPower {
         }
     }
 
-    fn restart(&mut self, _status: u8) -> Result<(), Error> {
+    fn restart(&mut self, _status: u8) -> Result<(), Kind> {
         #[cfg(feature = "service-guard")]
         service_guard::clear();
         esp_hal::system::software_reset()

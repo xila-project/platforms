@@ -1,6 +1,7 @@
 //! Browser power device: Xila never closes or navigates away from the page.
 
-use peripherals::power::{Error, PowerController};
+use io_error::Kind;
+use peripherals::power::PowerController;
 
 /// Power controller of a browser instance. `power_off` leaves the halted
 /// instance on the page; `restart` reloads the page to start a fresh instance.
@@ -13,15 +14,15 @@ impl PowerController for BrowserPower {
         1 | 2
     }
 
-    fn power_off(&mut self, _status: u8) -> Result<(), Error> {
+    fn power_off(&mut self, _status: u8) -> Result<(), Kind> {
         Ok(())
     }
 
-    fn restart(&mut self, _status: u8) -> Result<(), Error> {
+    fn restart(&mut self, _status: u8) -> Result<(), Kind> {
         web_sys::window()
-            .ok_or(Error::Other)?
+            .ok_or(Kind::InputOutput)?
             .location()
             .reload()
-            .map_err(|_| Error::Other)
+            .map_err(|_| Kind::InputOutput)
     }
 }

@@ -1,6 +1,7 @@
 //! Hosted power device: powering off ends only this Xila process.
 
-use peripherals::power::{Error, PowerController};
+use io_error::Kind;
+use peripherals::power::PowerController;
 use std::io::Write;
 
 /// Power controller of a hosted runtime. `power_off` exits this process with
@@ -14,7 +15,7 @@ impl PowerController for ProcessPower {
         1
     }
 
-    fn power_off(&mut self, status: u8) -> Result<(), Error> {
+    fn power_off(&mut self, status: u8) -> Result<(), Kind> {
         let _ = std::io::stdout().flush();
         let _ = std::io::stderr().flush();
         crate::console::restore_terminal();

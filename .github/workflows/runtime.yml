@@ -64,9 +64,9 @@ jobs:
     name: Deep validation for release tag
     needs: locked-applications
     if: startsWith(github.ref, 'refs/tags/v')
-    uses: xila-project/core/.github/workflows/extended.yml@e2d8f8e61dbd42b1f212c2ef7e6a55a1626941ef
+    uses: xila-project/core/.github/workflows/extended.yml@a7a2e5d5fbf5896ecff4f42d234bb89acf660c09
     with:
-      core_ref: e2d8f8e61dbd42b1f212c2ef7e6a55a1626941ef
+      core_ref: a7a2e5d5fbf5896ecff4f42d234bb89acf660c09
       # Without it, Core tests the newest commit of Applications.
       applications_ref: ${{ needs.locked-applications.outputs.revision }}
     secrets: inherit
@@ -224,7 +224,7 @@ jobs:
          needs.primary.result == 'success' &&
          needs.boards.result == 'success' &&
          needs.deep.result == 'success' &&
-         needs.deep.outputs.validated-sha == 'e2d8f8e61dbd42b1f212c2ef7e6a55a1626941ef')
+         needs.deep.outputs.validated-sha == 'a7a2e5d5fbf5896ecff4f42d234bb89acf660c09')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15

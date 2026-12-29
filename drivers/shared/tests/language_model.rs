@@ -98,7 +98,7 @@ async fn language_model_keeps_its_caches_as_states() {
     little_fs::FileSystem::format(disk, little_fs::Options::new(256)).unwrap();
     let fs = little_fs::FileSystem::new(disk, little_fs::Options::new(256)).unwrap();
     let vfs = Box::leak(Box::new(
-        virtual_file_system::initialize(tasks, users, time, fs).unwrap(),
+        virtual_file_system::initialize(tasks, users, time, fs, 1).unwrap(),
     ));
     drivers_shared::devices::neural_network::mount_loader(
         vfs,

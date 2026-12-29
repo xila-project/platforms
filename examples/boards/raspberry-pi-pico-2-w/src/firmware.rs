@@ -165,11 +165,13 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
     ));
     let (file_system, formatted) = root_file_system::mount(drive, root_file_system::OPTIONS).await;
 
+    let random: &'static RandomDevice = Box::leak(Box::new(RandomDevice::new(peripherals.TRNG)));
     let virtual_file_system = firmware_cortex_m::mount_virtual_file_system!(
         task_manager,
         users_manager,
         time_manager,
         file_system,
+        random,
         task
     );
 
@@ -183,7 +185,6 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
     ));
     #[cfg(feature = "terminal-interrupt")]
     terminal.enable_interrupts(&drivers_shared::serial_console::INTERRUPT, task_manager);
-    let random: &'static RandomDevice = Box::leak(Box::new(RandomDevice::new(peripherals.TRNG)));
     drivers_shared::standard_devices::mount_standard_devices(
         virtual_file_system,
         task,

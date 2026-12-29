@@ -1,7 +1,7 @@
 use core::cell::Cell;
 
 use critical_section::Mutex;
-use drivers_peripherals::gpio::mount_gpio;
+use drivers_peripherals::{DeviceClass, gpio::GpioHandle};
 use esp_hal::gpio::{
     AnyPin, DriveMode as HalDriveMode, Flex, InputConfig as HalInputConfig, Level,
     OutputConfig as HalOutputConfig, Pull as HalPull,
@@ -403,15 +403,10 @@ pub async fn mount_pin_devices(
     gpio: &'static Gpio,
 ) -> Result<()> {
     for line in gpio.lines() {
-        mount_gpio(
-            virtual_file_system,
-            task,
-            line.name,
-            gpio,
-            LineId::new(u16::from(line.number)),
-        )
-        .await
-        .map_err(|_| Error::FailedToMountPinDevice)?;
+        GpioHandle::new(gpio, LineId::new(u16::from(line.number)))
+            .mount(virtual_file_system, task, line.name)
+            .await
+            .map_err(|_| Error::FailedToMountPinDevice)?;
     }
 
     Ok(())
