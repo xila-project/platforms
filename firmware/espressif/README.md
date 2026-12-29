@@ -332,7 +332,7 @@ entry when the report says that no frame matches it.
 - [0040. Task and executor activity metrics in native and embedded examples](../../documentation/decisions/0040-executor-activity-metrics.md)
 - [0047. Measure the main stack high-water mark at run time](../../documentation/decisions/0047-main-stack-measurement.md)
 - [0042. Use a hardware watchdog on each embedded board](../../documentation/decisions/0042-watchdogs-on-embedded-boards.md)
-- [0051. Allocate speaker DMA on demand](../../documentation/decisions/0051-speaker-dma-on-demand.md)
+- 0051. Allocate speaker DMA on demand (superseded by 0060; see the index)
 - [0053. Use reclaimed bootloader SRAM for the Espressif heap](../../documentation/decisions/0053-reclaim-bootloader-ram.md)
 - [0056. Limit the stack frame of each WT32 firmware function](../../documentation/decisions/0056-boot-stack-frame-limit.md)
 - [0060. Run the speaker DMA only while a stream has queued audio](../../documentation/decisions/0060-speaker-dma-while-audio-is-queued.md)

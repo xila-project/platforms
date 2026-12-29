@@ -68,15 +68,15 @@ draft waits for platforms#246.
 | [0046](0046-board-font-glyph-sets.md) | Each board chooses its font glyph sets | Accepted | 2026-12-08 |
 | [0047](0047-main-stack-measurement.md) | Measure the main stack high-water mark at run time | Accepted | 2026-12-08 |
 | [0048](0048-compact-sha2-on-espressif.md) | Use compact software SHA-2 on Espressif targets | Accepted | 2026-12-08 |
-| [0049](0049-xtensa-runtime-from-the-esp-hal-release-tag.md) | Take xtensa-lx-rt from the esp-hal 1.2.3 release tag | Superseded by 0052 | 2026-12-10 |
+| 0049 | Take xtensa-lx-rt from the esp-hal 1.2.3 release tag | Superseded by 0052 | 2026-12-10 |
 | [0050](0050-stable-source-path-remapping.md) | Remap source paths with stable compiler flags | Accepted | 2026-12-10 |
-| [0051](0051-speaker-dma-on-demand.md) | Allocate speaker DMA on demand | Superseded by 0060 | 2026-12-08 |
+| 0051 | Allocate speaker DMA on demand | Superseded by 0060 | 2026-12-08 |
 | [0052](0052-esp-hal-1-3-with-optimized-hal-code.md) | Move the Espressif boards to esp-hal 1.3 and build esp-hal at opt-level 2 where it needs it | Accepted (the `esp-storage` pin is superseded by 0074) | 2026-12-12 |
 | [0053](0053-reclaim-bootloader-ram.md) | Use reclaimed bootloader SRAM for the Espressif heap | Accepted | 2026-12-08 |
 | [0054](0054-stm32f746g-discovery.md) | STM32F746G-DISCO: storage, memory and emulator | Accepted | 2026-12-13 |
 | [0055](0055-format-only-blank-storage.md) | Format only blank storage at boot | Accepted | 2026-12-13 |
 | [0056](0056-boot-stack-frame-limit.md) | Limit the stack frame of each WT32 firmware function | Accepted | 2026-12-13 |
-| [0057](0057-use-host-terminal-settings-for-native-console.md) | Use host terminal settings for the native console | Superseded by 0059 | 2026-12-13 |
+| 0057 | Use host terminal settings for the native console | Superseded by 0059 | 2026-12-13 |
 | [0058](0058-raspberry-pi-pico-2-w-on-embassy-rp.md) | Raspberry Pi Pico 2 W on embassy-rp, with the Cortex-M runtime shared | Accepted | 2026-12-13 |
 | [0059](0059-cancel-hidden-native-input-as-end-of-input.md) | Cancel hidden native input as end of input | Accepted (supersedes 0057) | 2026-12-13 |
 | [0060](0060-speaker-dma-while-audio-is-queued.md) | Run the speaker DMA only while a stream has queued audio | Accepted (supersedes 0051) | 2026-12-14 |
@@ -107,7 +107,7 @@ draft waits for platforms#246.
 | [0086](0086-keep-constants-of-espressif-boards-in-flash.md) | Keep the switch tables and merged constants of Espressif boards in flash | Accepted | 2026-12-22 |
 | [0087](0087-restart-espressif-boards-after-a-panic.md) | Restart the Espressif boards by software after a panic | Accepted | 2026-12-22 |
 | [0088](0088-console-file-transfer-in-releases-without-a-network-path.md) | Enable the console file transfer in the releases that have no other package path | Accepted (extends 0061) | 2026-12-23 |
-| [0089](0089-build-the-other-boards-only-for-board-changes.md) | Build the other boards only when a board can change | Superseded by 0112 | 2026-12-23 |
+| 0089 | Build the other boards only when a board can change | Superseded by 0112 | 2026-12-23 |
 | [0090](0090-read-native-input-only-when-it-is-ready.md) | Read native input only when it is ready | Accepted (extends 0059) | 2026-12-23 |
 | [0091](0091-keep-free-memory-in-the-browser-heap.md) | Keep 16 KiB free in the browser heap | Accepted | 2026-12-23 |
 | [0092](0092-show-dashboard-with-simulated-data-in-the-browser.md) | Show Dashboard with simulated data in the browser demonstration | Accepted | 2026-12-24 |

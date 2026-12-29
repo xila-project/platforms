@@ -79,5 +79,5 @@ board image.
 ## References
 
 - `drivers/std/src/console.rs`, `drivers/std/src/console/terminal.rs`
-- [Decision 0057](0057-use-host-terminal-settings-for-native-console.md)
+- Decision 0057 (superseded by 0059; see the index)
 - https://github.com/xila-project/platforms/issues/367

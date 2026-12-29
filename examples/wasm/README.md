@@ -417,7 +417,7 @@ levels that the driver calculates.
 
 Design decisions that concern this crate:
 
-- [0003.  Browser disk persisted in OPFS across reloads (original default)](../../documentation/decisions/0003-browser-opfs-persistent-disk.md)
+- 0003. Browser disk persisted in OPFS across reloads (original default; superseded by 0018; see the index)
 - [0005.  Board portfolio: a small, deeply qualified reference set](../../documentation/decisions/0005-board-portfolio.md)
 - [0006.  Repository layout: one driver crate per backend family](../../documentation/decisions/0006-repository-layout.md)
 - [0008.  Browser demonstration published from Platforms Pages](../../documentation/decisions/0008-pages-demo.md)
