@@ -85,7 +85,7 @@ draft waits for platforms#246.
 | [0063](0063-verify-hybrid-signatures-on-wt32-boards.md) | Verify hybrid package signatures on the WT32 boards | Accepted | 2026-12-14 |
 | [0064](0064-seed-story-writer-in-browser-and-native-images.md) | Seed Story Writer in the browser and native images | Accepted | 2026-12-15 |
 | [0065](0065-fuse-language-model-attention.md) | Fuse language model attention | Accepted | 2026-12-15 |
-| [0067](0067-esp32-p4-entropy.md) | Reserve ADC1 for ESP32-P4 entropy by default | Accepted | 2026-12-18 |
+| [0067](0067-esp32-p4-entropy.md) | Reserve ADC1 for ESP32-P4 entropy by default | Accepted (read interval superseded by 0121) | 2026-12-18 |
 | [0068](0068-nordic-i2c-dma-storage.md) | Keep Nordic I2C DMA buffers owned by the controller | Accepted | 2026-12-15 |
 | [0069](0069-probe-filtered-twai-frames.md) | Keep one accepted CAN frame across readiness probes | Accepted | 2026-12-15 |
 | [0070](0070-transmit-classic-remote-frames.md) | Keep the requested length of a classic CAN remote frame | Accepted | 2026-12-15 |
@@ -134,3 +134,4 @@ draft waits for platforms#246.
 | [0117](0117-code-store-partition-on-the-wt32-sc01-plus.md) | A code store partition on the WT32-SC01 Plus | Accepted (supersedes the partition table of 0073) | 2026-12-28 |
 | [0118](0118-identify-the-board-and-its-flash-layout.md) | Identify the board and its flash layout | Accepted | 2026-12-28 |
 | [0119](0119-storage-format-number-of-a-release.md) | Give the storage format number in one file of each release | Accepted | 2026-12-28 |
+| [0121](0121-read-the-espressif-generator-as-esp-idf-does.md) | Read the Espressif generator as ESP-IDF does | Accepted (supersedes the read interval of 0067) | 2026-12-29 |

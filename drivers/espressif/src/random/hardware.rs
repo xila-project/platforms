@@ -1,51 +1,87 @@
-#[cfg(feature = "esp32p4")]
 use core::cell::Cell;
 
-#[cfg(feature = "esp32p4")]
 use critical_section::Mutex;
 #[cfg(feature = "esp32")]
 use esp_hal::peripherals::I2S0;
-#[cfg(feature = "esp32p4")]
-use esp_hal::time::{Duration, Instant};
 use esp_hal::{
     peripherals::{ADC1, RNG},
     rng::{Trng, TrngSource},
+    time::{Duration, Instant},
 };
-use io_error::Kind;
+use io_error::{Kind, Result};
 use static_cell::StaticCell;
 
 use super::RandomDevice;
+use interval::microseconds;
+
+mod interval;
 
 static ENTROPY_SOURCE: StaticCell<TrngSource<'static>> = StaticCell::new();
 
-#[cfg(feature = "esp32p4")]
-static LAST_SAMPLE: Mutex<Cell<Instant>> = Mutex::new(Cell::new(Instant::EPOCH));
+static LAST_WORD: Mutex<Cell<Instant>> = Mutex::new(Cell::new(Instant::EPOCH));
 
-#[cfg(feature = "esp32p4")]
+/// Shortest time between two words of the generator, as in `esp_random` of
+/// ESP-IDF v6.1.1 (`components/esp_hw_support/hw_random.c`).
+///
+/// ESP-IDF counts cycles of the peripheral bus clock (APB). The second number
+/// is the frequency of this clock in megahertz. esp-hal 1.3.0 waits for 16
+/// cycles on each chip (esp-rs/esp-hal#5979).
+const WORD_INTERVAL: Duration = Duration::from_micros(cfg_select! {
+    feature = "esp32s3" => microseconds(1_778, 80),
+    feature = "esp32c6" => microseconds(160 * 16, 40),
+    feature = "esp32h2" => microseconds(96 * 16, 32),
+    feature = "esp32p4" => microseconds(400 * 14, 100),
+    feature = "esp32c2" => microseconds(16, 40),
+    _ => microseconds(16, 80),
+});
+
+/// Reads one word with the method of `esp_random` in ESP-IDF: it combines the
+/// reads of the generator during the wait, the low-power timer and one last
+/// read.
+///
+/// All callers share the time of the last read. The critical section keeps
+/// [`WORD_INTERVAL`] between the last reads of two callers.
 fn read_word(random: &Trng) -> u32 {
-    // esp-rs/esp-hal#5979: ESP-IDF v5.4.3 hw_random.c reports about 75 kHz
-    // for byte samples. Allow four byte periods per word, rounded up to 54 us.
-    // Add one tick because Instant rounds down to whole microseconds.
-    const MINIMUM_INTERVAL: Duration = Duration::from_micros(54 + 1);
-
+    let mut word = timer_bytes();
     loop {
-        let word = critical_section::with(|section| {
-            let last_sample = LAST_SAMPLE.borrow(section);
-            if last_sample.get().elapsed() < MINIMUM_INTERVAL {
+        // Leave interrupts enabled between checks.
+        word ^= random.random();
+        let last_read = critical_section::with(|section| {
+            let last_word = LAST_WORD.borrow(section);
+            if last_word.get().elapsed() < WORD_INTERVAL {
                 return None;
             }
 
-            let word = random.random();
-            last_sample.set(Instant::now());
-            Some(word)
+            let last_read = random.random();
+            last_word.set(Instant::now());
+            Some(last_read)
         });
 
-        if let Some(word) = word {
-            return word;
+        if let Some(last_read) = last_read {
+            return word ^ last_read;
         }
-        // Leave interrupts enabled between checks.
-        core::hint::spin_loop();
     }
+}
+
+/// The lowest byte of the low-power timer in each byte of a word. The timer of
+/// the other chips needs a wait of 10 microseconds or more for a new value.
+fn timer_bytes() -> u32 {
+    cfg_select! {
+        any(feature = "esp32c6", feature = "esp32h2", feature = "esp32p4") => {
+            let timer = esp_hal::peripherals::RTC_TIMER::regs();
+            timer.update().write(|write| write.main_timer_update().set_bit());
+            u32::from_ne_bytes([timer.main_buf0_low().read().bits() as u8; 4])
+        }
+        _ => 0,
+    }
+}
+
+fn fill(buffer: &mut [u8]) -> Result<()> {
+    let random = Trng::try_new().map_err(|_| Kind::DeviceUnavailable)?;
+    for chunk in buffer.chunks_mut(size_of::<u32>()) {
+        chunk.copy_from_slice(&read_word(&random).to_le_bytes()[..chunk.len()]);
+    }
+    Ok(())
 }
 
 impl RandomDevice {
@@ -68,18 +104,8 @@ impl RandomDevice {
             )
         });
 
-        #[cfg(feature = "esp32p4")]
-        critical_section::with(|section| LAST_SAMPLE.borrow(section).set(Instant::now()));
+        critical_section::with(|section| LAST_WORD.borrow(section).set(Instant::now()));
 
-        Self::from_entropy_source(|buffer| {
-            let random = Trng::try_new().map_err(|_| Kind::DeviceUnavailable)?;
-            #[cfg(feature = "esp32p4")]
-            for chunk in buffer.chunks_mut(size_of::<u32>()) {
-                chunk.copy_from_slice(&read_word(&random).to_le_bytes()[..chunk.len()]);
-            }
-            #[cfg(not(feature = "esp32p4"))]
-            random.read(buffer);
-            Ok(())
-        })
+        Self::from_entropy_source(fill)
     }
 }
