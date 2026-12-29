@@ -45,16 +45,6 @@ run = "sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0"
 [tasks."check:browser"]
 extends = "ci:browser"
 
-[tasks."ci:toolchain"]
-tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
-run = '''
-set -eu
-rustc --version
-if [ -n "${GITHUB_OUTPUT:-}" ]; then
-  echo "version={{ vars.rust_version }}" >> "$GITHUB_OUTPUT"
-fi
-'''
-
 [tasks."ci:toolchain-espressif"]
 description = "Prepare the pinned Espressif toolchain and report it as the build cache compiler"
 depends = ["setup:espressif-rust"]
