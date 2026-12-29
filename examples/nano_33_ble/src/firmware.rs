@@ -395,34 +395,23 @@ async fn start(
         executable_context,
         virtual_file_system,
         task,
-        &[(
-            &"/applications/executables/command_line_shell",
-            command_line_shell::ShellExecutable
-        )]
+        &[
+            (
+                &"/applications/executables/command_line_shell",
+                command_line_shell::ShellExecutable
+            ),
+            #[cfg(feature = "native-linked")]
+            (&"/applications/executables/c_demo", c_demo::CDemoExecutable),
+            #[cfg(feature = "native-linked")]
+            (
+                &"/applications/executables/hexdump",
+                hexdump::HexdumpExecutable
+            ),
+        ]
     )
     .await;
     if let Err(error) = mounted {
-        log::warning!("Xila: cannot mount the root shell: {error}");
-    }
-
-    #[cfg(feature = "native-linked")]
-    {
-        mount_application_executable(
-            executable_context,
-            virtual_file_system,
-            task,
-            "/applications/executables/c_demo",
-            c_demo::CDemoExecutable,
-        )
-        .await;
-        mount_application_executable(
-            executable_context,
-            virtual_file_system,
-            task,
-            "/applications/executables/hexdump",
-            hexdump::HexdumpExecutable,
-        )
-        .await;
+        log::warning!("Xila: cannot mount the executables: {error}");
     }
 
     #[cfg(any(
@@ -463,36 +452,5 @@ async fn start(
         time_manager,
         virtual_file_system,
         executable_context,
-    }
-}
-
-#[cfg(feature = "native-linked")]
-async fn mount_application_executable(
-    context: &'static executable::ExecutableContext,
-    virtual_file_system: &'static xila::virtual_file_system::VirtualFileSystem,
-    task: task::TaskIdentifier,
-    path: &'static str,
-    executable: impl executable::ExecutableTrait + 'static,
-) {
-    use xila::file_system::Permissions;
-
-    if !drivers_shared::root_file_system::free_application_entry(virtual_file_system, task, path)
-        .await
-    {
-        return;
-    }
-    let wrapper = executable::ExecutableWrapper::new(executable, context);
-    if let Err(error) = virtual_file_system
-        .mount_character_device(task, path, wrapper)
-        .await
-    {
-        log::warning!("Xila: {path} is not mounted: {error}");
-        return;
-    }
-    if let Err(error) = virtual_file_system
-        .set_permissions(task, path, Permissions::EXECUTABLE)
-        .await
-    {
-        log::warning!("Xila: {path} cannot be made executable: {error}");
     }
 }
