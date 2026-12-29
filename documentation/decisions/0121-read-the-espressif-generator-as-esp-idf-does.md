@@ -2,9 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-12-29
-- Source: Recorded (ESP-IDF v6.1.1, `components/esp_hw_support/hw_random.c`)
+- Source: Recorded (ESP-IDF v6.1.1, `components/esp_hw_support/hw_random.c`, and ESP-IDF v5.5, `components/bootloader_support/src/bootloader_random_esp32s3.c`)
 - Crates: `xila-drivers-espressif`
-- Review trigger: esp-hal waits as long as ESP-IDF on each chip ([esp-rs/esp-hal#5979](https://github.com/esp-rs/esp-hal/issues/5979)), or a new ESP-IDF release changes the numbers.
+- Review trigger: esp-hal waits as long as ESP-IDF on each chip ([esp-rs/esp-hal#5979](https://github.com/esp-rs/esp-hal/issues/5979)) and starts the noise source of the ESP32-S3 with the settings of ESP-IDF, or a new ESP-IDF release changes the numbers.
 
 ## Context
 
@@ -45,6 +45,21 @@ The driver uses the low-power timer on the ESP32-C6, the ESP32-H2 and the
 ESP32-P4 only. It reads the timer one time for each word, not one time for each
 byte. On the other chips, the timer needs 10 microseconds or more to give a new
 value, and ESP-IDF does not wait for it.
+
+### Settings of the noise source on the ESP32-S3
+
+The generator also gets noise from the analog-to-digital converters. esp-hal
+1.3.0 starts them, but three of its settings are not the settings of ESP-IDF
+v5.5. The driver writes the values of ESP-IDF directly after the start. It stops
+the timer of the converters before the change and starts it again after it.
+
+| Setting | esp-hal 1.3.0 | ESP-IDF v5.5 and the driver |
+|---|---|---|
+| Interval between two conversions (`TIMER_TARGET`) | 3 | 70 |
+| `ENT_RTC` (register 7 of the analog block 0x69) | 1 | 0 |
+| `DTEST_RTC` (the same register) | 1 | 0 |
+
+On the ESP32-C3, these settings are the same in esp-hal and in ESP-IDF v5.5.
 
 ## Impact on the design priorities
 
@@ -91,4 +106,5 @@ does not use this wait.
 ## References
 
 - [`hw_random.c` of ESP-IDF v6.1.1](https://github.com/espressif/esp-idf/blob/v6.1.1/components/esp_hw_support/hw_random.c)
+- [`bootloader_random_esp32s3.c` of ESP-IDF v5.5](https://github.com/espressif/esp-idf/blob/v5.5/components/bootloader_support/src/bootloader_random_esp32s3.c)
 - [Decision 0067](0067-esp32-p4-entropy.md)
