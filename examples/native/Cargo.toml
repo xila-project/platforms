@@ -59,6 +59,7 @@ drivers_shared = { workspace = true, features = ["root-file-system"] }
 drivers_native = { workspace = true }
 drivers_headless = { workspace = true }
 startup_application = { package = "xila-startup-application", path = "../../firmware/startup_application" }
+secure_shell_server = { workspace = true, optional = true }
 transfer_application = { workspace = true, optional = true }
 audio = { workspace = true, optional = true }
 getargs = { version = "0.5" }
@@ -124,6 +125,14 @@ human-interface = [
 console_management = [
   "dep:transfer_application",
   "transfer_application/console_management",
+]
+# SSH server and its `secure_shell` command. Off by default. An administrator then
+# starts it with `sudo secure_shell enable`.
+secure-shell-server = ["terminal-interrupt", "dep:secure_shell_server"]
+# The hybrid key exchange of the SSH server.
+secure-shell-post-quantum-key-exchange = [
+  "secure-shell-server",
+  "secure_shell_server/post-quantum-key-exchange",
 ]
 profiling = ["drivers_std/profiling"]
 heaptrack = ["drivers_std/heaptrack"]

@@ -9,6 +9,16 @@ and disconnect when the graphical firmware includes Settings. Core owns
 Ethernet frame processing, IP addressing and DNS. The board selects the
 firmware `network-settings` feature to include the Settings Network tab.
 
+## SSH server
+
+These features are off by default. See the [SSH server](../README.md#ssh-server)
+for its cost and its limits.
+
+| Feature | Adds |
+|---|---|
+| `secure-shell-server` | The server and its `secure_shell` command |
+| `secure-shell-post-quantum-key-exchange` | The key exchange `mlkem768x25519-sha256` |
+
 ## Linked C programs
 
 Build with `native-linked` to mount `c_demo` and `hexdump` under

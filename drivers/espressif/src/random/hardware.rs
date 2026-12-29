@@ -76,7 +76,10 @@ fn timer_bytes() -> u32 {
     }
 }
 
-fn fill(buffer: &mut [u8]) -> Result<()> {
+/// Fills the buffer from the generator, as a read of the device does.
+///
+/// It gives an error before [`RandomDevice::new`].
+pub fn fill(buffer: &mut [u8]) -> Result<()> {
     let random = Trng::try_new().map_err(|_| Kind::DeviceUnavailable)?;
     for chunk in buffer.chunks_mut(size_of::<u32>()) {
         chunk.copy_from_slice(&read_word(&random).to_le_bytes()[..chunk.len()]);

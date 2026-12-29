@@ -110,6 +110,15 @@ pub(crate) async fn mount(
         transfer_application::TransferExecutable,
     )
     .await;
+    #[cfg(feature = "secure-shell-server")]
+    mount_one(
+        context,
+        virtual_file_system,
+        task,
+        "/applications/executables/secure_shell",
+        secure_shell_server::SecureShellExecutable,
+    )
+    .await;
     #[cfg(feature = "storage-format")]
     mount_one(
         context,

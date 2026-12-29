@@ -1225,6 +1225,17 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         time_manager.monotonic_now(),
         start_packaged_services(executable_context, task).await,
     ));
+    // A task of root: it gives each session the identity of its user. Shutdown
+    // must stop its sessions too, so it is not in the runtime tasks above.
+    #[cfg(feature = "secure-shell-server")]
+    if let Err(error) = task_manager
+        .spawn(task, "Secure shell server", None, move |server| {
+            secure_shell_server::run(executable_context, server)
+        })
+        .await
+    {
+        log::warning!("Xila: cannot start the SSH server ({error:?})");
+    }
     // Let the boot report reach the console before the login prompt, unless
     // nobody reads the port yet (a USB host that has not opened it).
     for _ in 0..BOOT_REPORT_DRAIN_ATTEMPTS {
@@ -1271,4 +1282,21 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         #[cfg(feature = "services")]
         services_unstable,
     }
+}
+
+/// The random bytes of the cryptographic libraries (`getrandom_backend` in
+/// `.cargo/config.toml`), from the function that fills the random device. It
+/// gives an error before the board makes that device.
+#[cfg(feature = "secure-shell-server")]
+#[unsafe(no_mangle)]
+unsafe extern "Rust" fn __getrandom_v03_custom(
+    destination: *mut u8,
+    length: usize,
+) -> Result<(), getrandom::Error> {
+    // SAFETY: the caller gives a buffer of `length` bytes that it can write.
+    let buffer = unsafe {
+        destination.write_bytes(0, length);
+        core::slice::from_raw_parts_mut(destination, length)
+    };
+    drivers_espressif::random::hardware::fill(buffer).map_err(|_| getrandom::Error::UNEXPECTED)
 }

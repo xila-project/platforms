@@ -57,6 +57,7 @@ crosses the network in clear text.
 |---|---|
 | `console_management` | The `transfer` executable of the console file transfer |
 | `services` | [Packaged services](#packaged-services) |
+| `secure-shell-server` | The [SSH server](../README.md#ssh-server). It also enables `wifi` and `terminal-interrupt` |
 | `gpio` | `/devices/gpio/pin<number>` for GPIO1, 2, 4 to 18 and 21 |
 | `one_wire` | `/devices/one_wire/one_wire0` on GPIO7, which is then not a GPIO device. The bus needs a pull-up resistor of 4.7 kΩ to 3.3 V |
 | `mqtt` | The MQTT client device. It also enables `wifi` |
