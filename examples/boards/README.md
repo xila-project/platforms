@@ -1372,6 +1372,76 @@ publisher through a channel that you trust. `/temporary` is on the storage
 partition, so the partition needs space for the package file and for the
 installed application. The firmware empties `/temporary` at each start.
 
+## SSH server
+
+The Cargo feature `secure-shell-server` adds the
+[SSH server](https://github.com/xila-project/applications/blob/main/executables/secure_shell_server/README.md)
+and its `secure_shell` command. A person then opens a shell on the board over
+Wi-Fi with a normal SSH client. The WT32-SC01 Plus, the ESP32-S3 generic board
+and the ESP32-C3 generic board offer the feature. It is on by default on the
+WT32-SC01 Plus
+([decision 0120](../../documentation/decisions/0120-ssh-server-in-the-images-of-the-wt32-sc01-plus.md)),
+and off on the other boards.
+
+An image with the feature still refuses each client. An administrator enables
+the server on the console, and the setting stays after a restart:
+
+```text
+sudo secure_shell enable
+sudo secure_shell fingerprint
+```
+
+Compare the fingerprint with the one that the client shows at the first
+connection. The server accepts Ed25519 keys only, until
+`sudo secure_shell enable passwords`. A factory reset removes the host key and
+the settings. The feature also enables `terminal-interrupt`, so that Control+C
+stops a program of a session.
+
+Know these limits before you enable the server:
+
+- **Passwords.** Three wrong passwords refuse the password login of the account
+  over the network for 30 seconds, and more of them for up to 5 minutes. Keys and
+  the console continue to work.
+- **Processor.** The server runs in the same executor as the other tasks and the
+  user interface. The longest step of a sign-in stops them for about 45 ms on the
+  ESP32-S3, estimated from the instruction count. A person on the network with
+  several addresses can use about half of the processor, without an account.
+- **Refused clients.** The server refuses new clients while a person on the
+  network starts connections without completing them. With four silent clients,
+  the owner was refused 27 times of 436 in a test of the native example, never two
+  times in a row. The open sessions and the console continue.
+- **Cipher.** The client needs `chacha20-poly1305@openssh.com`. OpenSSH, PuTTY and
+  Dropbear have it.
+- **Copied storage.** The storage has the host key and the setting. A board with
+  a restored or copied storage image thus opens port 22 at its start, with the
+  host key of the first board. Run `sudo secure_shell renew-host-key` on each copy.
+- **Memory.** The server refuses a client when the heap has no free block of
+  24 KB for it. This check covers one new session and not the programs that run in
+  it. A program that then uses the remaining heap restarts the board.
+
+Cost of the feature (Rust 1.100.0, `release-embedded`, 2026-12-29):
+
+| Board | Flash (bytes) | Static RAM (bytes) |
+|---|---:|---:|
+| WT32-SC01 Plus, development release image | +167,408 | +136 |
+| ESP32-S3 generic | +153,792 | +176 |
+| ESP32-C3 generic | +155,264 | +168 |
+
+The values of the two generic boards include `terminal-interrupt`. With the
+feature off, the image of the WT32-SC01 Plus has the same size as before the
+feature. The heap use is not measured on a board. In a 32-bit build of the native
+example, the server uses 0.8 KB when it is off and 5.2 KB more when it is on. A new
+session uses at most 16 KB more until its shell is open, and 21.5 KB with a
+pipeline of three programs. The limit of 24 KB comes from these values. One
+sign-in uses about 9 KB of the main stack.
+
+On the WT32-SC01 Plus, `secure-shell-post-quantum-key-exchange` adds the key
+exchange `mlkem768x25519-sha256`. A sign-in then uses about 32 KB of the main
+stack. Nobody has measured the largest use of the other code on this stack. Do
+not enable the feature without that measurement.
+
+No physical board has run the server.
+
 ## Flashing with nanoflash
 
 The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.

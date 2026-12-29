@@ -9,6 +9,19 @@ and disconnect when the graphical firmware includes Settings. Core owns
 Ethernet frame processing, IP addressing and DNS. The board selects the
 firmware `network-settings` feature to include the Settings Network tab.
 
+## SSH server
+
+The default feature `secure-shell-server` adds the server and its `secure_shell`
+command. The server is off until an administrator runs
+`sudo secure_shell enable`. Passwords are off separately. See the
+[SSH server](../README.md#ssh-server) for its cost and its limits.
+
+The feature `secure-shell-post-quantum-key-exchange` adds the key exchange
+`mlkem768x25519-sha256`. It is off by default. A sign-in then uses about 32 KB
+of the main stack, which has 58,024 bytes. Nobody has measured the largest use
+of the other code on this stack. Do not enable the feature without that
+measurement.
+
 ## Linked C programs
 
 Build with `native-linked` to mount `c_demo` and `hexdump` under

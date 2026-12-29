@@ -456,7 +456,7 @@ case "$board" in
         # disables the instruction for every feature set, as the WT32-SC01
         # Plus does, so that the checked Wi-Fi configuration stays the same.
         # The check below verifies the result in the ELF.
-        export CARGO_ENCODED_RUSTFLAGS=$'--cfg\x1fsha2_backend_soft="compact"'
+        export CARGO_ENCODED_RUSTFLAGS=$'--cfg\x1fsha2_backend_soft="compact"\x1f--cfg\x1fgetrandom_backend="custom"'
         disable_s32c1i_in_profile
         # The C code may be given PSRAM memory. With this flag its atomic
         # operations, if it ever has any, call the functions of
@@ -487,7 +487,7 @@ case "$board" in
         # CARGO_ENCODED_RUSTFLAGS replaces the target flags of
         # .cargo/config.toml, so it carries the flags that stay on for every
         # unit.
-        export CARGO_ENCODED_RUSTFLAGS=$'--cfg\x1fsha2_backend_soft="compact"'
+        export CARGO_ENCODED_RUSTFLAGS=$'--cfg\x1fsha2_backend_soft="compact"\x1f--cfg\x1fgetrandom_backend="custom"'
         disable_s32c1i_in_profile
         # The C code may be given PSRAM memory, as the heap uses PSRAM for
         # large allocations. With this flag its atomic operations, if it ever

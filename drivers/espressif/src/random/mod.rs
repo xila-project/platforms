@@ -13,7 +13,7 @@ use io_error::{Kind, Result};
     feature = "esp32s2",
     feature = "esp32s3",
 ))]
-mod hardware;
+pub mod hardware;
 
 /// Character device backed by a cryptographically secure source of random bytes.
 pub struct RandomDevice {

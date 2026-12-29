@@ -621,6 +621,11 @@ async fn main(task_manager: &'static xila::task::Manager) {
                 &"/applications/executables/transfer",
                 transfer_application::TransferExecutable
             ),
+            #[cfg(feature = "secure-shell-server")]
+            (
+                &"/applications/executables/secure_shell",
+                secure_shell_server::SecureShellExecutable
+            ),
             (
                 &"/applications/executables/debug",
                 debug_application::DebugExecutable
@@ -710,6 +715,19 @@ async fn main(task_manager: &'static xila::task::Manager) {
     // so they are not in the list above.
     if let Err(error) = xila::services::start(executable_context, task).await {
         log::warning!("Failed to start packaged services ({error:?})");
+    }
+
+    // A task of root: it gives each session the identity of its user. The
+    // shutdown must stop its sessions too, so it is not in the list above.
+    #[cfg(feature = "secure-shell-server")]
+    if networking
+        && let Err(error) = task_manager
+            .spawn(task, "Secure shell server", None, move |server| {
+                secure_shell_server::run(executable_context, server)
+            })
+            .await
+    {
+        log::warning!("Xila: cannot start the SSH server ({error:?})");
     }
 
     // - - A startup application (`/configuration/system/startup.json`)

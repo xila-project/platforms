@@ -36,6 +36,9 @@ watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
 console_management = ["firmware/console_management"]
+# SSH server over Wi-Fi (applications#535). Off by default. An administrator then
+# starts it with `sudo secure_shell enable`.
+secure-shell-server = ["wifi", "firmware/secure-shell-server"]
 
 [[bin]]
 name = "esp32_c3_generic"

@@ -71,6 +71,9 @@ c_demo = { workspace = true, optional = true }
 hexdump = { workspace = true, optional = true }
 # Console file transfer responder (`console_management` feature).
 transfer_application = { workspace = true, optional = true }
+# SSH server (`secure-shell-server` feature) and its source of random bytes.
+secure_shell_server = { workspace = true, optional = true }
+getrandom = { version = "0.4.2", default-features = false, optional = true }
 storage_format = { workspace = true, optional = true }
 
 [features]
@@ -232,6 +235,19 @@ wifi = [
 # Answer multicast DNS queries for `<host name>.local` on the Wi-Fi interface
 # (xila-project/platforms#382, Core decision 0349). Off by default.
 multicast-dns = ["wifi", "xila/multicast_dns"]
+# SSH server and its `secure_shell` command. Off by default. An administrator then
+# starts it with `sudo secure_shell enable`.
+secure-shell-server = [
+  "terminal-interrupt",
+  "wifi",
+  "dep:getrandom",
+  "dep:secure_shell_server",
+]
+# The hybrid key exchange of the SSH server. It needs about 32 KB of stack.
+secure-shell-post-quantum-key-exchange = [
+  "secure-shell-server",
+  "secure_shell_server/post-quantum-key-exchange",
+]
 improv = ["wifi", "drivers_espressif/improv"]
 wifi-command = ["wifi", "command_line_shell/wifi-command"]
 transport_layer_security = ["wifi", "drivers_shared/transport_layer_security"]

@@ -132,6 +132,7 @@ settings = { package = "xila-settings", git = "https://github.com/xila-project/a
 debug_application = { package = "xila-debug-application", git = "https://github.com/xila-project/applications", branch = "main" }
 activity = { package = "xila-activity", git = "https://github.com/xila-project/applications", branch = "main" }
 package = { package = "xila-package-application", git = "https://github.com/xila-project/applications", branch = "main" }
+secure_shell_server = { package = "xila-secure-shell-server", git = "https://github.com/xila-project/applications", branch = "main" }
 transfer_application = { package = "xila-transfer-application", git = "https://github.com/xila-project/applications", branch = "main" }
 
 # - External crates

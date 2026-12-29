@@ -65,6 +65,12 @@ one_wire = ["firmware/one_wire", "dep:static_cell"]
 # Answer multicast DNS queries for `<host name>.local` over Wi-Fi
 # (platforms#382). On by default: the 5.5 MiB firmware slot has room for it.
 multicast-dns = ["firmware/multicast-dns"]
+# SSH server over Wi-Fi (applications#535). Off by default. An administrator then
+# starts it with `sudo secure_shell enable`.
+secure-shell-server = ["firmware/secure-shell-server"]
+secure-shell-post-quantum-key-exchange = [
+  "firmware/secure-shell-post-quantum-key-exchange",
+]
 # Time zone features of Settings and the shell, passed to the firmware. The
 # default is all zone names: the board ships the whole IANA table and the raw
 # TZ string editor, so the UTC offset form stays opt-in through its own
@@ -86,6 +92,7 @@ default = [
   "package-updates",
   "power-management",
   "screen-idle",
+  "secure-shell-server",
   "speaker",
   "storage-format",
   "terminal-interrupt",

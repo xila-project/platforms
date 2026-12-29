@@ -621,6 +621,19 @@ receive files over the console.
 `mise run test:console-management` runs a session on a pseudo terminal. A
 host logs in, sends a file, reads it back and runs `package list`.
 
+## SSH server
+
+The Cargo feature `secure-shell-server` adds the
+[SSH server](https://github.com/xila-project/applications/blob/main/executables/secure_shell_server/README.md)
+and its `secure_shell` command. It is off by default and needs the
+[network](#network). Run `sudo secure_shell enable` in Xila, then
+`ssh USER@192.168.69.1` on the host. The feature also enables
+`terminal-interrupt`.
+
+`mise run test:secure-shell-server` signs in with OpenSSH in private user and
+network namespaces, without root. It needs `/dev/net/tun`, `unshare`, `ip`,
+`ssh` and `ssh-keygen`.
+
 ## Crash reports
 
 A panic saves a pending report beside the disk image. The default name is the

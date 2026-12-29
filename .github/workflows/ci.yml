@@ -107,6 +107,10 @@ jobs:
         run: mise run test:seed
       - name: "Test | Console file transfer"
         run: mise run test:console-management
+      - name: "Setup | User namespaces"
+        run: mise run ci:user-namespaces
+      - name: "Test | SSH server"
+        run: mise run test:secure-shell-server
       - name: "Test | Development trust anchors"
         # Offline check of the signed files of trust/anchors, which the
         # development release workflow runs only after the merge (decision 0081).

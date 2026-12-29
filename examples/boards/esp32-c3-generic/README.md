@@ -29,6 +29,16 @@ To build without Wi-Fi, run:
 mise run build:esp32-c3-generic -- --no-default-features --features log-ring,watchdog
 ```
 
+## Optional features
+
+These features are off by default:
+
+| Feature | Adds |
+|---|---|
+| `services` | [Packaged services](#packaged-services) |
+| `secure-shell-server` | The [SSH server](../README.md#ssh-server). It also enables `wifi` and `terminal-interrupt` |
+| `terminal-interrupt` | Control+C stops the foreground command, on the console and in an SSH session |
+
 ## Packaged services
 
 The optional `services` feature starts [packaged services](../../../firmware/espressif/README.md#packaged-services)

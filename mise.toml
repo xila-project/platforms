@@ -406,9 +406,15 @@ cargo nextest run --locked -p xila-native-example --test cli --test notification
 description = "Test the console file transfer of the native example on a pseudo terminal"
 run = """
 set -eu
-cargo clippy --locked -p xila-native-example --features console_management,native-executables,terminal-interrupt --all-targets -- -D warnings
-cargo test --locked -p xila-native-example --features console_management,native-executables,terminal-interrupt --test transfer
+cargo clippy --locked -p xila-native-example --features console_management,native-executables,secure-shell-server --all-targets -- -D warnings
+cargo test --locked -p xila-native-example --features console_management,native-executables,secure-shell-server --test transfer
 """
+
+# The features are those of test:console-management, so that the two tasks
+# share one build.
+[tasks."test:secure-shell-server"]
+description = "Sign in to the SSH server of the native example with OpenSSH, in a private network namespace"
+run = "cargo test --locked -p xila-native-example --features console_management,native-executables,secure-shell-server --test secure_shell"
 
 [tasks."run:demonstration"]
 extends = "demonstration"
@@ -650,7 +656,7 @@ rustup component add --toolchain '{{ vars.rust_version }}' clippy
 chip=drivers_espressif/esp32c3,esp-bootloader-esp-idf/esp32c3,esp-hal/esp32c3
 bash tools/dev/build_espressif_image.sh '{{ vars.espflash_version }}' '{{ vars.rust_version }}' '{{ vars.esp_gcc_version }}' \
   esp32-c3-generic clippy --no-default-features \
-  --features "$chip,shell,log-ring,watchdog,long-poll-log,wifi-command,time-zone-command,services,terminal-interrupt,console_management"
+  --features "$chip,shell,log-ring,watchdog,long-poll-log,wifi-command,time-zone-command,services,console_management,secure-shell-server"
 '''
 
 [tasks."build:esp32-c6-qemu"]

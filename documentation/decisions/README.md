@@ -134,4 +134,5 @@ draft waits for platforms#246.
 | [0117](0117-code-store-partition-on-the-wt32-sc01-plus.md) | A code store partition on the WT32-SC01 Plus | Accepted (supersedes the partition table of 0073) | 2026-12-28 |
 | [0118](0118-identify-the-board-and-its-flash-layout.md) | Identify the board and its flash layout | Accepted | 2026-12-28 |
 | [0119](0119-storage-format-number-of-a-release.md) | Give the storage format number in one file of each release | Accepted | 2026-12-28 |
+| [0120](0120-ssh-server-in-the-images-of-the-wt32-sc01-plus.md) | Put the SSH server in the images of the WT32-SC01 Plus | Accepted | 2026-12-29 |
 | [0121](0121-read-the-espressif-generator-as-esp-idf-does.md) | Read the Espressif generator as ESP-IDF does | Accepted (supersedes the read interval of 0067) | 2026-12-29 |
