@@ -54,12 +54,14 @@ use drivers_espressif::{
     real_time_clock::InternalRealTimeClock,
     time::TimeDevice,
 };
+#[cfg(feature = "wifi")]
+use xila::virtual_file_system::mount_static;
 use xila::{
     authentication,
     executable::{self, mount_executables},
     file_system::Path,
     little_fs, log, memory_file_system, task, time, users,
-    virtual_file_system::{self, AccessTimePolicy, File, MountOptions, mount_static},
+    virtual_file_system::{self, AccessTimePolicy, File, MountOptions},
 };
 
 #[cfg(feature = "display")]
@@ -613,46 +615,15 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     terminal_input.enable_interrupts(&console::INTERRUPT, task_manager);
     let terminal_output = Box::leak(Box::new(console::standard_output()));
     let random_device = Box::leak(Box::new(random_device));
-    mount_static!(
+    drivers_shared::standard_devices::mount_standard_devices(
         virtual_file_system,
         task,
-        &[
-            (
-                &"/devices/standard_io/output",
-                CharacterDevice,
-                *terminal_output
-            ),
-            (
-                &"/devices/standard_io/error",
-                CharacterDevice,
-                *terminal_output
-            ),
-            (
-                &"/devices/standard_io/null",
-                CharacterDevice,
-                drivers_core::NullDevice
-            ),
-            (&"/devices/time/clock", CharacterDevice, TimeDevice),
-            (&"/devices/random/source", CharacterDevice, *random_device),
-            (
-                &"/devices/compute/hasher",
-                CharacterDevice,
-                drivers_core::HashDevice
-            ),
-        ]
+        terminal_input,
+        terminal_output,
+        &TimeDevice,
+        random_device,
     )
-    .await
-    .expect("Failed to mount the devices");
-    // Only root can open the console input. A session gets it as an open file.
-    virtual_file_system
-        .mount_static_with_permissions(
-            task,
-            "/devices/standard_io/input",
-            virtual_file_system::ItemStatic::CharacterDevice(terminal_input),
-            xila::file_system::Permissions::USER_READ_WRITE,
-        )
-        .await
-        .expect("Failed to mount the console input");
+    .await;
 
     #[cfg(feature = "neural-network")]
     {

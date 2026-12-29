@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-25
 - Source: Recorded (https://github.com/xila-project/platforms/issues/467)
-- Crates: `xila-firmware-cortex-m`, `xila-nano-33-ble-example`, `xila-board-stm32f746g-discovery`, `xila-board-raspberry-pi-pico-2-w`
+- Crates: `xila-firmware-cortex-m`, `xila-nano-33-ble-example`, `xila-board-stm32f746g-discovery`, `xila-board-raspberry-pi-pico-2-w`, `xila-drivers-shared`, `xila-firmware-espressif`, `xila-wasm-example`
 - Review trigger: the compiler joins nested futures without more code, a shared step makes one of the three boards larger, or a board needs a different shared step
 
 ## Context
@@ -26,6 +26,16 @@ grows.
   board larger, the copies of this part stay.
 - The first part has the creation of the virtual file system, the permissions of
   the power device, the shell session and the shutdown.
+- The second part has the standard devices of `/devices` (29 December 2026).
+  `drivers_shared::standard_devices::mount_standard_devices` mounts them. It is
+  a function in `drivers_shared`, not a macro in `firmware/cortex_m`:
+  - The Espressif firmware and the browser mount the same devices. They do not
+    depend on `firmware/cortex_m`.
+  - The step needs only the virtual file system and two devices of
+    `drivers_core`. The products already have these crates. No product gets a
+    new dependency.
+  - The function holds one loop. One await in each product replaces thirteen.
+    The measured images are not larger, although the function adds a future.
 
 ## Impact on the design priorities
 
@@ -34,6 +44,11 @@ grows.
   `540776cd`): -120 bytes on the STM32F746G-DISCO and 0 bytes on the Raspberry
   Pi Pico 2 W. The image of the Nano 33 BLE has 8 bytes more, which are filler
   between the functions: the code without the filler has the same 334,874 bytes.
+- Flash memory, standard devices (29 December 2026, compared with
+  `3226cb81`): -336 bytes on the Arduino Nano 33 BLE and -1,248 bytes on the
+  ESP32 generic board. The static RAM of both boards does not change.
+  Differences of a few hundred bytes are noise of the link-time optimization.
+  These numbers show no growth, not a gain.
 - CPU time: no change in the work of the startup.
 - Security and stability: the three boards give the power device the same
   permissions from one place.
@@ -50,16 +65,16 @@ grows.
   image of the STM32F746G-DISCO grew by 584 bytes (400 bytes of code and 180
   bytes of constants), with no change of the static RAM (platforms#784,
   26 December 2026).
-- The steps in `drivers_shared`. That crate has drivers and does not depend on
-  the executables and on the lifecycle subsystem. Each target would get these
-  dependencies.
+- The steps that need the executables or the lifecycle subsystem in
+  `drivers_shared`. That crate has drivers and does not depend on them. Each
+  target would get these dependencies.
 - The Espressif firmware in the same change. It has other steps between the
   shared ones, for example the restart guard and the task yields.
 
 ## Consequences
 
-- The compiler checks a step only in the build of a board.
+- The compiler checks a macro step only in the build of a board.
 - A panic in a shared step reports the line of the macro call in the board. The
   message names the operation that failed.
-- The subsystems, the watchdog, the devices, the accounts and the executables
-  are still copies.
+- The subsystems, the watchdog, the peripheral devices, the accounts and the
+  executables are still copies.

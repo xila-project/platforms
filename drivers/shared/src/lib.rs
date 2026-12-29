@@ -18,6 +18,8 @@ pub mod ring_buffer;
 pub mod root_file_system;
 pub mod serial_console;
 pub mod stack;
+#[cfg(feature = "root-file-system")]
+pub mod standard_devices;
 
 #[cfg(feature = "improv")]
 pub mod improv;

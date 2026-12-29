@@ -434,3 +434,4 @@ Design decisions that concern this crate:
 - [0084. Test the browser demonstration before publication](../../documentation/decisions/0084-test-the-demonstration-before-publication.md)
 - [0092. Show Dashboard with simulated data in the browser demonstration](../../documentation/decisions/0092-show-dashboard-with-simulated-data-in-the-browser.md)
 - [0098. Seed Hardware Lab in the browser, native and WT32-SC01 Plus images](../../documentation/decisions/0098-seed-hardware-lab-in-browser-and-native-images.md)
+- [0104. Share the startup steps of the headless Cortex-M boards](../../documentation/decisions/0104-share-the-startup-of-the-cortex-m-boards.md)
