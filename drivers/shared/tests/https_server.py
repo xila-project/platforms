@@ -14,9 +14,21 @@ listener.listen()
 print(listener.getsockname()[1], flush=True)
 
 
-def serve(raw):
+def report(path, connection, end):
+    """Print whether the client sent close_notify before the end of TCP."""
+    connection.settimeout(30)
     try:
-        with context.wrap_socket(raw, server_side=True) as connection:
+        closed = end()
+    except (OSError, ssl.SSLError):
+        closed = False
+    print(path.decode(), "close_notify" if closed else "no close_notify", flush=True)
+
+
+def serve(context, raw):
+    try:
+        with context.wrap_socket(
+            raw, server_side=True, suppress_ragged_eofs=False
+        ) as connection:
             connection.settimeout(10)
             request = b""
             while b"\r\n\r\n" not in request:
@@ -38,8 +50,11 @@ def serve(raw):
                 for _ in range(16):
                     connection.sendall(b"x" * 16384)
                 # Keep the connection open until the client completes framing.
-                connection.settimeout(30)
-                connection.recv(1)
+                report(path, connection, lambda: connection.recv(1) == b"")
+                return
+            elif path == b"/stall":
+                connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhello")
+                report(path, connection, lambda: connection.recv(1) == b"")
                 return
             elif path == b"/interim":
                 response = b"HTTP/1.1 103 Early Hints\r\nLink: </test>\r\n\r\nHTTP/1.1 200\r\ncOnTeNt-LeNgTh: 11\r\n\r\nhello world"
@@ -48,17 +63,14 @@ def serve(raw):
             for start in range(0, len(response), 7):
                 connection.sendall(response[start:start + 7])
             if path in (b"/length", b"/chunked", b"/interim"):
-                connection.settimeout(30)
-                connection.recv(1)
+                report(path, connection, lambda: connection.recv(1) == b"")
             else:
-                try:
-                    connection.unwrap()  # Send TLS close_notify before TCP EOF.
-                except (OSError, ssl.SSLError):
-                    pass
+                # Send TLS close_notify first, then wait for the one of the client.
+                report(path, connection, lambda: connection.unwrap() is not None)
     except (OSError, ssl.SSLError):
-        pass  # Clients deliberately abort once framing completes.
+        pass  # The failure shows in the client.
 
 
 while True:
     raw, _ = listener.accept()
-    threading.Thread(target=serve, args=(raw,), daemon=True).start()
+    threading.Thread(target=serve, args=(context, raw), daemon=True).start()
