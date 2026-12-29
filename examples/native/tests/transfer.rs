@@ -97,17 +97,35 @@ impl Console {
         })
     }
 
+    /// Run a program, check the size of its output, and return its status.
+    fn run(&mut self, path: &str, arguments: &str) -> i32 {
+        self.send(Message::Run { path, arguments });
+        self.expect(Message::Done);
+        let mut received = 0;
+        loop {
+            let status = self.receive(|message| match message {
+                Message::Data { data } => {
+                    received += data.len() as u32;
+                    None
+                }
+                Message::Exited {
+                    status,
+                    output_size,
+                } => {
+                    assert_eq!(output_size, received);
+                    Some(status)
+                }
+                message => panic!("unexpected response: {message:?}"),
+            });
+            if let Some(status) = status {
+                return status;
+            }
+        }
+    }
+
     /// Run `mkdir` as `xila device push-directory` does, and return its status.
     fn create_directory(&mut self, path: &str) -> i32 {
-        self.send(Message::Run {
-            path: "command_line_shell",
-            arguments: &format!("-c\0mkdir {path}"),
-        });
-        self.expect(Message::Done);
-        self.receive(|message| match message {
-            Message::Exited { status } => status,
-            message => panic!("unexpected response: {message:?}"),
-        })
+        self.run("command_line_shell", &format!("-c\0mkdir {path}"))
     }
 }
 
@@ -222,12 +240,7 @@ fn a_host_copies_a_file_over_the_console() {
     assert_eq!(stored, content);
 
     // A host runs the package installer through the same session.
-    console.send(Message::Run {
-        path: "package",
-        arguments: "list",
-    });
-    console.expect(Message::Done);
-    console.expect(Message::Exited { status: 0 });
+    assert_eq!(console.run("package", "list"), 0);
 
     console.send(Message::End);
     console.expect(Message::Done);
