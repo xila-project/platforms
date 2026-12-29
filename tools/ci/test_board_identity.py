@@ -21,6 +21,7 @@ DIRECTORIES = sorted(
                              ROOT / "examples/nano_33_ble/Cargo.toml")
 )
 ESPRESSIF_BUILD = "tools/dev/build_espressif_image.sh"
+CORTEX_M_BUILD = "tools/dev/build_cortex_m.sh"
 
 
 def package(directory):
@@ -111,7 +112,7 @@ class Builds(unittest.TestCase):
                 run = self.tasks[f"build:{name}"]["run"]
                 self.assertTrue(
                     re.search(rf"{re.escape(ESPRESSIF_BUILD)} .* {re.escape(name)}\b", run)
-                    or f"board_identity.py {directory.relative_to(ROOT)})" in run,
+                    or f"{CORTEX_M_BUILD} {directory.relative_to(ROOT)} " in run,
                     run,
                 )
 
@@ -120,6 +121,17 @@ class Builds(unittest.TestCase):
         index = lines.index('identity=$(python3 tools/dev/board_identity.py "$directory")')
         self.assertEqual(lines[index + 1], 'eval "$identity"')
         self.assertLess(index, next(i for i, line in enumerate(lines) if line.startswith("build_args=(")))
+
+    def test_the_cortex_m_build_sets_the_identity_before_cargo(self):
+        lines = (ROOT / CORTEX_M_BUILD).read_text().splitlines()
+        index = lines.index('identity=$(python3 tools/dev/board_identity.py "$directory")')
+        self.assertEqual(lines[index + 1], 'eval "$identity"')
+        builds = [i for i, line in enumerate(lines) if re.search(r"\bcargo (check|build) ", line)]
+        self.assertEqual(len(builds), 2)
+        for build in builds:
+            self.assertGreater(build, index)
+            # The identity and the package come from the same directory.
+            self.assertIn('--manifest-path "$directory/Cargo.toml"', lines[build])
 
 
 if __name__ == "__main__":
