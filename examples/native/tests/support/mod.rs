@@ -19,6 +19,8 @@ use xila::{
 
 #[cfg(target_os = "linux")]
 pub mod console;
+#[cfg(target_os = "linux")]
+pub mod graphical;
 
 pub const DISK_SIZE: u64 = 4 * 1024 * 1024;
 static NEXT: AtomicU64 = AtomicU64::new(0);

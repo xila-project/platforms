@@ -33,8 +33,8 @@ mipidsi = { workspace = true }
 static_cell = "2"
 
 [features]
-# The features of the WT32-SC01 without the neural-network loader, whose
-# models need PSRAM.
+# Fewer features than the WT32-SC01. `neural-network` is off, because its models
+# need PSRAM.
 default = [
   "first-boot-assistant",
   "heap-statistics",

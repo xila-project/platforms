@@ -1113,6 +1113,48 @@ against the same build without the feature:
 To leave the assistant out, build with `--no-default-features` and the other
 default features.
 
+## Notifications
+
+Both WT32-SC01 boards enable the `notifications` board feature by default. A
+program or a service can show a message to the user
+([core#1292](https://github.com/xila-project/core/issues/1292)):
+
+```sh
+echo "2Rain in one hour" > /devices/notifications
+```
+
+The first digit is the level: 1 for an error, 2 for a warning and 3 for an
+information. The title follows. An optional text can follow after a line break.
+The [graphical shell](https://github.com/xila-project/applications/blob/main/executables/shell/graphical/README.md#notifications)
+shows one message at a time in a banner below the status bar.
+
+Limits:
+
+- A title has at most 48 bytes, and a text at most 128 bytes. The write of a
+  longer message fails.
+- The queue has six messages, with at most two for each program. The third message
+  of a program replaces its oldest one. A full queue loses messages: a new message
+  replaces an older one, or its write fails. The queue is in RAM, so a restart
+  deletes the messages.
+- The banner closes after 5 seconds, or after a tap. An error of root, of a
+  service or of a verified package stays for 60 seconds.
+- Each user can write a message, but only root can read the queue. The shell shows
+  the messages of root, of the services and of the user of the session. It discards
+  the others.
+- The banner shows the words "Not verified" for a native program, also when the
+  program is part of the firmware.
+- The messages wait while no user is logged in and while the screen is off. With a
+  [startup application](../../firmware/startup_application/README.md), they appear
+  only if the graphical shell starts, which occurs when the application cannot
+  start.
+
+The feature adds 6,608 bytes to the image of the WT32-SC01 and 11,536 bytes to the
+image of the WT32-SC01 Plus. It adds 52 and 48 bytes of static RAM (measured on
+2026-12-28 with Core f4ae35db and Applications 27556421).
+
+To leave the notifications out, build with `--no-default-features` and the other
+default features. `/devices/notifications` does not exist then, and a write fails.
+
 ## Language models
 
 The WT32-SC01 Plus enables the `neural-network-language-model` board feature

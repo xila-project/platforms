@@ -167,6 +167,11 @@ so first after the creation of the first account. It has a time zone step and,
 with `network-settings` and a Wi-Fi interface, a Wi-Fi step. It needs
 `graphical-shell`. Both WT32-SC01 boards enable it.
 
+`notifications` mounts the queue `/devices/notifications` and adds the banner of
+the graphical shell that shows its messages. It needs `graphical-shell`. Both
+WT32-SC01 boards enable it
+([limits](../../examples/boards/README.md#notifications)).
+
 `wasm-task-metrics` gives the task metrics to WebAssembly guests through the
 `xila_v1.task_metrics` import, with either engine
 ([platforms#478](https://github.com/xila-project/platforms/issues/478)). Without

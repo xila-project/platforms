@@ -1102,6 +1102,12 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     if let Err(error) = mounted {
         log::error!("Xila: cannot mount the shells: {error}");
     }
+    // Mount the queue before a service or a session starts, so that no program
+    // can make an entry at its path.
+    #[cfg(all(feature = "graphical-shell", feature = "notifications"))]
+    if let Err(error) = graphical_shell::mount_notifications(virtual_file_system, task).await {
+        log::error!("Xila: cannot mount the notifications: {error}");
+    }
     applications::mount(
         executable_context,
         task,

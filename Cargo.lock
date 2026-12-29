@@ -8191,6 +8191,7 @@ dependencies = [
  "getargs",
  "getargs-derive",
  "miniserde",
+ "portable-atomic",
  "portable-atomic-util",
  "xila",
  "xila-device",
