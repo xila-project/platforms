@@ -88,6 +88,7 @@ default = [
   "screen-idle",
   "speaker",
   "storage-format",
+  "terminal-interrupt",
   "time-zone-names-all",
   "transport_layer_security",
   "watchdog",

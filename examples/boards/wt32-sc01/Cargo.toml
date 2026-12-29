@@ -72,6 +72,7 @@ default = [
   "package-installer",
   "package-slh-dsa-sha2-128s",
   "screen-idle",
+  "terminal-interrupt",
   "watchdog",
 ]
 # Dim, then turn off the backlight after inactivity, and wake on the first

@@ -161,6 +161,11 @@ enables it.
 `screen-idle` dims and turns off the display after inactivity. If `settings`
 is also enabled, it adds the timeout controls to the Appearance section.
 
+`terminal-interrupt` stops the foreground command at Control+C on the serial
+console. With `terminal`, it also adds a Stop button to the Terminal
+application. Both WT32-SC01 boards enable it. See
+[Control+C at the console](../../examples/boards/README.md#controlc-at-the-console).
+
 `first-boot-assistant` adds a skippable assistant to the graphical login. It
 opens at the login of an account in the `sudo` group until the user closes it once,
 so first after the creation of the first account. It has a time zone step and,
