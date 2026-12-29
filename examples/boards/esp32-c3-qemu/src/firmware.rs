@@ -7,15 +7,9 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use firmware::{Board, MemoryReport, StoragePartition, parse_decimal, session};
+use firmware::{Board, MemoryReport, session};
 
 esp_bootloader_esp_idf::esp_app_desc!();
-
-/// The `storage` partition of `partitions.csv`.
-const STORAGE: StoragePartition = StoragePartition {
-    offset: parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
-    length: parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
-};
 
 #[esp_hal::main]
 fn main() -> ! {
@@ -44,7 +38,7 @@ fn main() -> ! {
         name: "ESP32-C3 (Espressif QEMU)",
         console: serial.into(),
         flash: peripherals.FLASH,
-        storage: STORAGE,
+        storage: firmware::storage_partition!(),
         // The model supplies pseudorandom numbers from the host's C library.
         random_device: RandomDevice::from_entropy_source(|_| {
             Err(xila::io_error::Kind::DeviceUnavailable)

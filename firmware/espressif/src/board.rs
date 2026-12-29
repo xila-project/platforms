@@ -104,6 +104,12 @@ pub struct Board {
     pub sessions: &'static [Session],
 }
 
+/// The engine of a build: WAMR when the build has it, else Wasmi.
+#[cfg(feature = "wasm-engine-wamr")]
+type Engine = wasm::WamrEngine;
+#[cfg(all(feature = "wasm-engine-wasmi", not(feature = "wasm-engine-wamr")))]
+type Engine = wasm::WasmiEngine;
+
 /// The executable device selected by a board for WebAssembly guests.
 #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
 pub struct WasmRunner(xila::virtual_file_system::ItemStatic);
@@ -114,7 +120,9 @@ impl WasmRunner {
     pub const INTERNAL_LIMITS: wasm::LaunchOptions =
         wasm::LaunchOptions::with_limits(64 * 1024, 96 * 1024, 16 * 1024, 1024);
 
-    pub fn new<E: wasm::Engine>(runner: wasm::WasmExecutable<E>) -> Self {
+    /// The runner of the engine of this build, with the limits of the board.
+    pub fn new(limits: wasm::LaunchOptions) -> Self {
+        let runner = wasm::WasmExecutable::new(Engine::DEFAULT).with_options(limits);
         Self(xila::virtual_file_system::ItemStatic::CharacterDevice(
             alloc::boxed::Box::leak(alloc::boxed::Box::new(runner)),
         ))
@@ -229,6 +237,21 @@ pub struct ExternalMemory {
 pub struct StoragePartition {
     pub offset: u32,
     pub length: u32,
+}
+
+/// The `storage` partition of the board crate that calls it, from the values that
+/// its build script reads from `layout.toml`, or from `partitions.csv` on a board
+/// without a layout (`examples/boards/build_support.rs`).
+#[macro_export]
+macro_rules! storage_partition {
+    () => {
+        const {
+            $crate::StoragePartition {
+                offset: $crate::parse_decimal(env!("XILA_STORAGE_OFFSET")) as u32,
+                length: $crate::parse_decimal(env!("XILA_STORAGE_LENGTH")) as u32,
+            }
+        }
+    };
 }
 
 /// Parses a decimal number at compile time, for the values that build scripts
