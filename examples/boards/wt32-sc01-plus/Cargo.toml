@@ -92,6 +92,7 @@ default = [
   "package-updates",
   "power-management",
   "screen-idle",
+  "secure-shell-server",
   "speaker",
   "storage-format",
   "terminal-interrupt",

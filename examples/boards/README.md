@@ -1378,8 +1378,10 @@ The Cargo feature `secure-shell-server` adds the
 [SSH server](https://github.com/xila-project/applications/blob/main/executables/secure_shell_server/README.md)
 and its `secure_shell` command. A person then opens a shell on the board over
 Wi-Fi with a normal SSH client. The WT32-SC01 Plus, the ESP32-S3 generic board
-and the ESP32-C3 generic board offer the feature. It is off by default, and no
-release file enables it.
+and the ESP32-C3 generic board offer the feature. It is on by default on the
+WT32-SC01 Plus
+([decision 0120](../../documentation/decisions/0120-ssh-server-in-the-images-of-the-wt32-sc01-plus.md)),
+and off on the other boards.
 
 An image with the feature still refuses each client. An administrator enables
 the server on the console, and the setting stays after a restart:
@@ -1397,6 +1399,9 @@ stops a program of a session.
 
 Know these limits before you enable the server:
 
+- **Passwords.** Three wrong passwords refuse the password login of the account
+  over the network for 30 seconds, and more of them for up to 5 minutes. Keys and
+  the console continue to work.
 - **Processor.** The server runs in the same executor as the other tasks and the
   user interface. The longest step of a sign-in stops them for about 45 ms on the
   ESP32-S3, estimated from the instruction count. A person on the network with

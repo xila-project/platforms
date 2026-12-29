@@ -11,13 +11,16 @@ firmware `network-settings` feature to include the Settings Network tab.
 
 ## SSH server
 
-These features are off by default. See the [SSH server](../README.md#ssh-server)
-for its cost and its limits.
+The default feature `secure-shell-server` adds the server and its `secure_shell`
+command. The server is off until an administrator runs
+`sudo secure_shell enable`. Passwords are off separately. See the
+[SSH server](../README.md#ssh-server) for its cost and its limits.
 
-| Feature | Adds |
-|---|---|
-| `secure-shell-server` | The server and its `secure_shell` command |
-| `secure-shell-post-quantum-key-exchange` | The key exchange `mlkem768x25519-sha256` |
+The feature `secure-shell-post-quantum-key-exchange` adds the key exchange
+`mlkem768x25519-sha256`. It is off by default. A sign-in then uses about 32 KB
+of the main stack, which has 58,024 bytes. Nobody has measured the largest use
+of the other code on this stack. Do not enable the feature without that
+measurement.
 
 ## Linked C programs
 
