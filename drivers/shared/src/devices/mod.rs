@@ -23,6 +23,13 @@ mod random;
 pub mod screen;
 mod sector_block_device;
 #[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows",
+    target_arch = "wasm32"
+))]
+mod time_value;
+#[cfg(any(
     feature = "touch-ft6336",
     feature = "touch-gt911",
     feature = "touch-xpt2046"
@@ -51,6 +58,13 @@ pub use pointer_queue::*;
 ))]
 pub use random::*;
 pub use sector_block_device::*;
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows",
+    target_arch = "wasm32"
+))]
+pub use time_value::*;
 pub use unsynchronized_time::*;
 #[cfg(feature = "pointer_wheel")]
 pub use wheel_steps::WheelSteps;
