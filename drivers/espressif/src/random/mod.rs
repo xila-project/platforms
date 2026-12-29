@@ -35,6 +35,8 @@ impl RandomDevice {
 impl DirectBaseOperations for RandomDevice {
     fn read(&self, _: &mut Context<'_>, buffer: &mut [u8], _: Size) -> Poll<Result<usize>> {
         // Bound the sampling time of a single poll, as in the Nordic driver.
+        // The wait between two words makes it 0.52 ms at most (ESP32-C6). The
+        // virtual file system gives the other tasks a turn after 8 reads.
         let count = buffer.len().min(32);
         file_system::ready(|| {
             if count != 0 {

@@ -1,6 +1,6 @@
 # 0067. Reserve ADC1 for ESP32-P4 entropy by default
 
-- Status: Accepted
+- Status: Accepted (read interval superseded by [0121](0121-read-the-espressif-generator-as-esp-idf-does.md))
 - Date: 2026-12-18
 - Source: Recorded in [platforms#410](https://github.com/xila-project/platforms/issues/410)
 - Crates: `xila-drivers-espressif`, `xila-firmware-espressif`, `xila-board-esp32-p4-function-ev-board`
