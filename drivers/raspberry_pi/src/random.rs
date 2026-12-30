@@ -96,21 +96,17 @@ fn wait_for_block() -> bool {
 
 /// Reads the six registers of a block. The read of the last register starts
 /// the next block, so a block is always read whole and never given twice.
-fn read_block() -> [u8; BLOCK_SIZE] {
+fn read_block() -> [[u8; 4]; BLOCK_SIZE / 4] {
     let trng = pac::TRNG;
-    let registers = [
+    [
         trng.ehr_data0(),
         trng.ehr_data1(),
         trng.ehr_data2(),
         trng.ehr_data3(),
         trng.ehr_data4(),
         trng.ehr_data5(),
-    ];
-    let mut block = [0; BLOCK_SIZE];
-    for (bytes, register) in block.chunks_exact_mut(4).zip(registers) {
-        bytes.copy_from_slice(&register.read().to_ne_bytes());
-    }
-    block
+    ]
+    .map(|register| register.read().to_ne_bytes())
 }
 
 fn fill(buffer: &mut [u8]) -> Result<()> {
@@ -125,7 +121,7 @@ fn fill(buffer: &mut [u8]) -> Result<()> {
             }
             start();
         }
-        chunk.copy_from_slice(&read_block()[..chunk.len()]);
+        chunk.copy_from_slice(&read_block().as_flattened()[..chunk.len()]);
     }
     stop();
     Ok(())
