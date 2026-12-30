@@ -232,7 +232,7 @@ impl UsbHumanInterface {
     ) -> Result<Self, Kind> {
         crate::usb_device::start(peripheral, data_plus, data_minus, config)?;
         Ok(Self {
-            console: ConsolePort::UsbComposite,
+            console: ConsolePort::usb_composite(),
             controller: UsbHumanInterfaceController::new(),
         })
     }

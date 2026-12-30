@@ -308,7 +308,7 @@ pub fn serial_console(
         data_minus,
         UsbDeviceConfig::default(),
     )?;
-    Ok(ConsolePort::UsbComposite)
+    Ok(ConsolePort::usb_composite())
 }
 
 /// Runs the device: the USB stack, the CDC-ACM console pump and, with the human

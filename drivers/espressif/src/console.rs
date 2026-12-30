@@ -470,50 +470,82 @@ mod usb_serial_jtag {
 #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
 pub(crate) use usb_serial_jtag::wait_for_input_room;
 
-enum Transport {
-    Uart(Uart<'static, Async>),
-    #[cfg(any(
-        feature = "esp32c3",
-        feature = "esp32c5",
-        feature = "esp32c6",
-        feature = "esp32c61",
-        feature = "esp32h2",
-        feature = "esp32p4",
-        feature = "esp32s3",
-        feature = "esp32s31",
-    ))]
-    UsbSerialJtag(esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Async>),
-    #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
-    UsbComposite(alloc::boxed::Box<crate::usb_device::UsbDeviceRunner>),
-}
+type RunnerFuture = Pin<alloc::boxed::Box<dyn Future<Output = !>>>;
+type TransportBuilder = alloc::boxed::Box<dyn FnOnce() -> RunnerFuture + Send>;
 
 /// A configured console port, before the console task takes it. Unlike the
 /// runner, it can be handed between contexts before the executor starts.
-pub enum ConsolePort {
-    /// A UART.
-    Uart(Uart<'static, Blocking>),
-    /// The chip's USB Serial/JTAG controller, for boards whose USB port has no
-    /// USB to UART bridge.
-    #[cfg(any(
-        feature = "esp32c3",
-        feature = "esp32c5",
-        feature = "esp32c6",
-        feature = "esp32c61",
-        feature = "esp32h2",
-        feature = "esp32p4",
-        feature = "esp32s3",
-        feature = "esp32s31",
-    ))]
-    UsbSerialJtag(esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Blocking>),
+///
+/// The transport runner is stored behind a closure so boards that construct
+/// only one transport do not link the others.
+pub struct ConsolePort {
+    builder: TransportBuilder,
+    #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
+    usb_composite: bool,
+}
+
+impl ConsolePort {
     /// CDC-ACM on the ESP32-S3 USB OTG controller. The device runner stays in
     /// [`crate::usb_device`] until the console task takes it.
     #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
-    UsbComposite,
+    pub(crate) fn usb_composite() -> Self {
+        Self {
+            builder: alloc::boxed::Box::new(|| {
+                let runner = crate::usb_device::take_runner()
+                    .expect("the USB device runner was already taken");
+                alloc::boxed::Box::pin(runner.run())
+            }),
+            usb_composite: true,
+        }
+    }
+
+    /// Returns whether this port is the USB OTG composite console.
+    #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
+    pub fn is_usb_composite(&self) -> bool {
+        self.usb_composite
+    }
+}
+
+async fn run_uart(serial: Uart<'static, Async>) -> ! {
+    let (receive, transmit) = serial.split();
+    // SAFETY: `ConsoleRunner` is not `Send`, so this is the core where `new`
+    // bound the UART interrupt. `receive_bytes` only moves bytes to the input
+    // queue, in short steps.
+    unsafe { interrupt_task::start(async move { receive_bytes(receive).await }) };
+    transmit_bytes(transmit).await
+}
+
+#[cfg(any(
+    feature = "esp32c3",
+    feature = "esp32c5",
+    feature = "esp32c6",
+    feature = "esp32c61",
+    feature = "esp32h2",
+    feature = "esp32p4",
+    feature = "esp32s3",
+    feature = "esp32s31",
+))]
+async fn run_usb_serial_jtag(
+    controller: esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Async>,
+) -> ! {
+    let (receive, transmit) = controller.split();
+    let (never, _) = embassy_futures::join::join(
+        usb_serial_jtag::receive_bytes(receive),
+        usb_serial_jtag::transmit_bytes(transmit),
+    )
+    .await;
+    never
 }
 
 impl From<Uart<'static, Blocking>> for ConsolePort {
     fn from(serial: Uart<'static, Blocking>) -> Self {
-        Self::Uart(serial)
+        Self {
+            builder: alloc::boxed::Box::new(move || {
+                alloc::boxed::Box::pin(run_uart(serial.into_async()))
+            }),
+            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
+            usb_composite: false,
+        }
     }
 }
 
@@ -529,12 +561,18 @@ impl From<Uart<'static, Blocking>> for ConsolePort {
 ))]
 impl From<esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Blocking>> for ConsolePort {
     fn from(controller: esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Blocking>) -> Self {
-        Self::UsbSerialJtag(controller)
+        Self {
+            builder: alloc::boxed::Box::new(move || {
+                alloc::boxed::Box::pin(run_usb_serial_jtag(controller.into_async()))
+            }),
+            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
+            usb_composite: false,
+        }
     }
 }
 
 /// Owns the console port for the duration of the console task.
-pub struct ConsoleRunner(Transport);
+pub struct ConsoleRunner(RunnerFuture);
 
 fn claim_console() {
     critical_section::with(|section| {
@@ -552,31 +590,12 @@ impl ConsoleRunner {
     /// Call once, on the core that will run the console.
     pub fn new(port: impl Into<ConsolePort>) -> Self {
         claim_console();
-        Self(match port.into() {
-            ConsolePort::Uart(serial) => Transport::Uart(serial.into_async()),
-            #[cfg(any(
-                feature = "esp32c3",
-                feature = "esp32c5",
-                feature = "esp32c6",
-                feature = "esp32c61",
-                feature = "esp32h2",
-                feature = "esp32p4",
-                feature = "esp32s3",
-                feature = "esp32s31",
-            ))]
-            ConsolePort::UsbSerialJtag(controller) => {
-                Transport::UsbSerialJtag(controller.into_async())
-            }
-            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
-            ConsolePort::UsbComposite => Transport::UsbComposite(alloc::boxed::Box::new(
-                crate::usb_device::take_runner().expect("the USB device runner was already taken"),
-            )),
-        })
+        Self((port.into().builder)())
     }
 
     /// Pumps input and output until the firmware stops.
     pub async fn run(self) -> ! {
-        let transport = self.run_transport();
+        let transport = self.0;
         #[cfg(feature = "terminal-interrupt")]
         let transport = async {
             // The UART waker runs in the interrupt handler. Deliver from
@@ -597,40 +616,6 @@ impl ConsoleRunner {
         }
         #[cfg(not(feature = "improv"))]
         transport.await
-    }
-
-    async fn run_transport(self) -> ! {
-        match self.0 {
-            Transport::Uart(serial) => {
-                let (receive, transmit) = serial.split();
-                // SAFETY: `ConsoleRunner` is not `Send`, so this is the core
-                // where `new` bound the UART interrupt. `receive_bytes` only
-                // moves bytes to the input queue, in short steps.
-                unsafe { interrupt_task::start(async move { receive_bytes(receive).await }) };
-                transmit_bytes(transmit).await
-            }
-            #[cfg(any(
-                feature = "esp32c3",
-                feature = "esp32c5",
-                feature = "esp32c6",
-                feature = "esp32c61",
-                feature = "esp32h2",
-                feature = "esp32p4",
-                feature = "esp32s3",
-                feature = "esp32s31",
-            ))]
-            Transport::UsbSerialJtag(controller) => {
-                let (receive, transmit) = controller.split();
-                let (never, _) = embassy_futures::join::join(
-                    usb_serial_jtag::receive_bytes(receive),
-                    usb_serial_jtag::transmit_bytes(transmit),
-                )
-                .await;
-                never
-            }
-            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
-            Transport::UsbComposite(runner) => (*runner).run().await,
-        }
     }
 }
 

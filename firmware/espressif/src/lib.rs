@@ -468,7 +468,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     // - Console: serial input, output and logging over the board's port.
     log::initialize(&console::LOGGER).expect("Failed to initialize logger");
     #[cfg(feature = "usb-device-status")]
-    let usb_console = matches!(&console_port, console::ConsolePort::UsbComposite);
+    let usb_console = console_port.is_usb_composite();
     // The task keeps one pointer: a closure that captures the runner would
     // keep it beside its future.
     let console_runner = Box::pin(console::ConsoleRunner::new(console_port).run());
@@ -707,7 +707,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
 
     // - microSD card, on boards with a slot.
     if let Some(slot) = sd_card {
-        sd_card::start(slot, virtual_file_system, task, time_manager).await;
+        (slot.start)(slot.opener, virtual_file_system, task, time_manager).await;
         task::yield_now().await;
     }
 
