@@ -597,7 +597,7 @@ fn silent_clients_do_not_keep_the_owner_out() {
         success
     };
 
-    // The server closes a client that sends nothing after five seconds. The
+    // The server closes a client that sends nothing after 15 seconds. The
     // server has just seen another unknown address, from `enable`.
     thread::sleep(PAUSE);
     let start = Instant::now();
@@ -605,7 +605,7 @@ fn silent_clients_do_not_keep_the_owner_out() {
     silent.set_read_timeout(Some(TIMEOUT)).unwrap();
     let _ = silent.read_to_end(&mut Vec::new());
     let time = start.elapsed();
-    assert!((4..15).contains(&time.as_secs()), "closed after {time:?}");
+    assert!((14..25).contains(&time.as_secs()), "closed after {time:?}");
     thread::sleep(PAUSE);
 
     // Silent clients that always come back occupy the places. The address of the
