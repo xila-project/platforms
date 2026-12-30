@@ -3,12 +3,11 @@ use core::task::{Context, Poll};
 use embassy_rp::Peri;
 use embassy_rp::flash::{Blocking, Flash};
 use embassy_rp::peripherals::FLASH;
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectBlockDevice,
     MountOperations, Size,
     block_device::{ERASE, GET_BLOCK_COUNT, GET_BLOCK_SIZE},
-    mount::MutexMountWrapper,
+    mount::MountCell,
 };
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
@@ -27,7 +26,7 @@ use super::logic::{ERASE_SIZE, access_offset, erase_range, partition_offset};
 pub struct FlashPartitionDevice<const FLASH_SIZE: usize> {
     offset: u32,
     length: usize,
-    flash: MutexMountWrapper<CriticalSectionRawMutex, Flash<'static, FLASH, Blocking, FLASH_SIZE>>,
+    flash: MountCell<Flash<'static, FLASH, Blocking, FLASH_SIZE>>,
 }
 
 impl<const FLASH_SIZE: usize> FlashPartitionDevice<FLASH_SIZE> {
@@ -37,7 +36,7 @@ impl<const FLASH_SIZE: usize> FlashPartitionDevice<FLASH_SIZE> {
         Ok(Self {
             offset: partition_offset(address, length, FLASH_SIZE)?,
             length,
-            flash: MutexMountWrapper::new_mounted(Flash::new_blocking(flash)),
+            flash: MountCell::new(Flash::new_blocking(flash)),
         })
     }
 }

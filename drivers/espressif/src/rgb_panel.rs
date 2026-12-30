@@ -9,10 +9,9 @@
 //! synchronizations, and no firmware code calls it yet (platforms#657).
 
 use core::{
-    cell::UnsafeCell,
     num::NonZeroU8,
     ptr::NonNull,
-    sync::atomic::{AtomicBool, Ordering, fence},
+    sync::atomic::{Ordering, fence},
     task::{Context, Poll},
 };
 
@@ -39,7 +38,7 @@ use file_system::{
     MountOperations, Size,
 };
 use io_error::Kind;
-use shared::AnyByLayout;
+use shared::{AnyByLayout, TryMutex};
 
 mod logic;
 pub use logic::*;
@@ -209,12 +208,8 @@ unsafe impl Send for State {}
 pub struct RgbPanel {
     resolution: Point,
     density: u16,
-    busy: AtomicBool,
-    state: UnsafeCell<State>,
+    state: TryMutex<State>,
 }
-
-// SAFETY: `busy` serializes every access to `state` without masking interrupts.
-unsafe impl Sync for RgbPanel {}
 
 impl RgbPanel {
     /// Starts continuous scanout within the 80 MHz octal PSRAM bandwidth limit.
@@ -291,27 +286,13 @@ impl RgbPanel {
         let panel = Self {
             resolution: Point::new(x.active as i16, y.active as i16),
             density: 0,
-            busy: AtomicBool::new(false),
-            state: UnsafeCell::new(State {
+            state: TryMutex::new(State {
                 area: Area::default(),
                 frame_buffer,
                 accesses_psram,
             }),
         };
         Ok((panel, RgbScanout(Some(Scanout::Running(transfer)))))
-    }
-
-    fn with_state<R>(
-        &self,
-        run: impl FnOnce(&mut State) -> io_error::Result<R>,
-    ) -> io_error::Result<R> {
-        if self.busy.swap(true, Ordering::Acquire) {
-            return Err(Kind::ResourceBusy);
-        }
-        // SAFETY: `busy` was clear, so no other caller accesses `state`.
-        let result = run(unsafe { &mut *self.state.get() });
-        self.busy.store(false, Ordering::Release);
-        result
     }
 
     pub fn with_density(mut self, density: u16) -> Self {
@@ -327,32 +308,32 @@ impl DirectBaseOperations for RgbPanel {
 
     fn write(&self, _: &mut Context<'_>, buffer: &[u8], _: Size) -> Poll<io_error::Result<usize>> {
         file_system::ready(|| {
-            self.with_state(|state| {
-                let (left, top) = state.area.get_point_1().split();
-                let bounds = AreaBounds {
-                    left: left as usize,
-                    top: top as usize,
-                    width: usize::from(state.area.get_width()),
-                    height: usize::from(state.area.get_height()),
-                };
-                let (width, height) = self.resolution.split();
-                // SAFETY: `busy` serializes CPU access and GDMA only reads.
-                let frame = unsafe { state.frame_buffer.as_mut() };
-                copy_area_rgb565(frame, width as usize, height as usize, bounds, buffer)
-                    .map_err(|_| Kind::InvalidArgument)?;
-                if state.accesses_psram {
-                    fence(Ordering::Release);
-                    let mut valid = true;
-                    for_each_writeback_range(width as usize, bounds, frame.len(), |start, end| {
-                        let aligned = DmaAlignedRef::new(&frame[start..end]);
-                        valid &= aligned.inspect(DmaAlignedRef::writeback).is_ok();
-                    });
-                    if !valid {
-                        return Err(Kind::InputOutput);
-                    }
+            let mut state = self.state.try_lock().ok_or(Kind::ResourceBusy)?;
+            let state = &mut *state;
+            let (left, top) = state.area.get_point_1().split();
+            let bounds = AreaBounds {
+                left: left as usize,
+                top: top as usize,
+                width: usize::from(state.area.get_width()),
+                height: usize::from(state.area.get_height()),
+            };
+            let (width, height) = self.resolution.split();
+            // SAFETY: the mutex serializes CPU access and GDMA only reads.
+            let frame = unsafe { state.frame_buffer.as_mut() };
+            copy_area_rgb565(frame, width as usize, height as usize, bounds, buffer)
+                .map_err(|_| Kind::InvalidArgument)?;
+            if state.accesses_psram {
+                fence(Ordering::Release);
+                let mut valid = true;
+                for_each_writeback_range(width as usize, bounds, frame.len(), |start, end| {
+                    let aligned = DmaAlignedRef::new(&frame[start..end]);
+                    valid &= aligned.inspect(DmaAlignedRef::writeback).is_ok();
+                });
+                if !valid {
+                    return Err(Kind::InputOutput);
                 }
-                Ok(buffer.len())
-            })
+            }
+            Ok(buffer.len())
         })
     }
 
@@ -367,10 +348,8 @@ impl DirectBaseOperations for RgbPanel {
             SET_DRAWING_AREA::IDENTIFIER => {
                 let area = *SET_DRAWING_AREA::cast_input(input)?;
                 check_area(&area, &self.resolution)?;
-                self.with_state(|state| {
-                    state.area = area;
-                    Ok(())
-                })
+                self.state.try_lock().ok_or(Kind::ResourceBusy)?.area = area;
+                Ok(())
             }
             GET_RESOLUTION::IDENTIFIER => {
                 *GET_RESOLUTION::cast_output(output)? = self.resolution;

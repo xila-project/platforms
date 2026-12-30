@@ -2,14 +2,20 @@ mod controller;
 
 pub use controller::*;
 
-use network::{IpAddress, IpCidr, Route};
-use smoltcp::phy::{Medium, TunTapInterface};
-use std::process::Command;
+use network::{IpCidr, Route};
+use smoltcp::{
+    phy::{Medium, TunTapInterface},
+    wire::IpAddress,
+};
+use std::{
+    net::{IpAddr, Ipv4Addr, Ipv6Addr},
+    process::Command,
+};
 
 pub const IP_ADDRESSES: &[IpCidr] = &[
-    IpCidr::new_ipv4([192, 168, 69, 1], 24),
-    IpCidr::new_ipv6([0xfdaa, 0, 0, 0, 0, 0, 0, 1], 64),
-    IpCidr::new_ipv6([0xfe80, 0, 0, 0, 0, 0, 0, 1], 64),
+    IpCidr::new(IpAddress::v4(192, 168, 69, 1), 24),
+    IpCidr::new(IpAddress::v6(0xfdaa, 0, 0, 0, 0, 0, 0, 1), 64),
+    IpCidr::new(IpAddress::v6(0xfe80, 0, 0, 0, 0, 0, 0, 1), 64),
 ];
 
 pub const ROUTES: &[Route] = &[
@@ -17,11 +23,11 @@ pub const ROUTES: &[Route] = &[
     Route::new_default_ipv6([0xfe80, 0, 0, 0, 0, 0, 0, 100]),
 ];
 
-pub const DEFAULT_DNS_SERVERS: &[IpAddress] = &[
-    IpAddress::new_ipv4([1, 1, 1, 1]),
-    IpAddress::new_ipv4([1, 0, 0, 1]),
-    IpAddress::new_ipv6([0x2606, 0x4700, 0x4700, 0, 0, 0, 0, 0x1111]),
-    IpAddress::new_ipv6([0x2606, 0x4700, 0x4700, 0, 0, 0, 0, 0x1001]),
+pub const DEFAULT_DNS_SERVERS: &[IpAddr] = &[
+    IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1)),
+    IpAddr::V4(Ipv4Addr::new(1, 0, 0, 1)),
+    IpAddr::V6(Ipv6Addr::new(0x2606, 0x4700, 0x4700, 0, 0, 0, 0, 0x1111)),
+    IpAddr::V6(Ipv6Addr::new(0x2606, 0x4700, 0x4700, 0, 0, 0, 0, 0x1001)),
 ];
 
 /// Return true if the network namespace of this process has the interface

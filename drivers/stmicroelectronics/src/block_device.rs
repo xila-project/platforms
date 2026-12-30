@@ -5,13 +5,12 @@
 
 use core::task::{Context, Poll};
 
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embedded_storage::nor_flash::NorFlash;
 use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectBlockDevice,
     MountOperations, Size,
     block_device::{ERASE, GET_BLOCK_COUNT, GET_BLOCK_SIZE},
-    mount::MutexMountWrapper,
+    mount::MountCell,
 };
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
@@ -19,14 +18,14 @@ use shared::AnyByLayout;
 /// A whole NOR flash as a block device. A block is one erase unit.
 pub struct NorFlashDevice<F> {
     capacity: u64,
-    flash: MutexMountWrapper<CriticalSectionRawMutex, F>,
+    flash: MountCell<F>,
 }
 
 impl<F: NorFlash + Send> NorFlashDevice<F> {
     pub fn new(flash: F) -> Self {
         Self {
             capacity: flash.capacity() as u64,
-            flash: MutexMountWrapper::new_mounted(flash),
+            flash: MountCell::new(flash),
         }
     }
 

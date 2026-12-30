@@ -10,17 +10,17 @@
 //! symlinks are rejected for file opens on Unix, while directory resolution may
 //! follow links only within the root.
 //!
-//! On Linux, the filesystem also implements the directory-entry operations of
-//! [`FileSystemOperations`]. The virtual file system then walks a mount one
-//! component at a time with pinned directory descriptors and asks this backend
-//! only about a single entry name inside an already-opened directory. Entry
-//! operations never follow a symbolic link in that final entry (`O_NOFOLLOW`,
-//! `AT_SYMLINK_NOFOLLOW`, `unlinkat`, `renameat`, `linkat`) and never resolve a
-//! parent path again, so replacing an ancestor directory with a link after the
-//! virtual file system has walked it cannot redirect the operation. This is what
-//! allows `supports_confined_namespace` to hold for WASI preopens on host
-//! mounts. Other hosts keep the path-based operations, and confined lookups that
-//! enter a host mount there fail with `PathEscapesRoot`.
+//! On Linux, the filesystem also implements [`DirectoryEntryOperations`]. The
+//! virtual file system then walks a mount one component at a time with pinned
+//! directory descriptors and asks this backend only about a single entry name
+//! inside an already-opened directory. Entry operations never follow a symbolic
+//! link in that final entry (`O_NOFOLLOW`, `AT_SYMLINK_NOFOLLOW`, `unlinkat`,
+//! `renameat`, `linkat`) and never resolve a parent path again, so replacing an
+//! ancestor directory with a link after the virtual file system has walked it
+//! cannot redirect the operation. This is what allows
+//! `supports_confined_namespace` to hold for WASI preopens on host mounts.
+//! Other hosts keep the path-based operations, and confined lookups that enter
+//! a host mount there fail with `PathEscapesRoot`.
 
 #[cfg(target_os = "linux")]
 use std::os::fd::AsFd;
@@ -39,6 +39,8 @@ use cap_std::{
     fs::{Dir, OpenOptions, ReadDir},
     time::{SystemClock, SystemTime},
 };
+#[cfg(target_os = "linux")]
+use file_system::DirectoryEntryOperations;
 use file_system::{
     AccessFlags, AttributeFlags, AttributeOperations, Attributes, BaseOperations, Context,
     CreateFlags, DirectoryOperations, Entry, FileOperations, FileSystemOperations, Flags, Kind,
@@ -137,6 +139,10 @@ impl HostFileSystem {
 
     fn relative_path(path: &Path) -> Result<PathBuf> {
         let source = path.as_str();
+        // Windows does not permit a colon in a file name.
+        if cfg!(windows) && source.contains(':') {
+            return Err(io_error::Kind::InvalidPath);
+        }
         let mut result = PathBuf::new();
         for component in StdPath::new(source).components() {
             match component {
@@ -805,174 +811,12 @@ impl FileSystemOperations for HostFileSystem {
     }
 
     fn supports_confined_namespace(&self) -> bool {
-        self.supports_directory_entry_operations()
-    }
-
-    fn supports_directory_entry_operations(&self) -> bool {
         cfg!(target_os = "linux")
     }
 
     #[cfg(target_os = "linux")]
-    fn lookup_directory_entry(
-        &self,
-        parent: &Context,
-        name: &str,
-        context: &mut Context,
-    ) -> Result<()> {
-        let directory = Self::open_directory_entry(Self::entry_parent(parent)?, entry_name(name)?)?;
-        context.set_private_data(Box::new(DirectoryHandle::new(directory)));
-        Ok(())
-    }
-
-    #[cfg(target_os = "linux")]
-    fn lookup_file_entry(
-        &self,
-        parent: &Context,
-        name: &str,
-        context: &mut Context,
-        flags: Flags,
-    ) -> Result<()> {
-        let file = self.open_file(Self::entry_parent(parent)?, entry_name(name)?, flags)?;
-        context.set_private_data(Box::new(FileHandle(Arc::new(Mutex::new(file)))));
-        Ok(())
-    }
-
-    #[cfg(target_os = "linux")]
-    fn create_directory_entry(
-        &self,
-        parent: &Context,
-        name: &str,
-        attributes: &Attributes,
-    ) -> Result<()> {
-        self.writable()?;
-        let name = entry_name(name)?;
-        Self::create_directory_at(Self::entry_parent(parent)?, name, attributes)
-    }
-
-    #[cfg(target_os = "linux")]
-    fn create_file_entry(
-        &self,
-        parent: &Context,
-        name: &str,
-        attributes: &Attributes,
-    ) -> Result<()> {
-        self.writable()?;
-        let name = entry_name(name)?;
-        self.create_regular_file(Self::entry_parent(parent)?, name, attributes)
-    }
-
-    #[cfg(target_os = "linux")]
-    fn remove_entry(&self, parent: &Context, name: &str) -> Result<()> {
-        self.writable()?;
-        let name = entry_name(name)?;
-        let parent = Self::entry_parent(parent)?;
-        let metadata = entry_metadata(parent, name)?;
-        // `unlinkat` acts on the entry itself. If it is swapped for another
-        // kind after this check, the removal fails instead of following it.
-        if metadata.is_dir() {
-            parent.remove_dir(name).map_err(map_io_error)
-        } else {
-            parent.remove_file(name).map_err(map_io_error)
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    fn rename_entry(
-        &self,
-        source_parent: &Context,
-        source_name: &str,
-        destination_parent: &Context,
-        destination_name: &str,
-    ) -> Result<()> {
-        self.writable()?;
-        let source_name = entry_name(source_name)?;
-        let destination_name = entry_name(destination_name)?;
-        let source_parent = Self::entry_parent(source_parent)?;
-        let destination_parent = Self::entry_parent(destination_parent)?;
-        entry_metadata(source_parent, source_name)?;
-        source_parent
-            .rename(source_name, destination_parent, destination_name)
-            .map_err(map_io_error)
-    }
-
-    #[cfg(target_os = "linux")]
-    fn link_entry(
-        &self,
-        existing_parent: &Context,
-        existing_name: &str,
-        new_parent: &Context,
-        new_name: &str,
-    ) -> Result<()> {
-        self.writable()?;
-        let existing_name = entry_name(existing_name)?;
-        let new_name = entry_name(new_name)?;
-        let existing_parent = Self::entry_parent(existing_parent)?;
-        let new_parent = Self::entry_parent(new_parent)?;
-        let metadata = entry_metadata(existing_parent, existing_name)?;
-        if metadata.is_dir() {
-            return Err(io_error::Kind::IsADirectory);
-        }
-        // `linkat` without `AT_SYMLINK_FOLLOW` links the entry itself.
-        existing_parent
-            .hard_link(existing_name, new_parent, new_name)
-            .map_err(map_io_error)
-    }
-
-    #[cfg(target_os = "linux")]
-    fn create_symlink_entry(
-        &self,
-        target: &Path,
-        parent: &Context,
-        name: &str,
-        attributes: &Attributes,
-    ) -> Result<()> {
-        self.writable()?;
-        let name = entry_name(name)?;
-        Self::create_symlink_at(Self::entry_parent(parent)?, target, name, attributes)
-    }
-
-    #[cfg(target_os = "linux")]
-    fn read_symlink_entry(&self, parent: &Context, name: &str, buffer: &mut [u8]) -> Result<usize> {
-        let name = entry_name(name)?;
-        // The contents are returned as stored: the virtual file system resolves
-        // them, so a `..` target is checked against the Xila namespace instead
-        // of the host directory that holds the link.
-        let target = Self::entry_parent(parent)?
-            .read_link_contents(name)
-            .map_err(map_io_error)?;
-        copy_symlink_target(&target, buffer)
-    }
-
-    #[cfg(target_os = "linux")]
-    fn get_entry_attributes(
-        &self,
-        parent: &Context,
-        name: &str,
-        attributes: &mut Attributes,
-    ) -> Result<()> {
-        let name = entry_name(name)?;
-        if attributes.get_mask().is_empty() {
-            return Ok(());
-        }
-        let metadata = entry_metadata(Self::entry_parent(parent)?, name)?;
-        self.populate_attributes(&metadata, attributes);
-        Ok(())
-    }
-
-    #[cfg(target_os = "linux")]
-    fn set_entry_attributes(
-        &self,
-        parent: &Context,
-        name: &str,
-        attributes: &Attributes,
-    ) -> Result<()> {
-        let name = entry_name(name)?;
-        let Some(size) = Self::writable_size(attributes)? else {
-            return Ok(());
-        };
-        self.writable()?;
-        let file = self.open_regular_file(Self::entry_parent(parent)?, name, false, true, false)?;
-        file.set_len(size).map_err(map_io_error)
+    fn directory_entry_operations(&self) -> Option<&dyn DirectoryEntryOperations> {
+        Some(self)
     }
 
     fn create_symlink(&self, target: &Path, link: &Path, attributes: &Attributes) -> Result<()> {
@@ -1057,6 +901,161 @@ impl FileSystemOperations for HostFileSystem {
         self.writable()?;
         let path = Self::relative_path(path)?;
         let file = self.open_regular_file(&*self.root()?, &path, false, true, false)?;
+        file.set_len(size).map_err(map_io_error)
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl DirectoryEntryOperations for HostFileSystem {
+    fn lookup_directory_entry(
+        &self,
+        parent: &Context,
+        name: &str,
+        context: &mut Context,
+    ) -> Result<()> {
+        let directory = Self::open_directory_entry(Self::entry_parent(parent)?, entry_name(name)?)?;
+        context.set_private_data(Box::new(DirectoryHandle::new(directory)));
+        Ok(())
+    }
+
+    fn lookup_file_entry(
+        &self,
+        parent: &Context,
+        name: &str,
+        context: &mut Context,
+        flags: Flags,
+    ) -> Result<()> {
+        let file = self.open_file(Self::entry_parent(parent)?, entry_name(name)?, flags)?;
+        context.set_private_data(Box::new(FileHandle(Arc::new(Mutex::new(file)))));
+        Ok(())
+    }
+
+    fn create_directory_entry(
+        &self,
+        parent: &Context,
+        name: &str,
+        attributes: &Attributes,
+    ) -> Result<()> {
+        self.writable()?;
+        let name = entry_name(name)?;
+        Self::create_directory_at(Self::entry_parent(parent)?, name, attributes)
+    }
+
+    fn create_file_entry(
+        &self,
+        parent: &Context,
+        name: &str,
+        attributes: &Attributes,
+    ) -> Result<()> {
+        self.writable()?;
+        let name = entry_name(name)?;
+        self.create_regular_file(Self::entry_parent(parent)?, name, attributes)
+    }
+
+    fn remove_entry(&self, parent: &Context, name: &str) -> Result<()> {
+        self.writable()?;
+        let name = entry_name(name)?;
+        let parent = Self::entry_parent(parent)?;
+        let metadata = entry_metadata(parent, name)?;
+        // `unlinkat` acts on the entry itself. If it is swapped for another
+        // kind after this check, the removal fails instead of following it.
+        if metadata.is_dir() {
+            parent.remove_dir(name).map_err(map_io_error)
+        } else {
+            parent.remove_file(name).map_err(map_io_error)
+        }
+    }
+
+    fn rename_entry(
+        &self,
+        source_parent: &Context,
+        source_name: &str,
+        destination_parent: &Context,
+        destination_name: &str,
+    ) -> Result<()> {
+        self.writable()?;
+        let source_name = entry_name(source_name)?;
+        let destination_name = entry_name(destination_name)?;
+        let source_parent = Self::entry_parent(source_parent)?;
+        let destination_parent = Self::entry_parent(destination_parent)?;
+        entry_metadata(source_parent, source_name)?;
+        source_parent
+            .rename(source_name, destination_parent, destination_name)
+            .map_err(map_io_error)
+    }
+
+    fn link_entry(
+        &self,
+        existing_parent: &Context,
+        existing_name: &str,
+        new_parent: &Context,
+        new_name: &str,
+    ) -> Result<()> {
+        self.writable()?;
+        let existing_name = entry_name(existing_name)?;
+        let new_name = entry_name(new_name)?;
+        let existing_parent = Self::entry_parent(existing_parent)?;
+        let new_parent = Self::entry_parent(new_parent)?;
+        let metadata = entry_metadata(existing_parent, existing_name)?;
+        if metadata.is_dir() {
+            return Err(io_error::Kind::IsADirectory);
+        }
+        // `linkat` without `AT_SYMLINK_FOLLOW` links the entry itself.
+        existing_parent
+            .hard_link(existing_name, new_parent, new_name)
+            .map_err(map_io_error)
+    }
+
+    fn create_symlink_entry(
+        &self,
+        target: &Path,
+        parent: &Context,
+        name: &str,
+        attributes: &Attributes,
+    ) -> Result<()> {
+        self.writable()?;
+        let name = entry_name(name)?;
+        Self::create_symlink_at(Self::entry_parent(parent)?, target, name, attributes)
+    }
+
+    fn read_symlink_entry(&self, parent: &Context, name: &str, buffer: &mut [u8]) -> Result<usize> {
+        let name = entry_name(name)?;
+        // The contents are returned as stored: the virtual file system resolves
+        // them, so a `..` target is checked against the Xila namespace instead
+        // of the host directory that holds the link.
+        let target = Self::entry_parent(parent)?
+            .read_link_contents(name)
+            .map_err(map_io_error)?;
+        copy_symlink_target(&target, buffer)
+    }
+
+    fn get_entry_attributes(
+        &self,
+        parent: &Context,
+        name: &str,
+        attributes: &mut Attributes,
+    ) -> Result<()> {
+        let name = entry_name(name)?;
+        if attributes.get_mask().is_empty() {
+            return Ok(());
+        }
+        let metadata = entry_metadata(Self::entry_parent(parent)?, name)?;
+        self.populate_attributes(&metadata, attributes);
+        Ok(())
+    }
+
+    fn set_entry_attributes(
+        &self,
+        parent: &Context,
+        name: &str,
+        attributes: &Attributes,
+    ) -> Result<()> {
+        let name = entry_name(name)?;
+        let Some(size) = Self::writable_size(attributes)? else {
+            return Ok(());
+        };
+        self.writable()?;
+        let file = self.open_regular_file(Self::entry_parent(parent)?, name, false, true, false)?;
         file.set_len(size).map_err(map_io_error)
     }
 }
@@ -1357,6 +1356,18 @@ mod tests {
     /// rejects every owner attribute, so the value only has to differ from root.
     const REGULAR_USER: users::UserIdentifier = users::UserIdentifier::new(1000);
     const REGULAR_GROUP: users::GroupIdentifier = users::GroupIdentifier::new(1000);
+
+    #[cfg(windows)]
+    #[test]
+    fn a_name_with_a_colon_is_refused() {
+        for path in ["/a:b", "/directory/a:b", "C:/a"] {
+            assert_eq!(
+                HostFileSystem::relative_path(Path::from_str(path)),
+                Err(io_error::Kind::InvalidPath)
+            );
+        }
+        assert!(HostFileSystem::relative_path(Path::from_str("/directory/a b")).is_ok());
+    }
 
     #[cfg(unix)]
     #[test]
@@ -1789,12 +1800,12 @@ mod tests {
         let root = temp_root();
         let filesystem = HostFileSystem::open(&root, HostFileSystemOptions::default()).unwrap();
         assert_eq!(
-            filesystem.supports_directory_entry_operations(),
+            filesystem.directory_entry_operations().is_some(),
             cfg!(target_os = "linux")
         );
         assert_eq!(
             filesystem.supports_confined_namespace(),
-            filesystem.supports_directory_entry_operations()
+            filesystem.directory_entry_operations().is_some()
         );
         let _ = fs::remove_dir_all(root);
     }

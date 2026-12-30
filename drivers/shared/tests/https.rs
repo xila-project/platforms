@@ -164,10 +164,7 @@ async fn install_test_anchor(
 }
 
 async fn relay(mut socket: TcpSocket, host_port: u16) {
-    socket
-        .accept(Some([127, 0, 0, 1]), network::Port::from_inner(51020))
-        .await
-        .unwrap();
+    socket.accept(Some([127, 0, 0, 1]), 51020).await.unwrap();
     let mut host = std::net::TcpStream::connect(("127.0.0.1", host_port)).unwrap();
     host.set_nonblocking(true).unwrap();
     let mut buffer = [0; 4096];
@@ -261,7 +258,10 @@ async fn https_device_with_real_tls_server() {
     interface
         .control(
             network::ADD_IP_ADDRESS,
-            &network::IpCidrAbi::from(network::IpCidr::new_ipv4([127, 0, 0, 1], 8)),
+            &network::IpCidrAbi::from(network::IpCidr::new(
+                core::net::Ipv4Addr::LOCALHOST.into(),
+                8,
+            )),
         )
         .await
         .unwrap();
@@ -403,10 +403,7 @@ async fn plain_http_device_ends_each_connection(
         poll_fn(|cx| device.write(&mut context, cx, request.as_bytes(), 0))
             .await
             .unwrap();
-        listener
-            .accept(Some([127, 0, 0, 1]), network::Port::from_inner(PORT))
-            .await
-            .unwrap();
+        listener.accept(Some([127, 0, 0, 1]), PORT).await.unwrap();
         let mut buffer = [0; 256];
         assert!(listener.read(&mut buffer).await.unwrap() > 0);
         if !stopped {

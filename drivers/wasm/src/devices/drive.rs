@@ -16,7 +16,7 @@ use file_system::{
     ControlCommand, ControlCommandIdentifier, DirectBaseOperations, DirectBlockDevice,
     MountOperations, Path, Position, Size,
     block_device::{GET_BLOCK_COUNT, GET_BLOCK_SIZE},
-    mount::MutexMountWrapper,
+    mount::MountCell,
 };
 use io_error::Kind;
 use js_sys::Uint8Array;
@@ -231,7 +231,7 @@ unsafe impl Send for Inner {}
 unsafe impl Sync for Inner {}
 
 struct State {
-    inner: MutexMountWrapper<CriticalSectionRawMutex, Inner>,
+    inner: MountCell<Inner>,
     /// Locked during a save. The blocks of a running or a failed save.
     unsaved: Mutex<CriticalSectionRawMutex, DirtyBlocks>,
     accepting_writes: AtomicBool,
@@ -341,7 +341,7 @@ impl DriveDevice {
         let size = data.length() as usize;
         Self(
             Arc::new(State {
-                inner: MutexMountWrapper::new_mounted(Inner { data, persistence }),
+                inner: MountCell::new(Inner { data, persistence }),
                 unsaved: Mutex::new(DirtyBlocks::new(size)),
                 accepting_writes: AtomicBool::new(true),
             }),

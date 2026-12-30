@@ -6,11 +6,9 @@ use embassy_nrf::{
 };
 use embedded_hal::pwm::{ErrorType, SetDutyCycle};
 use peripherals::pwm::{Capabilities, ChannelCapabilities, ChannelId, Error, PwmController};
+use shared::TryMutex;
 
-use super::{
-    super::logic::{PWM_MAX_DUTY, PWM_MAX_FREQUENCY_HZ, PWM_MIN_FREQUENCY_HZ, PwmPeriod},
-    Exclusive,
-};
+use super::super::logic::{PWM_MAX_DUTY, PWM_MAX_FREQUENCY_HZ, PWM_MIN_FREQUENCY_HZ, PwmPeriod};
 
 struct Output {
     driver: SimplePwm<'static>,
@@ -40,7 +38,7 @@ impl Output {
 
 /// One PWM output with its own hardware counter and frequency.
 pub struct NordicPwm {
-    output: Exclusive<Output>,
+    output: TryMutex<Output>,
     reserved: AtomicBool,
 }
 
@@ -57,7 +55,7 @@ impl NordicPwm {
         let mut driver = SimplePwm::new_1ch(instance, pin, &configuration);
         driver.set_duty(0, DutyCycle::inverted(0));
         Ok(Self {
-            output: Exclusive::new(Output {
+            output: TryMutex::new(Output {
                 driver,
                 period,
                 duty: 0,
@@ -91,7 +89,7 @@ impl PwmController for NordicPwm {
 
     fn set_enabled(&self, channel: ChannelId, enabled: bool) -> Result<(), Error> {
         validate_channel(channel)?;
-        let mut output = self.output.take().ok_or(Error::Busy)?;
+        let mut output = self.output.try_lock().ok_or(Error::Busy)?;
         output.enabled = enabled;
         output.refresh();
         Ok(())
@@ -99,7 +97,7 @@ impl PwmController for NordicPwm {
 
     fn set_inverted(&self, channel: ChannelId, inverted: bool) -> Result<(), Error> {
         validate_channel(channel)?;
-        let mut output = self.output.take().ok_or(Error::Busy)?;
+        let mut output = self.output.try_lock().ok_or(Error::Busy)?;
         output.inverted = inverted;
         output.refresh();
         Ok(())
@@ -116,7 +114,7 @@ impl PwmController for NordicPwm {
     fn set_frequency(&self, channel: ChannelId, frequency_hz: u32) -> Result<(), Error> {
         validate_channel(channel)?;
         let period = PwmPeriod::from_frequency(frequency_hz)?;
-        let mut output = self.output.take().ok_or(Error::Busy)?;
+        let mut output = self.output.try_lock().ok_or(Error::Busy)?;
         output.driver.set_prescaler(prescaler(period));
         output.driver.set_max_duty(period.top);
         output.period = period;
@@ -126,7 +124,12 @@ impl PwmController for NordicPwm {
 
     fn frequency_hz(&self, channel: ChannelId) -> Result<u32, Error> {
         validate_channel(channel)?;
-        Ok(self.output.take().ok_or(Error::Busy)?.period.frequency_hz())
+        Ok(self
+            .output
+            .try_lock()
+            .ok_or(Error::Busy)?
+            .period
+            .frequency_hz())
     }
 }
 
@@ -148,7 +151,7 @@ impl SetDutyCycle for NordicPwmChannel<'_> {
     }
 
     fn set_duty_cycle(&mut self, duty: u16) -> Result<(), Error> {
-        let mut output = self.0.output.take().ok_or(Error::Busy)?;
+        let mut output = self.0.output.try_lock().ok_or(Error::Busy)?;
         output.duty = duty;
         output.refresh();
         Ok(())

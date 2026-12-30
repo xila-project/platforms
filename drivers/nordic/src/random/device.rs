@@ -4,9 +4,8 @@ use embassy_nrf::Peri;
 use embassy_nrf::mode::Blocking;
 use embassy_nrf::peripherals::RNG;
 use embassy_nrf::rng::Rng;
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use file_system::{
-    DirectBaseOperations, DirectCharacterDevice, MountOperations, Size, mount::MutexMountWrapper,
+    DirectBaseOperations, DirectCharacterDevice, MountOperations, Size, mount::MountCell,
 };
 use io_error::{Kind, Result};
 
@@ -16,7 +15,7 @@ struct RandomInner {
 
 /// Hardware random number generator VFS character device for Nordic nRF52840.
 pub struct RandomDevice {
-    inner: MutexMountWrapper<CriticalSectionRawMutex, RandomInner>,
+    inner: MountCell<RandomInner>,
 }
 
 impl RandomDevice {
@@ -28,7 +27,7 @@ impl RandomDevice {
         let rng = Rng::new_blocking(rng);
         rng.set_bias_correction(true);
         Self {
-            inner: MutexMountWrapper::new_mounted(RandomInner { rng }),
+            inner: MountCell::new(RandomInner { rng }),
         }
     }
 }

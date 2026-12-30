@@ -26,55 +26,12 @@ use xila::{
         lvgl,
         theme::RenderingMode,
     },
-    log, task, time,
+    log,
+    shared::TryMutex,
+    task, time,
 };
 
 use crate::{AsynchronousFlush, Display};
-
-/// A cell that grants exclusive access to one caller at a time without masking
-/// interrupts, so long bus transactions (such as I²C touch reads) do not stall
-/// timers or serial interrupts.
-struct Exclusive<T> {
-    busy: AtomicBool,
-    value: UnsafeCell<T>,
-}
-
-// SAFETY: `busy` serialises every mutable access to `value`.
-unsafe impl<T: Send> Sync for Exclusive<T> {}
-
-impl<T> Exclusive<T> {
-    const fn new(value: T) -> Self {
-        Self {
-            busy: AtomicBool::new(false),
-            value: UnsafeCell::new(value),
-        }
-    }
-
-    fn try_with<R>(&self, function: impl FnOnce(&mut T) -> R) -> Option<R> {
-        if self.busy.swap(true, Ordering::Acquire) {
-            return None;
-        }
-        // SAFETY: `busy` was clear, so this caller holds exclusive access until
-        // it is cleared again below.
-        let result = function(unsafe { &mut *self.value.get() });
-        self.busy.store(false, Ordering::Release);
-        Some(result)
-    }
-
-    /// Like [`try_with`](Self::try_with), but waits for a concurrent holder.
-    ///
-    /// Tasks never yield while they hold the cell and interrupts never take it,
-    /// so the holder is another core running bounded, synchronous code: the
-    /// wait is short and cannot deadlock.
-    fn with<R>(&self, mut function: impl FnMut(&mut T) -> R) -> R {
-        loop {
-            if let Some(result) = self.try_with(&mut function) {
-                return result;
-            }
-            core::hint::spin_loop();
-        }
-    }
-}
 
 /// Active asynchronous flush driver for the board's single display, initialized
 /// once before installing the LVGL flush callbacks.
@@ -117,9 +74,9 @@ impl AsynchronousFlushSlot {
 }
 
 static ASYNCHRONOUS_FLUSH: AsynchronousFlushSlot = AsynchronousFlushSlot::new();
-static DISPLAY_PERFORMANCE: Exclusive<DisplayPerformance> = Exclusive::new(
-    DisplayPerformance::new(DEFAULT_REPORT_INTERVAL_MICROSECONDS),
-);
+static DISPLAY_PERFORMANCE: TryMutex<DisplayPerformance> = TryMutex::new(DisplayPerformance::new(
+    DEFAULT_REPORT_INTERVAL_MICROSECONDS,
+));
 
 unsafe extern "C" fn asynchronous_flush_callback(
     display: *mut lvgl::lv_disp_t,
@@ -189,7 +146,10 @@ unsafe extern "C" fn record_display_performance(event: *mut lvgl::lv_event_t) {
     let now = Instant::now().duration_since_epoch().as_micros();
     // SAFETY: LVGL passes a valid event handle to display event callbacks.
     let code = unsafe { lvgl::lv_event_get_code(event) };
-    let report = DISPLAY_PERFORMANCE.try_with(|tracker| match code {
+    let Some(mut tracker) = DISPLAY_PERFORMANCE.try_lock() else {
+        return;
+    };
+    let report = match code {
         lvgl::lv_event_code_t_LV_EVENT_INVALIDATE_AREA => {
             // SAFETY: the event is an invalidation, sent under the graphics
             // lock by the default display, the board's only one.
@@ -227,8 +187,9 @@ unsafe extern "C" fn record_display_performance(event: *mut lvgl::lv_event_t) {
         }
         lvgl::lv_event_code_t_LV_EVENT_RENDER_READY => tracker.on_render_ready(now),
         _ => None,
-    });
-    if let Some(Some(report)) = report {
+    };
+    drop(tracker);
+    if let Some(report) = report {
         log::debug!("{report}");
     }
 }
@@ -236,13 +197,14 @@ unsafe extern "C" fn record_display_performance(event: *mut lvgl::lv_event_t) {
 /// A pointer input device over a touch controller, polled by LVGL: each read
 /// asks the controller for its current point.
 pub struct TouchInputDevice<T: TouchSensor> {
-    state: Exclusive<(T, Point)>,
+    /// Interrupts keep running during a bus transaction.
+    state: TryMutex<(T, Point)>,
 }
 
 impl<T: TouchSensor> TouchInputDevice<T> {
     pub const fn new(sensor: T) -> Self {
         Self {
-            state: Exclusive::new((sensor, Point::new(0, 0))),
+            state: TryMutex::new((sensor, Point::new(0, 0))),
         }
     }
 }
@@ -252,22 +214,29 @@ impl<T: TouchSensor + Send> DirectBaseOperations for TouchInputDevice<T> {
         file_system::ready(|| {
             let data: &mut InputData = buffer.try_into().map_err(|_| Kind::InvalidArgument)?;
             // Core's input callback panics on a read error, so wait for a
-            // concurrent reader rather than report the device busy.
-            self.state.with(|(sensor, last)| {
-                // A failed read counts as a release at the last point.
-                let point = sensor.read().ok().flatten();
-                if let Some((x, y)) = point {
-                    *last = Point::new(x, y);
+            // concurrent reader rather than report the device busy. Tasks never
+            // yield while they hold the sensor and interrupts never take it, so
+            // the holder is another core and the wait is short.
+            let mut state = loop {
+                if let Some(state) = self.state.try_lock() {
+                    break state;
                 }
-                data.set(
-                    *last,
-                    if point.is_some() {
-                        State::Pressed
-                    } else {
-                        State::Released
-                    },
-                );
-            });
+                core::hint::spin_loop();
+            };
+            let (sensor, last) = &mut *state;
+            // A failed read counts as a release at the last point.
+            let point = sensor.read().ok().flatten();
+            if let Some((x, y)) = point {
+                *last = Point::new(x, y);
+            }
+            data.set(
+                *last,
+                if point.is_some() {
+                    State::Pressed
+                } else {
+                    State::Released
+                },
+            );
             Ok(size_of::<InputData>())
         })
     }

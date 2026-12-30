@@ -105,9 +105,7 @@ pub async fn start_with_dashboard(
 ) -> authentication::Result<()> {
     let user = create_user(context, ACCOUNT, ACCOUNT, None).await?;
     let file_system = context.virtual_file_system;
-    configure(file_system, context.users_manager, context.task, user)
-        .await
-        .map_err(authentication::Error::FailedToWriteUserFile)?;
+    configure(file_system, context.users_manager, context.task, user).await?;
     File::write_to_path(
         file_system,
         context.task,
@@ -115,5 +113,5 @@ pub async fn start_with_dashboard(
         STARTUP.as_bytes(),
     )
     .await
-    .map_err(authentication::Error::FailedToWriteUserFile)
+    .map_err(authentication::Error::FileSystem)
 }
