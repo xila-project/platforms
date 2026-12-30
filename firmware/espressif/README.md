@@ -351,6 +351,7 @@ entry when the report says that no frame matches it.
 - [0095. Guard packaged services after a reset](../../documentation/decisions/0095-guard-packaged-services-after-a-reset.md)
 - [0104. Share the startup steps of the headless Cortex-M boards](../../documentation/decisions/0104-share-the-startup-of-the-cortex-m-boards.md)
 - [0123. Run the performance code of Wi-Fi from the flash](../../documentation/decisions/0123-run-the-wifi-performance-code-from-the-flash.md)
+- [0124. Keep the strings of the Wi-Fi driver log out of the image](../../documentation/decisions/0124-keep-the-wifi-log-strings-out-of-the-image.md)
 
 ## Serial Wi-Fi provisioning
 

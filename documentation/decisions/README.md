@@ -138,3 +138,4 @@ draft waits for platforms#246.
 | [0121](0121-read-the-espressif-generator-as-esp-idf-does.md) | Read the Espressif generator as ESP-IDF does | Accepted (supersedes the read interval of 0067) | 2026-12-29 |
 | [0122](0122-keep-the-radio-start-record-in-one-file.md) | Keep the record of the radio start in one file | Accepted (supersedes the markers of 0101) | 2026-12-30 |
 | [0123](0123-run-the-wifi-performance-code-from-the-flash.md) | Run the performance code of Wi-Fi from the flash | Accepted (supersedes the placement of the Wi-Fi code in 0052) | 2026-12-30 |
+| [0124](0124-keep-the-wifi-log-strings-out-of-the-image.md) | Keep the strings of the Wi-Fi driver log out of the image | Accepted | 2026-12-30 |
