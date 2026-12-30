@@ -1,8 +1,10 @@
-//! The character device of the HTTP and HTTPS clients. Each client opens its own
-//! kind of connection. The device, the request and the response are common.
+//! The character device of the HTTP and HTTPS clients. The device, the request
+//! and the response are common; the connection is selected by an enum.
 
 use super::{
-    http_common::{copy_request, send_request, split_host_port},
+    http_common::{
+        TcpSocketAdapter, copy_request, create_tcp_connection, send_request, split_host_port,
+    },
     http_exchange::{ClientContext, Exchange, IO_TIMEOUT_SECONDS, read_response},
 };
 use alloc::{boxed::Box, vec::Vec};
@@ -14,23 +16,70 @@ use portable_atomic_util::Arc;
 use xila_http::HttpRequestParser;
 use zeroize::Zeroizing;
 
-/// Open and end the connection of one request.
-#[expect(
-    async_fn_in_trait,
-    reason = "only the two clients of this crate implement it"
-)]
-pub trait Connector: Copy + Send + Sync + 'static {
-    type Connection: embedded_io_async::Read<Error = Kind> + embedded_io_async::Write<Error = Kind>;
-    /// The port of a `Host` header without a port.
-    const DEFAULT_PORT: u16;
-    async fn open_connection(self, host: &str, port: u16) -> Result<Self::Connection>;
-    /// End the connection at the end of the request, also after an error or a
-    /// cancellation.
-    async fn end_connection(connection: Self::Connection);
+#[derive(Clone, Copy)]
+pub(super) enum Connector {
+    Plain(&'static network::Manager),
+    #[cfg(feature = "transport_layer_security")]
+    Tls(&'static network::tls::Service),
 }
 
-async fn run_request<C: Connector>(
-    connector: C,
+enum Connection {
+    Plain(TcpSocketAdapter),
+    #[cfg(feature = "transport_layer_security")]
+    Tls(Box<network::tls::Connection>),
+}
+
+impl embedded_io::ErrorType for Connection {
+    type Error = Kind;
+}
+impl embedded_io_async::Read for Connection {
+    async fn read(&mut self, buffer: &mut [u8]) -> core::result::Result<usize, Kind> {
+        match self {
+            Self::Plain(socket) => socket.read(buffer).await,
+            #[cfg(feature = "transport_layer_security")]
+            Self::Tls(connection) => connection.read(buffer).await,
+        }
+    }
+}
+impl embedded_io_async::Write for Connection {
+    async fn write(&mut self, buffer: &[u8]) -> core::result::Result<usize, Kind> {
+        match self {
+            Self::Plain(socket) => socket.write(buffer).await,
+            #[cfg(feature = "transport_layer_security")]
+            Self::Tls(connection) => connection.write(buffer).await,
+        }
+    }
+    async fn flush(&mut self) -> core::result::Result<(), Kind> {
+        match self {
+            Self::Plain(socket) => socket.flush().await,
+            #[cfg(feature = "transport_layer_security")]
+            Self::Tls(connection) => connection.flush().await,
+        }
+    }
+}
+
+/// Allocate the TLS handshake future outside the worker frame and free it once connected.
+/// The future gives the connection in a box.
+#[cfg(feature = "transport_layer_security")]
+#[inline(never)]
+fn box_tls_connect(
+    service: &'static network::tls::Service,
+    host: &str,
+    port: u16,
+) -> Result<core::pin::Pin<Box<impl Future<Output = Result<Box<network::tls::Connection>>>>>> {
+    // Reserve both boxes before the handshake. If an allocation failed after it, the
+    // open connection would drop without `close`.
+    let connection = crate::try_box_uninit()?;
+    let place = crate::try_box_uninit()?;
+    let timeout = Duration::from_secs(IO_TIMEOUT_SECONDS);
+    Ok(Box::into_pin(Box::write(place, async move {
+        let connected = service.connect(host, port, timeout).await?;
+        Ok(Box::write(connection, connected))
+    })))
+}
+
+async fn run_request(
+    connector: Connector,
     exchange: Arc<Exchange>,
     request: Zeroizing<Vec<u8>>,
     generation: u64,
@@ -53,8 +102,18 @@ async fn run_request<C: Connector>(
             .find(|(n, _)| n.eq_ignore_ascii_case("Host"))
             .map(|(_, v)| v)
             .ok_or(Kind::InvalidArgument)?;
-        let (host, port) = split_host_port(host, C::DEFAULT_PORT);
-        let io = connection.insert(connector.open_connection(host, port).await?);
+        let opened = match connector {
+            Connector::Plain(manager) => {
+                let (host, port) = split_host_port(host, 80);
+                Connection::Plain(create_tcp_connection(manager, host, port).await?)
+            }
+            #[cfg(feature = "transport_layer_security")]
+            Connector::Tls(service) => {
+                let (host, port) = split_host_port(host, 443);
+                Connection::Tls(box_tls_connect(service, host, port)?.await?)
+            }
+        };
+        let io = connection.insert(opened);
         match select(
             send_request(io, request),
             task::sleep(Duration::from_secs(IO_TIMEOUT_SECONDS)),
@@ -70,20 +129,22 @@ async fn run_request<C: Connector>(
         Either::First(result) => result,
         Either::Second(_) => Err(Kind::InvalidState),
     };
-    // The result does not wait for the end of the connection, which has a time
-    // limit of its own.
+    // The result does not wait for the end of the connection, which has a time limit of its own.
     exchange.finish(generation, buffer, result).await;
-    if let Some(connection) = connection {
-        C::end_connection(connection).await;
+    // Dropping a plain HTTP socket aborts it and frees its buffers at once.
+    #[cfg(feature = "transport_layer_security")]
+    if let Some(Connection::Tls(connection)) = connection.as_mut() {
+        connection.close().await;
     }
 }
 
-pub struct HttpDevice<C> {
-    pub(super) connector: C,
+/// The HTTP client device. The constructor selects plain HTTP or verified HTTPS.
+pub struct HttpDevice {
+    pub(super) connector: Connector,
     pub(super) task_manager: &'static task::Manager,
 }
 
-impl<C: Connector> BaseOperations for HttpDevice<C> {
+impl BaseOperations for HttpDevice {
     fn open(&self, context: &mut Context) -> Result<()> {
         context.set_private_data(Box::new(ClientContext::new()));
         Ok(())
@@ -128,17 +189,11 @@ impl<C: Connector> BaseOperations for HttpDevice<C> {
                     task::Manager::ROOT_TASK_IDENTIFIER,
                     "HTTP request worker",
                     None,
-                    move |_| async move {
-                        run_request(connector, exchange, request, generation).await;
-                    },
+                    move |_| async move { run_request(connector, exchange, request, generation).await },
                 )
                 .is_err()
             {
-                task::block_on(
-                    client
-                        .exchange
-                        .finish(generation, None, Err(Kind::ResourceBusy)),
-                );
+                task::block_on(client.exchange.finish(generation, None, Err(Kind::ResourceBusy)));
                 return Err(Kind::ResourceBusy);
             }
             Ok(buffer.len())
@@ -158,5 +213,5 @@ impl<C: Connector> BaseOperations for HttpDevice<C> {
         }
     }
 }
-impl<C: Connector> MountOperations for HttpDevice<C> {}
-impl<C: Connector> CharacterDevice for HttpDevice<C> {}
+impl MountOperations for HttpDevice {}
+impl CharacterDevice for HttpDevice {}

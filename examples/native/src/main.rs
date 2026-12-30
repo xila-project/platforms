@@ -377,7 +377,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         time_manager,
         &drivers_shared::devices::RandomDevice,
     )));
-    let http_client = Box::leak(Box::new(drivers_shared::devices::HttpClientDevice::new(
+    let http_client = Box::leak(Box::new(drivers_shared::devices::HttpDevice::new_http(
         network_manager,
         task_manager,
     )));
@@ -417,7 +417,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         let build_epoch = env!("XILA_BUILD_EPOCH")
             .parse::<u64>()
             .expect("the build script emits Unix seconds");
-        match drivers_shared::devices::HttpsClientDevice::configure(
+        match drivers_shared::devices::HttpDevice::configure_https(
             network_manager,
             task_manager,
             &publisher_key,
@@ -425,7 +425,9 @@ async fn main(task_manager: &'static xila::task::Manager) {
             core::num::NonZeroUsize::new(4).unwrap(),
         ) {
             Ok(device) => {
-                mqtt_client = mqtt_client.with_tls(device.service());
+                if let Some(service) = device.service() {
+                    mqtt_client = mqtt_client.with_tls(service);
+                }
                 startup::mount_devices(
                     virtual_file_system,
                     task,

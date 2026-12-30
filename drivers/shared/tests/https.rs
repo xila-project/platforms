@@ -289,7 +289,21 @@ async fn https_device_with_real_tls_server() {
     let service = manager
         .configure_tls(policy, core::num::NonZeroUsize::MIN)
         .unwrap();
-    let device = drivers_shared::devices::HttpsClientDevice::new(service, tasks);
+    let device = drivers_shared::devices::HttpDevice::new_https(service, tasks);
+    // The application closes the device during the TLS handshake: no server answers the
+    // ClientHello. The requests below need the only connection slot.
+    let mut listener = manager.new_tcp_socket(1024, 1024, None).await.unwrap();
+    listener.with_mutable(|s| s.listen(51022).unwrap()).await;
+    let mut context = Context::new_empty();
+    device.open(&mut context).unwrap();
+    let request = b"GET / HTTP/1.1\r\nHost: 127.0.0.1:51022\r\n\r\n";
+    poll_fn(|cx| device.write(&mut context, cx, request, 0))
+        .await
+        .unwrap();
+    listener.accept(Some([127, 0, 0, 1]), 51022).await.unwrap();
+    assert!(listener.read(&mut [0; 256]).await.unwrap() > 0);
+    device.close(&mut context).unwrap();
+    expect_abort(listener, "during the handshake").await;
     for (path, length, truncated) in [
         ("/length", 11, false),
         ("/chunked", 11, false),
@@ -385,6 +399,22 @@ async fn https_device_with_real_tls_server() {
     plain_http_device_ends_each_connection(manager, tasks).await;
 }
 
+/// The device aborts its connection, well before the time limit of the request.
+async fn expect_abort(mut listener: TcpSocket, case: &str) {
+    let mut buffer = [0; 256];
+    let end = embassy_time::with_timeout(embassy_time::Duration::from_secs(5), async {
+        loop {
+            match listener.read(&mut buffer).await {
+                Ok(count) if count > 0 => {}
+                end => break end,
+            }
+        }
+    })
+    .await;
+    assert!(matches!(end, Ok(Err(_))), "not aborted, {case}: {end:?}");
+    listener.close_forced().await;
+}
+
 /// The plain HTTP device shares its code with the HTTPS device. The server is in the
 /// Xila stack, so that it sees how each connection ends.
 async fn plain_http_device_ends_each_connection(
@@ -392,7 +422,7 @@ async fn plain_http_device_ends_each_connection(
     tasks: &'static task::Manager,
 ) {
     const PORT: u16 = 51021;
-    let device = drivers_shared::devices::HttpClientDevice::new(manager, tasks);
+    let device = drivers_shared::devices::HttpDevice::new_http(manager, tasks);
     let request = format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\n\r\n");
     // The second time, the application closes the device before the response.
     for stopped in [false, true] {
@@ -416,15 +446,7 @@ async fn plain_http_device_ends_each_connection(
             {}
         }
         device.close(&mut context).unwrap();
-        // The device aborts the connection.
-        let end = loop {
-            match listener.read(&mut buffer).await {
-                Ok(count) if count > 0 => {}
-                end => break end,
-            }
-        };
-        assert!(end.is_err(), "not aborted, stopped={stopped}: {end:?}");
-        listener.close_forced().await;
+        expect_abort(listener, if stopped { "stopped" } else { "complete" }).await;
     }
 
     // The application closes the device while the connection opens: no host has this

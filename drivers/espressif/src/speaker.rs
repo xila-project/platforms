@@ -128,16 +128,6 @@ impl Drop for DmaAllocation {
     }
 }
 
-// Open must also handle allocation failures for the context and its stream.
-fn allocate_context<T>() -> Result<Box<MaybeUninit<T>>> {
-    const { assert!(size_of::<T>() != 0) };
-    let layout = Layout::new::<T>();
-    // SAFETY: alloc and Box use the same allocator. MaybeUninit needs no initialization.
-    let pointer = unsafe { alloc::alloc::alloc(layout) };
-    let pointer = NonNull::new(pointer.cast()).ok_or(IoErrorKind::OutOfMemory)?;
-    Ok(unsafe { Box::from_raw(pointer.as_ptr()) })
-}
-
 struct Activity {
     allocated: bool,
     open: usize,
@@ -496,7 +486,7 @@ impl Playback {
                 return Ok(None);
             }
             let allocation = DmaAllocation::new()?;
-            let mixed = allocate_context::<[u8; MIX_BYTES]>()?;
+            let mixed = drivers_shared::try_box_uninit::<[u8; MIX_BYTES]>()?;
             activity.allocated = true;
             Ok(Some((allocation, mixed)))
         })?;
@@ -514,8 +504,8 @@ impl BaseOperations for Playback {
             return Err(IoErrorKind::BadDescriptor);
         }
         let stream = self.system.get_ref().open_stream()?;
-        let stream = Box::write(allocate_context()?, stream);
-        let playback_stream = allocate_context()?;
+        let stream = Box::write(drivers_shared::try_box_uninit()?, stream);
+        let playback_stream = drivers_shared::try_box_uninit()?;
         self.state.activity.lock(|activity| -> Result<_> {
             self.check_output()?;
             activity.borrow_mut().open += 1;
