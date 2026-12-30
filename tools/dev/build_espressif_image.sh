@@ -396,12 +396,13 @@ build_args=("$cargo_command" --locked -p "$package" --profile release-embedded "
 # The flash size must match the board's partition table. Boards that do not
 # set a flash frequency use espflash's default for the chip.
 flash_frequency_arguments=()
+flash_mode=dio
+flash_size=4mb
+check_atomics=0
 case "$board" in
     esp32-s3-qemu)
         chip=esp32s3
         target=xtensa-esp32s3-none-elf
-        flash_mode=dio
-        flash_size=4mb
         build_xtensa
         ;;
     wt32-sc01)
@@ -423,11 +424,8 @@ case "$board" in
         # atomic operations, if it ever has any, call the functions of
         # xila-drivers-espressif, as Rust's do, instead of using S32C1I.
         c_flags="-mfix-esp32-psram-cache-issue -mfix-esp32-psram-cache-strategy=memw -mdisable-hardware-atomics"
-        flash_mode=dio
-        flash_size=4mb
         build_xtensa
-        check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
-        check_wamr_instruction_ram "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        check_atomics=1
         ;;
     esp32-generic)
         chip=esp32
@@ -441,16 +439,12 @@ case "$board" in
         if [[ ${XILA_ESP32_RADIO_BUILD:-0} == 1 ]]; then
             esp32_radio_build
         fi
-        flash_mode=dio
-        flash_size=4mb
         build_xtensa
-        check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        check_atomics=1
         ;;
     esp32-s3-generic)
         chip=esp32s3
         target=xtensa-esp32s3-none-elf
-        flash_mode=dio
-        flash_size=4mb
         # The opt-in `psram` feature adds the PSRAM to the heap, so no atomic
         # operation may use the compare-and-set instruction on it. The build
         # disables the instruction for every feature set, as the WT32-SC01
@@ -463,7 +457,7 @@ case "$board" in
         # xila-drivers-espressif instead of using S32C1I.
         c_flags="-mdisable-hardware-atomics"
         build_xtensa
-        check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        check_atomics=1
         ;;
     wt32-sc01-plus)
         chip=esp32s3
@@ -495,20 +489,16 @@ case "$board" in
         # instead of using S32C1I.
         c_flags="-mdisable-hardware-atomics"
         build_xtensa
-        check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+        check_atomics=1
         ;;
     esp32-c3-qemu|esp32-c3-generic)
         chip=esp32c3
         target=riscv32imc-unknown-none-elf
-        flash_mode=dio
-        flash_size=4mb
         build_riscv
         ;;
     esp32-c6-generic)
         chip=esp32c6
         target=riscv32imac-unknown-none-elf
-        flash_mode=dio
-        flash_size=4mb
         build_riscv
         ;;
     esp32-c6-qemu)
@@ -518,14 +508,12 @@ case "$board" in
         # phases separately, shifting flash reads. Use espflash's default
         # again once the pinned QEMU release contains the fix.
         flash_mode=qio
-        flash_size=4mb
         prepare_native_sdk "$target"
         build_riscv
         ;;
     esp32-p4-function-ev-board)
         chip=esp32p4
         target=riscv32imafc-unknown-none-elf
-        flash_mode=dio
         flash_size=16mb
         # LittleFS (littlefs2-sys) takes its compiler flags from Core
         # (core#801, core#808), which exports the single-float ABI of the target.
@@ -537,6 +525,8 @@ case "$board" in
         if [[ ! -f "$directory/image.sh" ]]; then
             echo "No image settings for the Espressif board $board." >&2; exit 2
         fi
+        # The board must set these two itself: the defaults above are not for it.
+        unset flash_mode flash_size
         # shellcheck source=/dev/null
         source "$directory/image.sh"
         if [[ $target == xtensa-* ]]; then
@@ -545,10 +535,17 @@ case "$board" in
             build_riscv
         fi
         if [[ $chip == esp32 ]]; then
-            check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+            check_atomics=1
         fi
         ;;
 esac
+
+if [[ $check_atomics == 1 ]]; then
+    check_esp32_atomics "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+fi
+if [[ $board == wt32-sc01 ]]; then
+    check_wamr_instruction_ram "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+fi
 
 # The component inventory of the release resolves the packages of this build
 # (tools/ci/inventory.py).

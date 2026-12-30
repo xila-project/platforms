@@ -25,8 +25,10 @@ nextest_version = "0.9.148"
 pyyaml_version = "6.0.3"
 # Same binaryen release as Applications' build:applications (wasm-opt).
 binaryen_version = "133"
-# Linux portable build. Change the checksum of its task with the version.
+# Linux portable build. Change the checksum with the version.
 renode_version = "1.17.1"
+renode_url = "https://github.com/renode/renode/releases/download/v{{ vars.renode_version }}/renode-{{ vars.renode_version }}.linux-portable.tar.gz"
+renode_checksum = "sha256:ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c"
 
 
 [tools."http:nanoflash"]
@@ -178,7 +180,7 @@ done
 [tasks."test:stm32f746g-discovery-renode"]
 description = "Boot the STM32F746G-DISCO firmware in Renode, log in, reboot and read a file back"
 depends = ["build:stm32f746g-discovery"]
-tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://github.com/renode/renode/releases/download/v{{ vars.renode_version }}/renode-{{ vars.renode_version }}.linux-portable.tar.gz", checksum = "sha256:ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c", bin_path = "renode_{{ vars.renode_version }}-portable" }
+tools."http:renode" = { version = "{{ vars.renode_version }}", url = "{{ vars.renode_url }}", checksum = "{{ vars.renode_checksum }}", bin_path = "renode_{{ vars.renode_version }}-portable" }
 run = """
 python3 tools/dev/renode_smoke.py "$(command -v renode)" \\
   "${CARGO_TARGET_DIR:-target}/thumbv7em-none-eabihf/release-embedded/stm32f746g_discovery" \\
@@ -188,27 +190,15 @@ python3 tools/dev/renode_smoke.py "$(command -v renode)" \\
 [tasks."test:stm32f746g-discovery-stack-guard"]
 description = "Overflow the main stack of the STM32F746G-DISCO firmware in Renode and check that the stack guard faults"
 extends = "cortex-m-rust"
-tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://github.com/renode/renode/releases/download/v{{ vars.renode_version }}/renode-{{ vars.renode_version }}.linux-portable.tar.gz", checksum = "sha256:ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c", bin_path = "renode_{{ vars.renode_version }}-portable" }
+tools."http:renode" = { version = "{{ vars.renode_version }}", url = "{{ vars.renode_url }}", checksum = "{{ vars.renode_checksum }}", bin_path = "renode_{{ vars.renode_version }}-portable" }
 # The test build replaces the firmware of `build:stm32f746g-discovery` in the
 # target directory: only the board crate changes, so the build is short.
-run = """
-set -eu
-identity=$(python3 tools/dev/board_identity.py examples/boards/stm32f746g-discovery)
-eval "$identity"
-# Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
-remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
-eval "$remap"
-CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf \\
-  --profile release-embedded "$@" --features test-stack-overflow
-python3 tools/dev/renode_smoke.py --stack-overflow "$(command -v renode)" \\
-  "${CARGO_TARGET_DIR:-target}/thumbv7em-none-eabihf/release-embedded/stm32f746g_discovery" \\
-  target/renode/stm32f746g-discovery-stack-guard
-"""
+run = "sh tools/dev/stm32_renode_test.sh --stack-overflow test-stack-overflow target/renode/stm32f746g-discovery-stack-guard"
 
 [tasks."test:stm32f746g-discovery-code-store"]
 description = "Run a program from the QSPI flash of the STM32F746G-DISCO in Renode, after a reset during its installation"
 extends = "cortex-m-rust"
-tools."http:renode" = { version = "{{ vars.renode_version }}", url = "https://github.com/renode/renode/releases/download/v{{ vars.renode_version }}/renode-{{ vars.renode_version }}.linux-portable.tar.gz", checksum = "sha256:ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c", bin_path = "renode_{{ vars.renode_version }}-portable" }
+tools."http:renode" = { version = "{{ vars.renode_version }}", url = "{{ vars.renode_url }}", checksum = "{{ vars.renode_checksum }}", bin_path = "renode_{{ vars.renode_version }}-portable" }
 # As for the stack guard, this build replaces the firmware in the target directory.
 run = """
 set -eu
@@ -216,16 +206,7 @@ export XILA_STORED_PROGRAM="$PWD/target/renode/stored_program.elf"
 # Thumb address of STARTUP_ACCESSOR (0x0800_0200) in examples/boards/stm32f746g-discovery/build.rs.
 # The Renode test fails if the firmware places the function at another address.
 tools/dev/build_stored_program.sh 0x90f02000 0x08000201 "$XILA_STORED_PROGRAM"
-identity=$(python3 tools/dev/board_identity.py examples/boards/stm32f746g-discovery)
-eval "$identity"
-# Sets "$@" for the Cargo commands below (tools/dev/path_remapping.py).
-remap=$(python3 tools/dev/path_remapping.py shell thumbv7em-none-eabihf)
-eval "$remap"
-CARGO_BUILD_WARNINGS=warn cargo build --locked -p xila-board-stm32f746g-discovery --target thumbv7em-none-eabihf \\
-  --profile release-embedded "$@" --features test-code-store
-python3 tools/dev/renode_smoke.py --code-store "$(command -v renode)" \\
-  "${CARGO_TARGET_DIR:-target}/thumbv7em-none-eabihf/release-embedded/stm32f746g_discovery" \\
-  target/renode/stm32f746g-discovery-code-store
+sh tools/dev/stm32_renode_test.sh --code-store test-code-store target/renode/stm32f746g-discovery-code-store
 """
 
 [tasks."flash:esp32-c3-generic"]
@@ -285,11 +266,7 @@ depends = ["build:wt32-sc01-plus-application", "setup:espflash"]
 run = """
 set -eu
 port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
-# The task keeps the storage partition: stop if the board has another
-# storage partition, where the firmware would format the storage (decisions 0073 and 0117).
-python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
-  --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
-  --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
+sh tools/dev/check_wt32_sc01_plus_layout.sh "$port" 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash'
 nanoflash flash --board examples/boards/wt32-sc01-plus/manifest.toml --port "$port"
 """
 
@@ -304,11 +281,7 @@ depends = ["build:wt32-sc01-plus-usb-serial-application", "setup:espflash"]
 run = """
 set -eu
 port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
-# The task keeps the storage partition: stop if the board has another
-# storage partition, where the firmware would format the storage (decisions 0073 and 0117).
-python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
-  --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
-  --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
+sh tools/dev/check_wt32_sc01_plus_layout.sh "$port" 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash'
 nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-serial.toml --port "$port"
 """
 
@@ -321,11 +294,7 @@ depends = [
 run = """
 set -eu
 port="${FLASH_PORT:?Set FLASH_PORT to the WT32-SC01 Plus port}"
-# The task keeps the storage partition: stop if the board has another
-# storage partition, where the firmware would format the storage (decisions 0073 and 0117).
-python3 tools/dev/espressif_layout_check.py --chip esp32s3 --port "$port" \\
-  --espflash 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash' \\
-  --layout examples/boards/wt32-sc01-plus/layout.toml --previous-storage 0x410000:0xBF0000
+sh tools/dev/check_wt32_sc01_plus_layout.sh "$port" 'target/espressif-emulator/tools/espflash-{{ vars.espflash_version }}/espflash'
 nanoflash flash --board examples/boards/wt32-sc01-plus/manifest-usb-human-interface.toml --port "$port"
 """
 
@@ -438,35 +407,11 @@ run = "bash tools/dev/tap_network.sh teardown"
 
 [tasks."image:native"]
 description = "Create a native seed from the released bundles in bundles.lock.json, or from XILA_BUNDLES_DIR"
-run = '''
-set -eu
-mkdir -p target/seed/native
-bundles="${XILA_BUNDLES_DIR:-}"
-if [ -z "$bundles" ]; then
-  bundles=target/seed/native/bundles
-  rm -rf "$bundles"
-  cargo build --locked -p xila-prepare-applications
-  python3 tools/prepare_seed.py --profile native --output "$bundles" \
-    --tool "${CARGO_TARGET_DIR:-target}/debug/xila-prepare-applications"
-fi
-cargo run --locked -p xila-fs-image -- target/seed/native/seed.img 16777216 --bundle native --bundles-dir "$bundles"
-'''
+run = "sh tools/dev/build_seed_image.sh native native"
 
 [tasks."image:browser"]
 description = "Create a browser seed from the released bundles in bundles.lock.json, or from XILA_BUNDLES_DIR"
-run = '''
-set -eu
-mkdir -p target/seed/browser
-bundles="${XILA_BUNDLES_DIR:-}"
-if [ -z "$bundles" ]; then
-  bundles=target/seed/browser/bundles
-  rm -rf "$bundles"
-  cargo build --locked -p xila-prepare-applications
-  python3 tools/prepare_seed.py --profile browser --output "$bundles" \
-    --tool "${CARGO_TARGET_DIR:-target}/debug/xila-prepare-applications"
-fi
-cargo run --locked -p xila-fs-image -- target/seed/browser/seed.img 16777216 --bundle wasm --bundles-dir "$bundles"
-'''
+run = "sh tools/dev/build_seed_image.sh browser wasm"
 
 [tasks."image:headless-seed"]
 extends = "espressif-riscv-rust"

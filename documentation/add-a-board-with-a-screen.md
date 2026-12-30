@@ -162,7 +162,7 @@ If a value differs, give the board its own settings in a file `image.sh` in its
 folder, as [`esp32-2432s028r`](../examples/boards/esp32-2432s028r/image.sh) does.
 The script then needs no entry. For the settings of an ESP32-S3 with PSRAM, copy
 the entry of the script instead and change the value. Keep
-`disable_s32c1i_in_profile`, `c_flags` and `check_esp32_atomics` on each
+`disable_s32c1i_in_profile`, `c_flags` and `check_atomics=1` on each
 ESP32-S3 board that adds PSRAM to its heap. The compare-and-set instruction of
 the chip does not work on PSRAM (decision
 [0029](decisions/0029-xtensa-psram-atomics.md)).
