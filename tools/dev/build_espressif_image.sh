@@ -373,6 +373,11 @@ check_wamr_instruction_ram() {
     echo "WAMR: $symbol is in instruction RAM at 0x$address"
 }
 
+# Keep LVGL's software blend loops fast while the rest of LVGL builds at
+# opt-level = "s" (platforms#389). Set here instead of `.cargo/config.toml` so
+# desktop and browser builds keep their profile optimization level.
+export LVGL_SOFTWARE_BLEND_OPTIMIZATION_LEVEL="${LVGL_SOFTWARE_BLEND_OPTIMIZATION_LEVEL:-2}"
+
 # RAM is the first design priority, so keep the switch tables and the merged
 # constants in flash (decision 0086). Code that runs while the flash cache is
 # off must not read them there: a violation crashes the board with a cache
