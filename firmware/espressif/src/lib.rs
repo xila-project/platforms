@@ -916,10 +916,15 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
 
     #[cfg(feature = "wifi")]
     if let Some(manager) = network_manager {
-        let http_client = Box::leak(Box::new(drivers_shared::devices::HttpClientDevice::new(
-            manager,
-            task_manager,
-        )));
+        // One type for both HTTP devices, thus one copy of the request worker. Without
+        // the HTTPS client, `Infallible` leaves all TLS code out of the image.
+        #[cfg(xila_https_client)]
+        type Tls = &'static xila::network::tls::Service;
+        #[cfg(not(xila_https_client))]
+        type Tls = core::convert::Infallible;
+        let http_client = Box::leak(Box::new(
+            drivers_shared::devices::HttpDevice::<Tls>::new_http(manager, task_manager),
+        ));
         mount_static!(
             virtual_file_system,
             task,
@@ -944,7 +949,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         // build.rs sets `xila_https_client` only with a publisher key.
         #[cfg(xila_https_client)]
         {
-            match drivers_shared::devices::HttpsClientDevice::configure(
+            match drivers_shared::devices::HttpDevice::configure_https(
                 manager,
                 task_manager,
                 env!("XILA_TLS_ANCHOR_PUBLIC_KEY"),
@@ -954,7 +959,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
                 Ok(device) => {
                     #[cfg(feature = "mqtt")]
                     {
-                        tls_service = Some(device.service());
+                        tls_service = device.service();
                     }
                     let device = Box::leak(Box::new(device));
                     mount_static!(

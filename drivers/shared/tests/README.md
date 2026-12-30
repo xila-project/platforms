@@ -6,7 +6,7 @@ because it launches these external tools. It generates an ephemeral ECDSA
 certificate and starts a local TLS 1.3 server; the child process and certificate
 files are cleaned up on exit.
 
-The client is the production `HttpsClientDevice`, including request worker,
+The client is the production `HttpDevice`, including request worker,
 `network::Manager`, smoltcp TCP, embedded-tls and the VFS polling interface. A
 byte relay bridges the isolated Xila loopback TCP connection to the host's
 loopback TLS server. No TLS termination occurs in the relay and no external
