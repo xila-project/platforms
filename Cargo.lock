@@ -8795,6 +8795,7 @@ dependencies = [
  "ed25519-dalek",
  "tar-no-std",
  "wasmparser",
+ "xila-console-protocol",
  "xila-package-manifest",
  "xila-package-reader",
  "xila-package-verification",

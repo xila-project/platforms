@@ -26,7 +26,7 @@ Use `"archive": "<path relative to the lockfile>"` instead of `url` for a local 
 
 ## Write the release record
 
-`xila-release-record OUTPUT_FILE` writes `release.json`, the record for all boards of a release. Its field `storage-format` is `xila_version::STORAGE_FORMAT` of the Core version compiled into the tool. The release workflows run it with `mise run release:record OUTPUT_FILE`.
+`xila-release-record OUTPUT_FILE` writes `release.json`, the record for all boards of a release. Its field `storage-format` is `xila_version::STORAGE_FORMAT`, and its field `console-protocol` is `console_protocol::VERSION`. Both come from the Core version compiled into the tool. The release workflows run it with `mise run release:record OUTPUT_FILE`.
 
 ## Design decisions
 

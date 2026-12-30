@@ -12,6 +12,7 @@ workspace = true
 xila-package-manifest = { git = "https://github.com/xila-project/package_manager", branch = "main" }
 wasmparser = "0.228"
 xila_version = { workspace = true }
+console_protocol = { workspace = true }
 # Seed archives may use Ed25519 or the Ed25519 plus SLH-DSA-SHA2-128s hybrid.
 # The seed tool verifies them on the host. The board installers verify the
 # hybrid only with the firmware feature `package-slh-dsa-sha2-128s`, which the
