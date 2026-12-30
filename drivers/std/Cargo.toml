@@ -23,6 +23,7 @@ task = { workspace = true }
 users = { workspace = true }
 virtual_file_system = { workspace = true }
 shared = { workspace = true }
+drivers_core = { workspace = true, features = ["terminal"] }
 drivers_shared = { workspace = true, default-features = false }
 peripherals = { workspace = true, features = ["power"] }
 device = { workspace = true, optional = true }

@@ -6,7 +6,7 @@
 //! The logger shares the console with the interactive session. Call
 //! [`set_interactive`] once a session can read the console: from then on,
 //! informational messages are left out, and warnings and errors are rate limited
-//! (see [`drivers_shared::devices::terminal::LogGate`]).
+//! (see [`drivers_shared::serial_console::LogGate`]).
 
 use core::{
     cell::RefCell,
@@ -16,7 +16,7 @@ use core::{
 };
 
 use critical_section::Mutex;
-use drivers_shared::devices::terminal::RingBuffer;
+use drivers_core::terminal::RingBuffer;
 use drivers_shared::serial_console::output::{LineOutput, OutputQueue};
 use embassy_futures::join::join;
 use embassy_sync::waitqueue::MultiWakerRegistration;
@@ -29,8 +29,8 @@ use io_error::{Kind, Result};
 use shared::AnyByLayout;
 
 #[cfg(feature = "terminal-interrupt")]
-pub static INTERRUPT: drivers_shared::devices::TerminalInterrupt =
-    drivers_shared::devices::TerminalInterrupt::new();
+pub static INTERRUPT: drivers_core::terminal::TerminalInterrupt =
+    drivers_core::terminal::TerminalInterrupt::new();
 
 const INPUT_CAPACITY: usize = 128;
 /// Room for the boot messages: at 115,200 baud, the port empties it in 90 ms.

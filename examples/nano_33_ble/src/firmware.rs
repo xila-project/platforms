@@ -281,14 +281,14 @@ async fn start(
         task
     );
 
-    let terminal = Box::leak(Box::new(drivers_shared::devices::TerminalInputDevice::new(
+    let terminal = Box::leak(Box::new(drivers_core::terminal::TerminalInputDevice::new(
         usb_console::StandardInDevice,
         usb_console::StandardOutDevice,
     )));
     // The serial terminal needs `\r\n` to return to the first column.
-    let output = Box::leak(Box::new(
-        drivers_shared::devices::TerminalOutputDevice::new(usb_console::StandardOutDevice),
-    ));
+    let output = Box::leak(Box::new(drivers_core::terminal::TerminalOutputDevice::new(
+        usb_console::StandardOutDevice,
+    )));
     #[cfg(feature = "terminal-interrupt")]
     terminal.enable_interrupts(&drivers_shared::serial_console::INTERRUPT, task_manager);
     drivers_shared::standard_devices::mount_standard_devices(

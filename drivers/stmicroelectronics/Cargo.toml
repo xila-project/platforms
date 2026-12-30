@@ -33,6 +33,7 @@ peripherals = { workspace = true, features = ["power"] }
 shared = { workspace = true }
 log = { workspace = true }
 task = { workspace = true }
+drivers_core = { workspace = true, features = ["terminal"] }
 drivers_shared = { workspace = true, default-features = false, features = [
   "cortex-m-executor",
   "serial-console-output",
@@ -60,6 +61,7 @@ io_error.workspace = true
 file_system = { workspace = true }
 shared = { workspace = true }
 log = { workspace = true }
+drivers_core = { workspace = true, features = ["terminal"] }
 drivers_shared = { workspace = true, default-features = false, features = [
   "serial-console-output",
 ] }

@@ -7,6 +7,7 @@ use core::future::poll_fn;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::task::Poll;
 use critical_section::Mutex;
+use drivers_core::terminal::RingBuffer;
 use embassy_sync::waitqueue::WakerRegistration;
 use file_system::character_device::IS_A_TERMINAL;
 use file_system::{
@@ -16,11 +17,11 @@ use file_system::{
 use io_error::{Kind, Result};
 use shared::AnyByLayout;
 
-use super::logic::RingBuffer;
 use super::output::{OutputQueue, packet::PacketOutput};
 
 #[cfg(feature = "terminal-interrupt")]
-pub static INTERRUPT: crate::devices::TerminalInterrupt = crate::devices::TerminalInterrupt::new();
+pub static INTERRUPT: drivers_core::terminal::TerminalInterrupt =
+    drivers_core::terminal::TerminalInterrupt::new();
 
 const INPUT_QUEUE_CAPACITY: usize = 128;
 const OUTPUT_QUEUE_CAPACITY: usize = 1024;

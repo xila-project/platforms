@@ -18,8 +18,8 @@ mod terminal;
 mod terminal;
 
 #[cfg(feature = "terminal-interrupt")]
-pub static INTERRUPT: drivers_shared::devices::TerminalInterrupt =
-    drivers_shared::devices::TerminalInterrupt::new();
+pub static INTERRUPT: drivers_core::terminal::TerminalInterrupt =
+    drivers_core::terminal::TerminalInterrupt::new();
 
 /// Restores the host terminal settings that the standard input device found
 /// before its first change. Does nothing if the device changed nothing.

@@ -52,7 +52,7 @@ memory = { workspace = true, optional = true }
 embassy-usb = { version = "0.6.0", default-features = false, optional = true }
 little_fs = { workspace = true, optional = true }
 mipidsi = { workspace = true, optional = true }
-drivers_core = { workspace = true, optional = true }
+drivers_core = { workspace = true, features = ["terminal"] }
 embassy-time = { workspace = true, optional = true }
 
 [target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
@@ -76,15 +76,10 @@ getrandom = { version = "0.4.2" }
 getrandom = { version = "0.4.2", features = ["wasm_js"] }
 
 [features]
-terminal-interrupt = ["dep:embassy-time", "dep:task", "task/terminal_interrupt"]
+terminal-interrupt = ["dep:embassy-time", "drivers_core/terminal_interrupt"]
 improv = []
 # The log ring of Core: recent log lines in RAM and `/devices/log`.
-log-ring = [
-  "dep:drivers_core",
-  "dep:embassy-time",
-  "dep:log",
-  "drivers_core/log_device",
-]
+log-ring = ["dep:embassy-time", "dep:log", "drivers_core/log_device"]
 # A log of the tasks that hold their executor for a long time. It needs the
 # task metrics of Core.
 long-poll-log = ["dep:embassy-time", "dep:log", "dep:task"]
@@ -95,7 +90,6 @@ root-file-system = [
   "dep:peripherals",
   "peripherals/power",
   "dep:users",
-  "dep:drivers_core",
   "drivers_core/hash",
   "dep:little_fs",
   "dep:log",

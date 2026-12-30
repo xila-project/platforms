@@ -17,6 +17,7 @@ audio = { workspace = true, optional = true }
 block-device-driver = { version = "0.2", optional = true }
 critical-section = { workspace = true }
 crash = { workspace = true, optional = true }
+drivers_core = { workspace = true, features = ["terminal"], optional = true }
 drivers_peripherals = { workspace = true, optional = true }
 drivers_shared = { workspace = true, default-features = false, optional = true }
 embassy-executor = { workspace = true, optional = true }
@@ -146,6 +147,7 @@ one_wire = ["dep:io_error", "dep:peripherals", "peripherals/one_wire"]
 
 # Shell runtime drivers.
 console = [
+  "dep:drivers_core",
   "drivers_shared/serial-console-output",
   "dep:embassy-futures",
   "dep:embedded-io-async",

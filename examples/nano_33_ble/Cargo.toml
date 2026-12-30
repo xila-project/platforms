@@ -63,7 +63,7 @@ command_line_shell = { workspace = true, default-features = false, features = [
 ] }
 transfer_application = { workspace = true, optional = true }
 device = { workspace = true, optional = true }
-drivers_core = { workspace = true, features = ["hash"] }
+drivers_core = { workspace = true, features = ["hash", "terminal"] }
 drivers_peripherals = { workspace = true, features = [
   "adc",
   "i2c",
@@ -74,7 +74,7 @@ drivers_peripherals = { workspace = true, features = [
 peripherals = { workspace = true, features = ["i2c", "power", "pwm", "spi"] }
 drivers_nordic = { workspace = true }
 embassy-sync = { workspace = true, optional = true }
-# Use the terminal driver without the network clients.
+# Use the root file system mount without the network clients.
 drivers_shared = { workspace = true, default-features = false, features = [
   "root-file-system",
 ] }

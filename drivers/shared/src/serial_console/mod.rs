@@ -9,6 +9,8 @@
 
 #[cfg(any(feature = "usb-console", feature = "uart-console"))]
 mod device;
+#[cfg(feature = "serial-console-output")]
+mod log_gate;
 pub mod logic;
 #[cfg(feature = "serial-console-output")]
 pub mod output;
@@ -19,6 +21,8 @@ pub mod usb;
 
 #[cfg(any(feature = "usb-console", feature = "uart-console"))]
 pub use device::{LOGGER, Logger, StandardInDevice, StandardOutDevice, host_seen};
+#[cfg(feature = "serial-console-output")]
+pub use log_gate::{INTERACTIVE_BURST, INTERACTIVE_REFILL, LogAdmission, LogGate, LogImportance};
 
 #[cfg(all(
     feature = "terminal-interrupt",

@@ -51,14 +51,13 @@ command_line_shell = { workspace = true, default-features = false, features = [
 ] }
 transfer_application = { workspace = true, optional = true }
 device = { workspace = true, optional = true }
-drivers_core = { workspace = true, features = ["hash"] }
+drivers_core = { workspace = true, features = ["hash", "terminal"] }
 drivers_peripherals = { workspace = true, optional = true }
 drivers_raspberry_pi = { workspace = true, features = [
   "rp2350a",
   "usb-console",
 ] }
-# Use the terminal driver and the root file system mount without the network
-# clients.
+# Use the root file system mount without the network clients.
 drivers_shared = { workspace = true, default-features = false, features = [
   "root-file-system",
 ] }

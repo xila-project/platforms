@@ -1,9 +1,10 @@
 use core::{fmt, task::Context, time::Duration};
 
+use drivers_core::terminal::{EchoBuffer, EchoSink};
 use embassy_sync::waitqueue::MultiWakerRegistration;
 
 use super::{OutputQueue, OutputState, Poll};
-use crate::devices::terminal::{EchoBuffer, EchoSink, LogAdmission, LogGate, LogImportance};
+use crate::serial_console::{LogAdmission, LogGate, LogImportance};
 
 /// Output for consoles that wait for space and track completion of writes.
 pub type LineOutput<const CAPACITY: usize, const WAITERS: usize, PortState = ()> =
