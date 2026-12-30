@@ -98,7 +98,7 @@ ram_source = "The DRAM region of esp-bootloader-esp-idf 0.7.0 ld/esp32c3/memory.
 flash_budget_bytes = 1310720
 flash_reason = "Measured 1,228,272 bytes with Wi-Fi on 2026-12-25 on main at 705ca9fc, 60.5% of the 1,984 KiB partition. The budget is the last 64 KiB step below two thirds of the partition, which keeps 50% headroom (decision 0110)."
 static_ram_budget_bytes = 266100
-static_ram_reason = "The 229,376-byte budget plus 36,724 bytes of `.trap` and `.rwtext*`, measured with Wi-Fi on the ESP32-C3 generic ELF on 2026-12-13 (platforms#455, platforms#472). Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi (256 KiB without)."
+static_ram_reason = "The 229,376-byte budget plus 36,724 bytes of `.trap` and `.rwtext*`, measured with Wi-Fi on the ESP32-C3 generic ELF on 2026-12-13 (platforms#455, platforms#472). Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi (256 KiB without). Since 2026-12-30 the heap has 212 KiB with Wi-Fi, and the code that moved to the flash gives the room (decision 0123)."
 
 [board."esp32-p4-function-ev-board"]
 name = "ESP32-P4-Function-EV-Board"
@@ -177,4 +177,4 @@ code_in_data_ram = true
 flash_budget_bytes = 1900544
 flash_reason = "Measured 1,823,456 bytes on 2026-12-21 with the WAMR classic engine, Wi-Fi and the package installer, without the opt-in `psram` feature (esp-hal 1.3.0), 59.2% of the 3,008 KiB partition. Round up to the next 64 KiB, then allow one more 64 KiB page."
 static_ram_budget_bytes = 282336
-static_ram_reason = "The 237,568-byte budget plus 44,768 bytes of `.vectors` and `.rwtext*`, measured on 2026-12-22: the instruction RAM and the data RAM of the ESP32-S3 are the same memory, and earlier reports did not count this code. The 237,568-byte budget: measured 233,372 bytes on 2026-12-21 (13,516 bytes `.data`, 219,856 bytes `.bss`), rounded up to the next 4 KiB, plus 4 KiB of growth. Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi and leaves the main stack 63,616 bytes. Static data reduces the internal heap, and RAM is the first design priority."
+static_ram_reason = "The 237,568-byte budget plus 44,768 bytes of `.vectors` and `.rwtext*`, measured on 2026-12-22: the instruction RAM and the data RAM of the ESP32-S3 are the same memory, and earlier reports did not count this code. The 237,568-byte budget: measured 233,372 bytes on 2026-12-21 (13,516 bytes `.data`, 219,856 bytes `.bss`), rounded up to the next 4 KiB, plus 4 KiB of growth. Static RAM includes the 188 KiB heap reservation `firmware_espressif::HEAP` with Wi-Fi and leaves the main stack 63,616 bytes. Static data reduces the internal heap, and RAM is the first design priority. Since 2026-12-30 the heap has 212 KiB with Wi-Fi, and the code that moved to the flash gives the room (decision 0123)."
