@@ -6,6 +6,8 @@ mod allocation;
 mod configuration;
 pub(crate) mod controller;
 mod device;
+#[cfg(not(feature = "esp32"))]
+mod key;
 mod layout;
 mod profile;
 mod startup;

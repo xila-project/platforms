@@ -98,6 +98,9 @@ peripherals = { workspace = true, features = [
   "usb-device",
 ] }
 nb = "1"
+# The reference of the WPA2 key calculation, tests/wifi_key.rs.
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
+sha1 = { version = "0.11", default-features = false }
 embedded-can = "0.4"
 critical-section = { workspace = true, features = ["std"] }
 embassy-futures = { workspace = true }
