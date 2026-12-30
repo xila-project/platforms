@@ -42,7 +42,7 @@ use super::{
     profile::{
         Association, forget_access_point, needs_dhcp_restart, retry_station, validate_station,
     },
-    startup::{self, Boot, Markers},
+    startup::{self, Boot, State as StartupState},
 };
 use crate::memory::MemoryManager;
 
@@ -51,9 +51,6 @@ const DISCONNECTION_TIMEOUT: Duration = Duration::from_secs(3);
 const LINK_RECHECK_INTERVAL: Duration = Duration::from_secs(1);
 const SCAN_TIMEOUT: Duration = Duration::from_secs(10);
 const MAXIMUM_SCAN_RESULTS: usize = 16;
-const STARTUP_MARKER: &str = "/configuration/system/.wifi-starting";
-/// It records the automatic retry of an interrupted startup (decision 0101).
-const RETRY_MARKER: &str = "/configuration/system/.wifi-retrying";
 
 enum Request {
     SetRadio(WifiRadioState),
@@ -324,34 +321,38 @@ pub(super) async fn run(
     let wanted = true;
     #[cfg(all(feature = "power-management", feature = "esp32s3"))]
     let wanted = preferred.is_some() || task::power::policy() != task::power::Policy::LightSleep;
-    let mut start_now = wanted
-        && match boxed(startup::at_boot(&storage)).await {
-            Boot::Start => true,
+    // The state to record before the automatic start of this boot.
+    let mut automatic_start = None;
+    if wanted {
+        match boxed(startup::at_boot(file_system, task)).await {
+            Boot::Start => automatic_start = Some(StartupState::Started),
             Boot::Retry => {
                 log::warning!("Wi-Fi: previous startup was interrupted; trying once more");
-                true
+                automatic_start = Some(StartupState::Retried);
             }
             Boot::StayOff => {
                 log::warning!("Wi-Fi: previous startup was interrupted; radio stays off");
-                false
             }
             Boot::Unreadable(error) => {
-                log::warning!("Wi-Fi: cannot read startup marker ({error})");
-                false
+                log::warning!("Wi-Fi: cannot read the startup record ({error})");
             }
-        };
+        }
+    }
 
     let timer_group = TimerGroup::new(peripherals.scheduler_timer);
     let mut scheduler = Some(timer_group.timer0);
     let mut watchdog = timer_group.wdt;
     loop {
-        if !start_now {
-            // Only enabling the radio is accepted while it is off.
-            if !matches!(REQUEST.wait().await, Request::SetRadio(WifiRadioState::ON)) {
-                continue;
+        let startup = match automatic_start.take() {
+            Some(startup) => startup,
+            None => {
+                // Only enabling the radio is accepted while it is off.
+                if !matches!(REQUEST.wait().await, Request::SetRadio(WifiRadioState::ON)) {
+                    continue;
+                }
+                StartupState::Started
             }
-        }
-        start_now = false;
+        };
         // The saved profile can change while the radio is off: the shell
         // forget command removes the profile file. Read the file again at
         // every start, so a forgotten network does not come back from
@@ -363,8 +364,8 @@ pub(super) async fn run(
             Err(error) => log::warning!("Wi-Fi: cannot reload the station profile ({error})"),
         }
         update_state(|state| state.busy = true);
-        let marker = boxed(storage.begin_startup()).await;
-        if let Err(error) = marker {
+        let recorded = boxed(startup::record(file_system, task, startup)).await;
+        if let Err(error) = recorded {
             log::warning!("Wi-Fi: cannot protect radio startup ({error})");
             set_radio_failure();
             continue;
@@ -465,44 +466,11 @@ struct Storage {
     last_association: Option<Association>,
 }
 
-impl Markers for Storage {
-    async fn read_startup(&self) -> Result<()> {
-        self.file_system
-            .get_statistics(&STARTUP_MARKER)
-            .await
-            .map(|_| ())
-    }
-
-    async fn remove_retry(&self) -> Result<()> {
-        self.file_system.remove(self.task, &RETRY_MARKER).await
-    }
-
-    async fn create_retry(&self) -> Result<()> {
-        self.file_system
-            .create_directory(self.task, &RETRY_MARKER)
-            .await
-    }
-}
-
 impl Storage {
-    async fn begin_startup(&self) -> Result<()> {
-        match self.file_system.remove(self.task, &STARTUP_MARKER).await {
-            Ok(()) | Err(IoErrorKind::NotFound) => (),
-            Err(error) => return Err(error),
-        }
-        self.file_system
-            .create_directory(self.task, &STARTUP_MARKER)
-            .await
-    }
-
     async fn finish_startup(&self) {
-        // The retry marker goes first. A reset between both removals then
-        // leaves the retry for the next boot.
-        for marker in [RETRY_MARKER, STARTUP_MARKER] {
-            match self.file_system.remove(self.task, &marker).await {
-                Ok(()) | Err(IoErrorKind::NotFound) => (),
-                Err(error) => log::warning!("Wi-Fi: cannot clear startup marker ({error})"),
-            }
+        let recorded = startup::record(self.file_system, self.task, StartupState::Returned).await;
+        if let Err(error) = recorded {
+            log::warning!("Wi-Fi: cannot clear the startup record ({error})");
         }
     }
 }

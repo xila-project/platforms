@@ -76,6 +76,14 @@ file_system = { workspace = true }
 miniserde = { workspace = true }
 network = { workspace = true }
 shared = { workspace = true }
+# `tests/wifi_startup.rs` counts the storage accesses of a radio start.
+little_fs = { workspace = true }
+log = { workspace = true }
+task = { workspace = true, features = ["test_harness"] }
+testing_support = { workspace = true }
+time = { workspace = true }
+users = { workspace = true }
+virtual_file_system = { workspace = true }
 # The transport-independent logic of the USB human interface lower half is
 # host-tested in tests/human_interface.rs, which also builds the composite device
 # on a fake OTG instance to check the endpoint allocation, and pins the

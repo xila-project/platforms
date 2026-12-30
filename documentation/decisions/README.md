@@ -118,7 +118,7 @@ draft waits for platforms#246.
 | [0097](0097-offer-keyboard-layouts-on-the-wt32-boards.md) | Offer keyboard layouts on the WT32 boards | Accepted | 2026-12-24 |
 | [0098](0098-seed-hardware-lab-in-browser-and-native-images.md) | Seed Hardware Lab in the browser, native and WT32-SC01 Plus images | Accepted | 2026-12-24 |
 | [0099](0099-raise-the-root-floor-without-an-update.md) | Raise the root version floor without an update | Accepted | 2026-12-24 |
-| [0101](0101-retry-an-interrupted-wifi-startup-one-time.md) | Retry an interrupted Wi-Fi startup one time | Accepted | 2026-12-25 |
+| [0101](0101-retry-an-interrupted-wifi-startup-one-time.md) | Retry an interrupted Wi-Fi startup one time | Accepted (markers superseded by 0122) | 2026-12-25 |
 | [0102](0102-demonstrate-the-services-on-a-computer-without-root.md) | Demonstrate the services on a computer without root | Accepted | 2026-12-25 |
 | [0103](0103-run-the-desktop-program-on-windows-and-macos.md) | Run the desktop program on Windows and macOS | Accepted | 2026-12-25 |
 | [0104](0104-share-the-startup-of-the-cortex-m-boards.md) | Share the startup steps of the headless Cortex-M boards | Accepted | 2026-12-25 |
@@ -136,3 +136,4 @@ draft waits for platforms#246.
 | [0119](0119-storage-format-number-of-a-release.md) | Give the storage format number in one file of each release | Accepted | 2026-12-28 |
 | [0120](0120-ssh-server-in-the-images-of-the-wt32-sc01-plus.md) | Put the SSH server in the images of the WT32-SC01 Plus | Accepted | 2026-12-29 |
 | [0121](0121-read-the-espressif-generator-as-esp-idf-does.md) | Read the Espressif generator as ESP-IDF does | Accepted (supersedes the read interval of 0067) | 2026-12-29 |
+| [0122](0122-keep-the-radio-start-record-in-one-file.md) | Keep the record of the radio start in one file | Accepted (supersedes the markers of 0101) | 2026-12-30 |
