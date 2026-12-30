@@ -377,10 +377,9 @@ async fn main(task_manager: &'static xila::task::Manager) {
         time_manager,
         &drivers_shared::devices::RandomDevice,
     )));
-    let http_client = Box::leak(Box::new(drivers_shared::devices::HttpDevice::new_http(
-        network_manager,
-        task_manager,
-    )));
+    let http_client = Box::leak(Box::new(drivers_shared::devices::HttpDevice::<
+        core::convert::Infallible,
+    >::new_http(network_manager, task_manager)));
 
     startup::mount_devices(
         virtual_file_system,

@@ -422,7 +422,9 @@ async fn plain_http_device_ends_each_connection(
     tasks: &'static task::Manager,
 ) {
     const PORT: u16 = 51021;
-    let device = drivers_shared::devices::HttpDevice::new_http(manager, tasks);
+    // The type of a build without the HTTPS client.
+    let device =
+        drivers_shared::devices::HttpDevice::<core::convert::Infallible>::new_http(manager, tasks);
     let request = format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\n\r\n");
     // The second time, the application closes the device before the response.
     for stopped in [false, true] {

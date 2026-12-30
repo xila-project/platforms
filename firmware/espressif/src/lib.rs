@@ -916,10 +916,15 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
 
     #[cfg(feature = "wifi")]
     if let Some(manager) = network_manager {
-        let http_client = Box::leak(Box::new(drivers_shared::devices::HttpDevice::new_http(
-            manager,
-            task_manager,
-        )));
+        // One type for both HTTP devices, thus one copy of the request worker. Without
+        // the HTTPS client, `Infallible` leaves all TLS code out of the image.
+        #[cfg(xila_https_client)]
+        type Tls = &'static xila::network::tls::Service;
+        #[cfg(not(xila_https_client))]
+        type Tls = core::convert::Infallible;
+        let http_client = Box::leak(Box::new(
+            drivers_shared::devices::HttpDevice::<Tls>::new_http(manager, task_manager),
+        ));
         mount_static!(
             virtual_file_system,
             task,

@@ -1,5 +1,5 @@
 //! The character device of the HTTP and HTTPS clients. The device, the request
-//! and the response are common; the connection is selected by an enum.
+//! and the response are common. The type parameter gives the TLS client.
 
 use super::{
     http_common::{
@@ -8,7 +8,7 @@ use super::{
     http_exchange::{ClientContext, Exchange, IO_TIMEOUT_SECONDS, read_response},
 };
 use alloc::{boxed::Box, vec::Vec};
-use core::time::Duration;
+use core::{convert::Infallible, time::Duration};
 use embassy_futures::select::{Either, select};
 use file_system::{BaseOperations, CharacterDevice, Context, MountOperations, Size};
 use io_error::{Kind, Result};
@@ -16,70 +16,35 @@ use portable_atomic_util::Arc;
 use xila_http::HttpRequestParser;
 use zeroize::Zeroizing;
 
+/// The TLS client of an HTTP device. A device with `Infallible` has none. Its code
+/// names no TLS type, so an image links no TLS code, also with the TLS feature.
+#[expect(async_fn_in_trait, reason = "only this crate implements it")]
+pub trait TlsClient: Copy + Send + Sync + 'static {
+    /// The open connection of the device, with or without TLS.
+    type Connection: embedded_io_async::Read<Error = Kind>
+        + embedded_io_async::Write<Error = Kind>
+        + From<TcpSocketAdapter>;
+    async fn connect(self, host: &str, port: u16) -> Result<Self::Connection>;
+    async fn close(connection: &mut Self::Connection);
+}
+
+impl TlsClient for Infallible {
+    type Connection = TcpSocketAdapter;
+    async fn connect(self, _: &str, _: u16) -> Result<TcpSocketAdapter> {
+        match self {}
+    }
+    async fn close(_: &mut TcpSocketAdapter) {}
+}
+
 #[derive(Clone, Copy)]
-pub(super) enum Connector {
+pub(super) enum Connector<T> {
     Plain(&'static network::Manager),
-    #[cfg(feature = "transport_layer_security")]
-    Tls(&'static network::tls::Service),
+    #[cfg_attr(not(feature = "transport_layer_security"), expect(dead_code))]
+    Tls(T),
 }
 
-enum Connection {
-    Plain(TcpSocketAdapter),
-    #[cfg(feature = "transport_layer_security")]
-    Tls(Box<network::tls::Connection>),
-}
-
-impl embedded_io::ErrorType for Connection {
-    type Error = Kind;
-}
-impl embedded_io_async::Read for Connection {
-    async fn read(&mut self, buffer: &mut [u8]) -> core::result::Result<usize, Kind> {
-        match self {
-            Self::Plain(socket) => socket.read(buffer).await,
-            #[cfg(feature = "transport_layer_security")]
-            Self::Tls(connection) => connection.read(buffer).await,
-        }
-    }
-}
-impl embedded_io_async::Write for Connection {
-    async fn write(&mut self, buffer: &[u8]) -> core::result::Result<usize, Kind> {
-        match self {
-            Self::Plain(socket) => socket.write(buffer).await,
-            #[cfg(feature = "transport_layer_security")]
-            Self::Tls(connection) => connection.write(buffer).await,
-        }
-    }
-    async fn flush(&mut self) -> core::result::Result<(), Kind> {
-        match self {
-            Self::Plain(socket) => socket.flush().await,
-            #[cfg(feature = "transport_layer_security")]
-            Self::Tls(connection) => connection.flush().await,
-        }
-    }
-}
-
-/// Allocate the TLS handshake future outside the worker frame and free it once connected.
-/// The future gives the connection in a box.
-#[cfg(feature = "transport_layer_security")]
-#[inline(never)]
-fn box_tls_connect(
-    service: &'static network::tls::Service,
-    host: &str,
-    port: u16,
-) -> Result<core::pin::Pin<Box<impl Future<Output = Result<Box<network::tls::Connection>>>>>> {
-    // Reserve both boxes before the handshake. If an allocation failed after it, the
-    // open connection would drop without `close`.
-    let connection = crate::try_box_uninit()?;
-    let place = crate::try_box_uninit()?;
-    let timeout = Duration::from_secs(IO_TIMEOUT_SECONDS);
-    Ok(Box::into_pin(Box::write(place, async move {
-        let connected = service.connect(host, port, timeout).await?;
-        Ok(Box::write(connection, connected))
-    })))
-}
-
-async fn run_request(
-    connector: Connector,
+async fn run_request<T: TlsClient>(
+    connector: Connector<T>,
     exchange: Arc<Exchange>,
     request: Zeroizing<Vec<u8>>,
     generation: u64,
@@ -105,12 +70,11 @@ async fn run_request(
         let opened = match connector {
             Connector::Plain(manager) => {
                 let (host, port) = split_host_port(host, 80);
-                Connection::Plain(create_tcp_connection(manager, host, port).await?)
+                T::Connection::from(create_tcp_connection(manager, host, port).await?)
             }
-            #[cfg(feature = "transport_layer_security")]
-            Connector::Tls(service) => {
+            Connector::Tls(client) => {
                 let (host, port) = split_host_port(host, 443);
-                Connection::Tls(box_tls_connect(service, host, port)?.await?)
+                client.connect(host, port).await?
             }
         };
         let io = connection.insert(opened);
@@ -132,19 +96,18 @@ async fn run_request(
     // The result does not wait for the end of the connection, which has a time limit of its own.
     exchange.finish(generation, buffer, result).await;
     // Dropping a plain HTTP socket aborts it and frees its buffers at once.
-    #[cfg(feature = "transport_layer_security")]
-    if let Some(Connection::Tls(connection)) = connection.as_mut() {
-        connection.close().await;
+    if let Some(connection) = connection.as_mut() {
+        T::close(connection).await;
     }
 }
 
 /// The HTTP client device. The constructor selects plain HTTP or verified HTTPS.
-pub struct HttpDevice {
-    pub(super) connector: Connector,
+pub struct HttpDevice<T> {
+    pub(super) connector: Connector<T>,
     pub(super) task_manager: &'static task::Manager,
 }
 
-impl BaseOperations for HttpDevice {
+impl<T: TlsClient> BaseOperations for HttpDevice<T> {
     fn open(&self, context: &mut Context) -> Result<()> {
         context.set_private_data(Box::new(ClientContext::new()));
         Ok(())
@@ -213,5 +176,5 @@ impl BaseOperations for HttpDevice {
         }
     }
 }
-impl MountOperations for HttpDevice {}
-impl CharacterDevice for HttpDevice {}
+impl<T: TlsClient> MountOperations for HttpDevice<T> {}
+impl<T: TlsClient> CharacterDevice for HttpDevice<T> {}

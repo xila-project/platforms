@@ -1,9 +1,85 @@
-use super::http_device::{Connector, HttpDevice};
-use core::num::NonZeroUsize;
+use super::{
+    http_common::TcpSocketAdapter,
+    http_device::{Connector, HttpDevice, TlsClient},
+    http_exchange::IO_TIMEOUT_SECONDS,
+};
+use alloc::boxed::Box;
+use core::{num::NonZeroUsize, time::Duration};
 use io_error::{Kind, Result};
-use network::tls::{Service, TrustPolicy};
+use network::tls::{Connection, Service, TrustPolicy};
 
-impl HttpDevice {
+/// The open connection of a device with the HTTPS client.
+pub enum SecureConnection {
+    Plain(TcpSocketAdapter),
+    Tls(Box<Connection>),
+}
+
+impl From<TcpSocketAdapter> for SecureConnection {
+    fn from(socket: TcpSocketAdapter) -> Self {
+        Self::Plain(socket)
+    }
+}
+
+impl embedded_io::ErrorType for SecureConnection {
+    type Error = Kind;
+}
+impl embedded_io_async::Read for SecureConnection {
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize> {
+        match self {
+            Self::Plain(socket) => socket.read(buffer).await,
+            Self::Tls(connection) => connection.read(buffer).await,
+        }
+    }
+}
+impl embedded_io_async::Write for SecureConnection {
+    async fn write(&mut self, buffer: &[u8]) -> Result<usize> {
+        match self {
+            Self::Plain(socket) => socket.write(buffer).await,
+            Self::Tls(connection) => connection.write(buffer).await,
+        }
+    }
+    async fn flush(&mut self) -> Result<()> {
+        match self {
+            Self::Plain(socket) => socket.flush().await,
+            Self::Tls(connection) => connection.flush().await,
+        }
+    }
+}
+
+impl TlsClient for &'static Service {
+    type Connection = SecureConnection;
+    async fn connect(self, host: &str, port: u16) -> Result<SecureConnection> {
+        let connection = box_tls_connect(self, host, port)?.await?;
+        Ok(SecureConnection::Tls(connection))
+    }
+    async fn close(connection: &mut SecureConnection) {
+        // Dropping a plain HTTP socket aborts it, which needs no more work.
+        if let SecureConnection::Tls(connection) = connection {
+            connection.close().await;
+        }
+    }
+}
+
+/// Allocate the TLS handshake future outside the worker frame and free it once connected.
+/// The future gives the connection in a box.
+#[inline(never)]
+fn box_tls_connect(
+    service: &'static Service,
+    host: &str,
+    port: u16,
+) -> Result<core::pin::Pin<Box<impl Future<Output = Result<Box<Connection>>>>>> {
+    // Reserve both boxes before the handshake. If an allocation failed after it, the
+    // open connection would drop without `close`.
+    let connection = crate::try_box_uninit()?;
+    let place = crate::try_box_uninit()?;
+    let timeout = Duration::from_secs(IO_TIMEOUT_SECONDS);
+    Ok(Box::into_pin(Box::write(place, async move {
+        let connected = service.connect(host, port, timeout).await?;
+        Ok(Box::write(connection, connected))
+    })))
+}
+
+impl HttpDevice<&'static Service> {
     pub const fn new_https(
         service: &'static Service,
         task_manager: &'static task::Manager,

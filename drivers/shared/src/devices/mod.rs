@@ -44,7 +44,7 @@ mod wheel_steps;
 #[cfg(feature = "network")]
 pub use http_body_time::*;
 #[cfg(feature = "network")]
-pub use http_device::HttpDevice;
+pub use http_device::{HttpDevice, TlsClient};
 #[cfg(feature = "input-queue")]
 pub use input_event_queue::*;
 pub use pointer_queue::*;
