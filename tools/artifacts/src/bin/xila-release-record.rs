@@ -4,12 +4,13 @@ use std::{env, fs, path::Path};
 
 const USAGE: &str = "usage: xila-release-record OUTPUT_FILE";
 
-/// The number comes from the Core revision compiled into this tool. `Cargo.lock`
+/// The numbers come from the Core revision compiled into this tool. `Cargo.lock`
 /// gives the same revision to the firmware of the release.
 fn record() -> String {
     format!(
-        "{{\n  \"storage-format\": {}\n}}\n",
-        xila_version::STORAGE_FORMAT
+        "{{\n  \"storage-format\": {},\n  \"console-protocol\": {}\n}}\n",
+        xila_version::STORAGE_FORMAT,
+        console_protocol::VERSION
     )
 }
 
@@ -36,11 +37,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn gives_the_storage_format_of_the_locked_core() {
+    fn gives_the_numbers_of_the_locked_core() {
         let record: String = super::record().split_whitespace().collect();
         assert_eq!(
             record,
-            format!("{{\"storage-format\":{}}}", xila_version::STORAGE_FORMAT)
+            format!(
+                "{{\"storage-format\":{},\"console-protocol\":{}}}",
+                xila_version::STORAGE_FORMAT,
+                console_protocol::VERSION
+            )
         );
     }
 }

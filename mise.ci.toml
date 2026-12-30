@@ -326,7 +326,7 @@ fi
 '''
 
 [tasks."release:record"]
-description = "Write release.json, the record for all boards of a release, with the storage format number of the locked Core (argument: OUTPUT_FILE)"
+description = "Write release.json, the record for all boards of a release, with the storage format number and the console protocol version of the locked Core (argument: OUTPUT_FILE)"
 run = "cargo run --locked -p xila-prepare-applications --bin xila-release-record --"
 
 [tasks."release:development-publish"]
