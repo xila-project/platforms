@@ -1450,7 +1450,13 @@ exchange `mlkem768x25519-sha256`. A sign-in then uses about 32 KB of the main
 stack. Nobody has measured the largest use of the other code on this stack. Do
 not enable the feature without that measurement.
 
-No physical board has run the server.
+A WT32-SC01 Plus ran the server on 30 December 2026, with the released image of
+that day ([recording](https://github.com/xila-project/platforms/pull/924#issuecomment-8229553777)). The server was off after the installation. An
+account of the `sudo` group enabled it. A sign-in with a password, one command
+and a copy of 100 KB in each direction worked, one connection at a time. The
+setting stayed after a restart. A sign-in with a key, several clients and the
+use of the memory are not tested on a board. A slow wireless network makes a
+sign-in and a copy slower, or ends the connection.
 
 ## Flashing with nanoflash
 
