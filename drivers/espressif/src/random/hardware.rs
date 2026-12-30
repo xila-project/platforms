@@ -87,6 +87,42 @@ pub fn fill(buffer: &mut [u8]) -> Result<()> {
     Ok(())
 }
 
+/// Sets the noise source as ESP-IDF v5.5 does
+/// (`components/bootloader_support/src/bootloader_random_esp32s3.c`).
+///
+/// esp-hal 1.3.0 uses other values for these three settings.
+#[cfg(feature = "esp32s3")]
+fn use_settings_of_esp_idf() {
+    // The register of the test inputs, on the internal analog bus.
+    const BLOCK: u8 = 0x69;
+    const HOST: u8 = 1;
+    const REGISTER: u8 = 7;
+
+    unsafe extern "C" {
+        fn rom_i2c_writeReg_Mask(
+            block: u8,
+            host: u8,
+            register: u8,
+            most_significant_bit: u8,
+            least_significant_bit: u8,
+            value: u8,
+        );
+    }
+
+    let control = esp_hal::peripherals::APB_SARADC::regs().ctrl2();
+    control.modify(|_, write| write.timer_en().clear_bit());
+    // SAFETY: the function is in the ROM of the chip, `TrngSource` turned on
+    // the analog bus, and no other code uses it during the startup. The
+    // interval has 12 bits.
+    unsafe {
+        // ENT_RTC, then DTEST_RTC.
+        rom_i2c_writeReg_Mask(BLOCK, HOST, REGISTER, 3, 3, 0);
+        rom_i2c_writeReg_Mask(BLOCK, HOST, REGISTER, 1, 0, 0);
+        control.modify(|_, write| write.timer_target().bits(70));
+    }
+    control.modify(|_, write| write.timer_en().set_bit());
+}
+
 impl RandomDevice {
     /// Enables the analog entropy source for the lifetime of the firmware.
     ///
@@ -106,6 +142,8 @@ impl RandomDevice {
                 i2s,
             )
         });
+        #[cfg(feature = "esp32s3")]
+        use_settings_of_esp_idf();
 
         critical_section::with(|section| LAST_WORD.borrow(section).set(Instant::now()));
 
