@@ -17,7 +17,7 @@
 #[cfg(feature = "storage-format")]
 use alloc::borrow::ToOwned;
 use alloc::{boxed::Box, string::String, vec};
-use core::time::Duration;
+use core::{future::Future, pin::Pin, time::Duration};
 
 use xila::io_error::Kind;
 use xila::{
@@ -72,11 +72,21 @@ impl OpenedSdCard {
 }
 
 /// How the firmware opens the card of a board.
-type Opener = Box<dyn FnOnce() -> Result<OpenedSdCard, String> + Send>;
+pub(super) type Opener = Box<dyn FnOnce() -> Result<OpenedSdCard, String> + Send>;
+
+/// How the firmware probes, exposes, and mounts the card.
+/// Stored as a function pointer so boards with `sd_card: None` do not link `start`.
+type Starter = fn(
+    Opener,
+    &'static VirtualFileSystem,
+    task::TaskIdentifier,
+    &'static time::Manager<'static>,
+) -> Pin<Box<dyn Future<Output = ()>>>;
 
 /// The microSD slot of a board, not yet probed.
 pub struct SdCardSlot {
-    opener: Opener,
+    pub(super) opener: Opener,
+    pub(super) start: Starter,
 }
 
 impl SdCardSlot {
@@ -85,6 +95,9 @@ impl SdCardSlot {
     pub fn new(open: impl FnOnce() -> Result<OpenedSdCard, String> + Send + 'static) -> Self {
         Self {
             opener: Box::new(open),
+            start: |opener, virtual_file_system, task, time_manager| {
+                Box::pin(start(opener, virtual_file_system, task, time_manager))
+            },
         }
     }
 }
@@ -122,14 +135,14 @@ async fn take_test_request(
 /// Probes the slot and, with a card, exposes and mounts it. Logs one line when
 /// there is no card.
 pub(super) async fn start(
-    slot: SdCardSlot,
+    opener: Opener,
     virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,
     time_manager: &'static time::Manager<'static>,
 ) {
     let test = take_test_request(virtual_file_system, task).await;
 
-    let card = match (slot.opener)() {
+    let card = match opener() {
         Ok(card) => card,
         Err(reason) => {
             log::information!("Xila: SD card: none ({reason})");
