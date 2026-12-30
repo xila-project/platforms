@@ -105,7 +105,13 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         launched = re.compile(
             r'tools/dev/uv_run\.sh"?' + option + r' python (?:-I )?"?(?:\$platforms/)?$')
         installer = read('tools/dev/install_xila_package.sh')
-        sources = {'tools/dev/install_xila_package.sh': installer}
+        sources = {'tools/dev/install_xila_package.sh': installer} | {
+            path: read(path) for path in (
+                'tools/dev/build_seed_image.sh',
+                'tools/dev/check_wt32_sc01_plus_layout.sh',
+                'tools/dev/stm32_renode_test.sh',
+            )
+        }
         for name in ('mise.toml', 'mise.ci.toml'):
             for task, configuration in tomllib.loads(read(name))['tasks'].items():
                 run = configuration.get('run', '')

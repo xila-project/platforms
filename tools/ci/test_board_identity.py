@@ -91,6 +91,9 @@ class Builds(unittest.TestCase):
         self.tasks = {}
         for name in ("mise.toml", "mise.ci.toml", "mise.development.toml"):
             self.tasks |= tomllib.loads((ROOT / name).read_text()).get("tasks", {})
+        # The Renode tests of the STM32F746G-DISCO build their firmware in this script.
+        script = "tools/dev/stm32_renode_test.sh"
+        self.tasks[script] = {"run": (ROOT / script).read_text()}
 
     def test_every_firmware_build_sets_the_identity_of_its_board(self):
         packages = {package(directory): directory.relative_to(ROOT) for directory in DIRECTORIES}
