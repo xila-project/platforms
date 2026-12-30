@@ -300,6 +300,17 @@ build_xtensa() {
     # does not find a reference to a local symbol (decision 0052).
     python3 tools/ci/flash_cache_references.py --objdump "$objdump" --chip "$chip" \
         "$CARGO_TARGET_DIR/$target/release-embedded/$binary"
+    # An image without the compiler workaround must hold no Rustls message code,
+    # which has the literal loads of platforms#432. `mqtt` is the exception: the
+    # MQTT client of Core links its TLS stream also without a publisher key. No
+    # TLS service exists then, so that code cannot run.
+    local message_symbols
+    message_symbols=$("${objdump%objdump}nm" "$CARGO_TARGET_DIR/$target/release-embedded/$binary" |
+        awk '/6rustls4msgs/ { count++ } END { print count + 0 }')
+    if [[ ${XILA_XTENSA_COMBINER_DISABLED:-0} != 1 && " $cargo_arguments" != *mqtt* && $message_symbols != 0 ]]; then
+        echo "This image has TLS code but not the compiler workaround of platforms#432." >&2
+        exit 1
+    fi
 }
 
 build_riscv() {
