@@ -249,7 +249,7 @@ fn write_frames(sink: &mut impl FrameSink, registers: &Registers, bounds: &Range
 }
 
 fn stack_bounds(core: usize, pointer: usize) -> Range<usize> {
-    #[cfg(any(feature = "native-dev", feature = "native-linked"))]
+    #[cfg(feature = "stackful")]
     if let Some(bounds) = stackful::current_stack_bounds(core)
         && (bounds.start..bounds.end).contains(&pointer)
     {

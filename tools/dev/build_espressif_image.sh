@@ -52,6 +52,18 @@ else
     shift 4
 fi
 cargo_arguments="$* "
+# Whether the caller enables a feature that matches the regular expression $1.
+has_feature() {
+    [[ $cargo_arguments =~ (^|[[:space:],=/]|-F)($1)[[:space:],] ]]
+}
+# A native program and a Python script run on their own stack in the main task, and
+# the scheduler of the radio takes this for an overflow (platforms#946). The
+# watchpoint at the end of each stack stays on. The firmware build script refuses
+# these programs with `wifi` without this option. The other images keep the check.
+# The ESP32-S3 QEMU board always has native programs and `wifi`.
+if [[ "$board" == esp32-s3-qemu ]] || has_feature 'python(-full)?|native-(dev|linked)'; then
+    export ESP_RTOS_CONFIG_STACK_POINTER_RANGE_CHECK=false
+fi
 directory="examples/boards/$board"
 test -f "$directory/Cargo.toml" || { echo "Unknown Espressif board: $board" >&2; exit 2; }
 package="xila-board-$board"
@@ -280,7 +292,7 @@ build_xtensa() {
     export "BINDGEN_EXTRA_CLANG_ARGS_${host//-/_}=--target=$host"
     # The QEMU board always links C programs. A hardware board links them
     # when the caller enables the `native-linked` feature.
-    if [[ "$board" == esp32-s3-qemu || ( "$chip" == esp32s3 && " $cargo_arguments" == *[' /']native-linked' '* ) ]]; then
+    if [[ "$board" == esp32-s3-qemu ]] || { [[ "$chip" == esp32s3 ]] && has_feature native-linked; }; then
         prepare_native_sdk xtensa-esp32s3-elf
     fi
     remap_rust_paths

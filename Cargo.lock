@@ -3534,6 +3534,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "micropython"
+version = "0.3.0+micropython.1.29.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "854f98a03e72a841d73b58d0c6e5df9ac47eca2d89ad2894fcc6621332ee9d7c"
+dependencies = [
+ "micropython-sys",
+]
+
+[[package]]
+name = "micropython-sys"
+version = "0.3.0+micropython.1.29.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0be87555d85d00bc0601911459088ea99e90fa7684c2b3e86514dba1b3cd5985"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "mini-internal"
 version = "0.1.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8258,6 +8276,8 @@ dependencies = [
  "xila-native-loader",
  "xila-package-application",
  "xila-peripherals",
+ "xila-python",
+ "xila-python-application",
  "xila-secure-shell-server",
  "xila-settings",
  "xila-stackful",
@@ -8764,6 +8784,35 @@ dependencies = [
  "xila-package-verification",
  "xila-package-writer",
  "xila-version",
+]
+
+[[package]]
+name = "xila-python"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+dependencies = [
+ "embedded-io-async 0.7.0",
+ "micropython",
+ "xila-executable",
+ "xila-file-system",
+ "xila-io-error",
+ "xila-stackful",
+ "xila-task",
+ "xila-users",
+ "xila-virtual-file-system",
+]
+
+[[package]]
+name = "xila-python-application"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+dependencies = [
+ "embedded-io-async 0.7.0",
+ "xila-executable",
+ "xila-file-system",
+ "xila-package-manifest",
+ "xila-python",
+ "xila-virtual-file-system",
 ]
 
 [[package]]

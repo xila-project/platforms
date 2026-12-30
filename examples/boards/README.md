@@ -264,8 +264,9 @@ pinned Xtensa GCC tools on `PATH`. For ESP32-C6 and ESP32-P4, install Clang,
 LLVM, LLD, and RISC-V bare-metal GCC with the target's 32-bit libraries.
 
 Continuous integration builds the WT32-SC01 Plus firmware with `native-linked`
-through `mise run check:wt32-sc01-plus-native-linked`. That task prepares the
-SDK itself. The check is advisory, like the other hardware board builds.
+and `python-full` through `mise run check:wt32-sc01-plus-native-linked`. That
+task prepares the SDK itself. The check is advisory, like the other hardware
+board builds.
 
 For a hardware build, prepare the SDK and pass its directory to the build
 task. For the WT32-SC01 Plus, use `xtensa-esp32s3-elf` as the SDK target.
@@ -277,6 +278,49 @@ mise run build:esp32-p4-function-ev-board -- --features native-linked
 
 After login, run `hexdump /users/NAME/file.txt` to dump `file.txt` in the home
 directory of the account `NAME`. The paths of `hexdump` are the paths of the shell.
+
+## Python scripts
+
+The Cargo feature `python` adds the program `python SCRIPT [ARGUMENTS]`, which
+runs a Python script with MicroPython. It is off by default. `python-full` also
+adds `float`, large integers, more methods and the modules `math`, `json`,
+`struct`, `collections`, `binascii` and `array`. The WT32-SC01 Plus and ESP32-S3
+QEMU offer both features.
+
+```sh
+mise run build:wt32-sc01-plus -- --features python
+```
+
+Only root and the members of the group `sudo` can start the program. They do not need
+the command `sudo`:
+
+```sh
+python /users/NAME/script.py
+```
+
+`python` also permits the installation of
+[Python packages](https://github.com/xila-project/applications/blob/main/executables/package/README.md#python-packages),
+in an image with the package installer. Each account can start the program of an
+installed package, with its shortcut or with `python_application`:
+
+```sh
+python_application /applications/bundles/IDENTIFIER/executables/PROGRAM.py
+```
+
+`python_application` refuses each script that is not in an installed package.
+Before you install a package whose program uses `exec` or `eval`, read
+[Access](https://github.com/xila-project/applications/blob/main/executables/python_application/README.md#access).
+
+On the WT32-SC01 Plus, `python` adds 121,952 bytes of flash memory and 520
+bytes of static RAM, and `python-full` adds 158,336 bytes of flash memory. A script
+uses 32 KiB of heap and 12 KiB of internal SRAM while it runs.
+
+An image with Wi-Fi and `python` or native programs runs without one stack check
+of the radio scheduler
+([decision 0125](../../documentation/decisions/0125-run-programs-with-their-own-stack-without-the-stack-pointer-check.md)).
+The build tasks set this. Read the
+[limits of the program](https://github.com/xila-project/applications/blob/main/executables/python/README.md#limits)
+before you use it.
 
 ## Time zone
 

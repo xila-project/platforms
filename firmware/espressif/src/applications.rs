@@ -1,7 +1,8 @@
 //! The command-line shell, the optional native applications, the WebAssembly
 //! runtime (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package
 //! installer (`package-installer` feature), the console transfer responder
-//! (`console_management` feature) and statically linked C executables
+//! (`console_management` feature), the `python` and `python_application`
+//! commands (`python` feature) and statically linked C executables
 //! (`native-linked` feature) mounted under `/applications/executables/`.
 //!
 //! They are mounted at `/applications/executables/<name>`, where the seed
@@ -128,6 +129,24 @@ pub(crate) async fn mount(
         storage_format::FormatExecutable,
     )
     .await;
+    #[cfg(feature = "python")]
+    {
+        // The command sets its own group and permissions.
+        const PATH: &str = "/applications/executables/python";
+        if let Err(error) = python::mount(context, task, PATH).await {
+            log::warning!("Xila: {PATH} is not mounted: {error}");
+        }
+        task::yield_now().await;
+        // Each account can start the programs of installed packages.
+        mount_one(
+            context,
+            virtual_file_system,
+            task,
+            "/applications/executables/python_application",
+            python_application::PythonApplicationExecutable,
+        )
+        .await;
+    }
     #[cfg(feature = "native-linked")]
     {
         mount_one(

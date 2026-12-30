@@ -183,6 +183,9 @@ debug-log = ["firmware/debug-log", "firmware/long-poll-log"]
 native-dev = ["firmware/native-dev"]
 # Statically linked C programs mounted under `/applications/executables`.
 native-linked = ["firmware/native-linked"]
+# The `python` command and Python packages, and all modules. Off by default.
+python = ["firmware/python"]
+python-full = ["firmware/python-full"]
 # Run the console over CDC-ACM on USB OTG. Hold BOOT during reset for flashing.
 usb-serial = ["firmware/usb-serial"]
 # The status node of the USB device at `/devices/usb/usb0`.

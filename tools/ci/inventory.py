@@ -83,11 +83,21 @@ def wamr_version(directory, _features):
     )
 
 
+def micropython_version(directory, _features):
+    return header_version(
+        directory / "micropython" / "py" / "mpconfig.h",
+        ("MICROPY_VERSION_MAJOR", "MICROPY_VERSION_MINOR", "MICROPY_VERSION_MICRO"),
+    )
+
+
 # Package: library name, package URL without the version, tag form and the
 # function that reads the version from the sources of the package.
 NATIVE_LIBRARIES = {
     "littlefs2-sys": ("littlefs", "pkg:github/littlefs-project/littlefs", "v{}", littlefs_version),
     "lvgl-rust-sys": ("lvgl", "pkg:github/lvgl/lvgl", "v{}", lvgl_version),
+    "micropython-sys": (
+        "micropython", "pkg:github/micropython/micropython", "v{}", micropython_version,
+    ),
     "wamr-sys": (
         "wasm-micro-runtime", "pkg:github/bytecodealliance/wasm-micro-runtime",
         "WAMR-{}", wamr_version,
@@ -217,7 +227,11 @@ def native_components(packages, directories):
 
 def native_source(name, directory, features):
     """The directory of the C sources of a package of NATIVE_LIBRARIES."""
-    sources = {"lvgl-rust-sys": "lvgl", "wamr-sys": "wasm-micro-runtime"}
+    sources = {
+        "lvgl-rust-sys": "lvgl",
+        "micropython-sys": "micropython",
+        "wamr-sys": "wasm-micro-runtime",
+    }
     return directory / (sources.get(name) or littlefs_source(features))
 
 

@@ -7,6 +7,26 @@ fn main() {
     write_build_epoch(&["src", "../../examples/boards"]);
 
     https_client();
+    stackful_with_wifi();
+}
+
+/// A native program and a Python script run on their own stack in the main task. The scheduler of
+/// the radio, `esp-rtos`, checks at each task switch that the stack pointer is in the stack of the
+/// task, and stops the board (platforms#946). tools/dev/build_espressif_image.sh switches this check
+/// off for an image with such programs. Refuse a build without the option, which would stop at the
+/// first program.
+fn stackful_with_wifi() {
+    const CHECK: &str = "ESP_RTOS_CONFIG_STACK_POINTER_RANGE_CHECK";
+    println!("cargo:rerun-if-env-changed={CHECK}");
+    if env::var_os("CARGO_FEATURE_STACKFUL").is_some()
+        && env::var_os("CARGO_FEATURE_WIFI").is_some()
+        && env::var(CHECK).as_deref() != Ok("false")
+    {
+        panic!(
+            "native programs or Python together with `wifi` need {CHECK}=false: build with \
+             tools/dev/build_espressif_image.sh, which sets it (platforms#946)"
+        );
+    }
 }
 
 /// Emit `xila_https_client` when the build has the `transport_layer_security`
