@@ -713,7 +713,8 @@ Only the files of the release of 28 December 2026 or a later build can stay. An
 older build with revision 2, for example the release of 22 December 2026, has
 another storage format. The new firmware does not start with it, and it cannot
 read the files, which stay in the flash memory. Keep the older build, or select
-**Install**, which deletes the files.
+**Install**, which deletes the files. If you wrote the new update file on such a
+board, write the update file of the older release to get the files back.
 
 To keep the files, do not select **Install**. Use one of these two ways:
 
