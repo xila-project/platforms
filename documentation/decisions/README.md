@@ -71,7 +71,7 @@ draft waits for platforms#246.
 | 0049 | Take xtensa-lx-rt from the esp-hal 1.2.3 release tag | Superseded by 0052 | 2026-12-10 |
 | [0050](0050-stable-source-path-remapping.md) | Remap source paths with stable compiler flags | Accepted | 2026-12-10 |
 | 0051 | Allocate speaker DMA on demand | Superseded by 0060 | 2026-12-08 |
-| [0052](0052-esp-hal-1-3-with-optimized-hal-code.md) | Move the Espressif boards to esp-hal 1.3 and build esp-hal at opt-level 2 where it needs it | Accepted (the `esp-storage` pin is superseded by 0074) | 2026-12-12 |
+| [0052](0052-esp-hal-1-3-with-optimized-hal-code.md) | Move the Espressif boards to esp-hal 1.3 and build esp-hal at opt-level 2 where it needs it | Accepted (the `esp-storage` pin is superseded by 0074, the placement of the Wi-Fi code by 0123) | 2026-12-12 |
 | [0053](0053-reclaim-bootloader-ram.md) | Use reclaimed bootloader SRAM for the Espressif heap | Accepted | 2026-12-08 |
 | [0054](0054-stm32f746g-discovery.md) | STM32F746G-DISCO: storage, memory and emulator | Accepted | 2026-12-13 |
 | [0055](0055-format-only-blank-storage.md) | Format only blank storage at boot | Accepted | 2026-12-13 |
@@ -137,3 +137,4 @@ draft waits for platforms#246.
 | [0120](0120-ssh-server-in-the-images-of-the-wt32-sc01-plus.md) | Put the SSH server in the images of the WT32-SC01 Plus | Accepted | 2026-12-29 |
 | [0121](0121-read-the-espressif-generator-as-esp-idf-does.md) | Read the Espressif generator as ESP-IDF does | Accepted (supersedes the read interval of 0067) | 2026-12-29 |
 | [0122](0122-keep-the-radio-start-record-in-one-file.md) | Keep the record of the radio start in one file | Accepted (supersedes the markers of 0101) | 2026-12-30 |
+| [0123](0123-run-the-wifi-performance-code-from-the-flash.md) | Run the performance code of Wi-Fi from the flash | Accepted (supersedes the placement of the Wi-Fi code in 0052) | 2026-12-30 |
