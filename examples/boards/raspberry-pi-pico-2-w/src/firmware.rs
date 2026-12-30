@@ -9,13 +9,7 @@ use core::time::Duration;
 
 use drivers_raspberry_pi::{console, flash::FlashPartitionDevice, random::RandomDevice};
 use drivers_shared::root_file_system;
-use xila::{
-    authentication,
-    executable::{self, mount_executables},
-    log,
-    memory::ManagerTrait,
-    task, time, users,
-};
+use xila::{authentication, executable, log, memory::ManagerTrait, task, time, users};
 
 use crate::board;
 
@@ -236,38 +230,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
             virtual_file_system,
             time_manager,
         )));
-    mount_executables!(
-        executable_context,
-        virtual_file_system,
-        task,
-        &[
-            (
-                &firmware_cortex_m::SHELL_PATH,
-                command_line_shell::ShellExecutable
-            ),
-            #[cfg(feature = "console_management")]
-            (
-                &"/applications/executables/transfer",
-                transfer_application::TransferExecutable
-            ),
-        ]
-    )
-    .await
-    .expect("Failed to mount the executables");
-
-    // `sudo` starts programs of `/applications/executables` only, so the root
-    // shell is there too. That directory is persistent: a failure here does not
-    // stop the start-up.
-    let mounted = mount_executables!(
-        executable_context,
-        virtual_file_system,
-        task,
-        &[(
-            &"/applications/executables/command_line_shell",
-            command_line_shell::ShellExecutable
-        )]
-    )
-    .await;
+    let mounted = firmware_cortex_m::mount_shells!(executable_context, virtual_file_system, task);
     if let Err(error) = mounted {
         log::warning!("Xila: cannot mount the root shell: {error}");
     }

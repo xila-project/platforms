@@ -14,11 +14,7 @@ use drivers_nordic::{
 use drivers_peripherals::{DeviceClass, one_wire::OneWireHandle};
 use drivers_shared::root_file_system;
 use xila::{
-    authentication,
-    executable::{self, mount_executables},
-    log,
-    memory::ManagerTrait,
-    task, time, users, virtual_file_system,
+    authentication, executable, log, memory::ManagerTrait, task, time, users, virtual_file_system,
 };
 
 use crate::board;
@@ -359,47 +355,18 @@ async fn start(
                 time_manager,
             )
         }));
-    mount_executables!(
+    let mounted = firmware_cortex_m::mount_shells!(
         executable_context,
         virtual_file_system,
         task,
-        &[
-            (
-                &firmware_cortex_m::SHELL_PATH,
-                command_line_shell::ShellExecutable
-            ),
-            #[cfg(feature = "console_management")]
-            (
-                &"/applications/executables/transfer",
-                transfer_application::TransferExecutable
-            ),
-        ]
-    )
-    .await
-    .expect("Failed to mount the executables");
-
-    // `sudo` starts programs of `/applications/executables` only, so the root
-    // shell is there too. That directory is persistent: a failure here does not
-    // stop the start-up.
-    let mounted = mount_executables!(
-        executable_context,
-        virtual_file_system,
-        task,
-        &[
-            (
-                &"/applications/executables/command_line_shell",
-                command_line_shell::ShellExecutable
-            ),
-            #[cfg(feature = "native-linked")]
-            (&"/applications/executables/c_demo", c_demo::CDemoExecutable),
-            #[cfg(feature = "native-linked")]
-            (
-                &"/applications/executables/hexdump",
-                hexdump::HexdumpExecutable
-            ),
-        ]
-    )
-    .await;
+        #[cfg(feature = "native-linked")]
+        (&"/applications/executables/c_demo", c_demo::CDemoExecutable),
+        #[cfg(feature = "native-linked")]
+        (
+            &"/applications/executables/hexdump",
+            hexdump::HexdumpExecutable
+        ),
+    );
     if let Err(error) = mounted {
         log::warning!("Xila: cannot mount the executables: {error}");
     }

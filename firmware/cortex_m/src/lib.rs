@@ -89,6 +89,55 @@ macro_rules! mount_virtual_file_system {
     }};
 }
 
+/// Mounts the command line shell at [`SHELL_PATH`] and, with the
+/// `console_management` feature of the board, the `transfer` executable in
+/// `/applications/executables`. Then mounts the root shell and the `$path`
+/// programs of the board there.
+///
+/// `sudo` starts programs of `/applications/executables` only, so the root
+/// shell is there too. That directory is persistent: the macro gives the result
+/// of this second mount, and a failure must not stop the startup.
+///
+/// The board crate must depend on `command_line_shell`, and on
+/// `transfer_application` for its `console_management` feature.
+#[macro_export]
+macro_rules! mount_shells {
+    ($executable_context:ident, $virtual_file_system:ident, $task:ident
+        $(, $(#[$attribute:meta])* ($path:expr, $executable:expr))* $(,)?) => {{
+        use $crate::xila::executable::mount_executables;
+
+        mount_executables!(
+            $executable_context,
+            $virtual_file_system,
+            $task,
+            &[
+                (&$crate::SHELL_PATH, command_line_shell::ShellExecutable),
+                #[cfg(feature = "console_management")]
+                (
+                    &"/applications/executables/transfer",
+                    transfer_application::TransferExecutable
+                ),
+            ]
+        )
+        .await
+        .expect("Failed to mount the executables");
+
+        mount_executables!(
+            $executable_context,
+            $virtual_file_system,
+            $task,
+            &[
+                (
+                    &"/applications/executables/command_line_shell",
+                    command_line_shell::ShellExecutable
+                ),
+                $($(#[$attribute])* ($path, $executable),)*
+            ]
+        )
+        .await
+    }};
+}
+
 /// Starts the shell on the console. Gives its `JoinHandle`.
 #[macro_export]
 macro_rules! start_shell {
