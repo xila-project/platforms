@@ -15,7 +15,8 @@
 # developer-only handler loads whole files within its 64 KiB file limit.
 #
 # Needs Clang, LLVM, LLD, CMake and a RISC-V bare-metal GCC with the target's
-# 32-bit libraries (CI installs them with ci:packages-espressif-sdk-riscv).
+# 32-bit libraries. CI installs them with ci:packages-espressif-sdk-riscv,
+# except CMake, which the runner image has.
 set -euo pipefail
 
 target=riscv32imac-unknown-none-elf
