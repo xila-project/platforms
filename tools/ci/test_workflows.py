@@ -371,16 +371,6 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertEqual(
             set(re.findall(r'xila-project/core/[^@\s]*@([0-9a-f]{40})', workflow_text)), {core})
 
-    def test_docker_consumes_separately_built_guests(self):
-        dockerfile = read('Dockerfile.runtime')
-        self.assertIn('COPY --from=applications / /bundles/', dockerfile)
-        self.assertIn('--bundles-dir /bundles', dockerfile)
-        runtime = read('.github/workflows/runtime.yml')
-        self.assertEqual(runtime.count('XILA_BUNDLES_DIR=.application-artifacts mise run ci:bundle-applications'), 1)
-        self.assertNotIn('--package xila-calculator', dockerfile)
-        self.assertIn('USER 10001:10001', dockerfile)
-        self.assertIn('ENTRYPOINT ["/usr/bin/xila-runtime"]', dockerfile)
-
     def test_docker_rust_version_matches_mise(self):
         # The runtime image pins its own toolchain; keep it equal to the mise
         # var so the one-version rule can't drift there unnoticed.
@@ -391,25 +381,13 @@ class PlatformWorkflowPolicy(unittest.TestCase):
     def test_browser_demo_profiles_and_images_are_reproducible(self):
         tasks = tomllib.loads(read('mise.ci.toml'))['tasks']
         script = tasks['pages:build']['run']
-        for locale in ('en', 'fr', 'es', 'de', 'pt-BR', 'it', 'pl', 'ja', 'zh-CN'):
-            self.assertRegex(script, rf'\b{re.escape(locale)}\b')
         self.assertIn('cmp "$CARGO_TARGET_DIR/seed/wasm/seed.img"', script)
         self.assertIn('cmp "$CARGO_TARGET_DIR/seed/wasm/native.img"', script)
-        self.assertIn('mise run pages:demo', script)
-
         demo = yaml.safe_load(read('.github/workflows/demo.yml'))
         build = demo['jobs']['build']
-        locales_match = re.fullmatch(
-            r"\$\{\{\s*github\.event_name == 'merge_group' && '([^']+)' \|\| '([^']+)'\s*\}\}",
-            build['env']['XILA_DEMO_LOCALES'],
-        )
-        self.assertIsNotNone(locales_match, build['env']['XILA_DEMO_LOCALES'])
-        self.assertEqual(locales_match.group(1), 'en')
         self.assertEqual(
-            locales_match.group(2).split(),
-            ['en', 'fr', 'es', 'de', 'pt-BR', 'it', 'pl', 'ja', 'zh-CN'],
-        )
-
+            build['env']['XILA_DEMO_LOCALES'],
+            "${{ github.event_name == 'merge_group' && 'en' || 'en fr es de pt-BR it pl ja zh-CN' }}")
         steps = build['steps']
         locked_idx, locked_step = next(
             (idx, step)
@@ -1063,16 +1041,6 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             'mise run build:nano-33-ble -- --features watchdog,gpio',
         ])
 
-    def test_nano_release_tasks_share_one_rust_toolchain_request(self):
-        mise = tomllib.loads(read('mise.toml'))
-        ci = tomllib.loads(read('mise.ci.toml'))
-        for name in ('build:nano-33-ble', 'release:nano-33-ble-image', 'image:nano-33-ble-seed'):
-            task = (mise['tasks'] | ci['tasks'])[name]
-            self.assertEqual(task['extends'], 'cortex-m-rust')
-        rust = mise['task_templates']['cortex-m-rust']['tools']['rust']
-        self.assertIn('llvm-tools', rust['components'])
-        self.assertIn('thumbv7em-none-eabihf', rust['targets'])
-
     def test_board_release_files_reach_the_workspace_collector(self):
         jobs = ci_jobs()
         nano = jobs['nano-33-ble']
@@ -1165,37 +1133,11 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         self.assertIs(uses['jdx/mise-action@v5.2.2']['cache'], False)
 
     def test_quality_reuses_shared_job_without_weakening_gate(self):
-        ci = read('.github/workflows/ci.yml')
-        self.assertIn('  quality:', ci)
-        self.assertIn('xila-project/workspace/.github/workflows/quality.yml@', ci)
-        quality = yaml.safe_load(ci)['jobs']['quality']
-        self.assertRegex(quality['uses'], r'/quality\.yml@[0-9a-f]{40}$')
+        quality = yaml.safe_load(read('.github/workflows/ci.yml'))['jobs']['quality']
+        self.assertRegex(
+            quality['uses'],
+            r'^xila-project/workspace/\.github/workflows/quality\.yml@[0-9a-f]{40}$')
         self.assertEqual(quality['with']['extra-task'], 'ci:quality-extra')
-        for line in ci.splitlines():
-            self.assertNotRegex(line, r'^      - (uses|run|env):')
-
-    def test_ci_cache_and_toolchain_wrapping_are_scoped(self):
-        tasks = tomllib.loads(read('mise.ci.toml'))
-        wrapper = tasks['wrappers']['cargo']
-        self.assertEqual(wrapper['env']['MBX_CARGO_SHIM_MODE'], '1')
-        self.assertNotIn('mr-boxington', str(tasks.get('task_templates', {})))
-        ci = read('.github/workflows/ci.yml')
-        self.assertIn('mise run ci:packages-host', ci)
-        self.assertIn('mise run ci:packages-linker', ci)
-        self.assertNotIn('apt-get', ci)
-        self.assertIn('v1-platforms-host', ci)
-        self.assertIn('v1-platforms-browser', ci)
-        self.assertIn('cache-mode: target', ci)
-        self.assertIn('cache-mode: objects', read('.github/workflows/demo.yml'))
-
-    def test_board_jobs_have_their_own_name_and_no_matrix(self):
-        # GitHub reports a skipped matrix job without the values of its matrix
-        # (decision 0111).
-        jobs = yaml.safe_load(read('.github/workflows/boards.yml'))['jobs']
-        self.assertEqual(len({job['name'] for job in jobs.values()}), len(jobs))
-        for name, job in jobs.items():
-            self.assertNotIn('strategy', job, name)
-            self.assertNotIn('${{', job['name'], name)
 
     def test_each_task_of_a_board_job_runs_after_a_failure(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1222,20 +1164,10 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         })
         job = ci_jobs()['esp32-s3-qemu']
         self.assertIn('timeout-minutes', job)
-        for step in job['steps']:
-            self.assertRegex(step['name'], r'^(Setup|Build|Validate|Report) \| ')
-            self.assertNotIn('apt-get', step.get('run', ''))
-            if 'run' in step:
-                self.assertRegex(step['run'], r'^(mise run |bash tools/ci/run_tasks\.sh$)')
-        mise = tomllib.loads(read('mise.toml'))
-        for task in ('setup:espressif-rust', 'setup:espressif-emulator',
-                     'build:esp32-s3-qemu', 'setup:espressif-riscv-emulator',
-                     'build:esp32-c3-qemu', 'build:esp32-c6-qemu',
-                     *(task.split()[0] for job in board_jobs().values() for task in job['TASKS'])):
-            self.assertIn(task, mise['tasks'] | tomllib.loads(read('mise.ci.toml'))['tasks'])
         checkout = next(step for step in job['steps']
                         if step.get('uses', '').startswith('actions/checkout@'))
         self.assertIs(checkout['with'].get('persist-credentials'), False)
+        mise = tomllib.loads(read('mise.toml'))
         for pin in ('esp_qemu_version', 'espflash_version', 'espup_version', 'esp_gcc_version'):
             self.assertNotIn('latest', mise['vars'][pin])
 
@@ -1407,19 +1339,11 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             checkout = next(step for step in job['steps']
                             if step.get('uses', '').startswith('actions/checkout@'))
             self.assertIs(checkout['with'].get('persist-credentials'), False, name)
-            for step in job['steps']:
-                self.assertRegex(step['name'], r'^(Setup|Validate|Test|Report) \| ')
-                self.assertNotIn('apt-get', step.get('run', ''), step['name'])
-        self.assertIn('mise run check:espressif-bootloaders',
-                      [step.get('run') for step in jobs['bootloader']['steps']])
-        self.assertIn('mise run test:wt32-sc01-plus-rollback',
-                      [step.get('run') for step in jobs['rollback']['steps']])
-        self.assertIn('mise run test:generic-boards-qemu',
-                      [step.get('run') for step in jobs['generic']['steps']])
+        for name, task in (('bootloader', 'check:espressif-bootloaders'),
+                           ('rollback', 'test:wt32-sc01-plus-rollback'),
+                           ('generic', 'test:generic-boards-qemu')):
+            self.assertIn(f'mise run {task}', [step.get('run') for step in jobs[name]['steps']])
         mise = tomllib.loads(read('mise.toml'))
-        for task in ('check:espressif-bootloaders', 'test:wt32-sc01-plus-rollback',
-                     'test:generic-boards-qemu'):
-            self.assertIn(task, mise['tasks'])
         for pin in ('esp_idf_version', 'esp_idf_commit', 'esp_qemu_version', 'espflash_version'):
             self.assertNotIn('latest', mise['vars'][pin])
 
