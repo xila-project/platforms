@@ -102,7 +102,14 @@ Decision 0073 rejected slots of 5.5 MiB, because the image with TLS had
   of revision 2, or user files of a board that had revision 1, whose storage was
   at `0x410000` to the end of the flash. The code store must not trust these
   bytes. It must accept or erase them at its first start.
-- The migration needs a test on a board before the first release.
+- The migration was tested on a board on 2026-12-30, from the release of 28
+  December 2026 to f8cd411f with `mise run flash:wt32-sc01-plus`. All 164 files
+  and directories were equal before and after, the account signed in, and the
+  table had the new digest. The released update file then replaced the firmware
+  and kept the files.
+- The other way, only the released update file on a board with revision 2, was
+  tested on the same day. The files stayed equal, the account signed in, and the
+  board kept its old table.
 
 ## References
 

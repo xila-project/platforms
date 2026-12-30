@@ -707,11 +707,21 @@ The storage partition does not move.
 The installation deletes the files. The board page of Xila, which writes a board
 from the browser, refuses to update a board with revision 2 and offers only the
 installation. `wt32-sc01-plus-install.json` is the
-same installation. To keep the files, do not select **Install**. Use one of these
-two ways:
+same installation.
+
+Only the files of the release of 28 December 2026 or a later build can stay. An
+older build with revision 2, for example the release of 22 December 2026, has
+another storage format. The new firmware does not start with it, and it cannot
+read the files, which stay in the flash memory. Keep the older build, or select
+**Install**, which deletes the files.
+
+To keep the files, do not select **Install**. Use one of these two ways:
 
 - `mise run flash:wt32-sc01-plus`. It writes the new partition table, starts
   `firmware-a` and keeps the files. It needs a checkout of this repository.
+  The task builds the default firmware, without `console_management` and without
+  the verified HTTPS client. For the board page and the package registry, write
+  the released firmware after it, with nanoflash and `wt32-sc01-plus-update.json`.
 - `wt32-sc01-plus-update.json` with nanoflash. It writes only the firmware. The
   board keeps its files and its old table, and works without a `code-store`
   partition.
@@ -739,13 +749,13 @@ with revision 1 (see above).
 
 Do not use a release update file (`wt32-sc01-plus-update.json`) across a
 layout change. An update file writes only the firmware and keeps the partition
-table that is on the board. nanoflash 0.3.5, the version that this repository
-pins, cannot read that table to check it.
-Between revisions 2 and 3, the board starts, but it keeps the table of the
-other revision. To replace the table and keep the files, run
-`mise run flash:wt32-sc01-plus`.
+table that is on the board. nanoflash compares that table only with the options
+`--expect-partition-table` and `--partition-table-offset 0x10000`.
+Between revisions 2 and 3, the board starts if its storage has the format of the
+new firmware (see above), but it keeps the table of the other revision. To
+replace the table and keep the files, run `mise run flash:wt32-sc01-plus`.
 
-In two cases, the board does not start after the update file:
+In two other cases, the board does not start after the update file:
 
 - The update file of a revision 2 or 3 release on a revision 1 board. It erases
   `0x11000` to `0x13000` and writes the firmware at `0x20000`. Both ranges are
