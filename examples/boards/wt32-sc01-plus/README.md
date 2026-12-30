@@ -584,7 +584,8 @@ after Wi-Fi stops
    or access-point error reported by the radio. Check shared captures for
    credential leakage.
 
-The firmware records a startup marker before initializing the physical radio.
+The firmware records the startup in `/data/system/wifi_start` before
+initializing the physical radio ([decision 0122](../../../documentation/decisions/0122-keep-the-radio-start-record-in-one-file.md)).
 A timer-group watchdog covers initialization and the first saved-profile
 association, including a vendor stall. A power cut also interrupts startup.
 Thus the next boot tries one more time and logs

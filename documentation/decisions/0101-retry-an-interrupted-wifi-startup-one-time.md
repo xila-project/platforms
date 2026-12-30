@@ -1,6 +1,6 @@
 # 0101. Retry an interrupted Wi-Fi startup one time
 
-- Status: Accepted
+- Status: Accepted (the two markers are superseded by [0122](0122-keep-the-radio-start-record-in-one-file.md))
 - Date: 2026-12-25
 - Source: Recorded (this change)
 - Crates: `xila-drivers-espressif`

@@ -39,3 +39,4 @@ tested the driver on hardware (platforms#657).
 - [0095. Guard packaged services after a reset](../../documentation/decisions/0095-guard-packaged-services-after-a-reset.md)
 - [0106. Keep the Wi-Fi profile in a versioned JSON file without an address](../../documentation/decisions/0106-wifi-profile-without-address.md)
 - [0121. Read the Espressif generator as ESP-IDF does](../../documentation/decisions/0121-read-the-espressif-generator-as-esp-idf-does.md)
+- [0122. Keep the record of the radio start in one file](../../documentation/decisions/0122-keep-the-radio-start-record-in-one-file.md)
