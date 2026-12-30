@@ -1,4 +1,5 @@
 use core::time::Duration;
+use drivers_shared::devices::write_time_value;
 use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
 use io_error::{Kind, Result};
 use wasm_bindgen::prelude::*;
@@ -15,8 +16,7 @@ extern "C" {
 /// Provides access to current time information in WASM environments.
 /// Uses JavaScript's Date.now() API to get the current time since UNIX epoch.
 ///
-/// The device returns time as a `Duration` struct containing seconds and nanoseconds
-/// since UNIX epoch, similar to the native implementation.
+/// [`write_time_value`] gives the layout of the value, as in the native implementation.
 pub struct TimeDevice;
 
 impl Default for TimeDevice {
@@ -58,24 +58,7 @@ impl DirectBaseOperations for TimeDevice {
         buffer: &mut [u8],
         _: Size,
     ) -> core::task::Poll<Result<usize>> {
-        file_system::ready(|| {
-            let duration = Self::get_current_time()?;
-
-            let duration_bytes = unsafe {
-                core::slice::from_raw_parts(
-                    &duration as *const Duration as *const u8,
-                    core::mem::size_of::<Duration>(),
-                )
-            };
-
-            if buffer.len() < duration_bytes.len() {
-                return Err(Kind::InvalidArgument);
-            }
-
-            buffer[..duration_bytes.len()].copy_from_slice(duration_bytes);
-
-            Ok(duration_bytes.len())
-        })
+        file_system::ready(|| write_time_value(Self::get_current_time()?, buffer))
     }
 
     fn write(
@@ -115,16 +98,17 @@ impl time::RealtimeSource for TimeDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use drivers_shared::devices::TIME_VALUE_SIZE;
     use file_system::DirectSynchronousOperations;
 
     #[test]
     fn test_time_device_read() {
         let device = TimeDevice::new();
-        let mut buffer = [0u8; core::mem::size_of::<Duration>()];
+        let mut buffer = [0u8; TIME_VALUE_SIZE];
 
         let result = device.read_sync(&mut buffer, 0);
         assert!(result.is_ok());
-        assert_eq!(result.unwrap(), core::mem::size_of::<Duration>());
+        assert_eq!(result.unwrap(), TIME_VALUE_SIZE);
     }
 
     #[test]

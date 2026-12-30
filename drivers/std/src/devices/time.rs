@@ -1,4 +1,5 @@
 use core::time::Duration;
+use drivers_shared::devices::write_time_value;
 use file_system::{DirectBaseOperations, DirectCharacterDevice, MountOperations, Size};
 use io_error::{Kind, Result};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -13,26 +14,10 @@ impl DirectBaseOperations for TimeDevice {
         _: Size,
     ) -> core::task::Poll<Result<usize>> {
         file_system::ready(|| {
-            if buffer.len() < size_of::<Duration>() {
-                return Err(Kind::InvalidArgument);
-            }
-
-            let duration = SystemTime::now()
+            let time = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_err(|_| Kind::InputOutput)?;
-
-            let duration: Duration = Duration::new(duration.as_secs(), duration.subsec_nanos());
-
-            let duration_bytes = unsafe {
-                core::slice::from_raw_parts(
-                    &duration as *const Duration as *const u8,
-                    size_of::<Duration>(),
-                )
-            };
-
-            buffer[..duration_bytes.len()].copy_from_slice(duration_bytes);
-
-            Ok(buffer.len())
+            write_time_value(time, buffer)
         })
     }
 
