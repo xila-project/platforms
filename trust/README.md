@@ -25,13 +25,13 @@ The set holds only the roots of the hosts that the package installer
 contacts. Each root comes from the Mozilla root store (CCADB report
 `IncludedCACertificateReportPEMCSV`, read on 2026-12-21, and Debian
 `ca-certificates`), with the TLS trust bit. The chains were read with
-`openssl s_client` on 2026-12-21.
+`openssl s_client` on 2026-12-30.
 
 | Host | Purpose | Current chain | Root anchor |
 | --- | --- | --- | --- |
 | `registry.xila.dev` | Registry `root.json`, `index.json` and entries | Let's Encrypt YR1, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
 | `xila-project.github.io` | Archives of the official packages | Let's Encrypt YR2, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
-| `github.com` | Archives of community packages in GitHub releases (first request, answered with a redirect) | Sectigo Public Server Authentication CA DV E36 | Sectigo Public Server Authentication Root E46 |
+| `github.com` | Archives of community packages in GitHub releases (first request, answered with a redirect) | Let's Encrypt YE2, ISRG Root YE cross-signed by ISRG Root X2, ISRG Root X2 cross-signed by ISRG Root X1 | ISRG Root X1 |
 | `release-assets.githubusercontent.com` | Target of the GitHub release redirect | Let's Encrypt YR2, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
 | `objects.githubusercontent.com` | Earlier target of the GitHub release redirect | Let's Encrypt YR2, ISRG Root YR cross-signed by ISRG Root X1 | ISRG Root X1 |
 
@@ -42,12 +42,16 @@ contacts. Each root comes from the Mozilla root store (CCADB report
 
 - ISRG Root YR is not in the Mozilla root store on 2026-12-21. The Let's
   Encrypt servers send its certificate cross-signed by ISRG Root X1, so the
-  device builds the path to ISRG Root X1. When Let's Encrypt stops sending
-  the cross-signed certificate, add ISRG Root YR from the Mozilla store.
-- The `github.com` server also sends Sectigo Root E46 cross-signed by
-  USERTrust ECC Certification Authority. The set uses Root E46 itself: Core
-  looks up the issuer of each certificate in order, so the path stops one
-  certificate earlier, and Root E46 expires in 2046, USERTrust ECC in 2038.
+  device builds the path to ISRG Root X1. The cross-signed certificates of
+  ISRG Root YR, Root YE and Root X2 expire on 2032-09-02.
+- The path to ISRG Root X1 exists only when the server sends the
+  cross-signed certificates, as in the default chains of Let's Encrypt. A
+  server can select a shorter chain that ends at ISRG Root X2, Root YE or
+  Root YR. The device then refuses the host until the set contains that root.
+- No host in the table uses Sectigo Root E46 on 2026-12-30. `github.com` had
+  a Sectigo certificate on 2026-12-21 and has a Let's Encrypt certificate
+  that starts on 2026-12-27. Root E46 stays in the set for a return of
+  `github.com` to Sectigo.
 - A third-party package whose archive is on another host needs the root of
   that host. Without it, the installation fails. Nothing falls back to an
   unverified connection.
