@@ -66,6 +66,7 @@ type Output = OutputHandle<'static, STREAMS, STREAM_BYTES, FRAMES, 1, MIX_BYTES>
 type Stream = StreamHandle<'static, STREAMS, STREAM_BYTES, FRAMES, 1, MIX_BYTES>;
 type StreamDevice = AudioStreamDevice<STREAMS, STREAM_BYTES, FRAMES, 1, MIX_BYTES>;
 type Transfer = I2sTxDmaTransfer<'static, Async, DmaTxStreamBuf>;
+type Session = (DmaAllocation, Box<MaybeUninit<[u8; MIX_BYTES]>>);
 
 /// The board transmitter or the error returned when configuring it.
 pub type Transmitter = core::result::Result<I2sTx<'static, Async>, ConfigError>;
@@ -159,7 +160,7 @@ struct State {
     failed: AtomicBool,
     underruns: AtomicU32,
     activity: Mutex<CriticalSectionRawMutex, RefCell<Activity>>,
-    start: Signal<CriticalSectionRawMutex, DmaAllocation>,
+    start: Signal<CriticalSectionRawMutex, Session>,
 }
 
 impl State {
@@ -279,10 +280,11 @@ async fn transmit(
     let mut last_underrun_log: Option<Instant> = None;
     loop {
         // No DMA or timer runs while this task waits for audio to play.
-        let allocation = state.start.wait().await;
+        let (allocation, mixed) = state.start.wait().await;
         transmitter = transmit_session(
             transmitter,
             allocation,
+            mixed,
             system,
             &mut output,
             state,
@@ -295,6 +297,7 @@ async fn transmit(
 async fn transmit_session(
     transmitter: I2sTx<'static, Async>,
     mut allocation: DmaAllocation,
+    mixed: Box<MaybeUninit<[u8; MIX_BYTES]>>,
     system: Pin<&'static System>,
     output: &mut Output,
     state: &'static State,
@@ -302,13 +305,13 @@ async fn transmit_session(
 ) -> core::result::Result<I2sTx<'static, Async>, &'static str> {
     #[cfg(all(feature = "power-management", feature = "esp32s3"))]
     let _sleep_lock = task::power::SleepLock::acquire(task::power::LockClass::Audio);
+    let mut mixed = Box::write(mixed, [0; MIX_BYTES]);
     // SAFETY: transfer drops before allocation, including on error and
     // cancellation. The normal stop path releases the buffer explicitly.
     let buffer = unsafe { allocation.buffer() }.map_err(|_| "could not prepare transmit DMA")?;
     let mut transfer = transmitter
         .write(buffer)
         .map_err(|_| "could not start transmit DMA")?;
-    let mut mixed = [0; MIX_BYTES];
     let mut drain = DRAIN_BLOCKS;
 
     loop {
@@ -346,15 +349,16 @@ async fn transmit_session(
                     match state.activity.lock(|activity| {
                         let mut activity = activity.borrow_mut();
                         if activity.needs_mixing(&system) {
-                            return Err((transfer, allocation));
+                            return Err((transfer, allocation, mixed));
                         }
                         let (transmitter, _) = transfer.stop();
                         drop(allocation);
+                        drop(mixed);
                         activity.allocated = false;
                         Ok(transmitter)
                     }) {
                         Ok(transmitter) => return Ok(transmitter),
-                        Err(reused) => (transfer, allocation) = reused,
+                        Err(reused) => (transfer, allocation, mixed) = reused,
                     }
                 }
             }
@@ -492,8 +496,9 @@ impl Playback {
                 return Ok(None);
             }
             let allocation = DmaAllocation::new()?;
+            let mixed = allocate_context::<[u8; MIX_BYTES]>()?;
             activity.allocated = true;
-            Ok(Some(allocation))
+            Ok(Some((allocation, mixed)))
         })?;
         if let Some(allocation) = allocation {
             self.state.start.signal(allocation);
