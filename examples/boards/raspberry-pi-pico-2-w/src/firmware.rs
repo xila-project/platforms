@@ -211,7 +211,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
 
     // - Accounts. On a storage without a trace of an account, the first login
     // creates the first account.
-    if let Err(error) = authentication::seed::initialize_seeded(&authentication::Context {
+    if let Err(error) = authentication::load_all_users_and_groups(&authentication::Context {
         virtual_file_system,
         task_manager,
         users_manager,

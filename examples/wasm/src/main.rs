@@ -497,14 +497,14 @@ async fn main(task_manager: &'static xila::task::Manager) {
     .await
     .unwrap();
 
-    // - - Load saved accounts, or create defaults only on a fresh disk.
+    // - - Load the saved accounts.
     let authentication_context = authentication::Context {
         virtual_file_system,
         task_manager,
         users_manager,
         task,
     };
-    if let Err(error) = storage::initialize_users(&authentication_context, drive.is_new()).await {
+    if let Err(error) = authentication::load_all_users_and_groups(&authentication_context).await {
         let _ = drive.discard_unsaved();
         disk_manager_startup_failed(
             &selected_disk,

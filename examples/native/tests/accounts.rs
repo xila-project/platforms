@@ -15,7 +15,7 @@ drivers_std::instantiate_global_allocator!();
 
 fn run_terminal_login(
     create_groups: bool,
-    seed_marker_is_dir: bool,
+    home: Option<&str>,
     users_entries: &[(&str, &[u8])],
 ) -> (String, String) {
     let directory = support::TempDirectory::new("xila-native-accounts");
@@ -30,8 +30,9 @@ fn run_terminal_login(
         if create_groups {
             support::create_directory(file_system, "/system/accounts/groups", 0o755);
         }
-        if seed_marker_is_dir {
-            support::create_directory(file_system, "/system/accounts/.seed-pending", 0o755);
+        if let Some(home) = home {
+            support::create_directory(file_system, "/users", 0o755);
+            support::create_directory(file_system, home, 0o700);
         }
         for (name, contents) in users_entries {
             let entry_path = format!("/system/accounts/users/{name}");
@@ -57,7 +58,7 @@ fn run_terminal_login(
             .unwrap(),
     );
     if let Some(mut stdin) = runtime.0.stdin.take() {
-        let _ = stdin.write_all(b"alice\nwrong-password\n");
+        let _ = stdin.write_all(b"alice\nsome-password\nsome-password\n");
     }
     let deadline = Instant::now() + Duration::from_secs(30);
     while runtime.0.try_wait().unwrap().is_none() && Instant::now() < deadline {
@@ -95,26 +96,36 @@ fn assert_blocked_login(stdout: &str, stderr: &str) {
 
 #[test]
 fn missing_groups_directory_is_recreated_and_blocks_first_account_and_login() {
-    let (stdout, stderr) = run_terminal_login(false, false, &[("alice", b"{")]);
+    let (stdout, stderr) = run_terminal_login(false, None, &[("1000.json", b"{")]);
     assert_blocked_login(&stdout, &stderr);
 }
 
 #[test]
-fn unreadable_seed_marker_logs_error_and_blocks_first_account_and_login() {
-    let (stdout, stderr) = run_terminal_login(true, true, &[("alice", b"{")]);
+fn a_record_of_an_earlier_version_blocks_first_account_and_login() {
+    let record = br#"{"version":1,"identifier":1000,"name":"alice","primary_group":1000,"home":"/users/alice","hash":"","salt":""}"#;
+    let (stdout, stderr) = run_terminal_login(true, Some("/users/alice"), &[("alice", record)]);
     assert!(
-        stderr.contains("Failed to initialize saved accounts"),
-        "expected account load error on stderr, got:\nstdout:\n{stdout}\nstderr:\n{stderr}"
-    );
-    assert!(
-        stdout.contains("Failed to initialize saved accounts"),
-        "expected account load error in log output, got:\nstdout:\n{stdout}\nstderr:\n{stderr}"
+        stdout.contains("Skipped an account record of an older version"),
+        "expected an error in the log, got:\nstdout:\n{stdout}\nstderr:\n{stderr}"
     );
     assert_blocked_login(&stdout, &stderr);
+}
+
+#[test]
+fn the_home_of_an_earlier_account_blocks_the_first_account() {
+    let (stdout, stderr) = run_terminal_login(true, Some("/users/alice"), &[]);
+    assert!(
+        stderr.contains("The storage holds files of an earlier account"),
+        "expected a refusal, got:\nstdout:\n{stdout}\nstderr:\n{stderr}"
+    );
+    assert!(
+        !stdout.contains("alice@"),
+        "must not start a session:\n{stdout}"
+    );
 }
 
 #[test]
 fn damaged_account_records_only_block_first_account_and_login() {
-    let (stdout, stderr) = run_terminal_login(true, false, &[("damaged", b"{")]);
+    let (stdout, stderr) = run_terminal_login(true, None, &[("1000.json", b"{")]);
     assert_blocked_login(&stdout, &stderr);
 }

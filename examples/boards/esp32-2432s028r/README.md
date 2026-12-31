@@ -35,13 +35,14 @@ Each flash task builds the firmware first.
 export FLASH_PORT=/dev/serial/by-id/BOARD-NAME
 ```
 
-To update the firmware and keep the files:
+To update only the firmware:
 
 ```sh
 mise run flash:esp32-2432s028r
 ```
 
-For the first installation, use the task that also writes the storage image, with the
+For the first installation, and for a board with the earlier storage
+([storage format 2](../README.md#storage-at-boot)), use the task that also writes the storage image, with the
 shortcuts of the native applications.
 
 > [!CAUTION]

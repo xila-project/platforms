@@ -10,7 +10,7 @@
 
 A program that updates the firmware and keeps the storage must know if the new
 firmware can read this storage. The partition table does not show it. If the
-firmware cannot read the storage, Xila does not start.
+firmware cannot use the storage, the device needs a new storage image.
 
 Core has one number for the formats of the stored data,
 `xila_version::STORAGE_FORMAT`
@@ -28,7 +28,7 @@ Each release has one file `release.json` for all boards:
 
 ```json
 {
-  "storage-format": 1,
+  "storage-format": 2,
   "console-protocol": 5
 }
 ```

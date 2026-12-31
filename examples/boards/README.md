@@ -162,9 +162,8 @@ Every generic image has these properties:
 To build and flash an image, connect the UART port and run these commands.
 Replace `BOARD` with the name of the board crate, for example
 `esp32-c3-generic`. The flash task writes the
-bootloader, the partition table and the application. It keeps the storage
-partition at its offset when the layout does not change. These tasks build
-without the console file transfer.
+bootloader, the partition table and the application. It does not write the
+storage partition. These tasks build without the console file transfer.
 
 ```sh
 mise run build:BOARD
@@ -186,10 +185,9 @@ Each `bootloader.bin` is built from ESP-IDF with the configuration in
 `bootloader/sdkconfig.defaults`.
 
 A board that was installed with the table at `0x8000` needs a new full
-installation. `mise run flash:BOARD` does it and keeps the storage, which does
-not move. Do not use a release update file on such a board: it writes only the
-firmware, and the board then does not start. The ESP32 is an exception: its
-firmware did not move, so the update file starts and the old table stays.
+installation, with a new storage image. Erase the board, then run
+`mise run flash:BOARD`. The commands are in the next section. The first start
+formats the storage. Do not use a release update file on such a board.
 
 To build the bootloaders again and compare them with the committed files, run
 `mise run check:espressif-bootloaders`. Name one board or more to build only
@@ -408,8 +406,8 @@ Build with `--no-default-features` and the features you need, for example
 When the storage has no trace of an account, the first login creates the first
 account. A trace is an account record, a group record, or a home in `/users`
 other than the home of root and the homes of services (Core decision record
-0445). This rule also applies to a storage that an older firmware formatted, and
-after a power cut at the first start. An Espressif board without a secure
+0445). The group `sudo` is not a trace. This rule also applies after a power cut
+at the first start. An Espressif board without a secure
 entropy source does not permit the creation of the first account.
 
 ## Storage at boot
@@ -437,7 +435,19 @@ Cannot mount the storage (...). The boot stops and does not change the storage. 
 After a read error, the message tells you to keep the storage: its data can be
 intact.
 
-To keep the files, copy the partition to the computer before you change or
+**Storage format 2.** The earlier storage has storage format 1, or no number. A device
+with the earlier storage needs a new storage image. It loses its accounts, settings and
+installed packages. Without a new storage image, the console shows one of these messages:
+
+```text
+Skipped an account record of an older version. Write the storage image again
+The storage holds files of an earlier account. Write the storage image again.
+```
+
+The flash tasks do not compare the storage format. `release.json` holds the number of a
+release, and `xila device identify` shows the number of a board (Core decision 0470).
+
+To keep a copy of the files, copy the partition to the computer before you change or
 erase it. Replace `BOARD` with the name of the board folder:
 
 ```sh
@@ -618,19 +628,22 @@ including the erased `storage` partition of
 lives. A raw write of it at offset zero replaces that partition: the accounts,
 the installed applications and every stored file are lost. Use it only to
 provision a fresh or wiped board. To upgrade a board that already has the
-current partition layout and keep its storage, flash the ELF instead (it writes
+current partition layout and storage format, flash the ELF instead (it writes
 the boot loader, the partition table and the application, never the `storage`
 partition), or write only the application (below). A board with an older
-partition layout does not keep its storage this way: see the migration below.
+partition layout or the earlier storage needs a full installation: see the
+migration below.
 Connect the board's USB-C port and set `FLASH_PORT` to its device path
 (`/dev/ttyACM0` on Linux).
 
-The task keeps the storage partition. This is safe only when the storage
+The task does not write the storage partition. A board with the earlier storage
+needs a new storage image ([storage format 2](#storage-at-boot)). The task is
+safe only when the storage
 partition of the board has the same table entry as in
 [layout.toml](wt32-sc01-plus/layout.toml). Before it writes, the task reads the
 partition table at `0x10000` with espflash and compares it with the table of the
-layout. If only other partitions differ, the task replaces the table and the
-files stay. If the storage partition differs, the task stops, because the files
+layout. If only other partitions differ, the task replaces the table. If the
+storage partition differs, the task stops, because the files
 would be lost. It then prints the command that backs up the old storage and the
 command that continues (see the migration below). A board with an erased
 partition table passes the check. If a write of the table stopped before its
@@ -762,23 +775,8 @@ from the browser, refuses to update a board with revision 2 and offers only the
 installation. `wt32-sc01-plus-install.json` is the
 same installation.
 
-Only the files of the release of 28 December 2026 or a later build can stay. An
-older build with revision 2, for example the release of 22 December 2026, has
-another storage format. The new firmware does not start with it, and it cannot
-read the files, which stay in the flash memory. Keep the older build, or select
-**Install**, which deletes the files. If you wrote the new update file on such a
-board, write the update file of the older release to get the files back.
-
-To keep the files, do not select **Install**. Use one of these two ways:
-
-- `mise run flash:wt32-sc01-plus`. It writes the new partition table, starts
-  `firmware-a` and keeps the files. It needs a checkout of this repository.
-  The task builds the default firmware, without `console_management` and without
-  the verified HTTPS client. For the board page and the package registry, write
-  the released firmware after it, with nanoflash and `wt32-sc01-plus-update.json`.
-- `wt32-sc01-plus-update.json` with nanoflash. It writes only the firmware. The
-  board keeps its files and its old table, and works without a `code-store`
-  partition.
+A board with revision 2 needs a new storage image. It loses its accounts, settings and
+installed packages. Select **Install**, or keep the older build.
 
 An over-the-air update cannot change the table. The update manifest names the
 table by its SHA-256, so a board refuses an update for the other revision.
@@ -805,9 +803,7 @@ Do not use a release update file (`wt32-sc01-plus-update.json`) across a
 layout change. An update file writes only the firmware and keeps the partition
 table that is on the board. nanoflash compares that table only with the options
 `--expect-partition-table` and `--partition-table-offset 0x10000`.
-Between revisions 2 and 3, the board starts if its storage has the format of the
-new firmware (see above), but it keeps the table of the other revision. To
-replace the table and keep the files, run `mise run flash:wt32-sc01-plus`.
+Between revisions 2 and 3, do a full installation (see above).
 
 In two other cases, the board does not start after the update file:
 
@@ -826,8 +822,9 @@ mise run run:espflash -- write-bin --chip esp32s3 --port "$FLASH_PORT" \
   0xC20000 target/seed/wt32-sc01-plus/storage.img
 ```
 
-The seeded image carries the seed marker. On first boot the firmware creates
-the `sudo` group without reformatting the partition, but no account. The first login prints `No account exists. Create an account.`,
+The seeded image carries the seed marker. On first boot the firmware does not
+format the partition and creates no account. The first login prints
+`No account exists. Create an account.`,
 then asks `User name: `, `New password: ` and `Confirm the new password: `.
 It creates the first account before the session starts. The account's primary
 group is its own private group; it also gets membership in the `sudo` group.
@@ -1514,11 +1511,11 @@ sign-in and a copy slower, or ends the connection.
 
 ## Flashing with nanoflash
 
-The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware and preserves storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.
+The board layout and manifest are in this directory. Build the firmware, set `FLASH_PORT`, then run `mise run flash:wt32-sc01`. The default task writes the bootloader, partition table and firmware, and does not write the storage. To delete all stored files, build the storage image and run `mise run flash:wt32-sc01-erase-storage`.
 
 ## Flashing physical boards
 
-The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the matching `mise run flash:wt32-sc01` or `mise run flash:wt32-sc01-plus` task. The default task preserves storage while the board keeps the same partition layout. The WT32-SC01 Plus task stops when the board has another storage partition (see the migration from layout revision 1). Run the matching `-erase-storage` task only when you want to delete all stored files.
+The WT32-SC01 and WT32-SC01 Plus use nanoflash. Set `FLASH_PORT`, then run the matching `mise run flash:wt32-sc01` or `mise run flash:wt32-sc01-plus` task. The default task does not write the storage. A board with the earlier storage needs a new storage image ([storage format 2](#storage-at-boot)). The WT32-SC01 Plus task stops when the board has another storage partition (see the migration from layout revision 1). Run the matching `-erase-storage` task only when you want to delete all stored files.
 
 ## CAN
 

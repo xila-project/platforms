@@ -619,7 +619,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         users_manager,
         task,
     };
-    if let Err(error) = authentication::seed::initialize_seeded(&authentication_context).await {
+    if let Err(error) = authentication::load_all_users_and_groups(&authentication_context).await {
         log::error!("Failed to initialize saved accounts: {error}");
         eprintln!("Failed to initialize saved accounts: {error}");
     }

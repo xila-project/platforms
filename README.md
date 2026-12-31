@@ -70,7 +70,9 @@ the serial port of the board:
 nanoflash flash --board BOARD-update.json --port PORT
 ```
 
-A firmware update preserves the storage partition. The WT32 update assumes
+A firmware update does not write the storage partition. A device with the earlier
+storage needs a new storage image
+([storage format 2](examples/boards/README.md#storage-at-boot)). The WT32 update assumes
 that the device already uses the published layout: nanoflash writes the
 firmware at the offset of that layout, and compares the partition table on the
 board only with the option `--expect-partition-table`. On the WT32-SC01 Plus,
@@ -81,13 +83,9 @@ is such a change (decision 0073). The partition table at `0x10000` of the
 generic ESP32-S3, ESP32-C3 and ESP32-C6 boards is another one (decision 0110).
 The partition table at `0xE000` of the ESP32 generic board is different: the
 update file also starts on a board with the old table, and `mise run
-flash:esp32-generic` replaces the table and keeps the files (decision 0116).
-Layout revision 3 of the WT32-SC01 Plus is also different. Its update file starts
-on a board with revision 2 only if the board has the release of 28 December 2026
-or a later build. The board then keeps its files and its old table.
-`mise run flash:wt32-sc01-plus` replaces the table and keeps these files (decision
-0117). The release of 22 December 2026 also has revision 2, but another storage
-format: after an update in one of these two ways, Xila does not start.
+flash:esp32-generic` replaces the table (decision 0116).
+Layout revision 3 of the WT32-SC01 Plus needs a full installation on a board with
+revision 2.
 The release uses the
 default configuration of each board. The WT32-SC01 Plus builds the verified
 HTTPS client only with a trust store publisher key. The workflow of a tagged
@@ -126,9 +124,8 @@ A development pre-release also holds these files:
 
 A firmware can read the storage of another release if both releases have the same
 `storage-format`. An equal number is not sufficient for a firmware update: the
-partition layout must fit too. If the numbers are different, the firmware of one
-release cannot read the storage of the other one. Xila can then fail to start
-after a firmware update, so do a full installation. A release without
+partition layout must fit too. If the numbers are different, the device needs a new
+storage image, so do a full installation. A release without
 `release.json` has an unknown number. Do not assume that its storage is compatible
 ([decision 0119](documentation/decisions/0119-storage-format-number-of-a-release.md)).
 
@@ -218,7 +215,7 @@ explicitly trusts another signer **for this installation only**, for offline
 sideloading. Passing
 `--allow-untrusted` explicitly skips *publisher authentication*, but never
 SHA-256, TAR layout or compatibility validation. System-wide installation
-currently requires a root (UID 0) Xila task; the first account is UID 1000,
+currently requires a root (UID 0) Xila task; the first account is UID 1,
 belongs to the `sudo` group and has no implicit privilege escalation. A privileged package
 service is future work. See [the CLI README](https://github.com/xila-project/applications/tree/main/executables/package)
 for limitations and security assumptions.

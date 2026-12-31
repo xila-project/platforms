@@ -149,8 +149,8 @@ impl Console {
 pub fn log_in(name: &str, arguments: &[&str]) -> (TempDirectory, Runtime, Console) {
     let directory = TempDirectory::new(&format!("xila-native-{name}"));
     let seed = directory.0.join("seed.img");
-    // A seed disk without accounts. The marker file makes the first start create
-    // the `sudo` group, as for the seed of a board image.
+    // A seed disk without accounts. The marker file permits the first account, as
+    // in the seed of a board image.
     create_seed_image(&seed, |file_system| {
         create_directory(file_system, "/system", 0o755);
         create_directory(file_system, "/system/accounts", 0o700);

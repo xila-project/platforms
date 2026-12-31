@@ -59,14 +59,7 @@ commits it after mounting LittleFS and initializing accounts.
 Clock's settings directory is provisioned per user at
 `<home>/applications/dev.xila.clock/configuration`, in the home recorded in the account
 (`/users/alice` for an account named `alice`). Its saved preferences and
-alarm follow the persistence limits of the selected disk. Accounts saved
-before homes were recorded keep their numeric home: on such a saved disk the
-first account's home stays `/users/1000`, so Clock and other application
-settings remain there. Loading accounts never rewrites the saved records; use
-a new saved disk to get the named home. A saved disk made before Core derived
-passwords with PBKDF2 ([core#1166](https://github.com/xila-project/core/pull/1166))
-keeps SHA-512 credentials, and its accounts cannot log in. Create a new saved
-disk for them. Clock alerts require the application to stay
+alarm follow the persistence limits of the selected disk. Clock alerts require the application to stay
 open; browser background-tab throttling can delay them.
 
 On a fresh disk, choose a user name and enter and confirm a password. On a
@@ -269,7 +262,10 @@ requires confirmation and permanently deletes its contents.
 Xila remembers the seed fingerprint of each newly saved disk. The panel
 marks a disk whose fingerprint differs from the current seed as **older
 seed version**. Disks created before fingerprinting show **seed version
-unknown**. You can open either if it is still compatible with the runtime.
+unknown**. A saved disk with accounts of an earlier version
+([storage format 2](../boards/README.md#storage-at-boot)) does not fit the present
+version: create a new saved disk. The new disk does not have the accounts, settings and
+installed packages of the old one.
 If a disk fails to mount, the Help panel displays the error and offers
 **Rebuild from the current version** when the seed is available. Such a disk is
 damaged, or a different version of Xila wrote it. Rebuilding requires

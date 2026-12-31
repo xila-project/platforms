@@ -37,11 +37,10 @@ gets membership in the `sudo` group.
 Ctrl+C cancels a password prompt. On Linux and macOS, Ctrl+D on an empty line
 does the same. At the login prompt, this stops Xila.
 
-Existing accounts and passwords load on subsequent starts, except on disks made
-before Core derived passwords with PBKDF2
-([core#1166](https://github.com/xila-project/core/pull/1166)). Accounts on such a
-disk keep SHA-512 credentials and cannot log in. Choose a new disk path, or move
-the old disk away, to start again from the seed image. Explicit pending installation
+The accounts and passwords load on subsequent starts. A disk with the earlier storage
+([storage format 2](../boards/README.md#storage-at-boot)) does not fit: choose a new
+disk path, or move the old disk away, to start again from the seed image. The new disk
+does not have the accounts, settings and installed packages of the old one. Explicit pending installation
 state permits completion after interruption without resetting saved credentials.
 Applications and shortcuts are already in the image; startup performs no guest
 compilation or bundled application installation. The native bundle includes

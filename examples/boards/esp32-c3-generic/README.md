@@ -19,7 +19,7 @@ has.
 Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-30.
 
 The board crate replaces `esp32-c3-devkitm-1`. The image and the layout are
-the same, so a flashed board keeps its files. A person must still check the
+the same. A person must still check the
 first boot and a Wi-Fi connection on a board
 ([platforms#455](https://github.com/xila-project/platforms/issues/455)).
 

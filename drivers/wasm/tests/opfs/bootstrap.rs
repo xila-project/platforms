@@ -132,10 +132,10 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
         .await
         .map_err(|e| e.to_string())?;
     let group = br#"{"identifier":1000,"name":"staff","users":[42]}"#;
-    let user = br#"{"identifier":42,"name":"bob","primary_group":1000,"hash":"saved-hash","salt":"saved-salt"}"#;
+    let user = br#"{"version":2,"identifier":42,"name":"bob","home":"/users/bob","hash":"saved-hash","salt":"saved-salt"}"#;
     for (path, bytes) in [
         ("/system/accounts/groups/staff", group.as_slice()),
-        ("/system/accounts/users/bob", user.as_slice()),
+        ("/system/accounts/users/42.json", user.as_slice()),
     ] {
         virtual_file_system::File::write_to_path(&vfs, task, &path, bytes)
             .await
@@ -147,7 +147,7 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
         users_manager,
         task,
     };
-    storage::initialize_users(&context, false)
+    authentication::load_all_users_and_groups(&context)
         .await
         .map_err(|e| e.to_string())?;
     let loaded = users_manager
@@ -156,18 +156,10 @@ async fn saved_accounts_fixture(task_manager: &'static xila::task::Manager) -> R
     if loaded != "bob" {
         return Err("Saved non-administrator user was not loaded".into());
     }
-    // The record predates recorded homes, so it keeps its numeric home.
-    let home = users_manager
-        .get_user_home(users::UserIdentifier::new(42))
-        .map_err(|e| e.to_string())?;
-    if home != "/users/42" {
-        return Err(format!("Saved user without a recorded home got {home}"));
-    }
-    // Loading accounts never writes to storage: both saved records, including
-    // the user record without a home, are read back byte for byte.
+    // Loading accounts does not write a record: both are read back byte for byte.
     for (path, saved) in [
         ("/system/accounts/groups/staff", group.as_slice()),
-        ("/system/accounts/users/bob", user.as_slice()),
+        ("/system/accounts/users/42.json", user.as_slice()),
     ] {
         let mut bytes = Vec::new();
         virtual_file_system::File::read_from_path(&vfs, task, &path, &mut bytes)

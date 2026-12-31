@@ -66,8 +66,8 @@ next section.
 An image from `--root` alone has no account directories and no account
 initialization marker. The device can create the first account if the directory
 has no trace of an account. A trace is a file in `/system/accounts/users` or
-`/system/accounts/groups`, or a home in `/users` that is not the home of root or
-of a service.
+`/system/accounts/groups` other than `sudo`, or a home in `/users` that is not the
+home of root or of a service.
 
 ## Other registries
 
