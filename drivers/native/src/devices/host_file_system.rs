@@ -1682,32 +1682,6 @@ mod tests {
     }
 
     #[test]
-    fn satisfies_generic_filesystem_metadata_contract() {
-        let root = temp_root();
-        let filesystem = HostFileSystem::open(&root, HostFileSystemOptions::default()).unwrap();
-        let identity = if cfg!(unix) {
-            AttributeFlags::Inode | AttributeFlags::Links
-        } else {
-            AttributeFlags::empty()
-        };
-        testing_support::file_system_tests::test_attribute_operations_with_capabilities(
-            &filesystem,
-            testing_support::file_system_tests::FileSystemTestCapabilities {
-                readable: identity
-                    | AttributeFlags::Kind
-                    | AttributeFlags::Size
-                    | AttributeFlags::ModificationTime
-                    | AttributeFlags::AccessTime
-                    | AttributeFlags::Permissions
-                    | AttributeFlags::User
-                    | AttributeFlags::Group,
-                writable: AttributeFlags::Size,
-            },
-        );
-        let _ = fs::remove_dir_all(root);
-    }
-
-    #[test]
     fn mount_lifecycle_releases_the_root_capability() {
         let root = temp_root();
         let filesystem = HostFileSystem::open(&root, HostFileSystemOptions::default()).unwrap();
@@ -2816,5 +2790,50 @@ mod tests {
             volume_statistics_from_values((u32::MAX as u64) + 1, 4096, 1, 1),
             Err(io_error::Kind::InvalidData)
         );
+    }
+
+    mod shared_contract {
+        use super::*;
+        use testing_support::file_system_tests::FileSystemTestCapabilities;
+
+        struct TemporaryRoot(PathBuf);
+
+        impl Drop for TemporaryRoot {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        /// A file system on a new, empty directory.
+        fn new_file_system() -> HostFileSystem {
+            // The shared macro keeps only the file system. Thus the test thread
+            // owns the directory and removes it when the test ends.
+            thread_local! {
+                static ROOT: TemporaryRoot = TemporaryRoot(temp_root());
+            }
+            ROOT.with(|root| HostFileSystem::open(&root.0, HostFileSystemOptions::default()))
+                .unwrap()
+        }
+
+        fn capabilities() -> FileSystemTestCapabilities {
+            let identity = if cfg!(unix) {
+                AttributeFlags::Inode | AttributeFlags::Links
+            } else {
+                AttributeFlags::empty()
+            };
+            FileSystemTestCapabilities {
+                readable: identity
+                    | AttributeFlags::Kind
+                    | AttributeFlags::Size
+                    | AttributeFlags::ModificationTime
+                    | AttributeFlags::AccessTime
+                    | AttributeFlags::Permissions
+                    | AttributeFlags::User
+                    | AttributeFlags::Group,
+                writable: AttributeFlags::Size,
+            }
+        }
+
+        testing_support::implement_file_system_tests!(new_file_system(), capabilities());
     }
 }
