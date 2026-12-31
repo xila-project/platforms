@@ -7,6 +7,7 @@ and no application, so it works for a computer and for a board.
 ```rust
 System::new("Weather station", base)
     .devices([Device::new("/devices/sensors/temperature", sensor)])
+    .accounts(Accounts::stored())
     .graphics(hardware::graphics)
     .programs([Program::new(DASHBOARD, Dashboard)])
     .execute(DASHBOARD, &["--full-screen"], "station")
