@@ -44,6 +44,7 @@ class StackPointerCheck(unittest.TestCase):
             ["application", "--features", "shell,python-full,wifi"],
             ["--features=python", "--release"],
             ["-Fpython"],
+            ["--features", "python-files"],
             ["elf", "--features", "native-linked,python-full"],
             ["--features", "firmware/native-dev"],
         ):

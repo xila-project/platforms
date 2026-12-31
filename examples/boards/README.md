@@ -298,6 +298,11 @@ the command `sudo`:
 python /users/NAME/script.py
 ```
 
+A script has the rights of the account that runs it. It can
+[open files and devices](https://github.com/xila-project/applications/blob/main/executables/python/README.md#files-and-devices)
+with `open` and the module `os`: it can read, change and delete each file that the
+account can.
+
 `python` also permits the installation of
 [Python packages](https://github.com/xila-project/applications/blob/main/executables/package/README.md#python-packages),
 in an image with the package installer. Each account can start the program of an
@@ -311,8 +316,8 @@ python_application /applications/bundles/IDENTIFIER/executables/PROGRAM.py
 Before you install a package whose program uses `exec` or `eval`, read
 [Access](https://github.com/xila-project/applications/blob/main/executables/python_application/README.md#access).
 
-On the WT32-SC01 Plus, `python` adds 121,952 bytes of flash memory and 520
-bytes of static RAM, and `python-full` adds 158,336 bytes of flash memory.
+On the WT32-SC01 Plus, `python` adds 135,888 bytes of flash memory and 528
+bytes of static RAM, and `python-full` adds 169,776 bytes of flash memory.
 
 While a script runs, it uses 12 KiB of internal SRAM and a heap. The heap has
 128 KiB on a board with external RAM, and 32 KiB on the other boards.

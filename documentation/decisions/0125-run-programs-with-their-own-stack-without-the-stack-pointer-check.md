@@ -21,8 +21,8 @@ type of stack.
 
 `tools/dev/build_espressif_image.sh` sets
 `ESP_RTOS_CONFIG_STACK_POINTER_RANGE_CHECK=false` for a build with the feature
-`python`, `python-full`, `native-linked` or `native-dev`, and for the ESP32-S3 QEMU
-board, which always has native programs. No other image changes.
+`python`, `python-files`, `python-full`, `native-linked` or `native-dev`, and for the
+ESP32-S3 QEMU board, which always has native programs. No other image changes.
 
 Each of these features enables the internal feature `stackful`. The build script
 of the firmware refuses `stackful` with `wifi` when this variable is not `false`.

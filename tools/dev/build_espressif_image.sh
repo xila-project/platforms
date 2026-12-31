@@ -61,7 +61,7 @@ has_feature() {
 # watchpoint at the end of each stack stays on. The firmware build script refuses
 # these programs with `wifi` without this option. The other images keep the check.
 # The ESP32-S3 QEMU board always has native programs and `wifi`.
-if [[ "$board" == esp32-s3-qemu ]] || has_feature 'python(-full)?|native-(dev|linked)'; then
+if [[ "$board" == esp32-s3-qemu ]] || has_feature 'python(-files|-full)?|native-(dev|linked)'; then
     export ESP_RTOS_CONFIG_STACK_POINTER_RANGE_CHECK=false
 fi
 directory="examples/boards/$board"

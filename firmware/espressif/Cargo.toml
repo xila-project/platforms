@@ -303,6 +303,9 @@ python-full = [
   "python/math",
   "python/struct",
 ]
+# The function `open` and the module `os` in Python, with the rights of the account
+# that runs the script.
+python-files = ["python", "python/files"]
 # Programs with their own stack in the main task. The stacks are in internal SRAM.
 # The features of these programs enable it. `tools/dev/build_espressif_image.sh`
 # sets the option of `esp-rtos` that it needs together with `wifi` (platforms#946).
