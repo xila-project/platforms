@@ -72,8 +72,8 @@ pub const fn advice(error: Kind) -> &'static str {
 ///
 /// # Errors
 ///
-/// Returns an error, and does not write the device, when the device is not
-/// blank:
+/// Returns an error, and does not format the device, when the device is not
+/// blank. The mount can compact a long directory log before this error.
 ///
 /// - [`Kind::CorruptData`] for a damaged volume and for another record format;
 /// - [`Kind::InvalidArgument`] for a volume with another block count;

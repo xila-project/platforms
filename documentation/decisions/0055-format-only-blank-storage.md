@@ -24,7 +24,8 @@ board. It formats only when both conditions are true:
    `littlefs` at byte 8. An erased partition meets this condition, so the
    firmware does not read the whole partition to find that it is erased.
 
-In every other case the firmware does not write the partition. It stops the
+In every other case the firmware does not format the partition. The mount can
+still compact a long directory log (Core decision 0477). The firmware stops the
 boot and repeats a console message every 10 seconds. The executor continues to
 run the console.
 

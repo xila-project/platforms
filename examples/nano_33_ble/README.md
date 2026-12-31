@@ -25,8 +25,9 @@ The firmware formats the file system region only when it is blank: the mount
 finds no valid LittleFS metadata, and neither of the first two blocks holds the
 superblock magic (`littlefs` at byte 8). An erased region is blank. In every
 other case, for example after a read error or with a volume of another size,
-the firmware does not write the region. The boot stops, and the console repeats
-this message every 10 seconds:
+the firmware does not format the region. The mount can still compact a long
+directory log (Core decision 0477). The boot stops, and the console repeats this
+message every 10 seconds:
 
 ```text
 Cannot mount the storage (...). The boot stops and does not change the storage. A different firmware version wrote it, or it is damaged. To keep its data, write only the firmware that wrote it, as an update. A full installation or an erase deletes all its data

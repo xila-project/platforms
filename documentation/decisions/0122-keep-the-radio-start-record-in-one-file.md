@@ -4,7 +4,7 @@
 - Date: 2026-12-30
 - Source: Recorded ([platforms#938](https://github.com/xila-project/platforms/issues/938))
 - Crates: `xila-drivers-espressif`
-- Review trigger: the first creation of an entry after a mount writes no more to the root directory of the volume, or another step of the start writes to the storage.
+- Review trigger: the first creation of an entry after a mount writes no more to the root directory of the volume, or another step of the start writes to the storage. Checked on 2026-12-31: Core now limits the growth of each log at the mount (Core decision 0477), and the record causes 14 erases in 100 starts. The decision stays.
 
 ## Context
 
