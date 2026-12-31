@@ -6,6 +6,10 @@ use std::{env, fs, path::Path};
 
 fn build_board() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("none") {
+        // The linker gives an input section to the first script that names it.
+        let directory = env::var("CARGO_MANIFEST_DIR").expect("missing manifest directory");
+        println!("cargo:rerun-if-changed=../wifi_log_strings.x");
+        println!("cargo:rustc-link-arg=-T{directory}/../wifi_log_strings.x");
         println!("cargo:rustc-link-arg=-Tlinkall.x");
     }
 
