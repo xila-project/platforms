@@ -391,6 +391,7 @@ async fn main(task_manager: &'static xila::task::Manager) {
         task,
         &drivers_core::NullDevice,
         &drivers_core::NullDevice,
+        &drivers_core::NullDevice,
         &drivers_wasm::devices::TimeDevice,
         &drivers_shared::devices::RandomDevice,
     )

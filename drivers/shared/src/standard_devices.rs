@@ -15,12 +15,14 @@ pub async fn node_generation(random: &impl DirectBaseOperations) -> io_error::Re
     Ok(u32::from_le_bytes(number))
 }
 
-/// Mounts the standard devices in a new `/devices` file system.
+/// Mounts the standard devices in a new `/devices` file system. A product with one
+/// console gives its output for `error` too.
 pub async fn mount_standard_devices(
     virtual_file_system: &VirtualFileSystem,
     task: TaskIdentifier,
     input: &'static dyn CharacterDevice,
     output: &'static dyn CharacterDevice,
+    error: &'static dyn CharacterDevice,
     clock: &'static dyn CharacterDevice,
     random: &'static dyn CharacterDevice,
 ) {
@@ -32,7 +34,7 @@ pub async fn mount_standard_devices(
         ),
         (
             "/devices/standard_io/error",
-            output,
+            error,
             Permissions::DEVICE_DEFAULT,
         ),
         (

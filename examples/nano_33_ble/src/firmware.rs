@@ -292,6 +292,7 @@ async fn start(
         task,
         terminal,
         output,
+        output,
         &drivers_nordic::time::TimeDevice,
         random,
     )

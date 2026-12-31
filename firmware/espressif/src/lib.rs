@@ -629,6 +629,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         task,
         terminal_input,
         terminal_output,
+        terminal_output,
         &TimeDevice,
         random_device,
     )

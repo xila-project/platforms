@@ -184,6 +184,7 @@ async fn run(task_manager: &'static task::Manager, peripherals: embassy_rp::Peri
         task,
         terminal,
         output,
+        output,
         &drivers_raspberry_pi::time::TimeDevice,
         random,
     )
