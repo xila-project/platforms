@@ -43,7 +43,7 @@ esp_gcc_version=$3
 board=$4
 # An optional fifth argument `elf` stops after the firmware ELF, without the
 # flash image, and `check` and `clippy` stop after their Cargo command. Every argument after it
-# (or after BOARD) goes to Cargo.
+# (or after BOARD) goes to Cargo, also to `cargo tree`.
 output=image
 if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application || ${5:-} == check || ${5:-} == clippy ]]; then
     output=$5
@@ -51,19 +51,8 @@ if [[ ${5:-} == elf || ${5:-} == image || ${5:-} == application || ${5:-} == che
 else
     shift 4
 fi
+cargo_options=("$@")
 cargo_arguments="$* "
-# Whether the caller enables a feature that matches the regular expression $1.
-has_feature() {
-    [[ $cargo_arguments =~ (^|[[:space:],=/]|-F)($1)[[:space:],] ]]
-}
-# A native program and a Python script run on their own stack in the main task, and
-# the scheduler of the radio takes this for an overflow (platforms#946). The
-# watchpoint at the end of each stack stays on. The firmware build script refuses
-# these programs with `wifi` without this option. The other images keep the check.
-# The ESP32-S3 QEMU board always has native programs and `wifi`.
-if [[ "$board" == esp32-s3-qemu ]] || has_feature 'python(-files|-full)?|native-(dev|linked)'; then
-    export ESP_RTOS_CONFIG_STACK_POINTER_RANGE_CHECK=false
-fi
 directory="examples/boards/$board"
 test -f "$directory/Cargo.toml" || { echo "Unknown Espressif board: $board" >&2; exit 2; }
 package="xila-board-$board"
@@ -163,6 +152,24 @@ toolchain_cargo() {
         CARGO=$cargo_path rustup run "$toolchain" mbx "$@"
     else
         rustup run "$toolchain" cargo "$@"
+    fi
+}
+
+# Whether the shared firmware package has the feature $1. Cargo resolves the
+# features, so the default features of the board count too.
+has_feature() {
+    [[ ",$firmware_features," == *",$1,"* ]]
+}
+
+# A native program and a Python script run on their own stack in the main task, and
+# the scheduler of the radio takes this for an overflow (platforms#946). The
+# watchpoint at the end of each stack stays on. The firmware build script refuses
+# these programs with `wifi` without this option. The other images keep the check.
+resolve_firmware_features() {
+    firmware_features=$(rustup run "$toolchain" cargo tree --locked -p "$package" --target "$target" \
+        -e normal -i xila-firmware-espressif --depth 0 -f '{f}' "${cargo_options[@]}")
+    if has_feature stackful; then
+        export ESP_RTOS_CONFIG_STACK_POINTER_RANGE_CHECK=false
     fi
 }
 
@@ -275,6 +282,7 @@ build_xtensa() {
         export WAMR_ESP_CLANG="$clang_directory/bin/clang"
     fi
 
+    resolve_firmware_features
     export PATH="$gcc_bin:$PATH"
     target_environment=${target//-/_}
     # Use Espressif's libclang and keep bindgen off the host's C library headers.
@@ -290,9 +298,7 @@ build_xtensa() {
     local host
     host=$(rustup run esp rustc -vV | sed -n 's/^host: //p')
     export "BINDGEN_EXTRA_CLANG_ARGS_${host//-/_}=--target=$host"
-    # The QEMU board always links C programs. A hardware board links them
-    # when the caller enables the `native-linked` feature.
-    if [[ "$board" == esp32-s3-qemu ]] || { [[ "$chip" == esp32s3 ]] && has_feature native-linked; }; then
+    if [[ "$chip" == esp32s3 ]] && has_feature native-linked; then
         prepare_native_sdk xtensa-esp32s3-elf
     fi
     remap_rust_paths
@@ -341,6 +347,7 @@ build_riscv() {
     local c_flags_variable=CFLAGS_$target_environment
     place_wifi_code_in_flash
     toolchain=$rust_version
+    resolve_firmware_features
     compiler=$(rustup which --toolchain "$toolchain" rustc)
     remap_arguments=(--compiler "$compiler")
     export "CC_$target_environment=clang"
