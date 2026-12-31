@@ -272,7 +272,7 @@ pub fn heap() -> &'static MemoryManager {
     &__DRIVERS_ESPRESSIF_MEMORY_ALLOCATOR
 }
 
-#[cfg(any(feature = "native-dev", feature = "native-linked"))]
+#[cfg(feature = "stackful")]
 unsafe fn allocate_stack(layout: core::alloc::Layout) -> *mut u8 {
     use xila::memory::ManagerTrait as _;
 
@@ -284,7 +284,7 @@ unsafe fn allocate_stack(layout: core::alloc::Layout) -> *mut u8 {
         .map_or(core::ptr::null_mut(), core::ptr::NonNull::as_ptr)
 }
 
-#[cfg(any(feature = "native-dev", feature = "native-linked"))]
+#[cfg(feature = "stackful")]
 unsafe fn deallocate_stack(ptr: *mut u8, layout: core::alloc::Layout) {
     use xila::memory::ManagerTrait as _;
 
@@ -498,7 +498,7 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         // to arm the watchdog before storage or device setup can block.
         SUPERVISOR_STARTED.wait().await;
     }
-    #[cfg(any(feature = "native-dev", feature = "native-linked"))]
+    #[cfg(feature = "stackful")]
     {
         // SAFETY: called once at start-up before any stackful coroutine is active;
         // `Cpu::current()` returns 0 (`ProCpu`) or 1 (`AppCpu`), both `< MAX_CORES`.
@@ -1069,6 +1069,8 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     applications::mount(
         executable_context,
         task,
+        #[cfg(feature = "python")]
+        memory.external.is_some_and(|external| external.registered),
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner,
     )

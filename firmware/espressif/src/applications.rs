@@ -1,7 +1,8 @@
 //! The command-line shell, the optional native applications, the WebAssembly
 //! runtime (`wasm-engine-wasmi` or `wasm-engine-wamr` feature), the package
 //! installer (`package-installer` feature), the console transfer responder
-//! (`console_management` feature) and statically linked C executables
+//! (`console_management` feature), the `python` and `python_application`
+//! commands (`python` feature) and statically linked C executables
 //! (`native-linked` feature) mounted under `/applications/executables/`.
 //!
 //! They are mounted at `/applications/executables/<name>`, where the seed
@@ -34,6 +35,7 @@ use xila::{
 pub(crate) async fn mount(
     context: &'static ExecutableContext,
     task: task::TaskIdentifier,
+    #[cfg(feature = "python")] external_memory: bool,
     #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
     wasm_runner: crate::WasmRunner,
 ) {
@@ -128,6 +130,30 @@ pub(crate) async fn mount(
         storage_format::FormatExecutable,
     )
     .await;
+    #[cfg(feature = "python")]
+    {
+        // The command sets its own group and permissions.
+        const PATH: &str = "/applications/executables/python";
+        // The heap of a script. The allocator puts it in the external RAM, if there is one.
+        let heap_size = if external_memory {
+            128 * 1024
+        } else {
+            32 * 1024
+        };
+        if let Err(error) = python::mount(context, task, PATH, heap_size).await {
+            log::warning!("Xila: {PATH} is not mounted: {error}");
+        }
+        task::yield_now().await;
+        // Each account can start the programs of installed packages.
+        mount_one(
+            context,
+            virtual_file_system,
+            task,
+            "/applications/executables/python_application",
+            python_application::PythonApplicationExecutable,
+        )
+        .await;
+    }
     #[cfg(feature = "native-linked")]
     {
         mount_one(

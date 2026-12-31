@@ -73,11 +73,13 @@ pub const fn advice(error: Kind) -> &'static str {
 /// # Errors
 ///
 /// Returns an error, and does not format the device, when the device is not
-/// blank. The mount can compact a long directory log before this error.
+/// blank:
 ///
 /// - [`Kind::CorruptData`] for a damaged volume and for another record format;
 /// - [`Kind::InvalidArgument`] for a volume with another block count;
 /// - the error of the device when a read fails.
+///
+/// The mount can compact a long directory log before this error.
 ///
 /// Returns the format error when the firmware cannot format a blank device.
 pub fn mount_or_format_blank(

@@ -69,6 +69,9 @@ package = { workspace = true, optional = true }
 # Statically linked C programs (`native-linked` feature).
 c_demo = { workspace = true, optional = true }
 hexdump = { workspace = true, optional = true }
+# Python scripts (`python` feature).
+python = { workspace = true, optional = true }
+python_application = { workspace = true, optional = true }
 # Console file transfer responder (`console_management` feature).
 transfer_application = { workspace = true, optional = true }
 # SSH server (`secure-shell-server` feature) and its source of random bytes.
@@ -272,17 +275,41 @@ console_management = [
 # S2 and S3). It does not sandbox them.
 native-dev = [
   "dep:native_loader",
-  "dep:stackful",
+  "stackful",
   "xila/native-dev",
   "drivers_espressif/executable-memory",
 ]
 # Statically linked C programs mounted under `/applications/executables`.
-native-linked = [
-  "dep:stackful",
-  "dep:c_demo",
-  "dep:hexdump",
-  "xila/native-linked",
+native-linked = ["stackful", "dep:c_demo", "dep:hexdump", "xila/native-linked"]
+# The `python` command: root and the group `sudo` can run Python scripts. Each
+# account can start the Python programs of installed packages, with
+# `python_application`. If the installer is on, it accepts Python packages.
+python = [
+  "dep:python",
+  "dep:python_application",
+  "stackful",
+  "package?/python-packages",
 ]
+# The modules `math`, `json`, `struct`, `collections`, `binascii` and `array`,
+# floating-point numbers, large integers and more methods in Python.
+python-full = [
+  "python",
+  "python/array",
+  "python/big-integers",
+  "python/binascii",
+  "python/collections",
+  "python/extended-methods",
+  "python/json",
+  "python/math",
+  "python/struct",
+]
+# The function `open` and the module `os` in Python, with the rights of the account
+# that runs the script.
+python-files = ["python", "python/files"]
+# Programs with their own stack in the main task. The stacks are in internal SRAM.
+# The features of these programs enable it. `tools/dev/build_espressif_image.sh`
+# sets the option of `esp-rtos` that it needs together with `wifi` (platforms#946).
+stackful = ["dep:stackful"]
 # Enables debug-level logging on the serial console, including periodic display
 # flush, frame-rate and invalidation summaries.
 debug-log = ["drivers_espressif/debug-log"]

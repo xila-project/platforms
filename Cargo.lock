@@ -3534,6 +3534,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "micropython"
+version = "0.3.0+micropython.1.29.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "854f98a03e72a841d73b58d0c6e5df9ac47eca2d89ad2894fcc6621332ee9d7c"
+dependencies = [
+ "micropython-sys",
+]
+
+[[package]]
+name = "micropython-sys"
+version = "0.3.0+micropython.1.29.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0be87555d85d00bc0601911459088ea99e90fa7684c2b3e86514dba1b3cd5985"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "mini-internal"
 version = "0.1.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7457,7 +7475,7 @@ dependencies = [
 [[package]]
 name = "xila-activity"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embassy-futures",
  "embedded-i18n",
@@ -7708,7 +7726,7 @@ dependencies = [
 [[package]]
 name = "xila-c-demo"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "cc",
  "xila-abi-application",
@@ -7740,7 +7758,7 @@ dependencies = [
 [[package]]
 name = "xila-command-line-shell"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "base64 0.22.1",
  "embassy-futures",
@@ -7781,7 +7799,7 @@ dependencies = [
 [[package]]
 name = "xila-debug-application"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "portable-atomic",
  "portable-atomic-util",
@@ -7814,7 +7832,7 @@ dependencies = [
 [[package]]
 name = "xila-digits"
 version = "0.6.1"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embedded-i18n",
  "xila-device",
@@ -8201,7 +8219,7 @@ dependencies = [
 [[package]]
 name = "xila-file-manager"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embassy-futures",
  "embedded-i18n",
@@ -8258,6 +8276,8 @@ dependencies = [
  "xila-native-loader",
  "xila-package-application",
  "xila-peripherals",
+ "xila-python",
+ "xila-python-application",
  "xila-secure-shell-server",
  "xila-settings",
  "xila-stackful",
@@ -8322,7 +8342,7 @@ dependencies = [
 [[package]]
 name = "xila-format"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "xila",
 ]
@@ -8346,7 +8366,7 @@ dependencies = [
 [[package]]
 name = "xila-graphical-shell"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embassy-sync 0.8.0",
  "embedded-i18n",
@@ -8405,7 +8425,7 @@ dependencies = [
 [[package]]
 name = "xila-hexdump"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "xila-abi-application",
  "xila-executable",
@@ -8423,7 +8443,7 @@ dependencies = [
 [[package]]
 name = "xila-key-names"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "xila-graphics",
 ]
@@ -8625,7 +8645,7 @@ dependencies = [
 [[package]]
 name = "xila-network-control"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "xila-io-error",
  "xila-task",
@@ -8644,7 +8664,7 @@ dependencies = [
 [[package]]
 name = "xila-package-application"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embedded-i18n",
  "getargs",
@@ -8744,7 +8764,7 @@ dependencies = [
 [[package]]
 name = "xila-pixel-painter"
 version = "0.6.1"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embedded-i18n",
  "xila-wasm",
@@ -8767,9 +8787,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "xila-python"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
+dependencies = [
+ "embedded-io-async 0.7.0",
+ "micropython",
+ "portable-atomic",
+ "xila-executable",
+ "xila-file-system",
+ "xila-io-error",
+ "xila-stackful",
+ "xila-task",
+ "xila-users",
+ "xila-virtual-file-system",
+]
+
+[[package]]
+name = "xila-python-application"
+version = "0.1.0"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
+dependencies = [
+ "embedded-io-async 0.7.0",
+ "xila-executable",
+ "xila-file-system",
+ "xila-package-manifest",
+ "xila-python",
+ "xila-virtual-file-system",
+]
+
+[[package]]
 name = "xila-secure-shell-server"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embassy-futures",
  "embassy-sync 0.8.0",
@@ -8806,7 +8856,7 @@ dependencies = [
 [[package]]
 name = "xila-settings"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embassy-futures",
  "embassy-sync 0.8.0",
@@ -8831,7 +8881,7 @@ dependencies = [
 [[package]]
 name = "xila-shell-authentication"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embassy-sync 0.8.0",
  "fnv",
@@ -8845,7 +8895,7 @@ dependencies = [
 [[package]]
 name = "xila-shell-shortcut"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "miniserde",
  "xila",
@@ -8919,12 +8969,12 @@ dependencies = [
 [[package]]
 name = "xila-task-metrics"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 
 [[package]]
 name = "xila-terminal"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embassy-sync 0.8.0",
  "embedded-i18n",
@@ -9021,7 +9071,7 @@ dependencies = [
 [[package]]
 name = "xila-transfer-application"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embassy-time",
  "embedded-i18n",
@@ -9077,7 +9127,7 @@ dependencies = [
 [[package]]
 name = "xila-wasm"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "embassy-sync 0.8.0",
  "embassy-time",
@@ -9130,7 +9180,7 @@ dependencies = [
 [[package]]
 name = "xila-wasm-guest-build"
 version = "0.1.0"
-source = "git+https://github.com/xila-project/applications?branch=main#80da80e4610406c869faa94a1949eec023377947"
+source = "git+https://github.com/xila-project/applications?branch=main#e15474df2668f1691bf96030e367744f1385e755"
 dependencies = [
  "serde",
  "serde_json",

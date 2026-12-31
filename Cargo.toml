@@ -119,6 +119,8 @@ drivers_wasm = { package = "xila-drivers-wasm", path = "drivers/wasm" }
 
 # - Executables
 c_demo = { package = "xila-c-demo", git = "https://github.com/xila-project/applications", branch = "main" }
+python = { package = "xila-python", git = "https://github.com/xila-project/applications", branch = "main" }
+python_application = { package = "xila-python-application", git = "https://github.com/xila-project/applications", branch = "main" }
 hexdump = { package = "xila-hexdump", git = "https://github.com/xila-project/applications", branch = "main", features = [
   "native-linked",
 ] }

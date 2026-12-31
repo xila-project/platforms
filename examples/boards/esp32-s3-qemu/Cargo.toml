@@ -44,6 +44,10 @@ watchdog = ["firmware/watchdog"]
 # Console file transfer: the `transfer` executable (`xila device`). Off by
 # default. Root enables it on the board with `transfer enable`.
 console_management = ["firmware/console_management"]
+# The `python` command and Python packages, and all modules. Off by default. Both
+# let a script open files.
+python = ["firmware/python-files"]
+python-full = ["firmware/python-files", "firmware/python-full"]
 # Wasmi stays available as the fallback engine.
 wasm-engine-wasmi = ["firmware/wasm-engine-wasmi"]
 # The default engine: WAMR classic with default features disabled
