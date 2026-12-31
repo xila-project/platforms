@@ -372,7 +372,8 @@ partition only when the partition is blank:
 An erased partition is blank. A partition that holds only data of another kind
 is also blank.
 
-In every other case the firmware does not write the partition. A read error, a
+In every other case the firmware does not format the partition. The mount can
+still compact a long directory log (Core decision 0477). A read error, a
 damaged superblock, a volume with another block count and a volume with
 another record format are examples. The boot then stops, and the console
 repeats this message every 10 seconds:

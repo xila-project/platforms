@@ -183,6 +183,8 @@ async fn radio_starts_do_not_make_the_next_boot_slower() {
         .await
         .unwrap();
     record(file_system, task, State::Returned).await.unwrap();
+    // This mount compacts the logs of the new volume.
+    storage.boot().await;
 
     let mut first_reads = None;
     for boot in 0..BOOTS {
@@ -206,7 +208,7 @@ async fn radio_starts_do_not_make_the_next_boot_slower() {
     }
     assert_eq!(storage.root_writes.load(Relaxed), 0);
     // Each start makes two small writes. An erase comes only when the log of the
-    // directory is full.
+    // directory grew by more than 1,024 bytes: the next mount then compacts it.
     assert!(storage.writes.load(Relaxed) >= 2 * BOOTS);
-    assert!(storage.erases.load(Relaxed) <= BOOTS / 10);
+    assert!(storage.erases.load(Relaxed) <= BOOTS / 5);
 }
