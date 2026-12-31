@@ -418,35 +418,6 @@ pub async fn run(
     Ok(())
 }
 
-/// The sessions to start when a startup application is configured: the ones
-/// that keep running, such as the serial console for maintenance, and the
-/// first one that the application replaces (the graphical shell), which is
-/// started instead if the application cannot start.
-pub struct Plan<'a, Session> {
-    pub kept: Vec<&'a Session>,
-    pub replaced: Option<&'a Session>,
-}
-
-/// Splits `sessions` for a startup application: `is_graphical` sessions are
-/// replaced by the application, the others are kept.
-pub fn plan<Session>(
-    sessions: &[Session],
-    is_graphical: impl Fn(&Session) -> bool,
-) -> Plan<'_, Session> {
-    let mut plan = Plan {
-        kept: Vec::new(),
-        replaced: None,
-    };
-    for session in sessions {
-        if is_graphical(session) {
-            plan.replaced.get_or_insert(session);
-        } else {
-            plan.kept.push(session);
-        }
-    }
-    plan
-}
-
 /// A log line for a configured application. It names the account by its
 /// identifier: account names stay out of the log.
 pub fn describe(application: &Application) -> String {
@@ -462,18 +433,6 @@ pub fn describe(application: &Application) -> String {
 mod tests {
     use super::*;
     use xila::file_system::Time;
-
-    #[test]
-    fn the_application_replaces_the_graphical_sessions_only() {
-        let sessions = ["console", "graphical", "graphical touch"];
-        let plan = plan(&sessions, |session| session.starts_with("graphical"));
-        assert_eq!(plan.kept, [&"console"]);
-        assert_eq!(plan.replaced, Some(&"graphical"));
-
-        let plan = super::plan(&["console"], |session| session.starts_with("graphical"));
-        assert_eq!(plan.kept, [&"console"]);
-        assert_eq!(plan.replaced, None);
-    }
 
     #[test]
     fn the_log_line_names_the_account_by_identifier() {

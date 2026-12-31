@@ -42,7 +42,7 @@ write a driver first.
 | Pixel format | RGB565, high byte first | RGB666 and RGB888 |
 | Touch controller | FT6336U on I2C at address `0x38`, one point, polled ([`ft6336.rs`](../drivers/shared/src/devices/touch/ft6336.rs)). XPT2046 on SPI, one point, polled ([`xpt2046.rs`](../drivers/shared/src/devices/touch/xpt2046.rs)), without a test on hardware | CST816. The touch interrupt line is not used |
 | Backlight | One pin with pulse-width modulation, active high ([`backlight.rs`](../firmware/espressif/src/backlight.rs)) | A backlight behind a power management chip or an I2C expander |
-| PSRAM of the ESP32-S3 | Quad SPI at 80 MHz ([`firmware.rs`](../examples/boards/wt32-sc01-plus/src/firmware.rs)) | Octal SPI. esp-hal has `PsramMode::OctalSpi`, but no board uses it and no test on hardware exists ([platforms#606](https://github.com/xila-project/platforms/issues/606)) |
+| PSRAM of the ESP32-S3 | Quad SPI at 80 MHz ([`hardware.rs`](../examples/boards/wt32-sc01-plus/src/hardware.rs)) | Octal SPI. esp-hal has `PsramMode::OctalSpi`, but no board uses it and no test on hardware exists ([platforms#606](https://github.com/xila-project/platforms/issues/606)) |
 
 The [GT911 driver](../drivers/shared/README.md#capacitive-touch-controllers)
 is available with the `touch-gt911` feature. No board uses it yet. It still
@@ -118,9 +118,10 @@ Plus. Write these comments and the `README.md` again for your board.
 | `manifest.toml` | Installation with nanoflash: name, chip, reset method, USB identifiers, images | The console differs |
 | `manifest-erase-storage.toml` | The same, with a storage image | The console differs |
 | `manifest-usb-serial.toml`, `manifest-usb-human-interface.toml` | Variants of the console | Delete them if you do not add their tasks |
-| `src/firmware.rs` | Clocks, PSRAM, console, peripherals, the `Board` structure | Always |
-| `src/firmware/gpio.rs` | The pins that applications can use | Always |
-| `src/firmware/screen.rs` | Display bus, panel, backlight, touch | Always |
+| `src/product.rs` | What the board has and runs | The board has other parts |
+| `src/hardware.rs` | Clocks, PSRAM, console, the pins of each part | Always |
+| `src/hardware/gpio.rs` | The pins that applications can use | Always |
+| `src/hardware/screen.rs` | Display bus, panel, backlight, touch | Always |
 
 ### 1.2 Add the crate to the workspace
 
@@ -237,30 +238,43 @@ mise run update:espressif-bootloaders my-panel
 Put the new SHA-256 in each manifest of the folder. The task downloads ESP-IDF
 and its compiler into `target/espressif-bootloader`.
 
-### 1.6 Describe the board in `src/firmware.rs`
+### 1.6 Describe the board
 
-Change these items in the order of the file:
+`src/product.rs` is the declaration of the product: its devices, its programs, its
+services and its sessions. The crate [`xila-system`](../firmware/system/README.md)
+starts them in the correct order. `src/hardware.rs` starts the chip and makes the parts
+that the declaration names.
 
-1. **PSRAM.** Set `PsramConfig` to the mode and the frequency of the module. For a
-   module without PSRAM, remove the `Psram` block and set `external: None` in
-   `MemoryReport`. Do not use the automatic mode: it can drive pins that the
-   module uses for another function.
-2. **Console.** The example uses USB Serial/JTAG on GPIO 19 and 20. For a UART
+Change these items:
+
+1. **Name.** Set the first argument of `System::new` in `src/product.rs`.
+2. **PSRAM.** In `src/hardware.rs`, set `PsramConfig` to the mode and the frequency of
+   the module. For a module without PSRAM, remove the `Psram` block and set
+   `external: None` in `MemoryReport`. Do not use the automatic mode: it can drive pins
+   that the module uses for another function.
+3. **Console.** The example uses USB Serial/JTAG on GPIO 19 and 20. For a UART
    console, copy the console from
    [`esp32-s3-generic`](../examples/boards/esp32-s3-generic/src/firmware.rs) and
    set `reset` and `application-devices` in the manifests.
-3. **Parts that the board does not have.** Remove `speaker` from the default
-   features in `Cargo.toml`. In the `Board` structure, set `sd_card` and `pwm` to
-   `None`. Remove the code and the imports that are then not used.
-4. **`Board`.** Set `name`. The other fields are described in
-   [`board.rs`](../firmware/espressif/src/board.rs).
+4. **Parts that the board does not have.** Remove their line from `src/product.rs`, for
+   example `hardware.sd_card` or `hardware.pwm`. Then remove the field and the code that
+   the compiler reports as not used in `src/hardware.rs`. Remove `speaker` from the
+   default features in `Cargo.toml`.
+5. **Parts that the board adds.** The crate `firmware` has a function for each part that
+   several boards share, for example `firmware::can` and `firmware::one_wire`
+   ([`parts.rs`](../firmware/espressif/src/parts.rs)). For another part, use
+   `Device::new` or `Step::new`.
 
-In `src/firmware/gpio.rs`, list the pins that applications can use in
+The boards without a screen, the WT32-SC01 and the ESP32-2432S028R do not have these two
+files. They fill the `Board` structure of
+[`board.rs`](../firmware/espressif/src/board.rs) in `src/firmware.rs`.
+
+In `src/hardware/gpio.rs`, list the pins that applications can use in
 `EXPOSED`. List every pin that a component of the board uses in the other
 constants. The build fails when a pin is in both lists. Include the pins of the
 flash and the PSRAM. The octal PSRAM of an ESP32-S3 also uses GPIO 33 to 37.
 
-**Set the pins of `src/firmware/screen.rs` before you install the firmware.** The
+**Set the pins of `src/hardware/screen.rs` before you install the firmware.** The
 copied pins can drive an output of another component.
 
 ### 1.7 Build
@@ -333,6 +347,14 @@ after the job `wt32-sc01-plus`:
 The condition makes the merge queue build the board, and not each pull request.
 Add the name of the job to `QUEUE_CHECKS` in `tools/ci/test_workflows.py`. Ask a
 maintainer to add it to the branch rule "Protect main" after the merge.
+`SIZE_REPORT` also compares the devices and the programs in the image with a list. Add
+the board to each group of [`tools/ci/image_files.toml`](../tools/ci/image_files.toml)
+that it has. Then check the image that you built:
+
+```sh
+mise -E ci run ci:image-files my-panel
+```
+
 Remove `XTENSA` for a RISC-V chip. `GRAPHICS` installs the font converter.
 `CACHE` shares the compiled files of the boards that have the same chip.
 
@@ -378,9 +400,9 @@ The screen has four layers. A port changes only the layers that differ:
 ### Use the same panel and touch controller
 
 This case is for an ST7796 panel of 480 x 320 pixels with an FT6336U, mounted as
-on the WT32-SC01 Plus. Change these values in `src/firmware/screen.rs`:
+on the WT32-SC01 Plus. Change these values in `src/hardware/screen.rs`:
 
-- `Pins`, and its values in `src/firmware.rs`: the GPIO of each signal;
+- `Pins`, and its values in `src/hardware.rs`: the GPIO of each signal;
 - `BUS_FREQUENCY_MEGAHERTZ`: start at 20 MHz or lower;
 - `ColorInversion`: `Inverted` or `Normal`. A wrong value shows a negative image;
 - `DRAW_BUFFER_ROWS`: each row uses 960 bytes of internal SRAM. One buffer must
@@ -401,9 +423,9 @@ for your panel: the user interface scales its controls with it, and assumes 130
 dots per inch without it. The fonts do not scale. If the text is too small, set
 `XILA_FONT_SIZES` in `tools/dev/build_espressif_image.sh`, as for the WT32
 boards. Create the
-file `src/firmware/panel.rs` in the board folder:
+file `src/hardware/panel.rs` in the board folder:
 
-```rust examples/boards/my-panel/src/firmware/panel.rs
+```rust examples/boards/my-panel/src/hardware/panel.rs
 //! The 320 x 240 ST7789 panel and the touch controller of the board.
 
 use alloc::{boxed::Box, format, string::String};
@@ -483,12 +505,12 @@ The module uses the `device` library of Core. Add it to the board `Cargo.toml`:
  drivers_espressif = { package = "xila-drivers-espressif", path = "../../../drivers/espressif", default-features = false, features = [
 ```
 
-Declare the module in `src/firmware.rs`:
+Declare the module in `src/hardware.rs`:
 
-```diff examples/boards/my-panel/src/firmware.rs
- mod gpio;
+```diff examples/boards/my-panel/src/hardware.rs
+ pub mod gpio;
 +mod panel;
- mod screen;
+ pub mod screen;
 ```
 
 [The next section](#use-another-touch-controller) shows the call from
@@ -630,10 +652,10 @@ Add tests with a register map, as in
 the two commands with `--features` of the task `test:drivers` and to the task
 `clippy:drivers` in `mise.toml`. Then run `mise run test:drivers`.
 
-Now connect the two new parts in `src/firmware/screen.rs`. The shared
+Now connect the two new parts in `src/hardware/screen.rs`. The shared
 `panel::start` gives way to the module of the board:
 
-```diff examples/boards/my-panel/src/firmware/screen.rs
+```diff examples/boards/my-panel/src/hardware/screen.rs
 -use drivers_shared::devices::display::ParallelInterface;
 +use drivers_shared::devices::{
 +    display::ParallelInterface,
@@ -641,7 +663,7 @@ Now connect the two new parts in `src/firmware/screen.rs`. The shared
 +};
 ```
 
-```diff examples/boards/my-panel/src/firmware/screen.rs
+```diff examples/boards/my-panel/src/hardware/screen.rs
 -use firmware::{
 -    Display, backlight,
 -    panel::{self, HEIGHT, WIDTH},
@@ -652,7 +674,7 @@ Now connect the two new parts in `src/firmware/screen.rs`. The shared
 +use super::panel::{self, HEIGHT, WIDTH};
 ```
 
-```diff examples/boards/my-panel/src/firmware/screen.rs
+```diff examples/boards/my-panel/src/hardware/screen.rs
 -    let (mut display, (chip, vendor)) = panel::start(
 -        ParallelInterface::new(bus),
 -        reset,
@@ -687,7 +709,7 @@ Now connect the two new parts in `src/firmware/screen.rs`. The shared
 +    let mut display = panel::start(ParallelInterface::new(bus), reset, touch)?;
 ```
 
-```diff examples/boards/my-panel/src/firmware/screen.rs
+```diff examples/boards/my-panel/src/hardware/screen.rs
 -    time::Rate,
 +    i2c::master::{BusTimeout, Config as I2cConfiguration, I2c, SoftwareTimeout},
 +    time::{Duration, Rate},
@@ -952,7 +974,7 @@ mise -E ci run ci:quality-extra
 | `Cargo.toml`, `Cargo.lock` | Yes | | |
 | `tools/dev/build_espressif_image.sh`, or `image.sh` of the board | Yes | | For verified HTTPS |
 | `mise.toml` | `build:`, `flash:` | Test features of a new driver | `image:` |
-| `.github/workflows/boards.yml`, `tools/ci/size_budgets.toml` | Yes | | For versioned releases |
+| `.github/workflows/boards.yml`, `tools/ci/size_budgets.toml`, `tools/ci/image_files.toml` | Yes | | For versioned releases |
 | `examples/boards/README.md` | Yes | | |
 | `drivers/shared/`, `drivers/espressif/` | | For a new driver | |
 | `tools/ci/stack_frames.py`, `stack_frames.toml`, `test_workflows.py` | | | For versioned releases |

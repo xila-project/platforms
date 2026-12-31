@@ -480,8 +480,6 @@ type TransportBuilder = alloc::boxed::Box<dyn FnOnce() -> RunnerFuture + Send>;
 /// only one transport do not link the others.
 pub struct ConsolePort {
     builder: TransportBuilder,
-    #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
-    usb_composite: bool,
 }
 
 impl ConsolePort {
@@ -495,14 +493,7 @@ impl ConsolePort {
                     .expect("the USB device runner was already taken");
                 alloc::boxed::Box::pin(runner.run())
             }),
-            usb_composite: true,
         }
-    }
-
-    /// Returns whether this port is the USB OTG composite console.
-    #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
-    pub fn is_usb_composite(&self) -> bool {
-        self.usb_composite
     }
 }
 
@@ -543,8 +534,6 @@ impl From<Uart<'static, Blocking>> for ConsolePort {
             builder: alloc::boxed::Box::new(move || {
                 alloc::boxed::Box::pin(run_uart(serial.into_async()))
             }),
-            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
-            usb_composite: false,
         }
     }
 }
@@ -565,8 +554,6 @@ impl From<esp_hal::usb::usb_serial_jtag::UsbSerialJtag<'static, Blocking>> for C
             builder: alloc::boxed::Box::new(move || {
                 alloc::boxed::Box::pin(run_usb_serial_jtag(controller.into_async()))
             }),
-            #[cfg(all(feature = "usb-serial", feature = "esp32s3"))]
-            usb_composite: false,
         }
     }
 }

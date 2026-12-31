@@ -1,5 +1,8 @@
 //! Espressif's ESP32-P4X-Function-EV-Board: chip revision v3.0 or later,
 //! 16 MB of flash, 32 MB of PSRAM and the console on UART0.
+extern crate alloc;
+
+use alloc::vec::Vec;
 use core::panic::PanicInfo;
 
 #[cfg(feature = "analog-input")]
@@ -46,8 +49,6 @@ fn main() -> ! {
         random_device: RandomDevice::from_entropy_source(|_| {
             Err(xila::io_error::Kind::DeviceUnavailable)
         }),
-        has_entropy_source: !cfg!(feature = "analog-input"),
-        check_random_device: false,
         memory: MemoryReport {
             internal_sram_size: 768 * 1024,
             external: Some(ExternalMemory {
@@ -68,31 +69,36 @@ fn main() -> ! {
             firmware::WasmRunner::INTERNAL_LIMITS
         }),
         memory_check: None,
-        system_check: None,
-        display: None,
-        sd_card: None,
         // J1 header pins used by this board: GPIO20 (pin 13, ADC1), GPIO21
         // (pin 11, CAN transmit), GPIO22 (pin 12, CAN receive), and GPIO37 and
         // GPIO38 (pins 8 and 10, UART0 console).
-        #[cfg(feature = "can")]
-        can: Some(firmware::can_controller(
-            peripherals.TWAI0,
-            peripherals.GPIO22,
-            peripherals.GPIO21,
-            cfg!(feature = "can-loopback"),
-        )),
-        #[cfg(feature = "analog-input")]
-        adc: Some(
-            EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110)
-                .expect("Failed to configure the ADC input"),
-        ),
-        real_time_clock: Some(real_time_clock),
+        real_time_clock,
         #[cfg(feature = "watchdog")]
         watchdog: (
             drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
             // Allow for flash operations on the 16 MiB board with no radio startup.
             core::time::Duration::from_secs(30),
         ),
+        devices: [
+            #[cfg(feature = "can")]
+            firmware::can(
+                peripherals.TWAI0,
+                peripherals.GPIO22,
+                peripherals.GPIO21,
+                cfg!(feature = "can-loopback"),
+            ),
+            #[cfg(feature = "analog-input")]
+            firmware::analog_input(
+                EspAdc::new(peripherals.ADC1, peripherals.GPIO20, 110)
+                    .expect("Failed to configure the ADC input"),
+            ),
+        ]
+        .into(),
+        steps: [
+            #[cfg(feature = "analog-input")]
+            firmware::no_entropy_source(),
+        ]
+        .into(),
         sessions: &[session::CONSOLE],
     })
 }

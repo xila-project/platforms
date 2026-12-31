@@ -1,20 +1,16 @@
-//! The board description that a board crate hands to [`crate::run`].
+//! The description of a board, and its declaration as a [`System`].
 
-#[cfg(feature = "speaker")]
-use alloc::boxed::Box;
-#[cfg(feature = "analog-input")]
-use drivers_espressif::peripherals::adc::EspAdc;
-#[cfg(feature = "dac")]
-use drivers_espressif::peripherals::dac::EspDac;
-#[cfg(feature = "pwm")]
-use drivers_espressif::peripherals::pwm::EspPwm;
-#[cfg(feature = "gpio")]
-use drivers_espressif::shared::Gpio;
+use alloc::{boxed::Box, vec::Vec};
+
 use drivers_espressif::{console::ConsolePort, random::RandomDevice};
 use peripherals::real_time_clock::RealTimeClockController;
 use xila::file_system::DirectCharacterDevice;
 
-use crate::{SdCardSlot, session::Session};
+#[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+use system::Program;
+use system::{Device, Session, Step, System};
+
+use crate::{Chip, parts};
 
 /// Everything the firmware needs to know about a board. The board crate
 /// initializes the peripherals and moves them in here.
@@ -23,7 +19,7 @@ pub struct Board {
     pub name: &'static str,
     /// Report copied from retention before other devices start.
     #[cfg(feature = "crash")]
-    pub pending_crash: Option<alloc::boxed::Box<[u8]>>,
+    pub pending_crash: Option<Box<[u8]>>,
     /// The console: a UART or the USB Serial/JTAG controller.
     pub console: ConsolePort,
     /// The flash chip that holds the storage partition.
@@ -32,11 +28,6 @@ pub struct Board {
     pub storage: StoragePartition,
     /// `/devices/random/source`.
     pub random_device: RandomDevice,
-    /// Whether `random_device` is a secure entropy source. Without one, the
-    /// firmware does not offer the creation of the first account.
-    pub has_entropy_source: bool,
-    /// Whether to check at boot that the random device returns changing values.
-    pub check_random_device: bool,
     /// The memory the board gave the heap, for the boot report.
     pub memory: MemoryReport,
     /// The WebAssembly runner with this board's limits.
@@ -45,55 +36,19 @@ pub struct Board {
     /// A board check that runs after the memory report, for example a PSRAM
     /// or executable memory self-test.
     pub memory_check: Option<fn(&MemoryReport)>,
-    /// A board check that runs once the executables are mounted, before the
-    /// heap report, for example a test frame on an emulated display.
-    pub system_check: Option<fn()>,
-    /// The microSD slot, on boards that have one. The firmware probes it once,
-    /// at boot, and mounts a card that holds LittleFS.
-    pub sd_card: Option<SdCardSlot>,
-    /// Opens the I2S transmitter on the executor that runs the speaker task.
-    #[cfg(feature = "speaker")]
-    pub speaker: Box<dyn FnOnce() -> drivers_espressif::speaker::Transmitter + Send>,
-    /// The I2S transmitter mounted at `/devices/i2s/<name>`. `None` mounts no
-    /// I2S device.
-    #[cfg(feature = "i2s")]
-    pub i2s: Option<drivers_espressif::peripherals::i2s::Node>,
-    /// The screen, on boards that have one. The firmware drives it when it is
-    /// built with the `display` feature.
+    /// The screen, if it answers.
+    #[cfg(feature = "display")]
     pub display: Option<Display>,
-    /// The GPIO controller, mounted at `/devices/gpio/pin<number>` for each
-    /// line it exposes. The board decides which lines it exposes: it withholds
-    /// every pin that its own drivers use. `None` mounts no GPIO device.
-    #[cfg(feature = "gpio")]
-    pub gpio: Option<&'static Gpio>,
-    /// The CAN controller mounted at `/devices/can/can0`.
-    #[cfg(feature = "can")]
-    pub can: Option<drivers_espressif::peripherals::can::EspCan>,
-    /// Optional SAR ADC endpoint, mounted at `/devices/adc/main`.
-    #[cfg(feature = "analog-input")]
-    pub adc: Option<EspAdc>,
-    /// Optional DAC endpoint, mounted at `/devices/dac/main`.
-    #[cfg(feature = "dac")]
-    pub dac: Option<EspDac>,
-    #[cfg(feature = "pwm")]
-    /// Optional LEDC endpoint, mounted at `/devices/pwm/main`.
-    pub pwm: Option<&'static EspPwm>,
-    /// The standard-speed bus mounted at `/devices/one_wire/one_wire0`.
-    #[cfg(feature = "one_wire")]
-    pub one_wire: Option<drivers_espressif::peripherals::one_wire::RmtBus<'static>>,
-    /// The real-time clock, mounted at `/devices/time/real_time_clock` through
-    /// the upper half and used to seed UTC at start-up and to write UTC back.
-    /// On the ESP32 family this is the internal RTC
-    /// ([`internal_real_time_clock`](crate::internal_real_time_clock)); a board
-    /// with an external chip on an I2C bus passes
-    /// `drivers_peripherals::real_time_clock::ExternalRealTimeClock` instead.
-    /// `None` mounts no RTC device and keeps the build-date fallback.
-    pub real_time_clock: Option<&'static dyn RealTimeClockController>,
-    /// The USB human interface emulation controller, mounted at
-    /// `/devices/human_interface/emulation` through the upper half
-    /// (`usb-human-interface` feature). `None` mounts no such device.
-    #[cfg(feature = "usb-human-interface")]
-    pub human_interface: Option<drivers_espressif::human_interface::UsbHumanInterfaceController>,
+    /// The real-time clock, mounted at `/devices/time/real_time_clock`, used to seed UTC
+    /// at start-up and to write UTC back. This is the internal clock of the chip
+    /// ([`internal_real_time_clock`](crate::internal_real_time_clock)), or
+    /// `drivers_peripherals::real_time_clock::ExternalRealTimeClock` for an external
+    /// chip on an I2C bus.
+    pub real_time_clock: &'static dyn RealTimeClockController,
+    /// The devices of the pins of the board, such as [`can`](crate::can).
+    pub devices: Vec<Device>,
+    /// The other parts of the board, such as [`pins`](crate::pins), and its checks.
+    pub steps: Vec<Step>,
     /// The operating system watchdog and its timeout (`watchdog` feature).
     #[cfg(feature = "watchdog")]
     pub watchdog: (
@@ -123,36 +78,12 @@ impl WasmRunner {
     /// The runner of the engine of this build, with the limits of the board.
     pub fn new(limits: wasm::LaunchOptions) -> Self {
         let runner = wasm::WasmExecutable::new(Engine::DEFAULT).with_options(limits);
-        Self(alloc::boxed::Box::leak(alloc::boxed::Box::new(runner)))
+        Self(Box::leak(Box::new(runner)))
     }
 
-    pub(crate) fn device(self) -> &'static dyn xila::file_system::CharacterDevice {
-        self.0
+    pub fn program(self) -> Program {
+        Program::device("/applications/executables/wasm", self.0)
     }
-}
-
-/// Constructs a board CAN controller at 500 kbit/s.
-#[cfg(feature = "can")]
-pub fn can_controller(
-    peripheral: esp_hal::peripherals::TWAI0<'static>,
-    receive: impl esp_hal::gpio::interconnect::PeripheralInput<'static>,
-    transmit: impl esp_hal::gpio::interconnect::PeripheralOutput<'static>,
-    loopback: bool,
-) -> drivers_espressif::peripherals::can::EspCan {
-    use peripherals::can::{BusConfiguration, Mode};
-
-    let mode = if loopback {
-        Mode::Loopback
-    } else {
-        Mode::Normal
-    };
-    let configuration = BusConfiguration {
-        nominal_bit_rate: 500_000,
-        data_bit_rate: None,
-        mode,
-    };
-    drivers_espressif::peripherals::can::EspCan::new(peripheral, receive, transmit, configuration)
-        .expect("Failed to configure CAN")
 }
 
 /// Asynchronous flush hooks for a screen whose bus can stream one LVGL draw
@@ -266,4 +197,91 @@ pub const fn parse_decimal(text: &str) -> u64 {
         index += 1;
     }
     value
+}
+
+/// Starts Xila on `board`. Call it from the board's entry point, after
+/// [`crate::initialize_heap`] and the time driver.
+pub fn run(board: Board) -> ! {
+    let (chip, system, _) = declare(board);
+    crate::start(chip, system)
+}
+
+/// Starts Xila on `board` with a radio.
+#[cfg(feature = "wifi")]
+pub fn run_with_wifi(board: Board, radio: drivers_espressif::wifi::Hardware) -> ! {
+    let (chip, system, random) = declare(board);
+    let system = system
+        .network(move |start| parts::wifi(start, radio, random))
+        .network_clients(parts::network_clients());
+    crate::start(chip, system)
+}
+
+/// [`run_with_wifi`] on a board with the radio of the chip. The radio scheduler
+/// takes timer group 0, so the board must not use it for something else.
+#[cfg(feature = "wifi")]
+pub fn run_with_station(
+    board: Board,
+    radio: esp_hal::peripherals::WIFI<'static>,
+    scheduler_timer: esp_hal::peripherals::TIMG0<'static>,
+) -> ! {
+    use drivers_espressif::wifi::{Hardware, Peripherals};
+
+    let station = Peripherals {
+        radio,
+        scheduler_timer,
+    };
+    run_with_wifi(board, Hardware::Station(station))
+}
+
+/// Declares what `board` has.
+fn declare(board: Board) -> (Chip, System, &'static RandomDevice) {
+    let random: &'static RandomDevice = Box::leak(Box::new(board.random_device));
+    let (memory, clock) = (board.memory, board.real_time_clock);
+
+    let system = System::new(
+        board.name,
+        parts::base(board.flash, board.storage, random, clock),
+    )
+    .devices(parts::devices(clock))
+    .devices(board.devices)
+    .accounts()
+    .executable_formats(parts::EXECUTABLE_FORMATS)
+    .programs(parts::programs(&memory))
+    .programs([
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+        board.wasm_runner.program(),
+    ])
+    .search_path(parts::SEARCH_PATH)
+    .time_zone()
+    .services(parts::services())
+    .steps(board.steps)
+    .steps(parts::steps(memory, clock))
+    .steps([
+        #[cfg(feature = "crash")]
+        parts::crash_report(board.pending_crash, board.storage),
+    ])
+    .startup_file()
+    .sessions(board.sessions.iter().copied());
+
+    #[cfg(feature = "graphical-runtime")]
+    let system = system.graphics(|start| crate::graphics::start(start, board.display));
+    #[cfg(all(feature = "display", not(feature = "graphical-runtime")))]
+    let system = system.steps([Step::new(
+        system::Stage::Graphics,
+        "touch test",
+        async |start| {
+            if let Some(manager) = crate::graphics::start(start, board.display).await {
+                crate::graphics::show_touch_test(manager).await;
+            }
+        },
+    )]);
+
+    let chip = Chip {
+        console: board.console,
+        memory,
+        memory_check: board.memory_check,
+        #[cfg(feature = "watchdog")]
+        watchdog: board.watchdog,
+    };
+    (chip, system, random)
 }

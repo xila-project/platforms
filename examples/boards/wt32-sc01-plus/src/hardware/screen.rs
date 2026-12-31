@@ -158,7 +158,7 @@ fn try_start(pins: Pins, ledc: &Ledc<'static>) -> Result<Display, String> {
 }
 
 /// Logs what start-up found, once the logger runs.
-pub(super) fn log_report() {
+pub(crate) fn log_report() {
     if let Some(failure) = critical_section::with(|section| FAILURE.borrow(section).take()) {
         log::error!("Xila: the screen is off, {failure}; only the console session starts");
         return;

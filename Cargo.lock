@@ -8281,7 +8281,7 @@ dependencies = [
  "xila-secure-shell-server",
  "xila-settings",
  "xila-stackful",
- "xila-startup-application",
+ "xila-system",
  "xila-terminal",
  "xila-transfer-application",
  "xila-wasm",

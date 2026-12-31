@@ -738,7 +738,7 @@ back in … ms`, or the reason for the failure. The firmware removes the file
 
 The firmware mounts devices on the pins of the Extended IO connector (J5).
 For GPIO devices, `/devices/gpio/pin<number>` uses the GPIO number of the
-ESP32-S3. The pin table is `src/firmware/gpio.rs`. The tracking issue is
+ESP32-S3. The pin table is `src/hardware/gpio.rs`. The tracking issue is
 [platforms#221](https://github.com/xila-project/platforms/issues/221), and the
 control commands are in Core's `devices/src/gpio.rs`
 ([core#384](https://github.com/xila-project/core/issues/384)).
@@ -830,6 +830,7 @@ Design decisions that concern this crate:
 - [0117. A code store partition on the WT32-SC01 Plus](../../../documentation/decisions/0117-code-store-partition-on-the-wt32-sc01-plus.md)
 - [0079. Build verified HTTPS on the WT32-SC01 Plus when a publisher key is set](../../../documentation/decisions/0079-wt32-sc01-plus-verified-https.md)
 - [0081. Build verified HTTPS into the WT32-SC01 Plus development releases](../../../documentation/decisions/0081-verified-https-in-wt32-sc01-plus-development-releases.md)
+- [0127. Start a product from its declaration](../../../documentation/decisions/0127-start-a-product-from-its-declaration.md)
 
 ## Flashing with nanoflash
 

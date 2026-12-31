@@ -20,7 +20,9 @@ compile_error!(
 extern crate alloc;
 
 #[cfg(all(target_os = "none", target_arch = "xtensa"))]
-mod firmware;
+mod hardware;
+#[cfg(all(target_os = "none", target_arch = "xtensa"))]
+mod product;
 
 #[cfg(not(all(target_os = "none", target_arch = "xtensa")))]
 fn main() {

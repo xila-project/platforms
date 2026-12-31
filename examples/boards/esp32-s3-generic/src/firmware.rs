@@ -101,8 +101,6 @@ fn main() -> ! {
         flash: peripherals.FLASH,
         storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
-        has_entropy_source: true,
-        check_random_device: true,
         memory: MemoryReport {
             internal_sram_size: 512 * 1024,
             external,
@@ -118,20 +116,24 @@ fn main() -> ! {
         } else {
             None
         },
-        system_check: None,
-        display: None,
-        sd_card: None,
-        #[cfg(feature = "gpio")]
-        gpio: Some(gpio::controller()),
-        #[cfg(feature = "one_wire")]
-        one_wire: Some(one_wire),
-        real_time_clock: Some(real_time_clock),
+        real_time_clock,
         #[cfg(feature = "watchdog")]
         watchdog: (
             drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
             // Allow time for Wi-Fi startup as well as a fresh LittleFS format.
             core::time::Duration::from_secs(60),
         ),
+        devices: [
+            #[cfg(feature = "one_wire")]
+            firmware::one_wire(one_wire),
+        ]
+        .into(),
+        steps: [
+            firmware::check_random_device(),
+            #[cfg(feature = "gpio")]
+            firmware::pins(gpio::controller()),
+        ]
+        .into(),
         sessions: &[session::CONSOLE],
     };
     #[cfg(feature = "wifi")]

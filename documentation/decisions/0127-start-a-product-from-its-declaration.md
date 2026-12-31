@@ -1,9 +1,9 @@
 # 0127. Start a product from its declaration
 
-- Status: Accepted (supersedes 0037, and the rejection of a single entry point in 0104 for the products that use `xila-system`)
+- Status: Accepted (supersedes 0037, the `run(Board)` entry point of the WT32-SC01 Plus in 0023, and the rejection of a single entry point in 0104 for the products that use `xila-system`)
 - Date: 2026-12-31
 - Source: Recorded ([platforms#955](https://github.com/xila-project/platforms/issues/955))
-- Crates: `xila-system`, `xila-native-example`, `xila-startup-application`
+- Crates: `xila-system`, `xila-native-example`, `xila-startup-application`, `xila-firmware-espressif`, `xila-board-wt32-sc01-plus`
 - Review trigger: a product needs a different order of the start, an image grows by more than the noise of the link-time optimization (about 1,600 bytes) when it moves to the crate, or the Cortex-M boards can use the crate with no more flash memory
 
 ## Context
@@ -37,7 +37,13 @@ order is then not visible in the board.
   part is then absent from the image with no error.
 - `System::plan` describes a declaration on the computer and finds its errors. The tests
   of the desktop product and of `xila-runtime` compare the paths with a list.
-- The desktop product and `xila-runtime` use the crate.
+- The desktop product, `xila-runtime` and the Espressif boards use the crate. The WT32-SC01
+  Plus has its declaration in `product.rs`, and its pins and drivers in `hardware.rs`. The
+  other Espressif boards fill the `Board` structure, and `firmware/espressif` makes the
+  declaration from it.
+- `tools/ci/image_files.py` compares the devices and the programs in the image of each
+  Espressif board with a list. It finds types, not paths: it does not find the loss of one
+  of two paths that have the same type.
 
 The Cortex-M boards keep decision 0104 and `firmware/cortex_m`. A trial with the
 Arduino Nano 33 BLE added 5,796 bytes of flash memory (333,608 to 339,404 bytes), and flash
@@ -80,5 +86,5 @@ memory comes before maintainability.
 ## References
 
 - [`firmware/system/README.md`](../../firmware/system/README.md)
-- [0030](0030-startup-application.md), [0037](0037-shared-native-startup-steps.md),
+- [0023](0023-espressif-board-layout.md), [0030](0030-startup-application.md), [0037](0037-shared-native-startup-steps.md),
   [0104](0104-share-the-startup-of-the-cortex-m-boards.md)

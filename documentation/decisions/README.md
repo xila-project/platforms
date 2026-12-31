@@ -43,7 +43,7 @@ draft waits for platforms#246.
 | 0020 |  Espressif QEMU fork as the CI emulator | Accepted | 2026-11-19 |
 | 0021 |  portable-atomic on chips without compare-and-swap | Accepted | 2026-11-19 |
 | 0022 |  Pointer drivers queue events so short taps are not lost | Accepted | 2026-11-20 |
-| 0023 |  One shared Espressif firmware crate and one crate per board | Accepted (WT32-SC01 Plus layout superseded by 0073, HTTPS section superseded by 0079) | 2026-11-22 |
+| 0023 |  One shared Espressif firmware crate and one crate per board | Accepted (WT32-SC01 Plus layout superseded by 0073, HTTPS section superseded by 0079, parts superseded by 0127) | 2026-11-22 |
 | 0024 |  Browser draw buffer: one bounded row tile | Accepted | 2026-11-22 |
 | 0025 |  Executable memory for native executables per target | Accepted | 2026-11-22 |
 | 0026 |  Host file system entry operations act on pinned directory handles | Accepted | 2026-11-22 |
@@ -141,4 +141,4 @@ draft waits for platforms#246.
 | [0124](0124-keep-the-wifi-log-strings-out-of-the-image.md) | Keep the strings of the Wi-Fi driver log out of the image | Accepted | 2026-12-30 |
 | [0125](0125-run-programs-with-their-own-stack-without-the-stack-pointer-check.md) | Run programs with their own stack without the stack pointer check of the radio scheduler | Accepted | 2026-12-30 |
 | [0126](0126-put-python-in-the-images-of-the-wt32-sc01-plus.md) | Put Python in the images of the WT32-SC01 Plus | Accepted | 2026-12-31 |
-| [0127](0127-start-a-product-from-its-declaration.md) | Start a product from its declaration | Accepted (supersedes 0037 and parts of 0104) | 2026-12-31 |
+| [0127](0127-start-a-product-from-its-declaration.md) | Start a product from its declaration | Accepted (supersedes 0037 and parts of 0023 and 0104) | 2026-12-31 |

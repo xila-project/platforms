@@ -4,6 +4,7 @@
 mod gpio;
 mod screen;
 
+use alloc::vec::Vec;
 use core::{mem::MaybeUninit, panic::PanicInfo};
 
 use drivers_espressif::random::RandomDevice;
@@ -78,8 +79,6 @@ fn main() -> ! {
         flash: peripherals.FLASH,
         storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1, peripherals.I2S0),
-        has_entropy_source: true,
-        check_random_device: true,
         memory: MemoryReport {
             internal_sram_size: 520 * 1024,
             external: None,
@@ -87,13 +86,15 @@ fn main() -> ! {
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner: firmware::WasmRunner::new(firmware::WasmRunner::INTERNAL_LIMITS),
         memory_check: None,
-        system_check: None,
-        sd_card: None,
-        gpio: Some(gpio::controller()),
-        pwm: None,
-        real_time_clock: Some(real_time_clock),
+        real_time_clock,
         #[cfg(feature = "watchdog")]
         watchdog: (executor_watchdog, core::time::Duration::from_secs(30)),
+        devices: Vec::new(),
+        steps: [
+            firmware::check_random_device(),
+            firmware::pins(gpio::controller()),
+        ]
+        .into(),
         sessions: session::for_display(true),
         display: Some(display),
     };

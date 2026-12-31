@@ -32,8 +32,6 @@
 //!   large guest buffers (4096 bytes and up, including guest linear memory and
 //!   module source) land in PSRAM.
 
-extern crate alloc;
-
 use alloc::{boxed::Box, format};
 use core::panic::PanicInfo;
 
@@ -45,7 +43,12 @@ use drivers_espressif::peripherals::i2s;
 use drivers_espressif::peripherals::pwm::{self, EspPwm};
 #[cfg(feature = "speaker")]
 use drivers_espressif::speaker;
-use drivers_espressif::{random::RandomDevice, sd_card::SdCard};
+use drivers_espressif::{
+    random::RandomDevice,
+    real_time_clock::InternalRealTimeClock,
+    sd_card::SdCard,
+    wifi::{Hardware as Radio, Peripherals as StationPeripherals},
+};
 use drivers_shared::devices::SectorBlockDevice;
 #[cfg(any(feature = "speaker", feature = "i2s"))]
 use esp_hal::i2s::master::I2s;
@@ -61,12 +64,15 @@ use esp_hal::{
     psram::{FlashFreq, Psram, PsramConfig, PsramMode, SpiRamFreq},
     timer::systimer::SystemTimer,
 };
-use firmware::{Board, ExternalMemory, MemoryReport, OpenedSdCard, SdCardSlot, session};
+use firmware::{
+    Chip, Display, ExternalMemory, MemoryReport, OpenedSdCard, StoragePartition,
+    system::{Base, Device, Step},
+};
 
 #[cfg(feature = "boot-benchmark")]
 mod boot_benchmark;
-mod gpio;
-mod screen;
+pub mod gpio;
+pub mod screen;
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
@@ -110,8 +116,37 @@ fn initialize_heap() -> &'static drivers_espressif::memory::MemoryManager {
     unsafe { firmware::initialize_heap_from_slice(&mut *(&raw mut HEAP)) }
 }
 
-#[esp_hal::main]
-fn main() -> ! {
+/// What the product can declare. Each pin and controller of the chip has one owner.
+pub struct Hardware {
+    pub base: Base,
+    pub random: &'static RandomDevice,
+    pub memory: MemoryReport,
+    pub real_time_clock: &'static InternalRealTimeClock,
+    pub radio: Radio,
+    pub display: Option<Display>,
+    pub pwm: Device,
+    pub sd_card: Step,
+    #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+    pub wasm_runner: firmware::WasmRunner,
+    #[cfg(feature = "crash")]
+    pub crash_report: Step,
+    #[cfg(feature = "speaker")]
+    pub speaker: Step,
+    #[cfg(feature = "i2s")]
+    pub i2s: Step,
+    #[cfg(feature = "can")]
+    pub can: Device,
+    #[cfg(feature = "one_wire")]
+    pub one_wire: Device,
+    #[cfg(feature = "usb-human-interface")]
+    pub human_interface: Device,
+}
+
+/// The partition of the root file system.
+pub const STORAGE: StoragePartition = firmware::storage_partition!();
+
+/// Starts the clocks and the drivers.
+pub fn initialize() -> (Chip, Hardware) {
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CPU_CLOCK));
     #[cfg(not(all(xila_https_client, feature = "usb-human-interface")))]
     let heap = firmware::initialize_heap();
@@ -200,7 +235,6 @@ fn main() -> ! {
         &ledc,
     );
 
-    let real_time_clock = firmware::internal_real_time_clock(peripherals.RTC_TIMER);
     #[cfg(feature = "one_wire")]
     let one_wire = {
         use drivers_espressif::peripherals::one_wire::RmtBus;
@@ -269,16 +303,13 @@ fn main() -> ! {
 
     firmware::install_log_ring!(4096);
 
-    let board = Board {
-        #[cfg(feature = "crash")]
-        pending_crash,
-        name: "WT32-SC01 Plus",
+    let real_time_clock = firmware::internal_real_time_clock(peripherals.RTC_TIMER);
+    let random: &'static RandomDevice = Box::leak(Box::new(RandomDevice::new(
+        peripherals.RNG,
+        peripherals.ADC1,
+    )));
+    let chip = Chip {
         console,
-        flash: peripherals.FLASH,
-        storage: firmware::storage_partition!(),
-        random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
-        has_entropy_source: true,
-        check_random_device: true,
         memory: MemoryReport {
             internal_sram_size: 512 * 1024,
             external: Some(ExternalMemory {
@@ -287,51 +318,59 @@ fn main() -> ! {
                 registered,
             }),
         },
-        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
-        wasm_runner: firmware::WasmRunner::new(if registered {
-            firmware::wasm::LaunchOptions::with_limits(512 * 1024, 1280 * 1024, 128 * 1024, 4096)
-        } else {
-            firmware::WasmRunner::INTERNAL_LIMITS
-        }),
         memory_check: Some(check_memory),
-        system_check: Some(screen::log_report),
-        sd_card: Some(sd_card_slot(
-            peripherals.SDHOST,
-            peripherals.GPIO39,
-            peripherals.GPIO40,
-            peripherals.GPIO38,
-            peripherals.GPIO41,
-        )),
-        gpio: Some(gpio::controller()),
-        #[cfg(feature = "can")]
-        can: Some(firmware::can_controller(
-            peripherals.TWAI0,
-            peripherals.GPIO21,
-            peripherals.GPIO14,
-            cfg!(feature = "can-loopback"),
-        )),
-        #[cfg(feature = "one_wire")]
-        one_wire: Some(one_wire),
-        #[cfg(feature = "speaker")]
-        speaker,
-        #[cfg(feature = "i2s")]
-        i2s: Some(i2s),
-        #[cfg(feature = "usb-human-interface")]
-        human_interface: Some(usb_human_interface.controller),
-        pwm: Some(Box::leak(Box::new(
-            EspPwm::new(ledc, peripherals.GPIO11).expect("Failed to configure the PWM output"),
-        ))),
-        real_time_clock: Some(real_time_clock),
         #[cfg(feature = "watchdog")]
         watchdog: (
             drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
             // Leave 15 seconds of pass budget beyond the 30-second Wi-Fi startup watchdog.
             core::time::Duration::from_secs(60),
         ),
-        sessions: session::for_display(display.is_some()),
+    };
+    let hardware = Hardware {
+        #[cfg(feature = "crash")]
+        crash_report: firmware::crash_report(pending_crash, STORAGE),
+        base: firmware::base(peripherals.FLASH, STORAGE, random, real_time_clock),
+        memory: chip.memory,
+        random,
+        real_time_clock,
+        radio: Radio::Station(StationPeripherals {
+            radio: peripherals.WIFI,
+            scheduler_timer: peripherals.TIMG0,
+        }),
+        #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
+        wasm_runner: firmware::WasmRunner::new(if registered {
+            firmware::wasm::LaunchOptions::with_limits(512 * 1024, 1280 * 1024, 128 * 1024, 4096)
+        } else {
+            firmware::WasmRunner::INTERNAL_LIMITS
+        }),
+        sd_card: sd_card_slot(
+            peripherals.SDHOST,
+            peripherals.GPIO39,
+            peripherals.GPIO40,
+            peripherals.GPIO38,
+            peripherals.GPIO41,
+        ),
+        #[cfg(feature = "can")]
+        can: firmware::can(
+            peripherals.TWAI0,
+            peripherals.GPIO21,
+            peripherals.GPIO14,
+            cfg!(feature = "can-loopback"),
+        ),
+        #[cfg(feature = "one_wire")]
+        one_wire: firmware::one_wire(one_wire),
+        #[cfg(feature = "speaker")]
+        speaker: firmware::speaker(speaker),
+        #[cfg(feature = "i2s")]
+        i2s: firmware::i2s(i2s),
+        #[cfg(feature = "usb-human-interface")]
+        human_interface: firmware::human_interface(usb_human_interface.controller),
+        pwm: firmware::pwm(
+            EspPwm::new(ledc, peripherals.GPIO11).expect("Failed to configure the PWM output"),
+        ),
         display,
     };
-    firmware::run_with_station(board, peripherals.WIFI, peripherals.TIMG0)
+    (chip, hardware)
 }
 
 /// The microSD slot. The firmware opens the card at boot, once.
@@ -345,8 +384,8 @@ fn sd_card_slot(
     command: GPIO40<'static>,
     data0: GPIO38<'static>,
     chip_select: GPIO41<'static>,
-) -> SdCardSlot {
-    SdCardSlot::new(move || {
+) -> Step {
+    firmware::sd_card(move || {
         let card = SdCard::open_native(host, clock, command, data0, chip_select)
             .map_err(|error| format!("native SD mode, 1-bit bus: {error}"))?;
         let description = card.describe();

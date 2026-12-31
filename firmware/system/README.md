@@ -40,7 +40,8 @@ is only necessary for a part that Core compiles behind a feature: `graphics`,
 `network`, enable the feature with this name.
 
 A product must not test a Cargo feature that another feature enables in a dependency
-only. The crate that has the feature gives the list of its parts.
+only. The crate that has the feature gives the list of its parts, as
+`firmware::programs` does for the Espressif boards.
 
 ## Tasks
 
@@ -70,13 +71,14 @@ refuses its errors:
 `Plan::declared_paths` gives the paths of the devices and the programs. Compare them with
 a list in a test, so that a lost entry fails.
 
-The plan does not exist in a build for a board (`target_os = "none"`). A
-declaration that owns real peripherals has no host test.
+The plan does not exist in a build for a board (`target_os = "none"`). The declaration of
+an Espressif board owns real peripherals, so it has no host test. `tools/ci/image_files.py`
+checks its image.
 
 ## What the crate does not do
 
 It does not start the chip: the clocks, the heap, the console task and the watchdog
-come before `System::start`.
+come before `System::start`. For the Espressif boards, `firmware::start` does this.
 
 ## Design decisions
 
