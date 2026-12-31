@@ -544,4 +544,10 @@ mod tests {
             Err(Kind::Unsupported)
         );
     }
+
+    mod shared_contract {
+        use super::*;
+
+        file_system::implement_block_device_tests!(SectorBlockDevice::new(MemoryStorage::new(16)));
+    }
 }
