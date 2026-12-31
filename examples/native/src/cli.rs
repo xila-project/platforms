@@ -1,5 +1,6 @@
 use getargs_derive::GetArgs;
 use std::string::{String, ToString};
+use xila::{graphics::screenshot::SCREEN_SNAPSHOT_MAX_PIXELS, log};
 
 pub const MINIMUM_DISK_SIZE: u64 = (xila::file_system::mbr::Mbr::MINIMUM_START_BLOCK + 2)
     * xila::file_system::mbr::Mbr::SIZE as u64;
@@ -165,6 +166,97 @@ where
             .map(|(n, p)| ((*n).to_string(), (*p).to_string()))
             .collect(),
     })
+}
+
+/// Reads the command line and prepares the process: the signals, the terminal, the
+/// crash reports and the log. Ends the process if an option is not correct.
+pub fn initialize(_task_manager: &'static xila::task::Manager) -> Config {
+    #[cfg(all(feature = "profiling", target_os = "linux"))]
+    drivers_std::profiling::start_from_environment().expect("Failed to start profiling snapshots");
+    #[cfg(feature = "terminal-interrupt")]
+    drivers_std::console::INTERRUPT.initialize(_task_manager);
+    drivers_std::console::install_terminal_restore_hook();
+    crate::power::install_signal_handlers();
+    drivers_std::console::enable_escape_sequences();
+
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let config = match parse(arguments.iter().map(String::as_str)) {
+        Ok(config) => config,
+        Err(error) if error.is_help() || error.is_version() => {
+            println!("{error}");
+            // Returning from the task does not stop the native executor.
+            std::process::exit(0);
+        }
+        Err(error) => refuse(&format!(
+            "Invalid command-line arguments: {error}\nTry --help for usage."
+        )),
+    };
+    let area = usize::from(config.resolution.0.unsigned_abs())
+        * usize::from(config.resolution.1.unsigned_abs());
+    if config.interface == InterfaceMode::Graphical
+        && config.display_driver == DisplayDriver::Headless
+        && area > SCREEN_SNAPSHOT_MAX_PIXELS
+    {
+        refuse(&format!(
+            "Invalid headless display resolution: area exceeds the {SCREEN_SNAPSHOT_MAX_PIXELS} pixel limit."
+        ));
+    }
+    #[cfg(feature = "crash")]
+    config.install_crash_reports();
+
+    #[cfg(feature = "log-ring")]
+    crate::host::install_log_ring();
+    log::initialize(&drivers_std::log::Logger).unwrap();
+    // The network needs a TAP interface, which only Linux has (platforms#34).
+    if config.networking && !cfg!(target_os = "linux") {
+        log::information!(
+            "The network is available only on Linux for now. Xila starts without a network."
+        );
+    }
+    config
+}
+
+fn refuse(message: &str) -> ! {
+    eprintln!("{message}");
+    std::process::exit(2);
+}
+
+/// Shows only warnings from now on if a person can type on the terminal. The ring
+/// keeps the messages, and other programs that read the output get them.
+pub fn quiet_console() {
+    if cfg!(feature = "log-ring") && std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        log::set_console_level(log::LevelFilter::Warning);
+    }
+}
+
+#[cfg(feature = "crash")]
+impl Config {
+    /// The file that keeps a crash report until the next start.
+    pub fn pending_crash(&self) -> std::path::PathBuf {
+        drivers_std::crash::pending_path(
+            std::path::Path::new(&self.disk_path),
+            self.crash_file.as_deref().map(std::path::Path::new),
+        )
+    }
+
+    fn install_crash_reports(&self) {
+        let pending = self.pending_crash();
+        for path in [&self.disk_path, &self.seed_image] {
+            let path = std::path::Path::new(path);
+            let same = match (pending.canonicalize(), path.canonicalize()) {
+                (Ok(pending), Ok(path)) => pending == path,
+                _ => std::path::absolute(&pending).ok() == std::path::absolute(path).ok(),
+            };
+            if same {
+                refuse("The crash file must differ from the disk and seed image paths.");
+            }
+        }
+        match drivers_std::crash::install(&pending) {
+            // The reports stay on until the end of the process.
+            Ok(registration) => core::mem::forget(registration),
+            Err(error) => eprintln!("Failed to install crash reporting: {error}"),
+        }
+    }
 }
 
 #[cfg(test)]

@@ -3,6 +3,9 @@
 //! The pinned QEMU machine lacks the random register, so the board has no
 //! entropy source. It runs the developer-only native executable handler and
 //! checks at boot that the CPU can execute from its arena.
+extern crate alloc;
+
+use alloc::vec::Vec;
 use core::panic::PanicInfo;
 
 use drivers_espressif::random::RandomDevice;
@@ -38,8 +41,6 @@ fn main() -> ! {
         random_device: RandomDevice::from_entropy_source(|_| {
             Err(xila::io_error::Kind::DeviceUnavailable)
         }),
-        has_entropy_source: false,
-        check_random_device: false,
         memory: MemoryReport {
             internal_sram_size: 512 * 1024,
             external: None,
@@ -47,16 +48,15 @@ fn main() -> ! {
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner: firmware::WasmRunner::new(firmware::WasmRunner::INTERNAL_LIMITS),
         memory_check: Some(firmware::native::log_self_test),
-        system_check: None,
-        display: None,
-        sd_card: None,
-        real_time_clock: Some(real_time_clock),
+        real_time_clock,
         #[cfg(feature = "watchdog")]
         watchdog: (
             drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
             // Allow for the initial LittleFS format on emulated 4 MiB flash.
             core::time::Duration::from_secs(30),
         ),
+        devices: Vec::new(),
+        steps: [firmware::no_entropy_source()].into(),
         sessions: &[session::CONSOLE],
     })
 }

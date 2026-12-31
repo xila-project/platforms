@@ -263,6 +263,9 @@ jobs:
       - name: "Report | Asynchronous bodies with more than one copy"
         if: env.SIZE_REPORT
         run: mise run ci:copied-asynchronous-bodies ${{ env.BOARD }}
+      - name: "Validate | Devices and programs of the image"
+        if: env.SIZE_REPORT
+        run: mise run ci:image-files ${{ env.BOARD }}
       - name: "Validate | Stack frames"
         if: env.STACK_FRAMES
         run: mise run ci:stack-frames "$BOARD" --elf "$STACK_FRAMES"

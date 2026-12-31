@@ -365,9 +365,9 @@ description = "Test filesystem images, the startup application, the native disk 
 tools."github:nextest-rs/nextest" = "cargo-nextest-{{ vars.nextest_version }}"
 run = """
 set -eu
-cargo nextest run --locked -p xila-fs-image -p xila-prepare-applications -p xila-startup-application -p xila-wasm-example
+cargo nextest run --locked -p xila-fs-image -p xila-prepare-applications -p xila-startup-application -p xila-system -p xila-wasm-example
 cargo test --locked -p xila-fs-image -p xila-prepare-applications -p xila-startup-application --doc
-cargo clippy --locked -p xila-startup-application --all-targets -- -D warnings
+cargo clippy --locked -p xila-startup-application -p xila-system --all-targets -- -D warnings
 cargo nextest run --locked -p xila-native-example --test cli --test notifications --test startup_application --test storage --test wasm_task_metrics
 """
 

@@ -592,7 +592,7 @@ sessions run side by side, each with its own login: the graphical shell on the
 screen and the command-line shell on the USB console. The firmware mounts the
 WebAssembly runtime at `/applications/executables/wasm` with the WAMR classic
 interpreter by default (applications decision 0047). The pins come from
-Wireless-Tag's datasheet and are listed in `src/firmware/screen.rs`.
+Wireless-Tag's datasheet and are listed in `src/hardware/screen.rs`.
 
 **Font glyphs.** The default `latin-glyphs` feature adds the French, German,
 Spanish, Italian, Portuguese and Polish alphabets to the fonts, so that file

@@ -44,11 +44,12 @@ peripherals = { workspace = true, features = ["real-time-clock"] }
 esp-bootloader-esp-idf = { version = "0.7", default-features = false }
 esp-hal = { version = "=1.3.0", features = ["unstable"] }
 miniserde = { workspace = true, default-features = false, optional = true }
-startup_application = { package = "xila-startup-application", path = "../startup_application" }
+system = { package = "xila-system", path = "../system", features = [
+  "time-zone",
+] }
 xila = { workspace = true, default-features = false, features = [
   "task_metrics",
   "time_services",
-  "time_zone",
 ] }
 graphical_shell = { workspace = true, optional = true }
 # Native applications for boards with a screen.
@@ -90,7 +91,7 @@ default = ["shell"]
 # The installer must also install the services of a package. It does so only if
 # `package-installer` is on.
 services = [
-  "xila/services",
+  "system/services",
   "drivers_espressif/service-guard",
   "package?/package-services",
 ]
@@ -112,7 +113,7 @@ account-commands = ["command_line_shell/account-commands"]
 # The board crate chooses the size of the ring with `install_log_ring!`. With
 # `services`, their messages go to the log.
 log-ring = [
-  "drivers_shared/log-ring",
+  "system/log-ring",
   "command_line_shell/log-command",
   "xila/services_log",
 ]
@@ -124,7 +125,7 @@ crash = [
 ]
 analog-input = ["drivers_espressif/adc", "drivers_peripherals/adc"]
 # The GPIO device nodes `/devices/gpio/pin<number>`. A board that exposes pins
-# enables it and sets `Board::gpio`.
+# enables it and calls `firmware::pins`.
 gpio = ["drivers_espressif/gpio"]
 can = ["drivers_espressif/can", "drivers_peripherals/can"]
 # Single-value DAC output on boards that reserve a compatible pin.
@@ -157,13 +158,13 @@ graphics = [
   "wasm-graphics",
 ]
 # Run applications on the display and restore its saved appearance.
-graphical-runtime = ["display"]
+graphical-runtime = ["display", "system/graphics"]
 activity = ["graphical-runtime", "dep:activity"]
 # A dialog on the desk when a started application fails (applications#533).
 application-failures = ["graphical_shell?/application-failures"]
 # Rename, delete, copy and move in File Manager (applications#530).
 file-actions = ["file_manager?/file-actions"]
-boot-splash = ["graphical-runtime", "xila/bootsplash"]
+boot-splash = ["graphical-runtime", "system/boot-splash"]
 file-manager = ["graphical-runtime", "dep:file_manager"]
 graphical-shell = ["graphical-runtime", "dep:graphical_shell"]
 settings = ["graphical-runtime", "dep:settings"]
@@ -232,12 +233,11 @@ neural-network-language-model = [
 wifi = [
   "drivers_espressif/wifi",
   "command_line_shell/network",
-  "drivers_shared/network",
-  "xila/network",
+  "system/network",
 ]
 # Answer multicast DNS queries for `<host name>.local` on the Wi-Fi interface
 # (xila-project/platforms#382, Core decision 0349). Off by default.
-multicast-dns = ["wifi", "xila/multicast_dns"]
+multicast-dns = ["wifi", "system/multicast-dns"]
 # SSH server and its `secure_shell` command. Off by default. An administrator then
 # starts it with `sudo secure_shell enable`.
 secure-shell-server = [
@@ -253,11 +253,11 @@ secure-shell-post-quantum-key-exchange = [
 ]
 improv = ["wifi", "drivers_espressif/improv"]
 wifi-command = ["wifi", "command_line_shell/wifi-command"]
-transport_layer_security = ["wifi", "drivers_shared/transport_layer_security"]
-tcp_client_device = ["wifi", "xila/tcp_client_device"]
+transport_layer_security = ["wifi", "system/transport_layer_security"]
+tcp_client_device = ["wifi", "system/tcp_client_device"]
 # The MQTT client device at `/devices/network/mqtt_client` (core#1258). It
 # connects over TLS when `transport_layer_security` is on as well.
-mqtt = ["wifi", "xila/mqtt"]
+mqtt = ["wifi", "system/mqtt"]
 # Operating system watchdog over the `TIMG1` main watchdog timer: resets the
 # board when an executor stalls, and mounts `/devices/watchdog`.
 watchdog = ["drivers_espressif/watchdog", "drivers_peripherals/watchdog"]

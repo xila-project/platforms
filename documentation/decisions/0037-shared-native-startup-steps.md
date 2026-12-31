@@ -1,6 +1,6 @@
 # 0037. Share the startup steps of the two native binaries
 
-- Status: Accepted
+- Status: Superseded by [0127](0127-start-a-product-from-its-declaration.md)
 - Date: 2026-11-29
 - Source: Recorded (https://github.com/xila-project/platforms/pull/270)
 - Crates: `xila-native-example`

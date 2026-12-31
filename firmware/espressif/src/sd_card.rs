@@ -17,8 +17,9 @@
 #[cfg(feature = "storage-format")]
 use alloc::borrow::ToOwned;
 use alloc::{boxed::Box, string::String, vec};
-use core::{future::Future, pin::Pin, time::Duration};
+use core::time::Duration;
 
+use system::{Stage, Step};
 use xila::io_error::Kind;
 use xila::{
     file_system::{AccessFlags, CreateFlags, Flags, Permissions},
@@ -71,35 +72,20 @@ impl OpenedSdCard {
     }
 }
 
-/// How the firmware opens the card of a board.
-pub(super) type Opener = Box<dyn FnOnce() -> Result<OpenedSdCard, String> + Send>;
+/// How the firmware opens the card of a board. It runs once, at boot, and returns the
+/// reason as text when no card answers.
+type Opener = Box<dyn FnOnce() -> Result<OpenedSdCard, String> + Send>;
 
-/// How the firmware probes, exposes, and mounts the card.
-/// Stored as a function pointer so boards with `sd_card: None` do not link `start`.
-type Starter = fn(
-    Opener,
-    &'static VirtualFileSystem,
-    task::TaskIdentifier,
-    &'static time::Manager<'static>,
-) -> Pin<Box<dyn Future<Output = ()>>>;
-
-/// The microSD slot of a board, not yet probed.
-pub struct SdCardSlot {
-    pub(super) opener: Opener,
-    pub(super) start: Starter,
-}
-
-impl SdCardSlot {
-    /// `open` initializes the card. It runs once, at boot, and returns the
-    /// reason as text when no card answers.
-    pub fn new(open: impl FnOnce() -> Result<OpenedSdCard, String> + Send + 'static) -> Self {
-        Self {
-            opener: Box::new(open),
-            start: |opener, virtual_file_system, task, time_manager| {
-                Box::pin(start(opener, virtual_file_system, task, time_manager))
-            },
-        }
-    }
+/// The microSD slot of a board, which `open` probes.
+pub fn sd_card(open: impl FnOnce() -> Result<OpenedSdCard, String> + Send + 'static) -> Step {
+    Step::new(Stage::Devices, "SD card", |start| {
+        mount(
+            Box::new(open),
+            start.virtual_file_system,
+            start.task,
+            start.time_manager,
+        )
+    })
 }
 
 /// Remove a test request before acting on it.
@@ -134,7 +120,7 @@ async fn take_test_request(
 
 /// Probes the slot and, with a card, exposes and mounts it. Logs one line when
 /// there is no card.
-pub(super) async fn start(
+async fn mount(
     opener: Opener,
     virtual_file_system: &'static VirtualFileSystem,
     task: task::TaskIdentifier,

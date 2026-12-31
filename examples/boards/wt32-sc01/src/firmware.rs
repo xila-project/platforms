@@ -8,8 +8,6 @@ use alloc::string::String;
 use core::{cell::RefCell, mem::MaybeUninit, panic::PanicInfo};
 
 use critical_section::Mutex;
-
-use alloc::boxed::Box;
 #[cfg(feature = "dac")]
 use drivers_espressif::peripherals::dac::EspDac;
 use drivers_espressif::peripherals::pwm::{self, EspPwm};
@@ -20,7 +18,10 @@ use esp_hal::{
     timer::timg::TimerGroup,
     uart::{Config as UartConfiguration, Uart},
 };
-use firmware::{Board, ExternalMemory, MemoryReport, session};
+use firmware::{
+    Board, ExternalMemory, MemoryReport, session,
+    system::{Stage, Step},
+};
 use static_cell::StaticCell;
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -165,8 +166,6 @@ fn main() -> ! {
         flash: peripherals.FLASH,
         storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1, peripherals.I2S0),
-        has_entropy_source: true,
-        check_random_device: true,
         memory: MemoryReport {
             internal_sram_size: 520 * 1024,
             external,
@@ -180,24 +179,7 @@ fn main() -> ! {
             },
         ),
         memory_check: Some(check_external_memory),
-        system_check: Some(log_screen_report),
-        sd_card: None,
-        gpio: Some(gpio::controller()),
-        #[cfg(feature = "can")]
-        can: Some(firmware::can_controller(
-            peripherals.TWAI0,
-            peripherals.GPIO26,
-            peripherals.GPIO25,
-            cfg!(feature = "can-loopback"),
-        )),
-        #[cfg(feature = "dac")]
-        dac: Some(dac),
-        pwm: Some(Box::leak(Box::new(
-            EspPwm::new(ledc, peripherals.GPIO33).expect("Failed to configure the PWM output"),
-        ))),
-        #[cfg(feature = "one_wire")]
-        one_wire: Some(one_wire),
-        real_time_clock: Some(real_time_clock),
+        real_time_clock,
         #[cfg(feature = "watchdog")]
         watchdog: (
             executor_watchdog,
@@ -206,6 +188,29 @@ fn main() -> ! {
             // allow for synchronous flash operations on this board.
             core::time::Duration::from_secs(if cfg!(feature = "wifi") { 60 } else { 30 }),
         ),
+        devices: [
+            #[cfg(feature = "one_wire")]
+            firmware::one_wire(one_wire),
+            #[cfg(feature = "can")]
+            firmware::can(
+                peripherals.TWAI0,
+                peripherals.GPIO26,
+                peripherals.GPIO25,
+                cfg!(feature = "can-loopback"),
+            ),
+            #[cfg(feature = "dac")]
+            firmware::analog_output(dac),
+            firmware::pwm(
+                EspPwm::new(ledc, peripherals.GPIO33).expect("Failed to configure the PWM output"),
+            ),
+        ]
+        .into(),
+        steps: [
+            firmware::check_random_device(),
+            firmware::pins(gpio::controller()),
+            Step::new(Stage::Programs, "screen", async |_| log_screen_report()),
+        ]
+        .into(),
         sessions: session::for_display(display.is_some()),
         display,
     };

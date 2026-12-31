@@ -43,7 +43,7 @@ draft waits for platforms#246.
 | 0020 |  Espressif QEMU fork as the CI emulator | Accepted | 2026-11-19 |
 | 0021 |  portable-atomic on chips without compare-and-swap | Accepted | 2026-11-19 |
 | 0022 |  Pointer drivers queue events so short taps are not lost | Accepted | 2026-11-20 |
-| 0023 |  One shared Espressif firmware crate and one crate per board | Accepted (WT32-SC01 Plus layout superseded by 0073, HTTPS section superseded by 0079) | 2026-11-22 |
+| 0023 |  One shared Espressif firmware crate and one crate per board | Accepted (WT32-SC01 Plus layout superseded by 0073, HTTPS section superseded by 0079, parts superseded by 0127) | 2026-11-22 |
 | 0024 |  Browser draw buffer: one bounded row tile | Accepted | 2026-11-22 |
 | 0025 |  Executable memory for native executables per target | Accepted | 2026-11-22 |
 | 0026 |  Host file system entry operations act on pinned directory handles | Accepted | 2026-11-22 |
@@ -56,7 +56,7 @@ draft waits for platforms#246.
 | 0034 |  Wasm memory growth allowance is set per board | Superseded by 0043 | 2026-11-27 |
 | 0035 |  mold linker for host Linux builds | Accepted | 2026-11-28 |
 | 0036 |  Board crates declare the exposed and withheld GPIO pins                         | Accepted | 2026-11-24 |
-| 0037 |  Share the startup steps of the two native binaries                              | Accepted | 2026-11-29 |
+| 0037 |  Share the startup steps of the two native binaries                              | Superseded by 0127 | 2026-11-29 |
 | 0038 | Make the Nano 33 BLE crash report optional | Accepted | 2026-11-29 |
 | 0039 | nanoflash owns board layouts and flashing | Accepted (WT32-SC01 Plus bootloader superseded by 0073, generic ESP32-S3, ESP32-C3 and ESP32-C6 bootloaders by 0110, generic ESP32 bootloader by 0116) | 2026-11-30 |
 | 0040 | Task and executor activity metrics in platform examples | Accepted | 2026-12-02 |
@@ -121,7 +121,7 @@ draft waits for platforms#246.
 | [0101](0101-retry-an-interrupted-wifi-startup-one-time.md) | Retry an interrupted Wi-Fi startup one time | Accepted (markers superseded by 0122) | 2026-12-25 |
 | [0102](0102-demonstrate-the-services-on-a-computer-without-root.md) | Demonstrate the services on a computer without root | Accepted | 2026-12-25 |
 | [0103](0103-run-the-desktop-program-on-windows-and-macos.md) | Run the desktop program on Windows and macOS | Accepted | 2026-12-25 |
-| [0104](0104-share-the-startup-of-the-cortex-m-boards.md) | Share the startup steps of the headless Cortex-M boards | Accepted | 2026-12-25 |
+| [0104](0104-share-the-startup-of-the-cortex-m-boards.md) | Share the startup steps of the headless Cortex-M boards | Accepted (parts superseded by 0127) | 2026-12-25 |
 | [0105](0105-one-nano-33-ble-flash-layout.md) | One Nano 33 BLE flash layout with 512 KiB of firmware | Accepted (supersedes part of 0015) | 2026-12-26 |
 | [0106](0106-wifi-profile-without-address.md) | Keep the Wi-Fi profile in a versioned JSON file without an address | Accepted | 2026-12-26 |
 | [0110](0110-64-kib-bootloader-region-on-the-generic-boards.md) | Give the generic ESP32-S3, ESP32-C6 and ESP32-C3 boards a 64 KiB bootloader region | Accepted | 2026-12-26 |
@@ -141,3 +141,4 @@ draft waits for platforms#246.
 | [0124](0124-keep-the-wifi-log-strings-out-of-the-image.md) | Keep the strings of the Wi-Fi driver log out of the image | Accepted | 2026-12-30 |
 | [0125](0125-run-programs-with-their-own-stack-without-the-stack-pointer-check.md) | Run programs with their own stack without the stack pointer check of the radio scheduler | Accepted | 2026-12-30 |
 | [0126](0126-put-python-in-the-images-of-the-wt32-sc01-plus.md) | Put Python in the images of the WT32-SC01 Plus | Accepted | 2026-12-31 |
+| [0127](0127-start-a-product-from-its-declaration.md) | Start a product from its declaration | Accepted (supersedes 0037 and parts of 0023 and 0104) | 2026-12-31 |

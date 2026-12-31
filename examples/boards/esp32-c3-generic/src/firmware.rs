@@ -4,6 +4,9 @@
 //! ESP32-C3-DevKitM-1, the ESP32-C3-DevKitC-02 and on boards with the same
 //! module and a USB-to-UART bridge on UART0.
 
+extern crate alloc;
+
+use alloc::vec::Vec;
 use core::panic::PanicInfo;
 
 use drivers_espressif::random::RandomDevice;
@@ -39,23 +42,20 @@ fn main() -> ! {
         flash: peripherals.FLASH,
         storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
-        has_entropy_source: true,
-        check_random_device: true,
         memory: MemoryReport {
             internal_sram_size: 400 * 1024,
             external: None,
         },
         memory_check: None,
-        system_check: None,
-        display: None,
-        sd_card: None,
-        real_time_clock: Some(real_time_clock),
+        real_time_clock,
         #[cfg(feature = "watchdog")]
         watchdog: (
             drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
             // Allow time for Wi-Fi startup as well as a fresh LittleFS format.
             core::time::Duration::from_secs(60),
         ),
+        devices: Vec::new(),
+        steps: [firmware::check_random_device()].into(),
         sessions: &[session::CONSOLE],
     };
     #[cfg(feature = "wifi")]

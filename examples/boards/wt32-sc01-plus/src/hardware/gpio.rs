@@ -92,6 +92,6 @@ const EXPOSED_MASK: u64 = pins_mask(&EXPOSED)
 static CONTROLLER: Gpio = unsafe { Gpio::new(LINES, !EXPOSED_MASK | ONE_WIRE_PINS) };
 
 /// The controller of the Extended IO pins.
-pub(super) fn controller() -> &'static Gpio {
+pub(crate) fn controller() -> &'static Gpio {
     &CONTROLLER
 }

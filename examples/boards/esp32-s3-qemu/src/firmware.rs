@@ -1,6 +1,9 @@
 //! Espressif QEMU's ESP32-S3 machine: 4 MB of flash, the console on UART0 and
 //! the emulator's virtual RGB panel, which renders one test frame at boot.
 
+extern crate alloc;
+
+use alloc::vec::Vec;
 use core::panic::PanicInfo;
 
 use drivers_espressif::random::RandomDevice;
@@ -8,7 +11,10 @@ use esp_hal::{
     timer::systimer::SystemTimer,
     uart::{Config as UartConfiguration, Uart},
 };
-use firmware::{Board, MemoryReport, session};
+use firmware::{
+    Board, MemoryReport, session,
+    system::{Stage, Step},
+};
 
 mod display;
 
@@ -56,9 +62,6 @@ fn main() -> ! {
         flash: peripherals.FLASH,
         storage: firmware::storage_partition!(),
         random_device: RandomDevice::new(peripherals.RNG, peripherals.ADC1),
-        has_entropy_source: true,
-        // The smoke test checks that the device returns changing values.
-        check_random_device: true,
         memory: MemoryReport {
             internal_sram_size: 512 * 1024,
             external: None,
@@ -71,16 +74,19 @@ fn main() -> ! {
             1024,
         )),
         memory_check: Some(firmware::native::log_self_test),
-        system_check: Some(display::render),
-        display: None,
-        sd_card: None,
-        real_time_clock: Some(real_time_clock),
+        real_time_clock,
         #[cfg(feature = "watchdog")]
         watchdog: (
             drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
             // Allow for the initial LittleFS format and graphical startup on emulated flash.
             core::time::Duration::from_secs(30),
         ),
+        devices: Vec::new(),
+        steps: [
+            firmware::check_random_device(),
+            Step::new(Stage::Programs, "screen", async |_| display::render()),
+        ]
+        .into(),
         sessions: &[session::CONSOLE],
     };
     firmware::run_with_wifi(board, drivers_espressif::wifi::Hardware::Unavailable)

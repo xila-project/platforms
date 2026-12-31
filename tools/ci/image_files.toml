@@ -1,0 +1,103 @@
+# The devices and the programs that the firmware of each board must have, as the types of
+# `image_files.py`. The features are the ones of the board build in `boards.yml`.
+
+[[group]]
+boards = [
+  "wt32-sc01-plus",
+  "wt32-sc01",
+  "esp32-2432s028r",
+  "esp32-s3-generic",
+  "esp32-c6-generic",
+  "esp32-generic",
+  "esp32-c3-generic",
+  "esp32-p4-function-ev-board",
+  "esp32-c3-qemu",
+]
+types = [
+  "command_line_shell::ShellExecutable",
+  "drivers_core::HashDevice",
+  "drivers_core::LogDevice",
+  "drivers_core::NullDevice",
+  "drivers_espressif::RandomDevice",
+  "drivers_espressif::StandardOutputDevice",
+  "drivers_peripherals::PowerHandle",
+  "drivers_peripherals::RealTimeClockHandle",
+  "drivers_shared::UnsynchronizedTimeDevice",
+]
+
+[[group]]
+boards = [
+  "wt32-sc01-plus",
+  "wt32-sc01",
+  "esp32-2432s028r",
+  "esp32-s3-generic",
+  "esp32-c6-generic",
+  "esp32-generic",
+  "esp32-c3-generic",
+  "esp32-c3-qemu",
+]
+types = ["drivers_peripherals::WatchdogHandle"]
+
+[[group]]
+boards = [
+  "wt32-sc01-plus",
+  "wt32-sc01",
+  "esp32-2432s028r",
+  "esp32-s3-generic",
+  "esp32-c6-generic",
+  "esp32-generic",
+]
+types = ["package::PackageExecutable", "wasm::WasmExecutable"]
+
+[[group]]
+boards = [
+  "wt32-sc01-plus",
+  "wt32-sc01",
+  "esp32-s3-generic",
+  "esp32-c6-generic",
+  "esp32-generic",
+]
+types = ["transfer_application::TransferExecutable"]
+
+[[group]]
+boards = ["wt32-sc01-plus", "wt32-sc01", "esp32-2432s028r"]
+types = [
+  "activity::ActivityExecutable",
+  "drivers_peripherals::GpioHandle",
+  "drivers_shared::BacklightScreenDevice",
+  "drivers_shared::MipidsiScreenDevice",
+  "file_manager::FileManagerExecutable",
+  "firmware_espressif::TouchInputDevice",
+  "graphical_shell::Capture",
+  "graphical_shell::ShellExecutable",
+  "settings::SettingsExecutable",
+  "terminal::TerminalExecutable",
+]
+
+[[group]]
+boards = ["wt32-sc01-plus", "esp32-s3-generic", "esp32-c3-generic"]
+types = [
+  "drivers_espressif::StationControl",
+  "drivers_shared::HttpDevice",
+  "network::NetworkDevice",
+]
+
+[[group]]
+boards = ["wt32-sc01-plus", "wt32-sc01"]
+types = [
+  "drivers_neural_network::LoaderDevice",
+  "drivers_peripherals::PwmHandle",
+  "drivers_shared::BackendInformationDevice",
+  "graphical_shell::NotificationDevice",
+]
+
+[[group]]
+boards = ["wt32-sc01-plus"]
+types = [
+  "drivers_espressif::Playback",
+  "drivers_shared::SectorBlockDevice",
+  "format::FormatExecutable",
+  "python::PythonExecutable",
+  "python_application::PythonApplicationExecutable",
+  "secure_shell_server::SecureShellExecutable",
+]

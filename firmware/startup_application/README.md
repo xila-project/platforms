@@ -122,3 +122,4 @@ Design decisions that concern this crate:
 - [0013.  CI and releases run only locked or tagged revisions](../../documentation/decisions/0013-locked-revisions-in-ci.md)
 - [0030.  Boot directly into one startup application](../../documentation/decisions/0030-startup-application.md)
 - [0035.  mold linker for host Linux builds](../../documentation/decisions/0035-mold-linker.md)
+- [0127. Start a product from its declaration](../../documentation/decisions/0127-start-a-product-from-its-declaration.md)

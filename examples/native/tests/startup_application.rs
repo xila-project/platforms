@@ -82,3 +82,32 @@ fn the_startup_application_replaces_the_graphical_shell() {
             .contains("Startup application /applications/executables/settings"),
     );
 }
+
+#[test]
+fn the_graphical_shell_starts_if_the_startup_application_is_missing() {
+    let directory = support::TempDirectory::new("xila-native-startup-missing");
+    seed(
+        &directory.0.join("seed.img"),
+        r#"{"command": "/applications/executables/missing", "user": "root"}"#,
+    );
+    let mut runtime = support::graphical::start(&directory);
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !runtime
+        .request(&json!({"op": "diagnostics"}))
+        .is_some_and(|response| {
+            response["result"]["tasks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|task| task["name"] == "graphical_shell")
+        })
+    {
+        assert!(
+            runtime.is_running() && Instant::now() < deadline,
+            "The graphical shell did not start: {}",
+            runtime.log(),
+        );
+        thread::sleep(Duration::from_millis(100));
+    }
+}

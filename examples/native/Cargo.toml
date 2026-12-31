@@ -59,6 +59,14 @@ drivers_shared = { workspace = true, features = ["root-file-system"] }
 drivers_native = { workspace = true }
 drivers_headless = { workspace = true }
 startup_application = { package = "xila-startup-application", path = "../../firmware/startup_application" }
+system = { package = "xila-system", path = "../../firmware/system", features = [
+  "boot-splash",
+  "mqtt",
+  "multicast-dns",
+  "services",
+  "tcp_client_device",
+  "time-zone",
+] }
 secure_shell_server = { workspace = true, optional = true }
 transfer_application = { workspace = true, optional = true }
 audio = { workspace = true, optional = true }
@@ -81,7 +89,7 @@ terminal-interrupt = [
 # Recent log lines in RAM (64 KiB), `/devices/log`, the `log` command and the
 # messages of the packaged services in the log.
 log-ring = [
-  "drivers_shared/log-ring",
+  "system/log-ring",
   "command_line_shell/log-command",
   "xila/services_log",
 ]
@@ -107,7 +115,7 @@ default = [
   "transport_layer_security",
   "virtual-gpio",
 ]
-transport_layer_security = ["drivers_shared/transport_layer_security"]
+transport_layer_security = ["system/transport_layer_security"]
 # Opt-in WAMR classic engine for comparison builds (applications#403). The
 # default engine stays Wasmi: the `wasm` dependency above enables
 # `engine_wasmi`, and the host tests (tests/wasm_task_metrics.rs) drive the

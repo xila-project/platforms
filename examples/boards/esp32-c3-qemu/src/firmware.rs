@@ -1,5 +1,8 @@
 //! ESP32-C3 firmware for Espressif QEMU.
 
+extern crate alloc;
+
+use alloc::vec::Vec;
 use core::panic::PanicInfo;
 
 use drivers_espressif::random::RandomDevice;
@@ -43,23 +46,20 @@ fn main() -> ! {
         random_device: RandomDevice::from_entropy_source(|_| {
             Err(xila::io_error::Kind::DeviceUnavailable)
         }),
-        has_entropy_source: false,
-        check_random_device: false,
         memory: MemoryReport {
             internal_sram_size: 400 * 1024,
             external: None,
         },
         memory_check: None,
-        system_check: None,
-        display: None,
-        sd_card: None,
-        real_time_clock: Some(real_time_clock),
+        real_time_clock,
         #[cfg(feature = "watchdog")]
         watchdog: (
             drivers_espressif::watchdog::TimerGroupWatchdog::new(peripherals.TIMG1),
             // Allow for the initial LittleFS format on emulated 4 MiB flash.
             core::time::Duration::from_secs(30),
         ),
+        devices: Vec::new(),
+        steps: [firmware::no_entropy_source()].into(),
         sessions: &[session::CONSOLE],
     })
 }

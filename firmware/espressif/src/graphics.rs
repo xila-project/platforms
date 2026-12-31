@@ -16,6 +16,7 @@ use drivers_shared::devices::{
     touch::TouchSensor,
 };
 use esp_hal::time::Instant;
+use system::Start;
 use xila::io_error::{Kind, Result};
 use xila::{
     file_system::{self, DirectBaseOperations, DirectCharacterDevice, MountOperations, Size},
@@ -28,7 +29,7 @@ use xila::{
     },
     log,
     shared::TryMutex,
-    task, time,
+    task,
 };
 
 use crate::{AsynchronousFlush, Display};
@@ -249,13 +250,10 @@ impl<T: TouchSensor + Send> DirectBaseOperations for TouchInputDevice<T> {
 impl<T: TouchSensor + Send> MountOperations for TouchInputDevice<T> {}
 impl<T: TouchSensor + Send> DirectCharacterDevice for TouchInputDevice<T> {}
 
-/// Starts the graphics manager on the board's screen and spawns its loop.
-pub(crate) async fn start(
-    task_manager: &'static task::Manager,
-    task: task::TaskIdentifier,
-    time_manager: &'static time::Manager<'static>,
-    display: Display,
-) -> &'static graphics::Manager {
+/// Starts the graphics manager on the board's screen and spawns its loop. Without a
+/// screen that answers, the board has no graphics.
+pub async fn start(start: Start, display: Option<Display>) -> Option<&'static graphics::Manager> {
+    let display = display?;
     let inputs: Vec<(&'static dyn DirectCharacterDevice, InputKind)> = display
         .pointer
         .map(|pointer| (pointer, InputKind::Pointer))
@@ -267,7 +265,7 @@ pub(crate) async fn start(
     // fastest when the board asks for it.
     heap.set_internal_only(display.internal_draw_buffers);
     let manager = graphics::initialize_with_input_devices(
-        time_manager,
+        start.time_manager,
         display.screen,
         &inputs,
         display.draw_buffer_pixels,
@@ -380,13 +378,14 @@ pub(crate) async fn start(
         },
     );
 
-    task_manager
-        .spawn(task, "Graphics", None, |_| {
+    start
+        .task_manager
+        .spawn(start.task, "Graphics", None, |_| {
             manager.r#loop(task::Manager::sleep)
         })
         .await
         .expect("Failed to spawn the graphics loop");
-    manager
+    Some(manager)
 }
 
 /// Shows a touch target on boards that enable only display support.

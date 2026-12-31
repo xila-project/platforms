@@ -349,6 +349,11 @@ description = "List the asynchronous bodies that a board firmware ELF holds more
 tools.uv = "{{ vars.uv_version }}"
 run = "tools/dev/uv_run.sh python tools/ci/copied_asynchronous_bodies.py"
 
+[tasks."ci:image-files"]
+description = "Fail when the firmware ELF of a board has lost a device or a program of image_files.toml (arguments: BOARD)"
+tools.uv = "{{ vars.uv_version }}"
+run = "tools/dev/uv_run.sh python tools/ci/image_files.py"
+
 [tasks."ci:stack-frames"]
 description = "Fail when a function of an ESP32 or ESP32-S3 board firmware ELF has a stack frame above the limit (arguments: BOARD)"
 tools.uv = "{{ vars.uv_version }}"

@@ -133,9 +133,8 @@ minutes restarts it without end. The console is usable in each period.
 
 ## Other features
 
-`gpio` mounts the GPIO device nodes of `Board::gpio` at
-`/devices/gpio/pin<number>`. Without it, `Board` has no `gpio` field and the
-firmware has no GPIO code. The WT32-SC01 and WT32-SC01 Plus enable it.
+`gpio` adds `firmware::pins`, the step that mounts the GPIO device nodes of a board at
+`/devices/gpio/pin<number>`. Without it, the firmware has no GPIO code. The WT32-SC01 and WT32-SC01 Plus enable it.
 
 `network-settings` includes the Network tab when `settings` is enabled.
 Enable it on boards that provide network interfaces. The WT32-SC01 Plus
@@ -350,6 +349,7 @@ entry when the report says that no frame matches it.
 - [0087. Restart the Espressif boards by software after a panic](../../documentation/decisions/0087-restart-espressif-boards-after-a-panic.md)
 - [0095. Guard packaged services after a reset](../../documentation/decisions/0095-guard-packaged-services-after-a-reset.md)
 - [0104. Share the startup steps of the headless Cortex-M boards](../../documentation/decisions/0104-share-the-startup-of-the-cortex-m-boards.md)
+- [0127. Start a product from its declaration](../../documentation/decisions/0127-start-a-product-from-its-declaration.md)
 - [0123. Run the performance code of Wi-Fi from the flash](../../documentation/decisions/0123-run-the-wifi-performance-code-from-the-flash.md)
 - [0124. Keep the strings of the Wi-Fi driver log out of the image](../../documentation/decisions/0124-keep-the-wifi-log-strings-out-of-the-image.md)
 

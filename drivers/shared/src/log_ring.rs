@@ -14,7 +14,8 @@
 
 use core::time::Duration;
 
-pub use drivers_core::log::mount;
+pub use device::log::LOG_PATH;
+pub use drivers_core::log::{LogDevice, mount};
 pub use log::ring::RingBuffer;
 
 /// Keeps the log lines in `ring`. A second call has no effect.

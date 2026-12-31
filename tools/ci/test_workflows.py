@@ -670,39 +670,34 @@ class PlatformWorkflowPolicy(unittest.TestCase):
             assert_setup(env)
 
     def test_packaged_services_start_after_the_runtime_task_snapshot(self):
-        firmware = read('firmware/espressif/src/lib.rs')
-        self.assertLess(firmware.index('service_guard::allow_start('),
-                        firmware.index('xila::services::start(context, task)'))
-
-        def body(signature):
-            text = firmware[firmware.index(signature):]
-            return text[:text.index('\n}\n')]
-
-        call = 'start_packaged_services(executable_context, task)'
-        start_system = body('async fn start_system(')
-        snapshot = start_system.index('task_manager.get_children(task)')
-        start = start_system.index(call)
-        standard_devices = read('drivers/shared/src/standard_devices.rs')
-        self.assertIn('"/devices/standard_io/null"', standard_devices)
-        self.assertLess(start_system.index('mount_standard_devices('), snapshot)
-        self.assertLess(snapshot, start)
-        self.assertLess(start, start_system.index('session::spawn('))
-        # The late start is in the task that first waits for `start_system`.
-        start_task = body('async fn start(')
-        self.assertLess(start_task.index('start_system(task_manager, task)).await'),
-                        start_task.index(call))
-        # No other place takes the snapshot or starts the services.
-        self.assertEqual(firmware.count('get_children('), 1)
-        self.assertEqual(firmware.count(call), 2)
+        parts = read('firmware/espressif/src/parts.rs')
+        self.assertLess(parts.index('service_guard::allow_start('),
+                        parts.index('xila::services::start(context, task)'))
+        # A shutdown does not stop the tasks of the snapshot. The packaged
+        # services stop, and the services of the system continue.
+        start = read('firmware/system/src/start.rs')
+        steps = [
+            'boxed(|| base(',
+            'run_before(Order::Services)',
+            'task_manager.get_children(task)',
+            'run_before(Order::Sessions)',
+            'session.run(',
+        ]
+        positions = [start.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(start.count('get_children('), 1)
+        order = read('firmware/system/src/entry.rs')
+        self.assertLess(order.index('    SystemServices,'), order.index('    Services,'))
+        packaged = parts[parts.index('fn packaged_services('):]
+        self.assertNotIn('during_shutdown', packaged[:packaged.index('\n}\n')])
 
     def test_a_stable_run_clears_the_service_start_count(self):
-        firmware = read('firmware/espressif/src/lib.rs')
-        loop = firmware[firmware.index('while xila::lifecycle::SYSTEM.is_running()'):]
-        stable = loop.index('>= SERVICE_STABLE_TIME')
-        clear = loop.index('service_guard::clear()')
+        parts = read('firmware/espressif/src/parts.rs')
+        stable = parts.index('SERVICE_STABLE_TIME).await')
+        clear = parts.index('service_guard::clear()')
         self.assertLess(stable, clear)
         # Skipped services start after the count is clear.
-        self.assertLess(clear, loop.index('start_packaged_services('))
+        self.assertLess(clear, parts.index('start_packaged_services(', clear))
 
     def test_an_orderly_restart_clears_the_service_start_count(self):
         power = read('drivers/espressif/src/power.rs')
@@ -822,7 +817,8 @@ class PlatformWorkflowPolicy(unittest.TestCase):
         # The build replaces the files that these steps read.
         self.assertLess(position('release:elf'), build)
         self.assertLess(position('release:inventory'), build)
-        for report in ('ci:size-report', 'ci:copied-asynchronous-bodies', 'ci:stack-frames'):
+        for report in ('ci:size-report', 'ci:copied-asynchronous-bodies', 'ci:image-files',
+                       'ci:stack-frames'):
             self.assertLess(build, position(report), report)
             self.assertNotIn('||', runs[position(report)], report)
 
