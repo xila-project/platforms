@@ -88,7 +88,7 @@ pub const HEAP_SIZE: usize = 256 * 1024;
 // The radio and scheduler add internal code and data. Leave room for the
 // executor's main stack in the shared instruction/data SRAM bank.
 #[cfg(feature = "wifi")]
-pub const HEAP_SIZE: usize = 188 * 1024;
+pub const HEAP_SIZE: usize = 212 * 1024;
 static mut HEAP: [MaybeUninit<u8>; HEAP_SIZE] = [MaybeUninit::uninit(); HEAP_SIZE];
 
 // The size of the reclaimed region comes from esp-bootloader-esp-idf, which

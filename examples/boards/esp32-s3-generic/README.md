@@ -15,11 +15,14 @@ build and flash steps and for the properties that every generic image has.
 | CPU clock | 240 MHz |
 | Release files | With the console file transfer (`console_management`, [decision 0088](../../../documentation/decisions/0088-console-file-transfer-in-releases-without-a-network-path.md)). See [package installation](../README.md#install-a-package-without-a-network) |
 | Image | 1,807,136 bytes, 58.7 % of the firmware partition |
-| Static RAM | 278,108 bytes: 233,340 bytes of data, including the 188 KiB heap reservation, and 44,768 bytes of code in the shared internal RAM. The main stack has 63,648 bytes |
+| Static RAM | 278,108 bytes: 233,340 bytes of data, including the heap reservation of that date (188 KiB, now 212 KiB), and 44,768 bytes of code in the shared internal RAM. The main stack has 63,648 bytes |
 
 Measured with `release-embedded` and esp-hal 1.3.0 on 2026-12-23, with the
 features of the release files. A build without the console file transfer is
 49,296 bytes smaller and uses 240 bytes less static RAM.
+
+On 2026-12-30, with the default features and the 212 KiB heap, the image was
+1,668,960 bytes and the main stack was 70,472 bytes.
 
 On 2026-12-21, with the default features, the image was 1,823,456 bytes and the
 main stack was 63,616 bytes. The build with PSRAM detection on was then

@@ -206,6 +206,16 @@ esp_clang_directory() {
     printf '%s\n' "$directory"
 }
 
+# Keep the performance code of the Wi-Fi libraries in flash (decision 0123). It
+# runs in the Wi-Fi task, never while the flash cache is off. On the ESP32 the
+# code RAM is separate, so the option gives no byte to the heap or the stack.
+# esp-hal refuses the option on a chip without Wi-Fi.
+place_wifi_code_in_flash() {
+    case "$chip" in
+        esp32s3|esp32c3|esp32c6) export ESP_HAL_CONFIG_PLACE_WIFI_FAST_PATH_IN_FLASH=true ;;
+    esac
+}
+
 build_xtensa() {
     local compiler esp_root gcc_bin target_environment source_path_flags
     local compiler_arguments=()
@@ -233,6 +243,7 @@ build_xtensa() {
         export XILA_XTENSA_COMBINER_DISABLED=1
     fi
     optimize_esp_hal
+    place_wifi_code_in_flash
     toolchain=esp
     compiler=$(rustup which --toolchain esp rustc)
     case "$("$compiler" --version)" in
@@ -316,6 +327,7 @@ build_xtensa() {
 build_riscv() {
     local target_environment=${target//-/_} compiler source_path_flags
     local c_flags_variable=CFLAGS_$target_environment
+    place_wifi_code_in_flash
     toolchain=$rust_version
     compiler=$(rustup which --toolchain "$toolchain" rustc)
     remap_arguments=(--compiler "$compiler")

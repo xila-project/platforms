@@ -608,12 +608,14 @@ threads, interrupts and calls into the radio library also use internal SRAM.
 Normal Xila thread allocations prefer the 2 MiB PSRAM when it is available.
 
 The linker enforces a 40 KiB minimum main stack. The Wi-Fi firmware reserves
-188 KiB (192,512 bytes) for the internal heap. When `usb-human-interface` and
+212 KiB (217,088 bytes) for the internal heap. When `usb-human-interface` and
 `transport_layer_security` are both enabled, and the build has a publisher key
-(`XILA_TLS_ANCHOR_PUBLIC_KEY`), the firmware reserves 184 KiB
-(188,416 bytes) for the internal heap to leave room for the stack. With the
+(`XILA_TLS_ANCHOR_PUBLIC_KEY`), the firmware reserves 208 KiB
+(212,992 bytes) for the internal heap to leave room for the stack. With the
 `speaker` feature, the speaker DMA buffer and its descriptors (8,288 bytes)
-come out of each of these heap reservations. LittleFS copies flash transfers
+come out of each of these heap reservations. The performance code of Wi-Fi runs
+from the flash to make room for this heap ([decision 0123](../../../documentation/decisions/0123-run-the-wifi-performance-code-from-the-flash.md)).
+LittleFS copies flash transfers
 through an internal SRAM buffer so the ROM can access them with caches
 suspended.
 The radio caps frame buffers at six static receive, twelve dynamic receive
