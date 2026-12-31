@@ -60,11 +60,9 @@ FIRST_PASSWORD = b"smoke-password"
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 LINKED_STACK_MARK = re.compile(r"Linked program stack high-water mark: (\d+) / (\d+) bytes")
 REPOSITORY = Path(__file__).resolve().parents[2]
-# The account seeded into the C6 image, with its identifier and private group;
-# the sudo group identifier is fixed by Core's users crate.
+# The account seeded into the C6 image, with its identifier.
 C6_ACCOUNT = "administrator"
 C6_USER_IDENTIFIER = 1
-C6_SUDO_GROUP_IDENTIFIER = 27
 # PBKDF2 parameters of Core's authentication: 2,000 rounds over SHA-256, a
 # 32-character hexadecimal salt and a 32-byte digest in lowercase hex.
 C6_SALT = "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
@@ -708,8 +706,8 @@ def add_native_sdk_images(image, destination, sdk_image, refused_image):
     """Install the smoke account and the two native SDK images into the C6 image.
 
     The C6 QEMU machine has no entropy source, so the firmware cannot create
-    an account at the login prompt (no seed marker is processed, and the salt
-    needs the random device), so the account record is seeded instead, with
+    an account at the login prompt (the salt needs the random device), so the
+    account record is seeded instead, with
     the PBKDF2-SHA256 password hash Core's authentication writes. The images
     go into the account's home, executable by its owner.
     """
@@ -717,24 +715,17 @@ def add_native_sdk_images(image, destination, sdk_image, refused_image):
         "sha256", FIRST_PASSWORD, C6_SALT.encode(), C6_HASH_ROUNDS, 32
     ).hex()
     user_record = json.dumps({
-        "version": 1,
+        "version": 2,
         "identifier": C6_USER_IDENTIFIER,
         "name": C6_ACCOUNT,
-        "primary_group": C6_USER_IDENTIFIER,
         "sudo": True,
         "home": f"/users/{C6_ACCOUNT}",
         "hash": f"pbkdf2-sha256${C6_HASH_ROUNDS}${digest}",
         "salt": C6_SALT,
     }).encode()
     with storage("esp32c6", image, destination) as filesystem:
-        write_file(filesystem, f"/system/accounts/users/{C6_ACCOUNT}", user_record, 0x100001, 0, 0, 0o600)
-        write_file(filesystem, "/system/accounts/groups/sudo", json.dumps({
-            "identifier": C6_SUDO_GROUP_IDENTIFIER, "name": "sudo", "users": [C6_USER_IDENTIFIER],
-        }).encode(), 0x100002, 0, 0, 0o600)
-        write_file(filesystem, f"/system/accounts/groups/{C6_ACCOUNT}", json.dumps({
-            "identifier": C6_USER_IDENTIFIER, "name": C6_ACCOUNT,
-            "users": [C6_USER_IDENTIFIER], "private": True,
-        }).encode(), 0x100003, 0, 0, 0o600)
+        write_file(filesystem, f"/system/accounts/users/{C6_USER_IDENTIFIER}.json", user_record,
+                   0x100001, 0, 0, 0o600)
         home = f"/users/{C6_ACCOUNT}"
         filesystem.mkdir(home)
         filesystem.setattr(

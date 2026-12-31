@@ -832,13 +832,10 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
         users_manager,
         task,
     };
-    let accounts = if has_entropy_source {
-        authentication::seed::initialize_seeded(&authentication_context).await
-    } else {
+    if !has_entropy_source {
         log::warning!("First account creation is disabled because no entropy source is available");
-        authentication::load_all_users_and_groups(&authentication_context).await
-    };
-    if let Err(error) = accounts {
+    }
+    if let Err(error) = authentication::load_all_users_and_groups(&authentication_context).await {
         log::error!("Failed to load the accounts: {error}");
     }
     #[cfg(feature = "crash")]

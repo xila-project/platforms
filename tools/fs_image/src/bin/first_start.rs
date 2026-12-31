@@ -73,16 +73,19 @@ async fn run(task_manager: &'static Manager) -> Result<()> {
         users_manager,
         task,
     };
-    authentication::seed::initialize_seeded(&context)
+    authentication::load_all_users_and_groups(&context)
         .await
         .map_err(|error| format!("the first start failed: {error}"))?;
     let seeded = free_blocks(file_system, task).await?;
     // An image can have an account, for example the Clock device.
     let accounts = names(file_system, task, ACCOUNTS).await?;
     let user = match accounts.first() {
-        Some(name) => users_manager
-            .get_user_identifier(name)
-            .map_err(|error| format!("the account {name} is not valid: {error}"))?,
+        Some(name) => name
+            .strip_suffix(".json")
+            .and_then(|identifier| identifier.parse().ok())
+            .map(users::UserIdentifier::new)
+            .filter(|user| users_manager.get_user_name(*user).is_ok())
+            .ok_or_else(|| format!("the account record {name} is not valid"))?,
         None => authentication::user::create_first_user(&context, "administrator", "password")
             .await
             .map_err(|error| format!("the first account failed: {error}"))?,

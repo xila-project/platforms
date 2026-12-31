@@ -316,16 +316,12 @@ fn seed_configuration(staging: &std::path::Path, name: &str) -> Result<(), Box<d
         );
     }
     if name == "wt32-sc01-plus-clock" {
-        // A nonempty hash prevents first-password setup. No SHA-512 digest
-        // in hexadecimal can match "!". The startup application creates the
+        // A nonempty hash prevents first-password setup. No PBKDF2-SHA-256 hash
+        // can match "!". The startup application creates the
         // account's private home before it takes the account's identity.
         fs::write(
-            staging.join("system/accounts/users/clock"),
+            staging.join("system/accounts/users/1001.json"),
             include_bytes!("../profiles/wt32-sc01-plus-clock-user.json"),
-        )?;
-        fs::write(
-            staging.join("system/accounts/groups/clock"),
-            include_bytes!("../profiles/wt32-sc01-plus-clock-group.json"),
         )?;
     }
     fs::write(
@@ -850,12 +846,8 @@ mod tests {
         }
         let standard = tools_image::stage(&standard_profile, &root.join("bundles")).unwrap();
         seed_configuration(standard.path(), "wt32-sc01").unwrap();
-        for path in [
-            "system/accounts/users/clock",
-            "system/accounts/groups/clock",
-        ] {
-            assert!(!standard.path().join(path).exists(), "{path}");
-        }
+        let accounts = standard.path().join("system/accounts/users");
+        assert_eq!(fs::read_dir(accounts).unwrap().count(), 0);
 
         let staging = tools_image::stage(&clock_profile, &root.join("bundles")).unwrap();
         seed_configuration(staging.path(), "wt32-sc01-plus-clock").unwrap();
@@ -905,12 +897,8 @@ mod tests {
             configuration.as_bytes()
         );
         assert_eq!(
-            read("/system/accounts/users/clock"),
-            b"{\"version\":1,\"identifier\":1001,\"name\":\"clock\",\"primary_group\":1001,\"home\":\"/users/clock\",\"hash\":\"!\",\"salt\":\"\"}\n"
-        );
-        assert_eq!(
-            read("/system/accounts/groups/clock"),
-            b"{\"identifier\":1001,\"name\":\"clock\",\"users\":[]}\n"
+            read("/system/accounts/users/1001.json"),
+            b"{\"version\":2,\"identifier\":1001,\"name\":\"clock\",\"home\":\"/users/clock\",\"hash\":\"!\",\"salt\":\"\"}\n"
         );
         for path in ["/system/accounts/users", "/system/accounts/groups"] {
             let mut attributes = Attributes::new().set_mask(AttributeFlags::all());

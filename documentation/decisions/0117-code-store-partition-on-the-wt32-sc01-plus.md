@@ -85,6 +85,10 @@ Decision 0073 rejected slots of 5.5 MiB, because the image with TLS had
 
 ## Consequences
 
+Note of 2026-12-31: storage format 2 (Core decision 0470) came after this decision. A
+board with revision 2 now needs a new storage image, in each of the ways below. It loses
+its accounts, settings and installed packages.
+
 - A board with revision 2 needs `mise run flash:wt32-sc01-plus` once, over USB.
   It keeps its files. It refuses each over-the-air update for revision 3 before
   that, and a board with revision 3 refuses the updates for revision 2.
