@@ -55,8 +55,10 @@ memory comes before maintainability.
   step has its future in its own heap block, which is free again after the step.
 - Flash memory: all tasks of the start have one type, because `task::Manager::spawn` has
   one copy of about 1 KB for each type.
-- CPU time: the desktop product started in 299 ms before and in 283 ms after the change
-  (31 December 2026, median of the release build).
+- CPU time: the desktop product does not start slower. The median was 299 ms
+  (274 to 309 ms) before and 283 ms (230 to 332 ms) after the change. The ranges overlap.
+  Measured on 31 December 2026 with a development build, before the last corrections, against
+  an earlier `main`.
 - Security and stability: one place gives the devices their group and permissions. The
   services stop before the storage closes in each product.
 - Maintainability: this is the main gain. The file `main.rs` of the desktop product goes
