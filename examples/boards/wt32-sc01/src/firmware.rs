@@ -8,8 +8,6 @@ use alloc::string::String;
 use core::{cell::RefCell, mem::MaybeUninit, panic::PanicInfo};
 
 use critical_section::Mutex;
-
-use alloc::boxed::Box;
 #[cfg(feature = "dac")]
 use drivers_espressif::peripherals::dac::EspDac;
 use drivers_espressif::peripherals::pwm::{self, EspPwm};
