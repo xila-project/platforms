@@ -64,7 +64,6 @@ boards = ["wt32-sc01-plus", "wt32-sc01", "esp32-2432s028r"]
 types = [
   "activity::ActivityExecutable",
   "drivers_peripherals::GpioHandle",
-  "drivers_peripherals::PwmHandle",
   "drivers_shared::BacklightScreenDevice",
   "drivers_shared::MipidsiScreenDevice",
   "file_manager::FileManagerExecutable",
@@ -87,6 +86,7 @@ types = [
 boards = ["wt32-sc01-plus", "wt32-sc01"]
 types = [
   "drivers_neural_network::LoaderDevice",
+  "drivers_peripherals::PwmHandle",
   "drivers_shared::BackendInformationDevice",
   "graphical_shell::NotificationDevice",
 ]
