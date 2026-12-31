@@ -35,6 +35,7 @@ use xila::{
 pub(crate) async fn mount(
     context: &'static ExecutableContext,
     task: task::TaskIdentifier,
+    #[cfg(feature = "python")] external_memory: bool,
     #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
     wasm_runner: crate::WasmRunner,
 ) {
@@ -133,7 +134,13 @@ pub(crate) async fn mount(
     {
         // The command sets its own group and permissions.
         const PATH: &str = "/applications/executables/python";
-        if let Err(error) = python::mount(context, task, PATH).await {
+        // The heap of a script. The allocator puts it in the external RAM, if there is one.
+        let heap_size = if external_memory {
+            128 * 1024
+        } else {
+            32 * 1024
+        };
+        if let Err(error) = python::mount(context, task, PATH, heap_size).await {
             log::warning!("Xila: {PATH} is not mounted: {error}");
         }
         task::yield_now().await;

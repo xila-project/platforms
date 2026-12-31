@@ -1069,6 +1069,8 @@ async fn start_system(task_manager: &'static task::Manager, task: task::TaskIden
     applications::mount(
         executable_context,
         task,
+        #[cfg(feature = "python")]
+        memory.external.is_some_and(|external| external.registered),
         #[cfg(any(feature = "wasm-engine-wasmi", feature = "wasm-engine-wamr"))]
         wasm_runner,
     )
