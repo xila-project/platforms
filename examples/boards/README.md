@@ -264,9 +264,8 @@ pinned Xtensa GCC tools on `PATH`. For ESP32-C6 and ESP32-P4, install Clang,
 LLVM, LLD, and RISC-V bare-metal GCC with the target's 32-bit libraries.
 
 Continuous integration builds the WT32-SC01 Plus firmware with `native-linked`
-and `python-full` through `mise run check:wt32-sc01-plus-native-linked`. That
-task prepares the SDK itself. The check is advisory, like the other hardware
-board builds.
+through `mise run check:wt32-sc01-plus-native-linked`. That task prepares the
+SDK itself. The check is advisory, like the other hardware board builds.
 
 For a hardware build, prepare the SDK and pass its directory to the build
 task. For the WT32-SC01 Plus, use `xtensa-esp32s3-elf` as the SDK target.
@@ -282,13 +281,15 @@ directory of the account `NAME`. The paths of `hexdump` are the paths of the she
 ## Python scripts
 
 The Cargo feature `python` adds the program `python SCRIPT [ARGUMENTS]`, which
-runs a Python script with MicroPython. It is off by default. `python-full` also
-adds `float`, large integers, more methods and the modules `math`, `json`,
-`struct`, `collections`, `binascii` and `array`. The WT32-SC01 Plus and ESP32-S3
-QEMU offer both features.
+runs a Python script with MicroPython. `python-full` also adds `float`, large
+integers, more methods and the modules `math`, `json`, `struct`, `collections`,
+`binascii` and `array`. The WT32-SC01 Plus enables `python-full` by default
+([decision 0126](../../documentation/decisions/0126-put-python-in-the-images-of-the-wt32-sc01-plus.md)).
+A build with `--no-default-features` has Python only if you name one of the
+features. ESP32-S3 QEMU offers both features, off by default:
 
 ```sh
-mise run build:wt32-sc01-plus -- --features python
+mise run build:esp32-s3-qemu -- --features python
 ```
 
 Only root and the members of the group `sudo` can start the program. They do not need

@@ -6,53 +6,50 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("build_espressif_image.sh")
 CHECK = "ESP_RTOS_CONFIG_STACK_POINTER_RANGE_CHECK"
-# The first command that the script starts is `python3`. This one ends the script.
-STOP = f'#!/bin/sh\necho "check=${{{CHECK}-on}}" >&2\nexit 1\n'
+# `cargo tree` gives the features of the test. The build command ends the script.
+RUSTUP = f"""#!/bin/sh
+case "$1 $4" in
+which*) echo rustc ;;
+"run tree") echo "$*" >&2; echo "$FEATURES" ;;
+*) echo "check=${{{CHECK}-on}}" >&2; exit 1 ;;
+esac
+"""
 
 
-def stack_pointer_check(*arguments, board="esp32-c3-qemu"):
-    """The value of the check that the script gives to a build: "on" is the default."""
-    environment = {name: value for name, value in os.environ.items() if name != CHECK}
+def build(features, *arguments):
+    """The last line of the script is the value of the check: "on" is the default."""
+    environment = {name: value for name, value in os.environ.items()
+                   if name not in (CHECK, "XILA_MBX")}
     with tempfile.TemporaryDirectory() as directory:
-        command = Path(directory, "python3")
-        command.write_text(STOP)
-        command.chmod(0o755)
-        environment["PATH"] = f"{directory}:{environment['PATH']}"
+        for name, text in (("rustup", RUSTUP), ("python3", "#!/bin/sh\n")):
+            command = Path(directory, name)
+            command.write_text(text)
+            command.chmod(0o755)
+        environment.update(FEATURES=features, PATH=f"{directory}:{environment['PATH']}")
         result = subprocess.run(
-            ["bash", SCRIPT, "0", "0", "0", board, *arguments],
+            ["bash", SCRIPT, "0", "0", "0", "esp32-c3-qemu", *arguments],
             cwd=SCRIPT.parents[2], env=environment, capture_output=True, text=True,
         )
-    return result.stderr.strip().removeprefix("check=")
+    return result.stderr.strip().splitlines()
 
 
 class StackPointerCheck(unittest.TestCase):
     """The check stays on in an image without programs on their own stack (decision 0125)."""
 
     def test_an_image_without_such_programs_keeps_the_check(self):
-        for arguments in (
-            [],
-            ["elf"],
-            ["application", "--features", "console_management,native-executables"],
-            ["--features", "python-tools,micropython"],
-        ):
-            with self.subTest(arguments=arguments):
-                self.assertEqual(stack_pointer_check(*arguments), "on")
+        for features in ("default,wifi", "wifi,stackful-test", ""):
+            with self.subTest(features=features):
+                self.assertEqual(build(features)[-1], "check=on")
 
     def test_an_image_with_such_programs_has_no_check(self):
-        for arguments in (
-            ["--features", "python"],
-            ["application", "--features", "shell,python-full,wifi"],
-            ["--features=python", "--release"],
-            ["-Fpython"],
-            ["--features", "python-files"],
-            ["elf", "--features", "native-linked,python-full"],
-            ["--features", "firmware/native-dev"],
-        ):
-            with self.subTest(arguments=arguments):
-                self.assertEqual(stack_pointer_check(*arguments), "false")
+        for features in ("stackful", "python,stackful,wifi", "python,stackful"):
+            with self.subTest(features=features):
+                self.assertEqual(build(features)[-1], "check=false")
 
-    def test_the_s3_emulator_always_has_native_programs(self):
-        self.assertEqual(stack_pointer_check(board="esp32-s3-qemu"), "false")
+    def test_cargo_resolves_the_features_that_the_build_selects(self):
+        tree = build("", "elf", "--no-default-features", "--features", "shell")[0]
+        self.assertIn("-p xila-board-esp32-c3-qemu --target riscv32imc-unknown-none-elf", tree)
+        self.assertTrue(tree.endswith("--no-default-features --features shell"), tree)
 
 
 if __name__ == "__main__":

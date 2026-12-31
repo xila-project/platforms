@@ -91,6 +91,7 @@ default = [
   "package-slh-dsa-sha2-128s",
   "package-updates",
   "power-management",
+  "python-full",
   "screen-idle",
   "secure-shell-server",
   "speaker",
@@ -183,7 +184,7 @@ debug-log = ["firmware/debug-log", "firmware/long-poll-log"]
 native-dev = ["firmware/native-dev"]
 # Statically linked C programs mounted under `/applications/executables`.
 native-linked = ["firmware/native-linked"]
-# The `python` command and Python packages, and all modules. Off by default. Both
+# The `python` command and Python packages, and all modules (decision 0126). Both
 # let a script open files.
 python = ["firmware/python-files"]
 python-full = ["firmware/python-files", "firmware/python-full"]

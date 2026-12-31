@@ -4,7 +4,7 @@
 - Date: 2026-12-30
 - Source: Recorded ([platforms#946](https://github.com/xila-project/platforms/issues/946))
 - Crates: `xila-firmware-espressif`
-- Review trigger: `esp-rtos` accepts a second stack range for a task, or a released image contains Python or native programs.
+- Review trigger: `esp-rtos` accepts a second stack range for a task, or a board stops with a damaged stack.
 
 ## Context
 
@@ -20,12 +20,13 @@ type of stack.
 ## Decision
 
 `tools/dev/build_espressif_image.sh` sets
-`ESP_RTOS_CONFIG_STACK_POINTER_RANGE_CHECK=false` for a build with the feature
-`python`, `python-files`, `python-full`, `native-linked` or `native-dev`, and for the
-ESP32-S3 QEMU board, which always has native programs. No other image changes.
+`ESP_RTOS_CONFIG_STACK_POINTER_RANGE_CHECK=false` for a build with the internal
+feature `stackful` of the firmware. The features `python`, `python-files`,
+`python-full`, `native-linked` and `native-dev` enable it. The tool asks Cargo for
+the features, so it also finds a default feature of the board. No other image
+changes.
 
-Each of these features enables the internal feature `stackful`. The build script
-of the firmware refuses `stackful` with `wifi` when this variable is not `false`.
+The build script of the firmware refuses `stackful` with `wifi` when this variable is not `false`.
 A direct Cargo build thus fails, and does not make an image that stops at the
 first program.
 
@@ -49,8 +50,8 @@ These checks stay on in these images:
 
 ## Alternatives that were rejected
 
-- The option for all images. The released images would lose the check without a
-  reason.
+- The option for all images. The images without these programs would lose the check
+  without a reason.
 - A second stack range in `esp-rtos`. This keeps the check and is the best
   result, but it needs a change in that project.
 - A task of `esp-rtos` for each program. The executor of Xila has one task.
@@ -58,6 +59,9 @@ These checks stay on in these images:
 ## Consequences
 
 - The ESP32-S3 QEMU board no longer tests the check itself.
+- The released image of the WT32-SC01 Plus has Python
+  ([decision 0126](0126-put-python-in-the-images-of-the-wt32-sc01-plus.md)), so it
+  runs without the check.
 - Board test of Python, WT32-SC01 Plus with Wi-Fi, 31 December 2026: no panic and
   no restart. A script with a loop ran for 300 s with a ping (1,056 of 1,056
   answers), 38 SSH copies and 19 HTTP requests, all correct.

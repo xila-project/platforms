@@ -140,3 +140,4 @@ draft waits for platforms#246.
 | [0123](0123-run-the-wifi-performance-code-from-the-flash.md) | Run the performance code of Wi-Fi from the flash | Accepted (supersedes the placement of the Wi-Fi code in 0052) | 2026-12-30 |
 | [0124](0124-keep-the-wifi-log-strings-out-of-the-image.md) | Keep the strings of the Wi-Fi driver log out of the image | Accepted | 2026-12-30 |
 | [0125](0125-run-programs-with-their-own-stack-without-the-stack-pointer-check.md) | Run programs with their own stack without the stack pointer check of the radio scheduler | Accepted | 2026-12-30 |
+| [0126](0126-put-python-in-the-images-of-the-wt32-sc01-plus.md) | Put Python in the images of the WT32-SC01 Plus | Accepted | 2026-12-31 |
