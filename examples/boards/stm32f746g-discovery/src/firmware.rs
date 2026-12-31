@@ -140,6 +140,7 @@ async fn run(task_manager: &'static task::Manager, board: Board) {
         task,
         terminal,
         output,
+        output,
         &drivers_stmicroelectronics::time::TimeDevice,
         random,
     )
