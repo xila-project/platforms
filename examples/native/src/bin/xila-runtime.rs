@@ -11,13 +11,20 @@ use std::{
     sync::atomic::{AtomicI32, Ordering},
     vec::Vec,
 };
-use xila::file_system::{Path, PathOwned};
-use xila::task;
 
+#[cfg(feature = "log-ring")]
+use system::Device;
+use system::{Program, Stage, Start, Step, System};
+use xila::{
+    executable::{self, Standard},
+    file_system::{Path, PathOwned, Permissions},
+    task, users,
+};
+
+#[path = "../host.rs"]
+mod host;
 #[path = "../native_executables.rs"]
 mod native_executables;
-#[path = "../startup.rs"]
-mod startup;
 #[path = "../storage.rs"]
 mod storage;
 
@@ -77,6 +84,7 @@ struct Config {
     arguments: Vec<String>,
 }
 
+const WASM_EXECUTABLE: &str = "/applications/executables/wasm";
 const SHELL_EXECUTABLE: &str = "/applications/executables/command_line_shell";
 
 const USAGE: &str = concat!(
@@ -331,23 +339,126 @@ async fn main(task_manager: &'static xila::task::Manager) {
     }
 }
 
+/// What this runner has. It has no session: it runs one program itself, so it has no power
+/// device for a shutdown.
+fn product(config: Config, root: impl FnOnce() -> xila::little_fs::FileSystem + 'static) -> System {
+    let Config {
+        mounts,
+        environment,
+        shell,
+        ..
+    } = config;
+    let system = System::new("xila-runtime", host::base(root))
+        .on_failure(|part, error| fail(&format!("cannot start {part}: {error}")))
+        .devices([
+            #[cfg(feature = "log-ring")]
+            Device::log(),
+        ])
+        .programs([
+            Program::device(WASM_EXECUTABLE, host::wasm_runtime()),
+            Program::new(SHELL_EXECUTABLE, command_line_shell::ShellExecutable),
+            Program::new(
+                "/applications/executables/package",
+                package::PackageExecutable,
+            ),
+        ])
+        .executable_formats(native_executables::FORMATS)
+        .steps([
+            // Host mount paths are explicit capabilities.
+            Step::new(Stage::Devices, "host directories", async |start| {
+                for mount in mounts {
+                    if let Err(error) = mount_host_directory(start, &mount).await {
+                        fail(&error);
+                    }
+                }
+            }),
+            // The process environment is never copied.
+            Step::new(Stage::Programs, "environment", async move |start| {
+                for (name, value) in environment {
+                    let set = start
+                        .task_manager
+                        .set_environment_variable(start.task, &name, &value);
+                    if let Err(error) = set {
+                        fail(&format!(
+                            "cannot set environment variable {name}: {error:?}"
+                        ));
+                    }
+                }
+            }),
+        ]);
+    // Without a login, only root exists.
+    if shell { system.accounts() } else { system }
+}
+
 async fn run_runtime(
     task_manager: &'static xila::task::Manager,
-    config: Config,
+    mut config: Config,
 ) -> Result<i32, String> {
-    use xila::{
-        executable::{self, ExecutableContext},
-        file_system::Permissions,
-        log as xila_log, users, virtual_file_system,
-    };
-
     #[cfg(feature = "log-ring")]
-    startup::install_log_ring();
-    xila_log::initialize(&drivers_std::log::Logger)
+    host::install_log_ring();
+    xila::log::initialize(&drivers_std::log::Logger)
         .map_err(|error| format!("logging initialization failed: {error:?}"))?;
-    let (users_manager, time_manager) = startup::initialize_users_and_time()
-        .map_err(|error| format!("time initialization failed: {error:?}"))?;
+    prepare_disk(&config)?;
+    let drive =
+        host::open_disk(&config.disk).map_err(|error| format!("cannot open disk: {error}"))?;
+    let root = host::mount_disk(&config.disk, drive)?;
 
+    let path = config.executable.clone();
+    let mut arguments = core::mem::take(&mut config.arguments);
+    // A failure of the start has the exit status of the other errors of this program.
+    std::panic::set_hook(Box::new(|information| fail(information)));
+    let running = product(config, || root).start(task_manager).await;
+    let _ = std::panic::take_hook();
+
+    // This runner has no session: it runs one program and gives its exit status.
+    let (vfs, task) = (running.start.virtual_file_system, running.start.task);
+    let standard = Standard::open(
+        &"/devices/standard_io/input",
+        &"/devices/standard_io/output",
+        &"/devices/standard_io/error",
+        task,
+        vfs,
+        running.context,
+    )
+    .await
+    .map_err(|error| format!("cannot open host standard streams: {error:?}"))?;
+    if path == WASM_EXECUTABLE {
+        separate_guest_arguments(&mut arguments);
+    }
+    wasm::clear_shutdown_request();
+    let executable = executable::execute(
+        running.context,
+        Path::from_str(&path),
+        arguments,
+        standard,
+        None,
+    )
+    .await
+    .map_err(|error| format!("cannot execute {path}: {error:?}"))?;
+    let result = executable.join().await;
+    let signal = SHUTDOWN_SIGNAL.load(Ordering::Relaxed);
+    // Commit and unmount the storage before the process exits. This runner does
+    // not call `VirtualFileSystem::uninitialize`: that requires that no file is
+    // open, and a program that still runs in the background can hold one.
+    // `shutdown_storage` checks this itself and frees nothing.
+    if let Err(error) = vfs.shutdown_storage().await {
+        eprintln!("xila-runtime: cannot unmount the storage: {error:?}");
+    }
+    Ok(if signal != 0 {
+        128 + signal
+    } else {
+        system::exit_status(result).into()
+    })
+}
+
+/// Ends the process because the start failed.
+fn fail(error: &dyn std::fmt::Display) -> ! {
+    eprintln!("xila-runtime: {error}");
+    process::exit(70)
+}
+
+/// Makes the disk from the seed image if it does not exist.
+fn prepare_disk(config: &Config) -> Result<(), String> {
     let size = if config.disk.exists() {
         std::fs::metadata(&config.disk)
             .map_err(|error| format!("cannot inspect disk {}: {error}", config.disk.display()))?
@@ -372,162 +483,37 @@ async fn run_runtime(
         })?;
     }
     storage::prepare_disk(&config.disk, &config.seed, size)
-        .map_err(|error| format!("disk initialization failed: {error}"))?;
-    let drive =
-        startup::open_disk(&config.disk).map_err(|error| format!("cannot open disk: {error}"))?;
-    let root = startup::mount_disk(&config.disk, drive)?;
+        .map(drop)
+        .map_err(|error| format!("disk initialization failed: {error}"))
+}
 
-    let vfs = startup::initialize_file_system(task_manager, users_manager, time_manager, root)
-        .await
-        .map_err(|error| format!("cannot initialize VFS: {error:?}"))?;
-    let task = task_manager.get_current_task_identifier().await;
-    startup::mount_device_file_system(vfs, task)
-        .await
-        .map_err(|error| format!("cannot mount in-memory device file system: {error:?}"))?;
-    virtual_file_system::hierarchy::create_default_hierarchy(vfs, task)
-        .await
-        .map_err(|error| format!("cannot create Xila hierarchy: {error:?}"))?;
-    virtual_file_system::hierarchy::clear_temporary(vfs, task)
-        .await
-        .map_err(|error| format!("cannot clear temporary storage: {error:?}"))?;
+async fn mount_host_directory(start: Start, mount: &MountSpec) -> Result<(), String> {
+    use drivers_native::host_file_system::{HostFileSystem, HostFileSystemOptions};
 
-    // Host mount paths are explicit capabilities; the process environment is never copied.
-    for mount in &config.mounts {
-        ensure_vfs_directory(vfs, task, &mount.xila).await?;
-        let options = drivers_native::host_file_system::HostFileSystemOptions {
-            read_only: mount.read_only,
-            user: users::UserIdentifier::new(mount.uid),
-            group: users::GroupIdentifier::new(mount.gid),
-            file_permissions: Permissions::from_octal(mount.file_mode)
-                .ok_or_else(|| "invalid file permissions".to_string())?,
-            directory_permissions: Permissions::from_octal(mount.directory_mode)
-                .ok_or_else(|| "invalid directory permissions".to_string())?,
-        };
-        let filesystem =
-            drivers_native::host_file_system::HostFileSystem::open(&mount.host, options).map_err(
-                |error| format!("cannot open host mount {}: {error:?}", mount.host.display()),
-            )?;
-        // A mount point has no separator at its end.
-        let xila_path = PathOwned::from(mount.xila.as_str()).canonicalize();
-        vfs.mount_file_system(filesystem, &xila_path, task)
-            .await
-            .map_err(|error| {
-                format!(
-                    "cannot mount {} at {}: {error:?}",
-                    mount.host.display(),
-                    mount.xila
-                )
-            })?;
-    }
-
-    startup::mount_devices(
-        vfs,
-        task,
-        &[
-            startup::RANDOM_DEVICE,
-            startup::HASH_DEVICE,
-            startup::NULL_DEVICE,
-        ],
-    )
-    .await
-    .map_err(|error| format!("cannot mount standard devices: {error:?}"))?;
-    #[cfg(feature = "log-ring")]
-    drivers_shared::log_ring::mount(vfs, task)
-        .await
-        .map_err(|error| format!("cannot mount the log device: {error:?}"))?;
-
-    let context: &'static ExecutableContext = Box::leak(Box::new(ExecutableContext {
-        task_manager,
-        users_manager,
-        virtual_file_system: vfs,
-        graphics_manager: None,
-        network_manager: None,
-        formats: native_executables::FORMATS,
-        time_manager,
-    }));
-    wasm::WasmExecutable::new({
-        #[cfg(feature = "wasm-engine-wamr")]
-        let engine = wasm::WamrEngine::DEFAULT;
-        #[cfg(not(feature = "wasm-engine-wamr"))]
-        let engine = wasm::WasmiEngine::DEFAULT;
-        engine
-    })
-    .mount(context, task, "/applications/executables/wasm")
-    .await
-    .map_err(|error| format!("cannot mount WASM executable: {error:?}"))?;
-    xila::executable::mount_executables!(
-        context,
-        vfs,
-        task,
-        &[
-            (&SHELL_EXECUTABLE, command_line_shell::ShellExecutable),
-            (
-                &"/applications/executables/package",
-                package::PackageExecutable
-            ),
-        ]
-    )
-    .await
-    .map_err(|error| format!("cannot mount native executables: {error:?}"))?;
-
-    if config.shell {
-        let authentication_context = xila::authentication::Context {
-            virtual_file_system: vfs,
-            task_manager,
-            users_manager,
-            task,
-        };
-        xila::authentication::load_all_users_and_groups(&authentication_context)
-            .await
-            .map_err(|error| format!("cannot initialize shell accounts: {error:?}"))?;
-    }
-
-    wasm::clear_shutdown_request();
-
-    startup::set_default_environment(task_manager, task)
-        .map_err(|error| format!("cannot set Xila environment: {error:?}"))?;
-    for (name, value) in &config.environment {
-        task_manager
-            .set_environment_variable(task, name, value)
-            .map_err(|error| format!("cannot set environment variable {name}: {error:?}"))?;
-    }
-
-    let standard = startup::open_standard_streams(vfs, task, context)
-        .await
-        .map_err(|error| format!("cannot open host standard streams: {error:?}"))?;
-    let mut executable_arguments = config.arguments;
-    if config.executable == "/applications/executables/wasm" {
-        separate_guest_arguments(&mut executable_arguments);
-    }
-    let executable_path = Path::from_str(&config.executable);
-    let executable = match executable::execute(
-        context,
-        &executable_path,
-        executable_arguments,
-        standard,
-        None,
-    )
-    .await
-    {
-        Ok(handle) => handle,
-        Err(error) => return Err(format!("cannot execute {}: {error:?}", config.executable)),
+    let (vfs, task) = (start.virtual_file_system, start.task);
+    ensure_vfs_directory(vfs, task, &mount.xila).await?;
+    let options = HostFileSystemOptions {
+        read_only: mount.read_only,
+        user: users::UserIdentifier::new(mount.uid),
+        group: users::GroupIdentifier::new(mount.gid),
+        file_permissions: Permissions::from_octal(mount.file_mode)
+            .ok_or_else(|| "invalid file permissions".to_string())?,
+        directory_permissions: Permissions::from_octal(mount.directory_mode)
+            .ok_or_else(|| "invalid directory permissions".to_string())?,
     };
-    let result = executable.join().await;
-    let signal = SHUTDOWN_SIGNAL.load(Ordering::Relaxed);
-    // Commit and unmount the storage before the process exits. This runner does
-    // not call `VirtualFileSystem::uninitialize`: that requires that no file is
-    // open, and a program that still runs in the background can hold one.
-    // `shutdown_storage` checks this itself and frees nothing.
-    if let Err(error) = vfs.shutdown_storage().await {
-        eprintln!("xila-runtime: cannot unmount the storage: {error:?}");
-    }
-    Ok(if signal != 0 {
-        128 + signal
-    } else if result == 0 {
-        0
-    } else {
-        result.unsigned_abs().min(255) as i32
-    })
+    let filesystem = HostFileSystem::open(&mount.host, options)
+        .map_err(|error| format!("cannot open host mount {}: {error:?}", mount.host.display()))?;
+    // A mount point has no separator at its end.
+    let xila_path = PathOwned::from(mount.xila.as_str()).canonicalize();
+    vfs.mount_file_system(filesystem, &xila_path, task)
+        .await
+        .map_err(|error| {
+            format!(
+                "cannot mount {} at {}: {error:?}",
+                mount.host.display(),
+                mount.xila
+            )
+        })
 }
 
 async fn ensure_vfs_directory(
@@ -595,6 +581,20 @@ mod tests {
                 String::from("b")
             ]
         );
+    }
+
+    #[test]
+    fn has_only_the_devices_of_one_program() {
+        let config = parse_args(["shell"]).unwrap();
+        let plan = product(config, || unreachable!()).plan();
+        let expected = [
+            "/applications/executables/command_line_shell",
+            "/applications/executables/package",
+            "/applications/executables/wasm",
+            #[cfg(feature = "log-ring")]
+            "/devices/log",
+        ];
+        assert_eq!(plan.declared_paths(), expected);
     }
 
     #[test]

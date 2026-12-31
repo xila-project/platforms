@@ -1,6 +1,6 @@
 # 0104. Share the startup steps of the headless Cortex-M boards
 
-- Status: Accepted
+- Status: Accepted (0127 supersedes the rejection of a single entry point for the products that use `xila-system`; the Cortex-M boards do not use it)
 - Date: 2026-12-25
 - Source: Recorded (https://github.com/xila-project/platforms/issues/467)
 - Crates: `xila-firmware-cortex-m`, `xila-nano-33-ble-example`, `xila-board-stm32f746g-discovery`, `xila-board-raspberry-pi-pico-2-w`, `xila-drivers-shared`, `xila-firmware-espressif`, `xila-wasm-example`, `xila-native-example`

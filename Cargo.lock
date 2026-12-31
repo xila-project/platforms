@@ -8582,6 +8582,7 @@ dependencies = [
  "xila-secure-shell-server",
  "xila-settings",
  "xila-startup-application",
+ "xila-system",
  "xila-task",
  "xila-terminal",
  "xila-testing",
@@ -8928,6 +8929,27 @@ dependencies = [
  "xila-time",
  "xila-users",
  "xila-virtual-file-system",
+]
+
+[[package]]
+name = "xila-system"
+version = "0.1.0"
+dependencies = [
+ "critical-section",
+ "embassy-executor",
+ "embassy-time",
+ "xila",
+ "xila-device",
+ "xila-drivers-core",
+ "xila-drivers-headless",
+ "xila-drivers-peripherals",
+ "xila-drivers-shared",
+ "xila-drivers-std",
+ "xila-peripherals",
+ "xila-startup-application",
+ "xila-system",
+ "xila-task",
+ "xila-testing-support",
 ]
 
 [[package]]

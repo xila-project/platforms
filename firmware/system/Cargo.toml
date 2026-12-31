@@ -1,0 +1,64 @@
+[package]
+name = "xila-system"
+version.workspace = true
+edition = "2024"
+rust-version.workspace = true
+license.workspace = true
+description = "The declaration of a Xila product, and the order in which it starts."
+
+[lints]
+workspace = true
+
+# This crate knows no chip, no driver and no application. A product gives them.
+[dependencies]
+drivers_peripherals = { workspace = true }
+drivers_shared = { workspace = true, default-features = false, features = [
+  "root-file-system",
+] }
+peripherals = { workspace = true, features = ["power"] }
+startup_application = { package = "xila-startup-application", path = "../startup_application" }
+xila = { workspace = true, default-features = false }
+
+[dev-dependencies]
+critical-section = { workspace = true, features = ["std"] }
+device = { workspace = true }
+drivers_core = { workspace = true }
+drivers_headless = { workspace = true }
+drivers_std = { workspace = true }
+task = { workspace = true, features = ["test_harness"] }
+testing_support = { workspace = true }
+# The tests need the optional subsystems.
+xila-system = { path = ".", features = ["boot-splash", "network"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dev-dependencies]
+embassy-executor = { workspace = true, features = [
+  "platform-std",
+  "executor-thread",
+] }
+embassy-time = { workspace = true, features = ["generic-queue-8"] }
+
+[features]
+# `System::graphics`.
+graphics = ["xila/graphics"]
+# The splash screen, from the start of the graphics to the first session.
+boot-splash = ["graphics", "xila/bootsplash"]
+# `System::network` and the plain network clients.
+network = ["drivers_shared/network", "xila/network"]
+tcp_client_device = ["network", "xila/tcp_client_device"]
+mqtt = ["network", "xila/mqtt"]
+# `Clients::verified`.
+transport_layer_security = [
+  "network",
+  "drivers_shared/transport_layer_security",
+]
+# `Service::multicast_dns`.
+multicast-dns = ["network", "xila/multicast_dns"]
+# `Device::log`.
+log-ring = ["drivers_shared/log-ring"]
+# `Service::packaged`.
+services = ["xila/services"]
+# `System::time_zone`.
+time-zone = ["xila/time_zone"]
+
+[lib]
+name = "system"

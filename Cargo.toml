@@ -190,6 +190,7 @@ members = [
   "firmware/cortex_m",
   "firmware/espressif",
   "firmware/startup_application",
+  "firmware/system",
   "firmware/update",
   "tools/fs_image",
   "tools/firmware_sim",

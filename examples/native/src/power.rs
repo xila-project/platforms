@@ -4,7 +4,7 @@ use core::{
     sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
-use xila::lifecycle::{Action, SYSTEM, State, Supervisor};
+use xila::lifecycle::{Action, SYSTEM, State};
 
 /// Quiescence budget for tasks and guests after a request, in seconds.
 static QUIESCE_BUDGET: AtomicU64 = AtomicU64::new(5);
@@ -128,34 +128,15 @@ pub fn install_signal_handlers() {
     }
 }
 
-/// Run the shutdown pipeline, requesting power-off with `status` unless a
-/// request (command or signal) already won. On success the power device
-/// exits the process. Returns only if shutdown failed: the process then
-/// stays alive with every resource retained, until the user forces the exit.
-pub async fn finish(
-    virtual_file_system: &'static xila::virtual_file_system::VirtualFileSystem,
-    time_manager: &'static xila::time::Manager<'static>,
-    task: xila::task::TaskIdentifier,
-    services: &[xila::task::TaskIdentifier],
-    status: u8,
-) {
-    let _ = SYSTEM.request(Action::PowerOff, status);
-    let supervisor = Supervisor {
-        virtual_file_system,
-        time_manager,
-        task,
-        services,
-        budget: Duration::from_secs(QUIESCE_BUDGET.load(Ordering::Acquire)),
-    };
-    if let Err(error) = supervisor.run(&SYSTEM, &mut ()).await {
+/// Stops Xila. On success the power device ends the process. Returns only if the
+/// shutdown failed: the process then keeps every resource until the user forces the
+/// exit.
+pub async fn shut_down(running: &system::Running) {
+    let budget = Duration::from_secs(QUIESCE_BUDGET.load(Ordering::Acquire));
+    if let Err(error) = running.shut_down(budget).await {
         drivers_std::console::restore_terminal();
         eprintln!(
             "Shutdown failed: {error}. Resources are retained; {FORCE_EXIT} to force exit (uncommitted data is lost)."
         );
     }
-}
-
-/// Exit status for a shell that returned `status`.
-pub fn shell_status(status: isize) -> u8 {
-    status.unsigned_abs().min(255) as u8
 }

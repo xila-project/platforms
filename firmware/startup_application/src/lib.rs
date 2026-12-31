@@ -86,7 +86,7 @@ pub enum Error {
     Configuration(ConfigurationError),
     ShortcutNotFound(String),
     /// The configuration names an account that does not exist. The message
-    /// names the file and its `user` field, but no account: an unknown account
+    /// names its `user` field, but no account: an unknown account
     /// has no identifier, and the log identifies accounts by their identifier
     /// only.
     UnknownUser,
@@ -122,10 +122,7 @@ impl fmt::Display for Error {
                 formatter,
                 "no shortcut \"{identifier}\" in {BUNDLES_PATH}/{identifier}/ or {SHORTCUTS_PATH}/"
             ),
-            Self::UnknownUser => write!(
-                formatter,
-                "{CONFIGURATION_PATH}: the \"user\" field names no account"
-            ),
+            Self::UnknownUser => write!(formatter, "the \"user\" field names no account"),
             Self::MissingCommand(command) => write!(formatter, "no program {command}"),
             Self::NotExecutable { command, user } => {
                 write!(formatter, "user {} may not run {command}", user.as_u16())
@@ -180,6 +177,19 @@ pub async fn load(
     )
     .await?;
     let configuration = Configuration::parse(&text)?;
+    resolve(virtual_file_system, users_manager, task, configuration)
+        .await
+        .map(Some)
+}
+
+/// Finds the program and the account that `configuration` names, and checks them.
+/// `task` must be root.
+pub async fn resolve(
+    virtual_file_system: &VirtualFileSystem,
+    users_manager: &users::Manager,
+    task: task::TaskIdentifier,
+    configuration: Configuration,
+) -> Result<Application, Error> {
     let name = program_name(&configuration.program);
 
     let (command, arguments, bundle_files) = match configuration.program {
@@ -218,14 +228,14 @@ pub async fn load(
         }
     }
 
-    Ok(Some(Application {
+    Ok(Application {
         name,
         command,
         arguments,
         user_name: configuration.user,
         user,
         group,
-    }))
+    })
 }
 
 /// Whether only root can have written a file: it belongs to root, others may
@@ -496,7 +506,7 @@ mod tests {
         );
         assert_eq!(
             Error::UnknownUser.to_string(),
-            format!("{CONFIGURATION_PATH}: the \"user\" field names no account")
+            "the \"user\" field names no account"
         );
     }
 
