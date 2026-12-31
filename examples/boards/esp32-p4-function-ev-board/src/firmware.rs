@@ -2,7 +2,6 @@
 //! 16 MB of flash, 32 MB of PSRAM and the console on UART0.
 extern crate alloc;
 
-use alloc::vec::Vec;
 use core::panic::PanicInfo;
 
 #[cfg(feature = "analog-input")]
